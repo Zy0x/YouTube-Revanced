@@ -4,7 +4,6 @@ permissions:
   contents: write
 
 on:
-  workflow_dispatch:
   release:
     types: [published, prereleased, edited]
 
@@ -28,15 +27,19 @@ jobs:
         with:
           script: |
             if (context.eventName !== 'release' || !context.payload.release?.tag_name) {
-              throw new Error('This workflow requires a release event with a valid tag_name.');
+              throw new Error('A release event with a tag_name is required.');
             }
             const tag = context.payload.release.tag_name;
-            const versionMatch = tag.match(/^v\d+\.\d+\.\d+(-R\d+)?$/);
-            const version = versionMatch ? tag.replace(/-R\d+$/, '') : tag;
+            if (!/^v\d+(?:\.\d+){1,3}(?:-R\d+)?$/.test(tag)) {
+              throw new Error(`Unsupported release tag: ${tag}`);
+            }
+            const version = tag.replace(/-R\d+$/, '');
             const releaseType = tag.includes('-R') || context.payload.release.prerelease ? 'beta' : 'stable';
             const d = new Date(context.payload.release.published_at || new Date());
+            if (Number.isNaN(d.getTime())) throw new Error('Release published_at is invalid.');
             const versionCode = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
-            const zip = (context.payload.release.assets.find(a => a.name.endsWith('.zip')) || {}).browser_download_url || '';
+            const zip = (context.payload.release.assets.find(a => /^YouTube\.RVX\..+\.zip$/i.test(a.name)) || {}).browser_download_url || '';
+            if (!zip) throw new Error('Release is missing the YouTube RVX module ZIP.');
             require('fs').writeFileSync('release_data.json',
               JSON.stringify({
                 version,
@@ -74,12 +77,27 @@ jobs:
           RELEASE_NAME=$(jq -r '.releaseName' release_data.json)
           RELEASE_BODY=$(jq -r '.releaseBody' release_data.json)
           RELEASE_DATE=$(date -d "$(jq -r '.published_at' release_data.json)" +"%Y-%m-%d" || date +"%Y-%m-%d")
-          
-          # Tulis catatan rilis terbaru
-          echo -e "## $RELEASE_NAME ($RELEASE_DATE)\n\n$RELEASE_BODY\n" > changelog.md
+          HEADER="## $RELEASE_NAME ($RELEASE_DATE)"
+          if [ -f changelog.md ]; then
+            awk -v target="$HEADER" '
+              $0 == target { skip = 1; next }
+              skip && /^## / { skip = 0 }
+              !skip { print }
+            ' changelog.md > changelog.previous.md
+          else
+            : > changelog.previous.md
+          fi
+          {
+            printf '%s\n\n' "$HEADER"
+            printf '%s\n\n' "$RELEASE_BODY"
+            cat changelog.previous.md
+          } > changelog.md.tmp
+          mv changelog.md.tmp changelog.md
+          rm -f changelog.previous.md
 
       - name: Commit and push
         run: |
+          RELEASE_NAME=$(jq -r '.releaseName' release_data.json)
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add update.json changelog.md

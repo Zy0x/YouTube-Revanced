@@ -256,7 +256,7 @@ function initEventListeners() {
     const customVer = input.value.trim().replace(/^v/i, '');
     if (!customVer) return;
     if (!/^\d+(\.\d+)+$/.test(customVer)) {
-      alert('Invalid version format. Example: 21.13.164');
+      alert('Format versi tidak valid. Contoh: 21.13.164');
       return;
     }
     if (!STATE.availableVersions.some(x => x.version === customVer)) {
@@ -385,7 +385,7 @@ function initEventListeners() {
     STATE.authUser = null;
     const input = document.getElementById('inputGithubToken');
     if (input) input.value = '';
-    setText('authStatusText', 'Guest');
+    setText('authStatusText', 'Tamu');
   });
 
   document.getElementById('btnCloseProgressModal')?.addEventListener('click', () => {
@@ -632,7 +632,13 @@ function initEventListeners() {
     document.getElementById('infoModal')?.classList.remove('hidden');
     loadDaemonSessionInfo();
   });
-  document.getElementById('btnWizardStepRefresh')?.addEventListener('click', refreshWizardStep);
+  const refreshButton = document.getElementById('btnWizardStepRefresh');
+  refreshButton?.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse') refreshButton.dataset.pointerActivated = 'true';
+  }, true);
+  refreshButton?.addEventListener('keydown', () => delete refreshButton.dataset.pointerActivated, true);
+  refreshButton?.addEventListener('blur', () => delete refreshButton.dataset.pointerActivated);
+  refreshButton?.addEventListener('click', refreshWizardStep);
   document.getElementById('btnWizardHeaderMenu')?.addEventListener('click', event => {
     event.stopPropagation();
     const menu = document.getElementById('wizardHeaderMenu');

@@ -8,6 +8,7 @@ let silentDevTimer = null;
 let wizardOverlayReturnFocus = null;
 let otherVersionsSearchTimer = null;
 let pendingExternalVersion = '';
+let wizardRefreshInFlight = false;
 
 function resetWizardSelections() {
   STATE.currentApp = null;
@@ -57,7 +58,7 @@ function updateWizardNavigationState() {
     button.disabled = !enabled;
     button.title = enabled ? '' : hint;
     const step = id.match(/Step(\d)/)?.[1];
-    setText(`wizardStep${step}Hint`, enabled ? (step === '1' ? `${STATE.currentApp?.name} dipilih` : '') : hint);
+    setText(`wizardStep${step}Hint`, enabled ? (step === '1' ? `Dipilih: ${STATE.currentApp?.name}` : '') : hint);
     if (step) button.setAttribute('aria-describedby', `wizardStep${step}Hint`);
   });
 }
@@ -71,6 +72,7 @@ function initWizardOrDashboard() {
     if (homeScreen) homeScreen.classList.add('active');
     renderAppCardsWithConfigStatus();
     switchScreen('home');
+    updatePreflightDoctor();
   } else {
     resetWizardSelections();
     goToWizardStep(1);
@@ -78,19 +80,52 @@ function initWizardOrDashboard() {
   }
 }
 
+function mountWizardPatchSelectionPages() {
+  const pane = document.getElementById('wizardStep2');
+  if (!pane) return;
+  let host = pane.querySelector('.wizard-patch-subpages');
+  if (!host) {
+    host = document.createElement('div');
+    host.className = 'wizard-patch-subpages';
+    pane.appendChild(host);
+  }
+  [
+    ['modalWizardSourcePicker', 'wizard-source-subpage'],
+    ['modalPatchTagPicker', 'wizard-release-subpage']
+  ].forEach(([id, pageClass]) => {
+    const page = document.getElementById(id);
+    if (!page) return;
+    page.classList.remove('modal-overlay', 'wizard-full-page-overlay', 'wizard-release-page-overlay');
+    page.classList.add('wizard-patch-subpage', pageClass, 'hidden');
+    page.removeAttribute('aria-modal');
+    page.setAttribute('role', 'region');
+    host.appendChild(page);
+  });
+}
+
 function goToWizardStep(step) {
   if (step < 1 || step > 8) return;
+  const previousStep = STATE.wizardStep;
+  if (step === 2) mountWizardPatchSelectionPages();
+  if (step !== 2) {
+    document.getElementById('modalWizardSourcePicker')?.classList.add('hidden');
+    document.getElementById('modalPatchTagPicker')?.classList.add('hidden');
+  }
   if (STATE.wizardStep === 8 && step !== 8) invalidateWizardReview();
   STATE.wizardStep = step;
 
-  // Update Stepper Visuals
+  // Present eight internal decisions as four clear stages.
+  const stageStarts = [1, 2, 7, 8];
+  const currentStage = step >= 8 ? 4 : step >= 7 ? 3 : step >= 2 ? 2 : 1;
   const nodes = document.querySelectorAll('.wizard-step-node');
   nodes.forEach((node, idx) => {
-    const nodeStep = idx + 1;
-    node.classList.toggle('active', nodeStep === step);
-    node.classList.toggle('completed', nodeStep < step);
-    node.setAttribute('aria-current', nodeStep === step ? 'step' : 'false');
-    node.disabled = nodeStep > step;
+    const stageIndex = idx + 1;
+    const nodeStep = Number(node.dataset.step) || stageStarts[idx];
+    node.classList.toggle('active', stageIndex === currentStage);
+    node.classList.toggle('completed', stageIndex < currentStage);
+    if (stageIndex === currentStage) node.setAttribute('aria-current', 'step');
+    else node.removeAttribute('aria-current');
+    node.disabled = stageIndex > currentStage;
   });
 
   const progressLine = document.getElementById('wizardStepperProgress');
@@ -102,22 +137,14 @@ function goToWizardStep(step) {
   // M3 Minimalist Stepper Update
   const m3Bar = document.getElementById('wizardProgressBar');
   if (m3Bar) {
-    m3Bar.style.width = `${step / 8 * 100}%`;
+    m3Bar.style.width = `${currentStage / 4 * 100}%`;
   }
-  const stepCounter = document.getElementById('wizardStepCounter');
-  if (stepCounter) {
-    stepCounter.textContent = `${String(step).padStart(2, '0')}/08`;
-  }
-  const stepTitle = document.getElementById('wizardStepTitle');
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
-  if (stepTitle) {
-    const labels = ['Aplikasi', 'Sumber patch', 'Versi APK', 'Cara pemasangan', 'Fitur patch', 'Pengaturan lanjutan', 'Lokasi penyimpanan', 'Tinjau pilihan'];
-    stepTitle.textContent = labels[step - 1];
-    if (refreshButton) {
-      refreshButton.setAttribute('aria-label', `Muat ulang metadata ${labels[step - 1].toLowerCase()}`);
-      refreshButton.title = `Muat ulang metadata ${labels[step - 1].toLowerCase()}`;
-    }
+  const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
+  if (refreshButton) {
+    refreshButton.setAttribute('aria-label', `Muat ulang ${detailLabels[step - 1]}`);
+    refreshButton.title = `Muat ulang ${detailLabels[step - 1]}`;
   }
 
   // Switch Active Step Pane
@@ -133,6 +160,11 @@ function goToWizardStep(step) {
       break;
     case 2:
       renderWizardSourceStep();
+      requestAnimationFrame(() => {
+        if (STATE.wizardStep !== 2) return;
+        if (previousStep === 3 && STATE.currentSource && STATE.patchTag) openPatchTagPickerModal();
+        else document.getElementById('btnOpenWizardSourcePicker')?.click();
+      });
       break;
     case 3:
       renderWizardVersionStep();
@@ -172,6 +204,8 @@ function updateWizardRefreshStatus(message = '') {
   if (message) {
     status.textContent = message;
     status.dataset.short = message.startsWith('Memperbarui') ? 'Memuat' : message.startsWith('Gagal') ? 'Gagal' : '';
+    status.title = message;
+    status.classList.add('is-visible');
     return;
   }
   const entry = STATE.stepRefreshState[STATE.wizardStep];
@@ -179,12 +213,47 @@ function updateWizardRefreshStatus(message = '') {
     status.textContent = '';
     status.title = '';
     status.dataset.short = '';
+    status.classList.remove('is-visible');
     return;
   }
-  const time = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(entry.updatedAt);
-  status.textContent = `Diperbarui ${time}`;
-  status.dataset.short = time;
-  status.title = `Metadata terakhir diperbarui ${time}`;
+  const updatedAt = new Date(entry.updatedAt);
+  const time = `${String(updatedAt.getHours()).padStart(2, '0')}:${String(updatedAt.getMinutes()).padStart(2, '0')}`;
+  status.textContent = entry.ok === false ? 'Gagal' : entry.partial ? 'Sebagian' : `Diperbarui ${time}`;
+  status.dataset.short = entry.ok === false ? 'Gagal' : entry.partial ? 'Sebagian' : time;
+  status.title = entry.ok === false
+    ? `Pembaruan gagal: ${entry.error || 'kesalahan tidak diketahui'}. Data sebelumnya tetap dipakai.`
+    : entry.partial ? `Sebagian metadata diperbarui pada ${time}.` : `Metadata terakhir diperbarui ${time}`;
+  status.classList.add('is-visible');
+}
+
+async function settleWizardRefreshIcon(button) {
+  const icon = button.querySelector('svg');
+  if (!icon) {
+    button.classList.remove('is-loading');
+    return;
+  }
+
+  const transform = getComputedStyle(icon).transform;
+  let angle = 0;
+  try {
+    if (transform && transform !== 'none') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      angle = (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360;
+    }
+  } catch { /* Older WebViews fall back to stopping the CSS animation. */ }
+
+  button.classList.remove('is-loading');
+  const remainingDegrees = (360 - angle) % 360;
+  if (remainingDegrees < 1 || typeof icon.animate !== 'function') return;
+
+  // Finish the current revolution at its natural orientation instead of
+  // snapping the arrows back to zero degrees when the request resolves.
+  const settleAnimation = icon.animate([
+    { transform: `rotate(${angle}deg)` },
+    { transform: 'rotate(360deg)' }
+  ], { duration: remainingDegrees, easing: 'linear', fill: 'forwards' });
+  try { await settleAnimation.finished; } catch { /* The view may be closed. */ }
+  settleAnimation.cancel();
 }
 
 function sourceHasSelectedTag(source, tag) {
@@ -197,9 +266,11 @@ function sourceHasSelectedTag(source, tag) {
 async function refreshWizardStep() {
   const step = STATE.wizardStep;
   const button = document.getElementById('btnWizardStepRefresh');
-  if (!button || button.disabled) return;
+  if (!button || button.disabled || wizardRefreshInFlight) return;
+  wizardRefreshInFlight = true;
   button.disabled = true;
   button.classList.add('is-loading');
+  button.setAttribute('aria-busy', 'true');
   updateWizardRefreshStatus('Memperbarui…');
 
   const snapshot = {
@@ -222,14 +293,26 @@ async function refreshWizardStep() {
     otherVersionsChannel: STATE.otherVersionsChannel,
     releases: STATE.patchReleases
   };
+  const contextIsCurrent = () => STATE.wizardStep === step
+    && STATE.currentApp?.packageName === snapshot.appPackage
+    && STATE.currentSource === snapshot.source;
 
   let ok = true;
+  let refreshPartial = false;
   try {
     if (step === 1) {
-      const results = await Promise.all([refreshRegistryCatalogNow(), refreshRegistryAppMetadata(true)]);
+      const results = await Promise.all([
+        refreshRegistryCatalogNow({ render: false, refreshAppMetadata: false }),
+        refreshRegistryAppMetadata(true, { render: false })
+      ]);
       ok = results.some(Boolean);
+      refreshPartial = results.some(result => !result);
       STATE.availableApps = getAllSupportedApps();
+      if (STATE.currentApp && !STATE.availableApps.some(app => app.packageName === STATE.currentApp.packageName)) {
+        resetWizardSelections();
+      }
       renderWizardAppStep();
+      updateWizardNavigationState();
     } else if (step === 2) {
       const source = STATE.sources.find(item => item.id === snapshot.source);
       if (!source) throw new Error('Source terpilih sudah tidak tersedia');
@@ -294,42 +377,48 @@ async function refreshWizardStep() {
       }
     }
     if (!ok) throw new Error('Pembaruan gagal');
-    STATE.stepRefreshState[step] = { updatedAt: Date.now(), ok: true };
+    STATE.stepRefreshState[step] = { updatedAt: Date.now(), ok: true, partial: refreshPartial };
     updateWizardRefreshStatus();
   } catch (error) {
-    STATE.currentSource = snapshot.source;
-    STATE.patchTag = snapshot.tag;
-    STATE.allManifestPatches = snapshot.allManifestPatches;
-    STATE.patches = snapshot.patchList;
-    STATE.sourceVersions = snapshot.sourceVersions;
-    STATE.availableVersions = snapshot.availableVersions;
-    STATE.otherVersions = snapshot.otherVersions;
-    STATE.otherVersionsTotal = snapshot.otherVersionsTotal;
-    STATE.otherVersionsNextOffset = snapshot.otherVersionsNextOffset;
-    STATE.otherVersionsQuery = snapshot.otherVersionsQuery;
-    STATE.otherVersionsChannel = snapshot.otherVersionsChannel;
-    STATE.patchReleases = snapshot.releases;
-    STATE.currentVersion = snapshot.version;
-    STATE.selectedExternalVersion = snapshot.external;
-    STATE.selectedPatches = snapshot.patches;
-    STATE.selectedOptions = snapshot.options;
-    STATE.targetMode = snapshot.targetMode;
-    STATE.stepRefreshState[step] = { updatedAt: Date.now(), ok: false, error: error.message };
-    updateWizardRefreshStatus('Gagal diperbarui · data lama tetap dipakai');
-    if (step === 2) renderWizardSourceStep();
-    if (step === 3) renderWizardVersionStep();
-    if (step === 4) renderWizardModeAndPatchesStep();
-    if (step === 5) renderWizardModeAndPatchesStep();
-    if (step === 8) {
-      renderWizardBuildStep();
-      if (!STATE.currentVersion || !STATE.targetMode || STATE.selectedPatches.size === 0) {
-        updateWizardBuildValidation(error.message);
+    if (contextIsCurrent() && step > 1) {
+      STATE.currentSource = snapshot.source;
+      STATE.patchTag = snapshot.tag;
+      STATE.allManifestPatches = snapshot.allManifestPatches;
+      STATE.patches = snapshot.patchList;
+      STATE.sourceVersions = snapshot.sourceVersions;
+      STATE.availableVersions = snapshot.availableVersions;
+      STATE.otherVersions = snapshot.otherVersions;
+      STATE.otherVersionsTotal = snapshot.otherVersionsTotal;
+      STATE.otherVersionsNextOffset = snapshot.otherVersionsNextOffset;
+      STATE.otherVersionsQuery = snapshot.otherVersionsQuery;
+      STATE.otherVersionsChannel = snapshot.otherVersionsChannel;
+      STATE.patchReleases = snapshot.releases;
+      STATE.currentVersion = snapshot.version;
+      STATE.selectedExternalVersion = snapshot.external;
+      STATE.selectedPatches = snapshot.patches;
+      STATE.selectedOptions = snapshot.options;
+      STATE.targetMode = snapshot.targetMode;
+      if (step === 2) renderWizardSourceStep();
+      if (step === 3) renderWizardVersionStep();
+      if (step === 4) renderWizardModeAndPatchesStep();
+      if (step === 5) renderWizardModeAndPatchesStep();
+      if (step === 8) {
+        renderWizardBuildStep();
+        if (!STATE.currentVersion || !STATE.targetMode || STATE.selectedPatches.size === 0) {
+          updateWizardBuildValidation(error.message);
+        }
       }
     }
+    STATE.stepRefreshState[step] = { updatedAt: Date.now(), ok: false, error: error.message };
+    if (STATE.wizardStep === step) updateWizardRefreshStatus();
   } finally {
+    await settleWizardRefreshIcon(button);
+    wizardRefreshInFlight = false;
     button.disabled = false;
-    button.classList.remove('is-loading');
+    button.removeAttribute('aria-busy');
+    button.blur();
     updateWizardNavigationState();
+    if (STATE.wizardStep !== step) updateWizardRefreshStatus();
   }
 }
 
@@ -692,13 +781,20 @@ function renderModeWorkspaceState() {
   compact?.setAttribute('aria-expanded', String(!collapsed));
 
   const title = isRoot ? 'Root' : hasMode ? 'Non-root' : 'Belum dipilih';
-  const subtitle = isRoot ? 'Magisk, KernelSU, APatch' : hasMode ? 'APK mandiri dengan GmsCore' : 'Pilih lingkungan perangkat';
+  const isYoutube = STATE.currentApp?.packageName === 'com.google.android.youtube';
+  const subtitle = isRoot ? 'Magisk, KernelSU, APatch' : hasMode ? (isYoutube ? 'APK terpisah · GmsCore untuk login Google' : 'APK terpisah · dipasang lewat Android') : 'Pilih lingkungan perangkat';
   setText('modeCompactTitle', title);
   setText('modeCompactSubtitle', subtitle);
-  const needsGms = STATE.targetMode === 'non-root' && STATE.patches.some(patch => RVX_UI.isGms(patch.name));
+  const needsGms = STATE.targetMode === 'non-root' && isYoutube && STATE.patches.some(patch => RVX_UI.isGms(patch.name) && STATE.selectedPatches.has(patch.name));
   document.getElementById('wizardModeHelp')?.classList.toggle('hidden', !hasMode);
   document.getElementById('btnCheckModeMicrog')?.classList.toggle('hidden', !needsGms);
-  setText('wizardModeHelpText', needsGms ? 'GmsCore diperlukan untuk menggunakan aplikasi hasil patch tanpa root.' : isRoot ? 'Menyiapkan hasil untuk perangkat dengan Magisk, KernelSU, atau APatch.' : 'Menyiapkan APK yang dapat dipasang melalui pemasang aplikasi.');
+  setText('wizardModeHelpText', needsGms
+    ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
+    : isRoot
+      ? 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.'
+      : isYoutube
+        ? 'Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root.'
+        : 'APK dipasang sebagai aplikasi terpisah melalui pemasang Android; akses root tidak diperlukan.');
   const icon = compact?.querySelector('.mode-compact-icon');
   if (icon) icon.textContent = isRoot ? 'R' : hasMode ? 'N' : '·';
 }
@@ -709,7 +805,11 @@ function updateModeSwitcherUI() {
   const cardRoot = document.getElementById('modeCardRoot');
   const cardNonRoot = document.getElementById('modeCardNonRoot');
   const nonRootDescription = cardNonRoot?.querySelector('small');
-  if (nonRootDescription) nonRootDescription.textContent = STATE.patches.some(patch => RVX_UI.isGms(patch.name)) ? 'APK mandiri dengan GmsCore' : 'APK mandiri melalui pemasang Android';
+  if (nonRootDescription) {
+    nonRootDescription.textContent = STATE.currentApp?.packageName === 'com.google.android.youtube'
+      ? 'APK terpisah. GmsCore diperlukan agar bisa login Google.'
+      : 'APK terpisah yang dipasang lewat Android. Tidak perlu akses root.';
+  }
 
   if (cardRoot && cardNonRoot) {
     cardRoot.classList.toggle('active', isRoot);
@@ -770,69 +870,9 @@ function updateWizardPatchStats(visibleCount = null) {
   const next = document.getElementById('btnWizStep5Next');
   updatePresetPresentation();
   if (next) {
-    next.textContent = 'Lanjut: pengaturan lanjutan';
-  }
-}
-
-function adjustMicrogForMode(mode) {
-  const microgPatchNames = ['gmscore-support', 'microg-support', 'GmsCore Support', 'MicroG Support'];
-  const foundPatch = STATE.patches.find(p =>
-    microgPatchNames.some(m => p.name.toLowerCase().includes('microg') || p.name.toLowerCase().includes('gmscore'))
-  );
-
-  if (!foundPatch) return;
-
-  if (mode === 'root') {
-    // Mode Root: disable MicroG
-    STATE.selectedPatches.delete(foundPatch.name);
-  } else {
-    // Mode Non-Root: enable MicroG
-    STATE.selectedPatches.add(foundPatch.name);
-  }
-}
-
-function checkMicrogSmartWarning(patchName, newCheckedState) {
-  const isMicrog = patchName.toLowerCase().includes('microg') || patchName.toLowerCase().includes('gmscore');
-  if (!isMicrog) return;
-
-  const modal = document.getElementById('smartMicrogModal');
-  const title = document.getElementById('microgModalTitle');
-  const msg = document.getElementById('microgModalMsg');
-  const btnFix = document.getElementById('btnMicrogAutoFix');
-  const btnIgnore = document.getElementById('btnMicrogIgnore');
-
-  if (!modal) return;
-
-  if (STATE.targetMode === 'root' && newCheckedState === true) {
-    if (title) title.textContent = 'Peringatan: Mode Root Terpilih';
-    if (msg) msg.textContent = 'Anda sedang menggunakan Mode Root. Patch GmsCore/MicroG biasanya tidak diperlukan untuk perangkat Root dan dapat menyebabkan konflik atau crash. Ingin perbaiki otomatis (uncheck)?';
-    if (btnFix) {
-      btnFix.textContent = 'Perbaiki Otomatis (Uncheck)';
-      btnFix.onclick = () => {
-        STATE.selectedPatches.delete(patchName);
-        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
-        modal.classList.add('hidden');
-      };
-    }
-    if (btnIgnore) {
-      btnIgnore.onclick = () => modal.classList.add('hidden');
-    }
-    modal.classList.remove('hidden');
-  } else if (STATE.targetMode === 'non-root' && newCheckedState === false) {
-    if (title) title.textContent = 'Peringatan: Mode Non-Root Terpilih';
-    if (msg) msg.textContent = 'Anda berada di Mode Non-Root. Tanpa patch GmsCore/MicroG, aplikasi tidak akan bisa login ke Akun Google pada perangkat tanpa root. Ingin centang otomatis kembali?';
-    if (btnFix) {
-      btnFix.textContent = 'Centang Otomatis (Check)';
-      btnFix.onclick = () => {
-        STATE.selectedPatches.add(patchName);
-        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
-        modal.classList.add('hidden');
-      };
-    }
-    if (btnIgnore) {
-      btnIgnore.onclick = () => modal.classList.add('hidden');
-    }
-    modal.classList.remove('hidden');
+    const destination = next.querySelector('.wizard-next-destination');
+    if (destination) destination.textContent = 'Pengaturan lanjutan';
+    else next.textContent = 'Lanjut: pengaturan lanjutan';
   }
 }
 

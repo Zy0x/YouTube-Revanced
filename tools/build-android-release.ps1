@@ -57,7 +57,7 @@ if (-not (Test-Path -LiteralPath $keystore)) {
     $password = [BitConverter]::ToString($randomBytes).Replace('-', '')
     $env:RVX_KEY_SETUP_PASSWORD = $password
     try {
-        Invoke-Checked (Join-Path $JavaHome 'bin/keytool.exe') @('-genkeypair', '-storetype', 'PKCS12', '-keystore', $keystore, '-alias', 'rvx-patcher', '-keyalg', 'RSA', '-keysize', '3072', '-validity', '10000', '-dname', 'CN=RVX Patcher', '-storepass:env', 'RVX_KEY_SETUP_PASSWORD', '-keypass:env', 'RVX_KEY_SETUP_PASSWORD')
+        Invoke-Checked (Join-Path $JavaHome 'bin/keytool.exe') @('-genkeypair', '-storetype', 'PKCS12', '-keystore', $keystore, '-alias', 'rvx-patcher', '-keyalg', 'RSA', '-keysize', '3072', '-validity', '10000', '-dname', 'CN=RVext Patcher', '-storepass:env', 'RVX_KEY_SETUP_PASSWORD', '-keypass:env', 'RVX_KEY_SETUP_PASSWORD')
         $settings = @(
             "storeFile=$($keystore.Replace('\', '/'))",
             "storePassword=$password",
@@ -119,19 +119,29 @@ try {
     Push-Location (Join-Path $projectRoot 'android')
     try {
         Invoke-Checked $GradleExecutable @(':app:assembleRelease', '--no-daemon', '--console=plain')
-        $releaseApk = Join-Path $releaseDirectory "RVX-Patcher-$version-release.apk"
+        $releaseApk = Join-Path $releaseDirectory "RVext-Patcher-$version-release.apk"
         Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $releaseApk
         Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $releaseApk)
         $artifacts += $releaseApk
         if ($IncludeDeviceTestVariant) {
-            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxApplicationId=com.rvx.patcher.qa', '-PrvxAppLabel=RVX Patcher Uji', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
-            $testApk = Join-Path $releaseDirectory "RVX-Patcher-$version-infinix-test-release.apk"
+            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxApplicationId=com.rvext.patcher.qa', '-PrvxAppLabel=RVext Patcher Uji', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
+            $testApk = Join-Path $releaseDirectory "RVext-Patcher-$version-infinix-test-release.apk"
             Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $testApk
             Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $testApk)
             $artifacts += $testApk
         }
     } finally { Pop-Location }
-    $hashes = $artifacts | ForEach-Object { $hash = Get-FileHash -LiteralPath $_ -Algorithm SHA256; "$($hash.Hash.ToLower())  $([System.IO.Path]::GetFileName($_))" }
+    $hashes = $artifacts | ForEach-Object {
+        $stream = [System.IO.File]::OpenRead($_)
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $digest = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()
+        } finally {
+            $stream.Dispose()
+            $sha256.Dispose()
+        }
+        "$digest  $([System.IO.Path]::GetFileName($_))"
+    }
     $hashes | Set-Content -LiteralPath (Join-Path $releaseDirectory 'SHA256SUMS.txt')
     Write-Output "Release artifacts: $releaseDirectory"
 } finally { Pop-Location }

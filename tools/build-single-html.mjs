@@ -26,7 +26,9 @@ const embeddedFiles = Object.fromEntries([
   'config/sources.json',
   'config/golden-preset.json',
   'registry/v2/index.json',
+  'registry/v2/index.json.sha256',
   'registry/v2/apps/index.json',
+  'registry/v2/apps/index.json.sha256',
   'engine/v1/manifest.json',
 ].map((name) => [name, read(name)]));
 
@@ -57,6 +59,9 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = ${workerSource};
 
 let html = read('index.html');
 html = html.replace(/\s*<link\b(?=[^>]*\brel=["']manifest["'])[^>]*>/, '');
+const logoAsset = 'assets/branding/rvext-patcher-icon-192.png';
+const logoDataUri = `data:image/png;base64,${fs.readFileSync(path.join(webRoot, logoAsset)).toString('base64')}`;
+html = html.replaceAll(`="${logoAsset}"`, `="${logoDataUri}"`);
 html = html.replace(
   /\s*<link\b(?=[^>]*\brel=["']stylesheet["'])(?=[^>]*\bhref=["']style\.css(?:\?[^"']*)?["'])[^>]*>/,
   `\n  <meta name="rvx-distribution" content="single-html">\n  <style>\n${inlineCss('style.css')}\n  </style>`,

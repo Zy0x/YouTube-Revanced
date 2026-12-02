@@ -459,7 +459,7 @@
   font-family: var(--font-mono, monospace);
   font-size: 14px;
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--rvx-ink, #FFFFFF);
 }
 
 .tag-simple-badge {

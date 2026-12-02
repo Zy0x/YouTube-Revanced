@@ -36,7 +36,7 @@ pub async fn root_command(script: &str) -> Result<String, String> {
         ]
         .into_iter()
         .find(|path| Path::new(path).is_file())
-            .ok_or("Akses root belum tersedia untuk aplikasi ini. Pada APatch atau KernelSU, izinkan RVX Patcher di halaman Superuser, lalu buka ulang aplikasi.")?;
+            .ok_or("Akses root belum tersedia untuk aplikasi ini. Pada APatch atau KernelSU, izinkan RVext Patcher di halaman Superuser, lalu buka ulang aplikasi.")?;
         let mut c = Command::new(su);
         c.args(["-M", "-c", script]);
         c
@@ -205,7 +205,7 @@ if ! /system/bin/sh "$MOD/service.next.sh"; then
 fi
 mv "$MOD/service.next.sh" "$MOD/service.sh"
 if [ ! -f "$MOD/module.prop" ]; then
- printf '%s\n' 'id=rvx_patcher_{module_id}' 'name=RVX Patcher - {package}' 'version={version}' 'versionCode=1' 'author=RVX Patcher' 'description=APK hasil patch lokal' > "$MOD/module.prop"
+ printf '%s\n' 'id=rvx_patcher_{module_id}' 'name=RVext Patcher - {package}' 'version={version}' 'versionCode=1' 'author=RVext Patcher' 'description=APK hasil patch lokal' > "$MOD/module.prop"
 fi
 touch "$MOD/skip_mount"
 rm -f "$MOD/disable"

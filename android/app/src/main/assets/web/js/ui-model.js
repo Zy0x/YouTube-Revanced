@@ -55,11 +55,11 @@ const RVX_UI = (() => {
     return Boolean(session?.status === 'succeeded' && session.key === key && (session.path || session.blob));
   }
 
-  function diagnostics(data, { mode, nativeRoot = null, nativeMicrog = null } = {}) {
+  function diagnostics(data, { mode, packageName, nativeRoot = null, nativeMicrog = null } = {}) {
     const item = (text, state = 'unknown') => ({ text, state });
     const root = typeof data?.root_available === 'boolean' ? data.root_available : nativeRoot;
     const microg = typeof data?.microg_installed === 'boolean' ? data.microg_installed : nativeMicrog;
-    const needsMicrog = mode === 'non-root';
+    const needsMicrog = mode === 'non-root' && packageName === 'com.google.android.youtube';
     const bytes = data?.storage_available_bytes;
     const rows = {
       jre: data?.jre_ready === true ? item('Terverifikasi', 'ready') : data?.jre_ready === false ? item(data.jre_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi'),

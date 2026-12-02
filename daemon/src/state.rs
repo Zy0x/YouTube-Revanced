@@ -11,7 +11,6 @@ pub struct AppState {
     pub modpath: PathBuf,
     #[allow(dead_code)]
     pub token: String,
-    pub allowed_origins: Arc<Vec<String>>,
     pub log_tx: broadcast::Sender<String>,
     pub is_patching: Arc<AtomicBool>,
     pub client: reqwest::Client,
@@ -20,10 +19,10 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(modpath: PathBuf, token: String, allowed_origins: Vec<String>) -> Self {
+    pub fn new(modpath: PathBuf, token: String) -> Self {
         let (log_tx, _) = broadcast::channel(256);
         let client = reqwest::Client::builder()
-            .user_agent("RVX-Daemon/2.1.3")
+            .user_agent(concat!("RVX-Daemon/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(25))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
@@ -31,7 +30,6 @@ impl AppState {
         Self {
             modpath,
             token,
-            allowed_origins: Arc::new(allowed_origins),
             log_tx,
             is_patching: Arc::new(AtomicBool::new(false)),
             client,

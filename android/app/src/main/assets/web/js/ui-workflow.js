@@ -10,7 +10,7 @@ function beginBuildSession() {
   const terminal = document.getElementById('morpheStructuredLogs');
   if (terminal) terminal.innerHTML = '';
   setText('terminalLogs', '');
-  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '' };
+  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false };
   if (typeof resetBuildDependencies === 'function') resetBuildDependencies();
   renderBuildResult();
   return true;
@@ -41,7 +41,10 @@ function renderBuildResult() {
   document.getElementById('postPatchHeroCard')?.classList.add('hidden');
   document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
   document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
-  setText('buildResultDetail', session.path || 'APK siap disimpan ke perangkat Anda.');
+  const hashNote = session.bundleHash
+    ? ` (SHA-256 bundle: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'terverifikasi sumber' : 'dicatat lokal'})`
+    : '';
+  setText('buildResultDetail', session.path ? `${session.path}${hashNote}` : 'APK siap disimpan ke perangkat Anda.');
   setText('buildFailureDetail', session.error || '');
   const root = STATE.daemonStatus?.is_android === true && (STATE.daemonStatus?.root_available === true || STATE.daemonStatus?.root_installer_available === true);
   ['btnResultMount', 'btnWizardRootInstall'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && root && session.path && STATE.targetMode === 'root')));
@@ -114,7 +117,7 @@ function updatePresetPresentation() {
 function initWorkflowUI() {
   document.querySelectorAll('[data-edit-step]').forEach(button => button.addEventListener('click', () => goToWizardStep(Number(button.dataset.editStep))));
   document.getElementById('btnCheckModeMicrog')?.addEventListener('click', openMicrogManagerModal);
-  document.getElementById('btnRetryDiagnostics')?.addEventListener('click', updatePreflightDoctor);
+  document.getElementById('btnRetryDiagnostics')?.addEventListener('click', () => updatePreflightDoctor({ force: true }));
   document.getElementById('btnResultSaveApk')?.addEventListener('click', async () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.blob) return;
     try { await rvxSaveBlob(STATE.buildSession.blob, `rvx-${STATE.currentApp?.alias || 'app'}-${STATE.currentVersion}.apk`, 'application/vnd.android.package-archive'); }

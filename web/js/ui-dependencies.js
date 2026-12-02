@@ -32,6 +32,25 @@ function processDependencyEvent(line) {
     appendTerminalLog(detail.join('|'), phase === 'invalid' ? '!' : 'I');
     return true;
   }
+  if (line.startsWith('BUNDLE_PROVENANCE|')) {
+    const [, sha256 = '', pinnedRaw = 'false'] = line.split('|');
+    const pinned = pinnedRaw === 'true';
+    STATE.buildSession.bundleHash = sha256;
+    STATE.buildSession.bundleHashPinned = pinned;
+    appendTerminalLog(
+      pinned
+        ? `Integritas bundle SHA-256 terverifikasi (${sha256.slice(0, 12)}…).`
+        : `Hash SHA-256 bundle dicatat lokal (${sha256.slice(0, 12)}… · sumber belum menyertakan hash).`,
+      'I'
+    );
+    return true;
+  }
+  if (line.startsWith('BUILD_PROVENANCE|')) {
+    const provPath = line.slice('BUILD_PROVENANCE|'.length).trim();
+    STATE.buildSession.provenancePath = provPath;
+    if (provPath) appendTerminalLog(`Rekam jejak build disimpan: ${provPath}`, 'I');
+    return true;
+  }
   if (line.startsWith('DEPENDENCIES_READY|')) {
     STATE.buildSession.phase = 'prepared';
     setLocalBuildProgress(35, 'Seluruh resource terverifikasi');

@@ -8,18 +8,20 @@ use crate::utils::get_java_binary_in;
 #[cfg(unix)]
 use crate::utils::run_shell_command;
 use axum::{
-    extract::{Query, State},
+    extract::State,
     http::StatusCode,
     response::{
         sse::{Event, KeepAlive, Sse},
-        IntoResponse, Json, Response,
+        IntoResponse, Json,
     },
 };
 use futures_util::stream::Stream;
 use serde_json::{json, Value};
 use std::convert::Infallible;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::path::PathBuf;
+#[cfg(unix)]
+use std::time::Duration;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio_stream::wrappers::BroadcastStream;
 use tokio_stream::StreamExt;
 
@@ -85,7 +87,7 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
     };
 
     #[allow(unused_mut)]
-    let mut microg_installed = false;
+    let mut microg_installed: Option<bool> = None;
     #[allow(unused_mut)]
     let mut microg_package = String::new();
     #[allow(unused_mut)]
@@ -93,18 +95,29 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
 
     #[cfg(unix)]
     {
+        let standalone_app = std::env::var("RVX_STANDALONE_APP")
+            .map(|value| value == "1")
+            .unwrap_or(false);
         let mg_packages = [
             ("app.revanced.android.gms", "ReVanced GmsCore"),
             ("com.mgoogle.android.gms", "Vanced MicroG / mMicroG"),
         ];
-        for (pkg, name) in mg_packages {
-            let cmd = format!("pm path {} 2>/dev/null", pkg);
-            if let Ok(res) = crate::utils::run_shell_command(&cmd).await {
-                if res.trim().starts_with("package:") {
-                    microg_installed = true;
-                    microg_package = pkg.to_string();
-                    microg_variant = name.to_string();
-                    break;
+        if !standalone_app {
+            microg_installed = Some(false);
+            for (pkg, name) in mg_packages {
+                let cmd = format!("pm path {} 2>/dev/null", pkg);
+                if let Ok(Ok(res)) = tokio::time::timeout(
+                    Duration::from_secs(2),
+                    crate::utils::run_shell_command(&cmd),
+                )
+                .await
+                {
+                    if res.trim().starts_with("package:") {
+                        microg_installed = Some(true);
+                        microg_package = pkg.to_string();
+                        microg_variant = name.to_string();
+                        break;
+                    }
                 }
             }
         }
@@ -114,6 +127,10 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
     let is_standalone_app = std::env::var("RVX_STANDALONE_APP")
         .map(|v| v == "1")
         .unwrap_or(false)
+        || state
+            .modpath
+            .to_string_lossy()
+            .contains("com.rvext.patcher")
         || state.modpath.to_string_lossy().contains("com.rvx.patcher");
     let access_mode = if is_android && root_available {
         "root-integrated"
@@ -147,6 +164,30 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
         "web_runtime": "local-daemon",
         "pairing_required_for_local_web": false,
         "modpath": state.modpath.to_string_lossy()
+    }))
+}
+
+/// Fast identity check used by the Android wrapper while the daemon starts.
+/// Keep this endpoint free of runtime probes and subprocesses so native apps
+/// can distinguish their own daemon before the fuller diagnostics are ready.
+pub(crate) async fn get_health(State(state): State<AppState>) -> impl IntoResponse {
+    let root_available = runtime_has_root_access();
+    let access_mode = if cfg!(target_os = "android") && root_available {
+        "root-integrated"
+    } else if std::env::var("RVX_STANDALONE_APP").as_deref() == Ok("1") {
+        "nonroot-app"
+    } else if cfg!(target_os = "android") {
+        "local-companion"
+    } else {
+        "desktop-local"
+    };
+
+    Json(json!({
+        "status": "online",
+        "daemon_version": env!("CARGO_PKG_VERSION"),
+        "modpath": state.modpath.to_string_lossy(),
+        "root_available": root_available,
+        "access_mode": access_mode
     }))
 }
 
@@ -304,6 +345,15 @@ pub(crate) async fn start_patch(
         .unwrap_or_default()
         .as_secs();
     let selection = read_storage_selection(&state).await.unwrap_or(Value::Null);
+    let payload_fingerprint = match payload.configuration_fingerprint() {
+        Ok(value) => value,
+        Err(error) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error": error, "code": "invalid_patch_configuration"})),
+            )
+        }
+    };
     let valid = plan
         .get("expiresAt")
         .and_then(Value::as_u64)
@@ -313,6 +363,10 @@ pub(crate) async fn start_patch(
             == Some(payload.target_version.as_str())
         && plan.get("patchBundleUrl").and_then(Value::as_str)
             == payload.patch_bundle_url.as_deref()
+        && plan.get("patchBundleSha256").and_then(Value::as_str)
+            == payload.patch_bundle_sha256.as_deref()
+        && plan.get("requestFingerprint").and_then(Value::as_str)
+            == Some(payload_fingerprint.as_str())
         && plan.get("workspaceLocationId").and_then(Value::as_str)
             == payload.workspace_location_id.as_deref()
         && plan.get("outputLocationId").and_then(Value::as_str)

@@ -1,5 +1,6 @@
 use axum::{routing::get, Router};
 use clap::{Parser, Subcommand};
+use std::io::Write;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use tower_http::compression::CompressionLayer;
@@ -15,6 +16,7 @@ mod dependencies;
 mod embedded;
 mod jre;
 mod patcher;
+mod patcher_io;
 mod root_install;
 mod state;
 mod utils;
@@ -161,15 +163,9 @@ async fn run_server(bind_addr_str: &str, port: u16, modpath: PathBuf) -> anyhow:
     tracing::info!("Module Path: {}", modpath.display());
 
     let token_file = modpath.join(".daemon_token");
-    let token = if let Ok(existing) = std::fs::read_to_string(&token_file) {
-        existing.trim().to_string()
-    } else {
-        let new_token = format!("{:x}", rand_u128());
-        let _ = std::fs::write(&token_file, &new_token);
-        new_token
-    };
+    let token = load_or_create_token(&token_file)?;
 
-    let state = AppState::new(modpath.clone(), token, Vec::new());
+    let state = AppState::new(modpath.clone(), token);
     tracing::info!("Local WebUI uses an automatic same-origin device session.");
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(
@@ -247,10 +243,73 @@ async fn run_server(bind_addr_str: &str, port: u16, modpath: PathBuf) -> anyhow:
     Ok(())
 }
 
-fn rand_u128() -> u128 {
-    use std::time::SystemTime;
-    let duration = SystemTime::now()
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap_or_default();
-    (duration.as_nanos() ^ 0x517cc1b727220a95) as u128
+fn load_or_create_token(path: &std::path::Path) -> anyhow::Result<String> {
+    if let Ok(existing) = std::fs::read_to_string(path) {
+        let existing = existing.trim();
+        if existing.len() == 64 && existing.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            restrict_token_permissions(path)?;
+            return Ok(existing.to_ascii_lowercase());
+        }
+    }
+
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut entropy = [0_u8; 32];
+    getrandom::getrandom(&mut entropy)
+        .map_err(|_| anyhow::anyhow!("secure random source unavailable"))?;
+    let token = entropy
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).truncate(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    file.write_all(token.as_bytes())?;
+    file.sync_all()?;
+    restrict_token_permissions(path)?;
+    Ok(token)
+}
+
+fn restrict_token_permissions(path: &std::path::Path) -> anyhow::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+#[cfg(test)]
+mod token_tests {
+    use super::load_or_create_token;
+
+    #[test]
+    fn daemon_token_is_strongly_sized_persisted_and_replaces_legacy_value() {
+        let path = std::env::temp_dir().join(format!(
+            "rvx-daemon-token-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::write(&path, "legacy-clock-token").unwrap();
+
+        let token = load_or_create_token(&path).unwrap();
+        assert_eq!(token.len(), 64);
+        assert!(token.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert_ne!(token, "legacy-clock-token");
+        assert_eq!(load_or_create_token(&path).unwrap(), token);
+
+        let _ = std::fs::remove_file(path);
+    }
 }

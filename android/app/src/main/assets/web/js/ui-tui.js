@@ -14,16 +14,16 @@ function renderTuiView() {
   const srcName = getSourceDisplayName(STATE.currentSource);
 
   if (STATE.tuiScreen === 'main') {
-    if (titleEl) titleEl.textContent = '| Main Menu |';
+    if (titleEl) titleEl.textContent = '| Menu utama |';
     const menuItems = [
-      { num: '1', label: 'Select App', sub: STATE.currentApp?.name || 'YouTube', action: () => { STATE.tuiScreen = 'app'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
-      { num: '2', label: 'Change Source', sub: srcName, action: () => { STATE.tuiScreen = 'source'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
-      { num: '3', label: 'Select Version', sub: `v${STATE.currentVersion}`, action: () => { STATE.tuiScreen = 'version'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
-      { num: '4', label: 'Edit Patches', sub: `${active}/${total}`, action: () => { STATE.tuiScreen = 'patches'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
-      { num: '5', label: 'Edit Patch Options', sub: 'Options', action: () => { STATE.tuiScreen = 'options'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
-      { num: '6', label: 'Preset Manager', sub: 'JSON', action: () => { STATE.tuiScreen = 'presets'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
-      { num: '7', label: 'Patch App (Compile)', sub: 'Start Build', action: () => triggerBuildPipeline() },
-      { num: '8', label: 'Mount / Export ZIP', sub: 'Install Module', action: () => {
+      { num: '1', label: 'Pilih aplikasi', sub: STATE.currentApp?.name || 'YouTube', action: () => { STATE.tuiScreen = 'app'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
+      { num: '2', label: 'Ganti sumber patch', sub: srcName, action: () => { STATE.tuiScreen = 'source'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
+      { num: '3', label: 'Pilih versi', sub: `v${STATE.currentVersion}`, action: () => { STATE.tuiScreen = 'version'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
+      { num: '4', label: 'Pilih fitur patch', sub: `${active}/${total}`, action: () => { STATE.tuiScreen = 'patches'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
+      { num: '5', label: 'Atur opsi patch', sub: 'Opsi', action: () => { STATE.tuiScreen = 'options'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
+      { num: '6', label: 'Kelola preset', sub: 'JSON', action: () => { STATE.tuiScreen = 'presets'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
+      { num: '7', label: 'Buat aplikasi hasil patch', sub: 'Mulai build', action: () => triggerBuildPipeline() },
+      { num: '8', label: 'Pasang / ekspor ZIP', sub: 'Modul', action: () => {
           document.getElementById('screenVersion')?.classList.remove('active');
           document.getElementById('screenPatches')?.classList.remove('active');
           document.getElementById('screenHome')?.classList.remove('active');
@@ -32,7 +32,7 @@ function renderTuiView() {
           document.getElementById('morpheAppContainer')?.classList.remove('hidden');
         }
       },
-      { num: '9', label: 'Settings', sub: STATE.engineMode === 'browser' ? 'Browser lokal' : STATE.engineMode === 'local' ? 'Local' : 'Cloud', action: () => { document.getElementById('settingsModal')?.classList.remove('hidden'); } }
+      { num: '9', label: 'Pengaturan', sub: STATE.engineMode === 'browser' ? 'Browser lokal' : STATE.engineMode === 'local' ? 'Lokal' : 'Cloud', action: () => { document.getElementById('settingsModal')?.classList.remove('hidden'); } }
     ];
 
     menuItems.forEach((item, idx) => {
@@ -56,7 +56,7 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'app') {
-    if (titleEl) titleEl.textContent = '| Select Application |';
+    if (titleEl) titleEl.textContent = '| Pilih aplikasi |';
     (STATE.availableApps || []).forEach((app, idx) => {
       const isCur = STATE.currentApp && STATE.currentApp.packageName === app.packageName;
       const row = document.createElement('button');
@@ -67,7 +67,7 @@ function renderTuiView() {
           <span class="tui-row-num">${isCur ? '(*)' : '( )'}</span>
           <span>${escapeHtml(app.name)}</span>
         </div>
-        <span class="tui-row-sub">${app.patchCount} patches</span>
+        <span class="tui-row-sub">${app.patchCount} patch</span>
       `;
       row.addEventListener('click', () => {
         STATE.tuiSelectedIndex = idx;
@@ -81,7 +81,7 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'source') {
-    if (titleEl) titleEl.textContent = `| Change Source (${STATE.sources.length}) |`;
+    if (titleEl) titleEl.textContent = `| Pilih sumber (${STATE.sources.length}) |`;
     STATE.sources.forEach((s, idx) => {
       const isCur = s.id === STATE.currentSource;
       const isPre = s.isPreinstalled !== false;
@@ -93,7 +93,7 @@ function renderTuiView() {
           <span class="tui-row-num">${isCur ? '(*)' : '( )'}</span>
           <span>${escapeHtml(getSourceDisplayName(s.id))}</span>
         </div>
-        <span class="tui-row-sub">${isPre ? '[Official]' : '[Custom]'} ${escapeHtml(s.repository || '')}</span>
+        <span class="tui-row-sub">${isPre ? '[Resmi]' : '[Kustom]'} ${escapeHtml(s.repository || '')}</span>
       `;
       row.addEventListener('click', async () => {
         STATE.tuiSelectedIndex = idx;
@@ -111,14 +111,14 @@ function renderTuiView() {
     addRow.innerHTML = `
       <div class="tui-row-left">
         <span class="tui-row-num" style="color: #68D391;">[+]</span>
-        <span style="color: #68D391; font-weight: bold;">Add Custom Source</span>
+        <span style="color: #68D391; font-weight: bold;">Tambah sumber kustom</span>
       </div>
-      <span class="tui-row-sub">GitHub repo or URL</span>
+      <span class="tui-row-sub">Repositori GitHub atau URL</span>
     `;
     addRow.addEventListener('click', async () => {
-      const repo = prompt('Enter GitHub repository (e.g. owner/repo) or raw manifest URL:');
+      const repo = prompt('Masukkan repositori GitHub (contoh: pemilik/repositori) atau URL manifest:');
       if (!repo || !repo.trim()) return;
-      const name = prompt('Enter display name for this source (optional):') || repo.trim();
+      const name = prompt('Masukkan nama sumber (opsional):') || repo.trim();
       const newSource = addCustomSource({ name, repository: repo.trim(), defaultReleaseType: 'latest' });
       if (newSource) {
         await selectPatchSource(newSource.id);
@@ -136,12 +136,12 @@ function renderTuiView() {
       delRow.innerHTML = `
         <div class="tui-row-left">
           <span class="tui-row-num" style="color: #FC8181;">[-]</span>
-          <span style="color: #FC8181;">Delete Active Custom Source</span>
+          <span style="color: #FC8181;">Hapus sumber kustom aktif</span>
         </div>
         <span class="tui-row-sub">${escapeHtml(curObj.name)}</span>
       `;
       delRow.addEventListener('click', async () => {
-        if (confirm(`Remove custom source "${curObj.name}"?`)) {
+        if (confirm(`Hapus sumber kustom "${curObj.name}"?`)) {
           deleteCustomSource(curObj.id);
           await selectPatchSource(STATE.currentSource);
           renderTuiView();
@@ -157,12 +157,12 @@ function renderTuiView() {
     resetRow.innerHTML = `
       <div class="tui-row-left">
         <span class="tui-row-num">[R]</span>
-        <span style="color: #A0AEC0;">Reset to Factory Defaults</span>
+        <span style="color: #A0AEC0;">Pulihkan sumber bawaan</span>
       </div>
-      <span class="tui-row-sub">Restore 4 official</span>
+      <span class="tui-row-sub">Pulihkan sumber resmi</span>
     `;
     resetRow.addEventListener('click', async () => {
-      if (confirm('Reset all patch sources to factory defaults?')) {
+      if (confirm('Pulihkan semua sumber patch ke pengaturan bawaan?')) {
         resetSourcesToDefault();
         await selectPatchSource('anddea');
         renderTuiView();
@@ -173,7 +173,7 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'version') {
-    if (titleEl) titleEl.textContent = '| Select Version |';
+    if (titleEl) titleEl.textContent = '| Pilih versi |';
     (STATE.availableVersions || []).slice(0, 15).forEach((item, idx) => {
       const isCur = item.version === STATE.currentVersion;
       const row = document.createElement('button');
@@ -200,13 +200,13 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'patches') {
-    if (titleEl) titleEl.textContent = `| Edit Patches (${active}/${total}) |`;
+    if (titleEl) titleEl.textContent = `| Pilih fitur patch (${active}/${total}) |`;
     const strip = document.createElement('div');
     strip.className = 'tui-toolbar-strip';
     strip.innerHTML = `
-      <button type="button" class="tui-btn" id="tuiBtnAll">[ All ]</button>
-      <button type="button" class="tui-btn" id="tuiBtnGolden">[ Golden ]</button>
-      <button type="button" class="tui-btn" id="tuiBtnNone">[ None ]</button>
+      <button type="button" class="tui-btn" id="tuiBtnAll">[ Semua ]</button>
+      <button type="button" class="tui-btn" id="tuiBtnGolden">[ Rekomendasi ]</button>
+      <button type="button" class="tui-btn" id="tuiBtnNone">[ Kosongkan ]</button>
     `;
     bodyEl.appendChild(strip);
 
@@ -252,7 +252,7 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'options') {
-    if (titleEl) titleEl.textContent = '| Patch Options |';
+    if (titleEl) titleEl.textContent = '| Opsi patch |';
     const patchesWithOpts = STATE.patches.filter(p => Array.isArray(p.options) && p.options.length > 0);
     patchesWithOpts.forEach((p, idx) => {
       const row = document.createElement('button');
@@ -272,11 +272,11 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'presets') {
-    if (titleEl) titleEl.textContent = '| Presets |';
+    if (titleEl) titleEl.textContent = '| Preset |';
     const items = [
-      { num: '1', label: 'Apply Golden Preset', action: () => { applyGoldenPreset(); STATE.tuiScreen = 'main'; renderTuiView(); } },
-      { num: '2', label: 'Export Preset (.json)', action: () => exportPreset() },
-      { num: '3', label: 'Import Preset (.json)', action: () => document.getElementById('inputImportPreset')?.click() }
+      { num: '1', label: 'Terapkan rekomendasi utama', action: () => { applyGoldenPreset(); STATE.tuiScreen = 'main'; renderTuiView(); } },
+      { num: '2', label: 'Ekspor preset (.json)', action: () => exportPreset() },
+      { num: '3', label: 'Impor preset (.json)', action: () => document.getElementById('inputImportPreset')?.click() }
     ];
     items.forEach((it, idx) => {
       const row = document.createElement('button');
@@ -295,7 +295,7 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'logs') {
-    if (titleEl) titleEl.textContent = '| Patcher Output |';
+    if (titleEl) titleEl.textContent = '| Keluaran patch |';
     STATE.logHistory.forEach(entry => {
       const div = document.createElement('div');
       div.className = 'morphe-log-row';

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { webcrypto } from 'node:crypto';
+import { TextDecoder, TextEncoder } from 'node:util';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -80,8 +82,9 @@ test('missing CLI and insufficient storage remain actionable', () => {
 });
 test('readiness requires verified dependencies for the selected mode', () => {
   const data = { jre_ready: true, cli_ready: true, root_available: false, storage_available_bytes: 3 * 1024 ** 3, microg_installed: true };
-  assert.equal(model.diagnostics(data, { mode: 'non-root' }).state, 'ready');
+  assert.equal(model.diagnostics(data, { mode: 'non-root', packageName: 'com.google.android.youtube' }).state, 'ready');
   assert.equal(model.diagnostics(data, { mode: 'root' }).state, 'attention');
+  assert.equal(model.diagnostics(data, { mode: 'non-root', packageName: 'com.spotify.music' }).rows.microg.text, 'Tidak diperlukan');
 });
 
 const state = () => ({ currentApp: { packageName: 'com.google.android.youtube' }, currentSource: 'anddea', patchTag: 'v1', currentVersion: '21.1', targetMode: 'root', selectedPatches: new Set(['Hide ads', 'SponsorBlock']), selectedOptions: { theme: 'dark' }, morpheEngineOptions: { bytecodeMode: 'STRIP_FAST' } });
@@ -142,8 +145,71 @@ test('single HTML inlines formatted HTML script and stylesheet tags', () => {
   const single = read('web/rvx-local.html');
   assert.doesNotMatch(single, /<script\b[^>]*\bsrc=/i);
   assert.doesNotMatch(single, /<link\b[^>]*\brel=["']stylesheet/i);
+  assert.match(single, /data:image\/png;base64,/);
+  assert.doesNotMatch(single, /assets\/branding\/rvext-patcher-icon-192\.png/);
   assert.match(single, /const RVX_UI =/);
   assert.match(single, /function initWorkflowUI\(/);
+});
+test('patch source picker stages selection and exposes release filters plus the add-source flow', () => {
+  const html = read('web/index.html');
+  const sources = read('web/js/ui-wizard-sources.js');
+  const styles = read('web/css/material3.css');
+  const wizard = read('web/js/ui-wizard.js');
+  assert.match(html, /data-release-filter="stable"/);
+  assert.match(html, /data-release-filter="dev"/);
+  assert.match(html, /id="btnConfirmWizardSource"/);
+  assert.match(html, /id="wizardSourceSort"[\s\S]*?<option value="latest">Terbaru<\/option>/);
+  assert.match(html, /id="wizAddSourceDrawer"[\s\S]*?id="wizardAddSourceStatus"/);
+  assert.match(html, /wizard-full-page-overlay[\s\S]*?id="modalWizardSourcePicker"/);
+  assert.match(html, /wizard-release-page-overlay[\s\S]*?id="modalPatchTagPicker"/);
+  assert.match(html, /wizard-patch-selection-pane[\s\S]*?id="wizardStep2"/);
+  assert.match(html, /id="btnConfirmPatchTag"/);
+  assert.match(wizard, /case 2:[\s\S]*?btnOpenWizardSourcePicker[\s\S]*?\.click\(\)/);
+  assert.match(wizard, /function mountWizardPatchSelectionPages\([\s\S]*?host\.appendChild\(page\)/);
+  assert.match(wizard, /page\.classList\.remove\('modal-overlay',[\s\S]*?'wizard-release-page-overlay'\)/);
+  assert.match(html, /id="btnBackTagPicker"/);
+  assert.match(html, /id="btnBackWizardSourceFooter"/);
+  assert.match(html, /wizardSourceConfirmRow[\s\S]*?btnBackWizardSourceFooter[\s\S]*?btnConfirmWizardSource/);
+  assert.match(html, /class="wizard-source-reset-header" id="btnWizResetSources"/);
+  assert.match(html, /class="wizard-add-source-fab" id="btnWizToggleAddSource"/);
+  assert.match(html, /wizardSourceConfirmRow[\s\S]*?btnConfirmWizardSource[\s\S]*?btnWizToggleAddSource/);
+  assert.match(html, /class="wizard-pane-title sr-only"[^>]*>Pilih aplikasi/);
+  assert.doesNotMatch(html, /Cari aplikasi yang ingin Anda patch/);
+  assert.match(html, /Sumber patch · YouTube/);
+  assert.doesNotMatch(html, /id="btnBackWizardSource"/);
+  assert.doesNotMatch(html, /id="btnCloseWizardSourcePicker"|id="btnCloseTagPicker"/);
+  assert.match(html, /Lanjut ke rilis/);
+  assert.doesNotMatch(html, /Lanjut: saluran rilis|Pilih sumber yang ingin digunakan\./);
+  assert.match(sources, /wizardSourcePendingSelection = sourceId/);
+  assert.match(sources, /const returnToSource = \(\) =>/);
+  assert.match(sources, /Sumber dipilih/);
+  assert.match(sources, /confirmSelection\.onclick = async/);
+  assert.match(sources, /requestAnimationFrame\(\(\) => openPatchTagPickerModal\(\)\)/);
+  assert.match(sources, /tagPickerPendingTag = tagName/);
+  assert.match(sources, /btnConfirmTag\.onclick = async/);
+  assert.match(sources, /goToWizardStep\(3\)/);
+  assert.match(sources, /wizardSourcePickerPreserveNextOpen = true/);
+  assert.match(sources, /setFabVisible\(delta < 0\)/);
+  assert.match(sources, /if \(currentTop <= 8\) \{[\s\S]*?setFabVisible\(true\)/);
+  assert.doesNotMatch(sources, /choose\.addEventListener\('click',[\s\S]{0,220}modalWizardSourcePicker/);
+  assert.match(styles, /\.wizard-picker-card\.is-adding-source/);
+  assert.match(styles, /overflow-y: auto !important/);
+  assert.match(styles, /wizard-source-confirm-row \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto/);
+  assert.match(styles, /wizard-source-confirm-row \.wizard-source-confirm-button \{ width: 100%/);
+  assert.match(styles, /\.wizard-add-source-fab\.is-hidden-by-scroll/);
+  assert.match(styles, /\.wizard-nav-dock:not\(\.wizard-nav-dock-review\) \{ display: flex; min-height: 0; align-items: center/);
+  assert.match(styles, /\.wizard-next-destination::before \{ content: "·"/);
+  assert.match(styles, /\.wizard-nav-dock:not\(\.wizard-nav-dock-review\) \.wizard-nav-actions \.btn-next:only-child \{ min-width: 0; min-height: 44px/);
+});
+test('wizard stage tabs use compact indicators and accessible full labels', () => {
+  const html = read('web/index.html');
+  const styles = read('web/css/material3.css');
+  assert.equal((html.match(/class="wizard-step-indicator"/g) || []).length, 4);
+  assert.match(html, /aria-label="Tahap 3: Penyimpanan"[^>]*>[\s\S]*?class="wizard-step-label">Simpan/);
+  assert.match(html, /class="wizard-step-check" viewBox="0 0 24 24"/);
+  assert.match(styles, /button\.completed \.wizard-step-check \{ display: block; \}/);
+  assert.doesNotMatch(html, /wizard-step-completed-icon/);
+  assert.doesNotMatch(read('web/css/editorial-workbench.css'), /wizard-step-node\.completed::before/);
 });
 test('PWA precache contains every script and imported stylesheet used by the shell', () => {
   const cached = new Set([...read('web/sw.js').matchAll(/'\.\/([^']+)'/g)].map(match => match[1]));
@@ -337,4 +403,32 @@ test('a present runtime is not marked ready before an execution check', () => {
   assert.equal(report.rows.jre.state, 'attention');
   assert.equal(report.rows.jre.text, 'Perlu diperiksa');
   assert.equal(report.rows.engine.state, 'attention');
+});
+
+test('root module packaging installs the real WebUI into the manager webroot', () => {
+  const moduleBuilder = read('tools/build-module.sh');
+  const daemonWorkflow = read('.github/workflows/build-daemon.yml');
+  assert.match(moduleBuilder, /cp -r "\$WORKDIR\/web\/." "\$MODULE_DIR\/webroot\/"/);
+  assert.match(daemonWorkflow, /cp -r web\/. webroot\//);
+  assert.doesNotMatch(moduleBuilder, /cp -r "\$WORKDIR\/webroot\//);
+});
+
+test('registry JSON is accepted only when its local SHA-256 sidecar matches', async () => {
+  const payload = new TextEncoder().encode('{"schemaVersion":2}');
+  const digest = new Uint8Array(await webcrypto.subtle.digest('SHA-256', payload));
+  const expected = [...digest].map(value => value.toString(16).padStart(2, '0')).join('');
+  let tamper = false;
+  const sandbox = vm.createContext({
+    window: { crypto: webcrypto },
+    TextDecoder,
+    fetch: async url => url.endsWith('.sha256')
+      ? { ok: true, text: async () => `${expected}  index.json` }
+      : { ok: true, arrayBuffer: async () => (tamper ? new TextEncoder().encode('{"schemaVersion":3}') : payload).buffer }
+  });
+  vm.runInContext(`${read('web/js/api-registry.js')}\nglobalThis.verifyRegistryDoc = fetchRegistryJsonVerified;`, sandbox);
+  const result = await sandbox.verifyRegistryDoc('registry/v2/index.json?refresh=1');
+  assert.equal(result.schemaVersion, 2);
+  tamper = true;
+  await assert.rejects(sandbox.verifyRegistryDoc('registry/v2/index.json'), /checksum does not match/i);
+  await assert.rejects(sandbox.verifyRegistryDoc('https://example.invalid/registry/v2/index.json'), /bundled registry origin/i);
 });

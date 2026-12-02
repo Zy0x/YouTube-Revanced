@@ -30,8 +30,8 @@ function renderAppCards() {
     card.style.setProperty('--app-bg-gradient', app.gradient);
     const versionText = app.recommendedVersion ? `v${escapeHtml(app.recommendedVersion)} • ` : '';
     const coverageText = app.catalogCoverageUnknown
-      ? `${app.sourcesCount || 1} patch sources available`
-      : `${app.patchCount} patches available`;
+      ? `${app.sourcesCount || 1} sumber patch tersedia`
+      : `${app.patchCount} patch tersedia`;
 
     card.innerHTML = `
       ${renderAppIcon(app)}
@@ -65,12 +65,12 @@ function renderSourceCards() {
   if (!container) return;
   container.innerHTML = '';
 
-  setText('modalSourcesCountSub', `${STATE.sources.length} sources installed`);
+  setText('modalSourcesCountSub', `${STATE.sources.length} sumber aktif`);
 
   STATE.sources.forEach(s => {
     const isActive = s.id === STATE.currentSource;
     const shortTitle = getSourceDisplayName(s.id);
-    const repo = s.repository || (s.manifestUrl ? 'Custom Feed' : `${s.id}/patches`);
+    const repo = s.repository || (s.manifestUrl ? 'Sumber kustom' : `${s.id}/patches`);
     const avatar = s.avatarText || shortTitle.charAt(0).toUpperCase() || 'P';
     const avatarBg = s.avatarColor || '#3182CE';
 
@@ -83,7 +83,7 @@ function renderSourceCards() {
       <div class="source-card-avatar" style="background: ${avatarBg}">${avatar}</div>
       <div class="source-card-meta">
         <span class="source-card-title">${escapeHtml(shortTitle)}</span>
-        <span class="source-card-tag">${s.isPreinstalled !== false ? 'Pre-installed' : 'Custom'}</span>
+        <span class="source-card-tag">${s.isPreinstalled !== false ? 'Bawaan' : 'Kustom'}</span>
       </div>
       <span class="source-card-check">${isActive ? '✓' : ''}</span>
     `;
@@ -180,7 +180,7 @@ function renderActiveSourceDetails() {
       ${!isPre ? `
         <button type="button" id="btnDeleteActiveSource" class="source-btn-delete" title="Delete custom source" aria-label="Delete source">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          <span>Delete</span>
+        <span>Hapus</span>
         </button>
       ` : ''}
     </div>
@@ -188,10 +188,10 @@ function renderActiveSourceDetails() {
     <!-- Material 3 Switches (1:1 with 01-sources-sheet.jpg) -->
     <div class="morphe-switch-row">
       <div class="morphe-switch-label">
-        <span class="morphe-switch-title">Pre-release patches</span>
-        <span class="morphe-switch-desc">Receives early access to new experimental patch versions</span>
+        <span class="morphe-switch-title">Patch prarilis</span>
+        <span class="morphe-switch-desc">Tampilkan versi patch eksperimental lebih awal.</span>
       </div>
-      <label class="morphe-switch" aria-label="Toggle pre-release patches">
+      <label class="morphe-switch" aria-label="Tampilkan patch prarilis">
         <input type="checkbox" id="togglePreReleasePatches" ${STATE.preReleasePatches ? 'checked' : ''}>
         <span class="morphe-switch-slider"></span>
       </label>
@@ -411,7 +411,7 @@ function syncAllSummaries() {
   const ver = STATE.currentVersion || '—';
   const srcName = getSourceDisplayName(STATE.currentSource);
   const appName = STATE.currentApp?.name || 'Belum dipilih';
-  const statusSuffix = STATE.installedVersion ? 'Installed' : 'Ready to patch';
+  const statusSuffix = STATE.installedVersion ? 'Terpasang' : 'Siap dipatch';
 
   setText('homeCardMeta', `v${ver} • ${statusSuffix}`);
   setText('expertAppName', appName);

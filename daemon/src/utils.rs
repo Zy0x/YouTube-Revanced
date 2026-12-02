@@ -2,8 +2,9 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use tokio::process::Command;
 
+#[cfg(target_os = "android")]
 pub fn is_root_available() -> bool {
-    // A diagnostic must not launch su or open a root authorization prompt.
+    // Diagnostics must not invoke `su` or open an authorization prompt.
     crate::api::storage::runtime_has_root_access()
 }
 
@@ -56,20 +57,26 @@ pub fn get_java_binary_in(modpath: &Path, workspace: Option<&Path>) -> Option<Pa
         }
     }
 
-    // 3. Check system PATH java
-    if let Ok(output) = std::process::Command::new(if cfg!(windows) { "where" } else { "which" })
-        .arg("java")
-        .output()
-    {
-        if output.status.success() {
-            let path_str = String::from_utf8_lossy(&output.stdout)
-                .trim()
-                .lines()
-                .next()
-                .unwrap_or("")
-                .to_string();
-            if !path_str.is_empty() {
-                return Some(PathBuf::from(path_str));
+    // Android does not provide a supported system Java runtime. More
+    // importantly, spawning `which` from an async status request blocks a
+    // Tokio worker (and can starve the whole server under ARM translation).
+    // Android candidates above are explicit; keep PATH discovery for desktop.
+    if !cfg!(target_os = "android") {
+        if let Ok(output) =
+            std::process::Command::new(if cfg!(windows) { "where" } else { "which" })
+                .arg("java")
+                .output()
+        {
+            if output.status.success() {
+                let path_str = String::from_utf8_lossy(&output.stdout)
+                    .trim()
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                if !path_str.is_empty() {
+                    return Some(PathBuf::from(path_str));
+                }
             }
         }
     }

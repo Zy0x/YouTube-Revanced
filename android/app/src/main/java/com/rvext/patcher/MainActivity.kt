@@ -1,12 +1,15 @@
-package com.rvx.patcher
+package com.rvext.patcher
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.view.View
+import android.view.Gravity
+import android.view.animation.PathInterpolator
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -15,9 +18,11 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import android.graphics.Typeface
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -40,6 +45,21 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime: Long = 0L
     private var pendingDirectoryRequest: Pair<String, String>? = null
+    private var splashBrandAnimationFinished = false
+    private var firstWebPageReady = false
+
+    private fun hideSplashWhenReady() {
+        if (!splashBrandAnimationFinished || !firstWebPageReady || loadingContainer.visibility != View.VISIBLE) return
+        webView.animate().alpha(1f).setDuration(180L).start()
+        loadingContainer.animate()
+            .alpha(0f)
+            .setDuration(180L)
+            .withEndAction {
+                loadingContainer.visibility = View.GONE
+                loadingContainer.alpha = 1f
+            }
+            .start()
+    }
 
     private fun sendDirectoryResult(requestId: String, result: JSONObject) {
         result.put("requestId", requestId)
@@ -111,7 +131,6 @@ class MainActivity : AppCompatActivity() {
             loadingText.text = getString(R.string.daemon_starting)
             val ready = daemonManager.startDaemon()
             if (ready) {
-                loadingContainer.visibility = View.GONE
                 webView.visibility = View.VISIBLE
                 webView.loadUrl(daemonManager.baseUrl)
             } else {
@@ -128,28 +147,110 @@ class MainActivity : AppCompatActivity() {
 
         webView = WebView(this).apply {
             visibility = View.GONE
+            alpha = 0f
             setBackgroundColor(getColor(R.color.background_dark))
         }
         root.addView(webView, android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
 
         loadingContainer = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(24), dp(32), dp(24))
             setBackgroundColor(getColor(R.color.background_dark))
         }
 
-        progressBar = ProgressBar(this).apply {
-            indeterminateTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent_blue))
+        val splashContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
         }
-        loadingContainer.addView(progressBar)
+
+        val appIcon = ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            contentDescription = null
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        splashContent.addView(appIcon, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+            bottomMargin = dp(18)
+        })
+
+        fun brandText(value: String) = TextView(this).apply {
+            text = value
+            setTextColor(getColor(R.color.white))
+            textSize = 19f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        val brandTitle = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.app_name)
+        }
+        val brandRv = brandText("RV")
+        val brandExt = brandText("ext")
+        val brandPatcher = brandText(" Patcher")
+        brandTitle.addView(brandRv)
+        brandTitle.addView(brandExt)
+        brandTitle.addView(brandPatcher)
+
+        // Keep the opening wordmark readable as "RV Patcher". The three
+        // TextViews already reserve the final "ext" slot, so split that slot
+        // evenly between RV and Patcher until the reveal begins.
+        val extWidth = brandExt.paint.measureText("ext")
+        brandRv.translationX = extWidth / 2f
+        brandExt.alpha = 0f
+        brandExt.translationY = dp(3).toFloat()
+        brandPatcher.translationX = -extWidth / 2f
+
+        splashContent.addView(brandTitle, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        brandTitle.postDelayed({
+            if (loadingContainer.visibility != View.VISIBLE) return@postDelayed
+            val motion = PathInterpolator(.2f, 0f, 0f, 1f)
+            brandRv.animate().translationX(0f).setDuration(780L).setInterpolator(motion).start()
+            brandPatcher.animate().translationX(0f).setDuration(780L).setInterpolator(motion).start()
+            brandExt.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(780L)
+                .setInterpolator(motion)
+                .withEndAction {
+                    splashBrandAnimationFinished = true
+                    hideSplashWhenReady()
+                }
+                .start()
+        }, 500L)
 
         loadingText = TextView(this).apply {
-            setTextColor(getColor(R.color.white))
-            textSize = 15f
-            setPadding(0, 32, 0, 0)
-            gravity = android.view.Gravity.CENTER
+            text = getString(R.string.daemon_starting)
+            setTextColor(getColor(R.color.on_surface_variant))
+            textSize = 13f
+            setPadding(0, dp(6), 0, 0)
+            gravity = Gravity.CENTER
+            maxWidth = dp(280)
         }
-        loadingContainer.addView(loadingText)
+        splashContent.addView(loadingText, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent_blue))
+            progressTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.accent_blue))
+            minimumHeight = dp(2)
+            maxHeight = dp(2)
+        }
+        splashContent.addView(progressBar, LinearLayout.LayoutParams(dp(44), dp(2)).apply {
+            topMargin = dp(22)
+        })
+
+        loadingContainer.addView(splashContent, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         root.addView(loadingContainer, android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
         setContentView(root)
@@ -157,6 +258,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -164,6 +266,9 @@ class MainActivity : AppCompatActivity() {
         settings.allowFileAccess = true
         settings.allowContentAccess = true
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        settings.setSupportZoom(false)
+        settings.builtInZoomControls = false
+        settings.displayZoomControls = false
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
 
@@ -174,15 +279,25 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AndroidBridge(), "RVXNativeBridge")
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                firstWebPageReady = true
+                hideSplashWhenReady()
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                val url = request?.url?.toString() ?: return false
-                if (url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")) {
+                val navigation = request ?: return true
+                val uri = navigation.url
+                if (isTrustedDaemonUrl(uri)) {
                     return false
                 }
+                // The JavaScript bridge is privileged. Never let another origin load
+                // inside this WebView (including an iframe).
+                if (!navigation.isForMainFrame) return true
                 // Open external links in system browser
                 try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    startActivity(intent)
+                    if (uri.scheme == "https" || uri.scheme == "http") {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    }
                 } catch (_: Exception) {}
                 return true
             }
@@ -210,6 +325,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun isTrustedDaemonUrl(uri: Uri): Boolean {
+        val daemonUri = Uri.parse(daemonManager.baseUrl)
+        return uri.scheme == "http" &&
+            uri.host == "127.0.0.1" &&
+            uri.port == daemonUri.port
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun setupBackHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -248,6 +372,28 @@ class MainActivity : AppCompatActivity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
+        fun setSystemBars(color: String, useDarkIcons: Boolean) {
+            if (!color.matches(Regex("^#[0-9A-Fa-f]{6}$"))) return
+            runOnUiThread {
+                val surface = Color.parseColor(color)
+                window.statusBarColor = surface
+                window.navigationBarColor = surface
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
+                }
+                val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+                val currentFlags = window.decorView.systemUiVisibility
+                window.decorView.systemUiVisibility = if (useDarkIcons) {
+                    currentFlags or lightFlags
+                } else {
+                    currentFlags and lightFlags.inv()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun installApk(filePath: String) {
             runOnUiThread {
                 try {
@@ -283,10 +429,10 @@ class MainActivity : AppCompatActivity() {
         fun installApkRoot(filePath: String) {
             lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    val file = File(filePath)
-                    if (!file.exists()) {
+                    val file = File(filePath).canonicalFile
+                    if (!file.isFile || !file.name.endsWith(".apk", ignoreCase = true) || !isAllowedUserPath(file)) {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, "Berkas APK tidak ditemukan: $filePath", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "APK tidak ditemukan atau berada di lokasi yang tidak diizinkan.", Toast.LENGTH_LONG).show()
                         }
                         return@launch
                     }
@@ -305,7 +451,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     } ?: "su"
 
-                    val cmd = "cp -f \"${file.absolutePath}\" /data/local/tmp/install_temp.apk && chmod 644 /data/local/tmp/install_temp.apk && pm install -r -d /data/local/tmp/install_temp.apk; ret=\$?; rm -f /data/local/tmp/install_temp.apk; exit \$ret"
+                    val cmd = "cp -f -- ${shellQuote(file.absolutePath)} /data/local/tmp/install_temp.apk && chmod 644 /data/local/tmp/install_temp.apk && pm install -r -d /data/local/tmp/install_temp.apk; ret=\$?; rm -f /data/local/tmp/install_temp.apk; exit \$ret"
                     val p = ProcessBuilder(suBin, "-c", cmd).start()
                     val out = p.inputStream.bufferedReader().readText() + "\n" + p.errorStream.bufferedReader().readText()
                     val exitCode = p.waitFor()
@@ -333,8 +479,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainActivity, "Kesalahan root install: ${e.message}\nMembuka installer sistem...", Toast.LENGTH_LONG).show()
-                        installApk(filePath)
+                        Toast.makeText(this@MainActivity, "Kesalahan root install: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -344,22 +489,30 @@ class MainActivity : AppCompatActivity() {
         fun copyOrMoveFile(sourcePath: String, destDirPath: String, isMove: Boolean) {
             lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    val src = File(sourcePath)
-                    if (!src.exists()) {
+                    val src = File(sourcePath).canonicalFile
+                    if (!src.isFile || !isAllowedUserPath(src)) {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, "Berkas sumber tidak ditemukan: $sourcePath", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Berkas sumber tidak ditemukan atau berada di lokasi yang tidak diizinkan.", Toast.LENGTH_LONG).show()
                         }
                         return@launch
                     }
                     val destDir = File(destDirPath)
-                    if (!destDir.exists()) destDir.mkdirs()
-                    val destFile = File(destDir, src.name)
+                    if (!destDir.exists() && !destDir.mkdirs()) throw IllegalStateException("Folder tujuan tidak dapat dibuat.")
+                    val canonicalDestDir = destDir.canonicalFile
+                    if (!canonicalDestDir.isDirectory || !isAllowedUserPath(canonicalDestDir)) {
+                        throw SecurityException("Folder tujuan berada di lokasi yang tidak diizinkan.")
+                    }
+                    val destFile = File(canonicalDestDir, src.name).canonicalFile
+                    if (!isAllowedUserPath(destFile)) throw SecurityException("Berkas tujuan berada di lokasi yang tidak diizinkan.")
 
                     val success = try {
                         if (isMove) {
                             if (!src.renameTo(destFile)) {
                                 src.copyTo(destFile, overwrite = true)
-                                src.delete()
+                                if (!src.delete()) {
+                                    destFile.delete()
+                                    throw IllegalStateException("Berkas sumber tidak dapat dihapus setelah disalin.")
+                                }
                             }
                             true
                         } else {
@@ -369,7 +522,7 @@ class MainActivity : AppCompatActivity() {
                     } catch (_: Exception) {
                         val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/magisk/su", "su")
                         val suBin = suCandidates.firstOrNull { File(it).exists() } ?: "su"
-                        val opCmd = if (isMove) "mv -f \"${src.absolutePath}\" \"${destFile.absolutePath}\"" else "cp -f \"${src.absolutePath}\" \"${destFile.absolutePath}\""
+                        val opCmd = if (isMove) "mv -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}" else "cp -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}"
                         val proc = ProcessBuilder(suBin, "-c", opCmd).start()
                         proc.waitFor() == 0 && destFile.exists()
                     }
@@ -491,6 +644,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun isAllowedUserPath(file: File): Boolean {
+        val candidate = file.canonicalFile.toPath()
+        val roots = listOfNotNull(
+            filesDir.canonicalFile.toPath(),
+            getExternalFilesDir(null)?.canonicalFile?.toPath(),
+            File("/storage/emulated/0").canonicalFile.toPath(),
+            File("/sdcard").canonicalFile.toPath(),
+        )
+        return roots.any { candidate == it || candidate.startsWith(it) }
+    }
+
+    private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 
     private fun checkStoragePermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

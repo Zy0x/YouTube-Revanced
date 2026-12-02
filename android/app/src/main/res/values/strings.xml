@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">RVX Patcher</string>
-    <string name="daemon_starting">Menyiapkan RVX Patcher Core…</string>
-    <string name="daemon_failed">Gagal memulai service daemon lokal. Silakan coba buka ulang aplikasi.</string>
+    <string name="app_name">RVext Patcher</string>
+    <string name="daemon_starting">Memulai layanan lokal…</string>
+    <string name="daemon_failed">Layanan lokal tidak dapat dimulai. Tutup lalu buka kembali aplikasi.</string>
 </resources>

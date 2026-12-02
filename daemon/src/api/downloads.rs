@@ -11,7 +11,6 @@ use axum::{
     response::{IntoResponse, Json, Response},
 };
 use serde_json::{json, Value};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -81,7 +80,6 @@ pub(crate) async fn create_download_plan(
         return (StatusCode::PRECONDITION_FAILED, Json(json!({"error": "Lokasi penyimpanan tidak dapat ditulis", "code": "storage_unwritable"}))).into_response();
     }
     let cache = workspace.join("cache");
-    let runtime = workspace.join("runtime");
     let _ = tokio::fs::create_dir_all(&cache).await;
     let bundle_url = request.patch_bundle_url.as_deref().unwrap_or_default();
     if bundle_url.is_empty() {
@@ -91,6 +89,30 @@ pub(crate) async fn create_download_plan(
         )
             .into_response();
     }
+    if let Some(expected) = request
+        .patch_bundle_sha256
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        if let Err(error) = crate::patcher::validate_sha256(expected) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error": error, "code": "invalid_bundle_hash"})),
+            )
+                .into_response();
+        }
+    }
+    let request_fingerprint = match request.configuration_fingerprint() {
+        Ok(value) => value,
+        Err(error) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"error": error})),
+            )
+                .into_response()
+        }
+    };
     let bundle_path = cache.join("patches.mpp");
     let bundle_marker = cache.join("patches.mpp.url");
     let cached_bundle_url = tokio::fs::read_to_string(&bundle_marker)
@@ -181,7 +203,7 @@ pub(crate) async fn create_download_plan(
             "sizeSource": if stored_size.is_some() { "local-file" } else if download_size.is_some() { "remote-head" } else { "unavailable" }
         })
     };
-    let items = vec![
+    let mut items = vec![
         json!({"id":"metadata", "label":"Metadata kompatibilitas", "state":"ready", "downloadBytes":0, "storedBytes":0, "destination":"Memori sesi", "sizeSource":"manifest"}),
         item(
             "bundle",
@@ -226,6 +248,20 @@ pub(crate) async fn create_download_plan(
         json!({"id":"module-copy", "label":"Salinan aktif modul", "state": if request.is_root {"generated"} else {"not-needed"}, "downloadBytes":0, "storedBytes":null, "destination":state.modpath.join("app").to_string_lossy(), "sizeSource":"generated-after-patch"}),
         json!({"id":"output", "label":"Hasil akhir", "state":"generated", "downloadBytes":0, "storedBytes":null, "destination":output.to_string_lossy(), "sizeSource":"generated-after-patch"}),
     ];
+    let hash_is_pinned = request
+        .patch_bundle_sha256
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty());
+    items.push(json!({
+        "id":"bundle-integrity",
+        "label":"Integritas bundle patch",
+        "state": if hash_is_pinned { "ready" } else { "unverified" },
+        "detail": if hash_is_pinned {
+            "SHA-256 dari sumber akan diverifikasi sebelum patching."
+        } else {
+            "Sumber tidak memberi SHA-256. Struktur berkas akan diperiksa dan hash aktual dicatat, tetapi asal berkas tidak dapat diverifikasi secara kriptografis."
+        }
+    }));
     let workspace_available = path_available_bytes(&workspace);
     if workspace_available > 0 && known_download_bytes > workspace_available {
         return (StatusCode::from_u16(507).unwrap(), Json(json!({
@@ -242,6 +278,8 @@ pub(crate) async fn create_download_plan(
         "planId": plan_id, "expiresAt": expires_at,
         "packageName": request.package_name, "targetVersion": request.target_version,
         "patchBundleUrl": request.patch_bundle_url,
+        "patchBundleSha256": request.patch_bundle_sha256,
+        "requestFingerprint": request_fingerprint,
         "workspaceLocationId": workspace_id, "outputLocationId": output_id,
         "workspacePath": workspace.to_string_lossy(), "outputPath": output.to_string_lossy(),
         "inputApkPath": request.input_apk_path,

@@ -102,6 +102,31 @@ fi
 echo "🎯 Final Target Version: $TARGET_VERSION"
 TODAY_CODE=$(date +"%Y%m%d")
 
+if [ -z "${RVX_RELEASE_TAG:-}" ]; then
+    RELEASE_TAG="$TARGET_VERSION"
+else
+    RELEASE_TAG="$RVX_RELEASE_TAG"
+fi
+if [[ "$RELEASE_TAG" != v* && "$RELEASE_TAG" != V* ]]; then
+    RELEASE_TAG="v$RELEASE_TAG"
+fi
+if [[ ! "$RELEASE_TAG" =~ ^[vV][0-9]+(\.[0-9]+){1,3}(-R[0-9]+)?$ ]]; then
+    echo "❌ Invalid RVX release tag: $RELEASE_TAG"
+    exit 1
+fi
+RELEASE_BASE="${RELEASE_TAG#v}"
+RELEASE_BASE="${RELEASE_BASE#V}"
+RELEASE_BASE="${RELEASE_BASE%-R*}"
+TARGET_BASE="${TARGET_VERSION#v}"
+TARGET_BASE="${TARGET_BASE#V}"
+if [ "$RELEASE_BASE" != "$TARGET_BASE" ]; then
+    echo "❌ RVX release tag $RELEASE_TAG must use the selected YouTube version $TARGET_VERSION"
+    exit 1
+fi
+RVX_RELEASE_TAG="$RELEASE_TAG"
+export RVX_RELEASE_TAG
+echo "  Release Identity: $RELEASE_TAG"
+
 # ------------------------------------------------------------------------------
 # 4. Download Stock YouTube APK (Multi-Fallback)
 # ------------------------------------------------------------------------------
@@ -122,6 +147,10 @@ fi
 # ------------------------------------------------------------------------------
 # 5. Build Dynamic Morphe CLI Arguments from Config
 # ------------------------------------------------------------------------------
+UPDATER_MPP="$BUILD_DIR/updater-check.mpp"
+cp "$WORKDIR/updater-check-addon/bin/update-check.mpp" "$UPDATER_MPP"
+UPDATE_CHECK_MPP="$UPDATER_MPP" RVX_RELEASE_TAG="$RVX_RELEASE_TAG" python3 "$WORKDIR/updater-check-addon/build_patch.py"
+
 NONROOT_ARGS_FILE="$BUILD_DIR/nonroot_args.txt"
 ROOT_ARGS_FILE="$BUILD_DIR/root_args.txt"
 
@@ -142,7 +171,7 @@ python3 "$WORKDIR/tools/patch_orchestrator.py" generate_args \
 # ------------------------------------------------------------------------------
 # 6. Execute Patching for Non-Root & Root
 # ------------------------------------------------------------------------------
-NONROOT_OUT="$BUILD_DIR/YouTube.RVX.v$TARGET_VERSION-NonRoot.apk"
+NONROOT_OUT="$BUILD_DIR/YouTube.RVX.$RELEASE_TAG-NonRoot.apk"
 ROOT_PATCHED_APK="$BUILD_DIR/$TARGET_VERSION-Anddea.apk"
 
 echo "⚡ Starting Non-Root patching process..."
@@ -151,7 +180,9 @@ java -jar "$CLI_JAR" \
     patch \
     -f \
     -p "$PATCH_MPP" \
+    -p "$UPDATER_MPP" \
     -o "$NONROOT_OUT" \
+    -e "j-hc Update Check" \
     "${NONROOT_ARGS[@]}" \
     "$STOCK_APK" > "$BUILD_DIR/patch_nonroot.log" 2>&1 || {
         echo "❌ Non-Root patch failed. Log:"
@@ -192,7 +223,9 @@ cp "$WORKDIR/META-INF/com/google/android/update-binary" "$MODULE_DIR/META-INF/co
 cp "$WORKDIR/META-INF/com/google/android/updater-script" "$MODULE_DIR/META-INF/com/google/android/"
 
 mkdir -p "$MODULE_DIR/webroot"
-cp -r "$WORKDIR/webroot/"* "$MODULE_DIR/webroot/" 2>/dev/null || true
+# The root module must serve the real WebUI from the daemon's disk-first path.
+# The old webroot/index.html was only an iframe launcher and looped back to itself.
+cp -r "$WORKDIR/web/." "$MODULE_DIR/webroot/"
 
 if [ -d "$WORKDIR/bin" ]; then
     mkdir -p "$MODULE_DIR/bin"
@@ -205,14 +238,14 @@ cp "$ROOT_PATCHED_APK" "$MODULE_DIR/$TARGET_VERSION-Anddea.apk"
 cat <<EOF > "$MODULE_DIR/module.prop"
 id=YouTube-RVX
 name=YouTube RVX
-version=v$TARGET_VERSION
+version=$RELEASE_TAG
 versionCode=$TODAY_CODE
 author=ReVanced Team
 description=YouTube RVX ($TAG_NAME) magisk module build with ReVanced Builder by Noir (@ThuandMuda)
 updateJson=https://raw.githubusercontent.com/Zy0x/YouTube-Revanced/main/update.json
 EOF
 
-MODULE_ZIP="$BUILD_DIR/YouTube.RVX.v$TARGET_VERSION.zip"
+MODULE_ZIP="$BUILD_DIR/YouTube.RVX.$RELEASE_TAG.zip"
 rm -f "$MODULE_ZIP"
 
 if [ -f "$WORKDIR/bin/rvx-daemon" ]; then

@@ -1,4 +1,4 @@
-# Proguard rules for RVX Patcher
+# Proguard rules for RVext Patcher
 -keepattributes *Annotation*
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

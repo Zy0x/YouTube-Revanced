@@ -5,8 +5,6 @@ function renderAppCardsWithConfigStatus() {
   const container = document.getElementById('homeAppsGrid');
   if (!container) return;
   container.innerHTML = '';
-  if (!STATE.homeAppQuery) updatePreflightDoctor();
-
   if (homeAppListObserver) {
     homeAppListObserver.disconnect();
     homeAppListObserver = null;
@@ -16,7 +14,14 @@ function renderAppCardsWithConfigStatus() {
   const apps = (STATE.availableApps || []).filter(app => `${app.name} ${app.packageName}`.toLowerCase().includes(query));
   const count = document.getElementById('homeAppCount');
   if (count) count.textContent = `${apps.length} aplikasi`;
-  if (!apps.length) container.innerHTML = '<p class="wizard-patch-empty">Tidak ada aplikasi yang cocok. Coba kata lain.</p>';
+  if (!apps.length) {
+    const empty = document.createElement('p');
+    empty.className = 'wizard-patch-empty home-app-empty';
+    empty.textContent = query
+      ? 'Tidak ada aplikasi yang cocok. Coba kata lain.'
+      : 'Aplikasi belum tersedia. Periksa koneksi dan sumber patch, lalu coba lagi.';
+    container.appendChild(empty);
+  }
   const createCard = app => {
     const isConfigured = isAppConfigured(app.packageName);
     const savedConfig = getAppConfig(app.packageName);
@@ -107,7 +112,7 @@ function renderAppCardsWithConfigStatus() {
 
 async function openAppSetupWizard(pkgId) {
   resetWizardSelections();
-  selectApp(pkgId);
+  selectApp(pkgId, { renderLegacy: false });
   const saved = getAppConfig(pkgId);
   goToWizardStep(2);
   switchScreen('wizard');
@@ -198,8 +203,11 @@ function openSilentDeveloperModal() {
    PREFLIGHT SYSTEM DOCTOR DIAGNOSTIC
    ========================================================================== */
 let doctorRequest = 0;
-async function updatePreflightDoctor() {
+let doctorPromise = null;
+function updatePreflightDoctor({ force = false } = {}) {
+  if (doctorPromise && !force) return doctorPromise;
   const request = ++doctorRequest;
+  const execute = async () => {
   const badge = document.getElementById('doctorBadgeOverall');
   const note = document.getElementById('doctorStatusNote');
   const retry = document.getElementById('btnRetryDiagnostics');
@@ -234,14 +242,15 @@ async function updatePreflightDoctor() {
     if (window.RVXNativeBridge?.isRootAvailable) nativeRoot = Boolean(window.RVXNativeBridge.isRootAvailable());
     if (window.RVXNativeBridge?.isPackageInstalled) nativeMicrog = Boolean(window.RVXNativeBridge.isPackageInstalled('app.revanced.android.gms') || window.RVXNativeBridge.isPackageInstalled('com.mgoogle.android.gms'));
   } catch (_) { /* An unavailable bridge is unknown, never ready. */ }
-  const report = RVX_UI.diagnostics(data, { mode: STATE.targetMode, nativeRoot, nativeMicrog });
+  const report = RVX_UI.diagnostics(data, { mode: STATE.targetMode, packageName: STATE.currentApp?.packageName, nativeRoot, nativeMicrog });
   Object.entries(report.rows).forEach(([key, row]) => applyRow(key, row));
   badge.textContent = report.label;
-  badge.className = `doctor-badge doctor-badge-${report.state === 'ready' ? 'ready' : report.state === 'attention' ? 'warning' : 'checking'}`;
+  badge.className = `doctor-badge doctor-badge-${report.state === 'ready' ? 'ready' : report.state === 'attention' ? 'warning' : 'neutral'}`;
+  badge.setAttribute('aria-label', `Status kesiapan: ${report.label}`);
   if (note) note.textContent = error
-    ? `${error} Muat ulang pemeriksaan atau buka aplikasi melalui modul di perangkat.`
-    : data ? 'Status berasal dari pemeriksaan perangkat. Pilihan mode tidak mengubah hasil pemeriksaan.'
-    : 'Browser tidak dapat memeriksa akses root atau aplikasi yang terpasang pada perangkat.';
+    ? `${error} Periksa koneksi helper, lalu coba lagi.`
+    : data ? 'Status diambil langsung dari perangkat. Pemeriksaan ini tidak memulai build.'
+    : 'Pemeriksaan perangkat hanya tersedia melalui aplikasi atau WebUI modul.';
   if (!data && !window.RVX_RUNTIME?.isRootWebUI && !window.RVX_RUNTIME?.isAppEmbedded) {
     let engine = null;
     try { engine = await RVX_LOCAL_ENGINE.loadManifest(); } catch (_) {}
@@ -250,7 +259,18 @@ async function updatePreflightDoctor() {
     applyRow('engine', { text: engine?.available === true ? 'Mesin browser tersedia' : 'Mesin browser belum tersedia', state: engine?.available === true ? 'ready' : 'attention' });
     badge.textContent = engine?.available === true ? 'Periksa konfigurasi' : 'Build browser belum tersedia';
     badge.className = 'doctor-badge doctor-badge-warning';
-    if (note) note.textContent = 'Anda dapat menyiapkan dan menyimpan konfigurasi. Untuk membuat APK saat ini, gunakan aplikasi atau WebUI modul pada perangkat yang didukung.';
+    if (note) note.textContent = 'Konfigurasi tetap dapat disiapkan dan disimpan. Untuk membuat APK, buka aplikasi atau WebUI modul pada perangkat yang didukung.';
   }
   if (retry) retry.disabled = false;
+  };
+  const pending = execute();
+  const tracked = pending.then(value => {
+    if (doctorPromise === tracked) doctorPromise = null;
+    return value;
+  }, error => {
+    if (doctorPromise === tracked) doctorPromise = null;
+    throw error;
+  });
+  doctorPromise = tracked;
+  return tracked;
 }

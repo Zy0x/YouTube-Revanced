@@ -252,11 +252,7 @@ pub async fn find_local_stock(
         let path = candidate.clone();
         let package = package_name.to_string();
         let target = version.to_string();
-        match tokio::task::spawn_blocking(move || {
-            validate_target(&path, &package, &target)
-        })
-        .await
-        {
+        match tokio::task::spawn_blocking(move || validate_target(&path, &package, &target)).await {
             Ok(Ok(())) => return Some(candidate),
             Ok(Err(error)) => state.log(format!(
                 "DEPENDENCY_STATUS|apk|invalid|{}",
@@ -438,9 +434,13 @@ mod tests {
         assert!(manifest_identity(&bytes[..bytes.len() - 5]).is_err());
     }
     #[test]
-    #[ignore = "requires RVX_VALIDATION_APK copied read-only from the test device"]
-    fn verifies_real_infinix_youtube_apk() {
+    #[ignore = "requires RVX_VALIDATION_APK and optional package/version overrides"]
+    fn verifies_real_apk_target() {
         let path = std::env::var("RVX_VALIDATION_APK").expect("Set RVX_VALIDATION_APK");
-        validate_target(Path::new(&path), "com.google.android.youtube", "21.13.164").unwrap();
+        let package = std::env::var("RVX_VALIDATION_PACKAGE")
+            .unwrap_or_else(|_| "com.google.android.youtube".to_string());
+        let version =
+            std::env::var("RVX_VALIDATION_VERSION").unwrap_or_else(|_| "21.13.164".to_string());
+        validate_target(Path::new(&path), &package, &version).unwrap();
     }
 }

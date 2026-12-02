@@ -1,4 +1,6 @@
 __pycache__/
+**/__pycache__/
+.build_tmp/
 *.py[cod]
 build_out/
 *.apk
@@ -9,6 +11,8 @@ stock-youtube.apk
 target/
 daemon/target/
 bin/
+!updater-check-addon/bin/
+!updater-check-addon/bin/update-check.mpp
 .daemon_token
 .daemon_port
 

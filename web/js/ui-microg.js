@@ -104,3 +104,65 @@ function openMicrogManagerModal() {
 
   modal.classList.remove('hidden');
 }
+
+function adjustMicrogForMode(mode) {
+  const microgPatchNames = ['gmscore-support', 'microg-support', 'GmsCore Support', 'MicroG Support'];
+  const foundPatch = STATE.patches.find(p =>
+    microgPatchNames.some(m => p.name.toLowerCase().includes('microg') || p.name.toLowerCase().includes('gmscore'))
+  );
+
+  if (!foundPatch) return;
+
+  if (mode === 'root') {
+    // Mode Root: disable MicroG
+    STATE.selectedPatches.delete(foundPatch.name);
+  } else {
+    // Mode Non-Root: enable MicroG
+    STATE.selectedPatches.add(foundPatch.name);
+  }
+}
+
+function checkMicrogSmartWarning(patchName, newCheckedState) {
+  const isMicrog = patchName.toLowerCase().includes('microg') || patchName.toLowerCase().includes('gmscore');
+  if (!isMicrog) return;
+
+  const modal = document.getElementById('smartMicrogModal');
+  const title = document.getElementById('microgModalTitle');
+  const msg = document.getElementById('microgModalMsg');
+  const btnFix = document.getElementById('btnMicrogAutoFix');
+  const btnIgnore = document.getElementById('btnMicrogIgnore');
+
+  if (!modal) return;
+
+  if (STATE.targetMode === 'root' && newCheckedState === true) {
+    if (title) title.textContent = 'Peringatan: Mode Root Terpilih';
+    if (msg) msg.textContent = 'Anda sedang menggunakan Mode Root. Patch GmsCore/MicroG biasanya tidak diperlukan untuk perangkat Root dan dapat menyebabkan konflik atau crash. Ingin perbaiki otomatis (uncheck)?';
+    if (btnFix) {
+      btnFix.textContent = 'Perbaiki Otomatis (Uncheck)';
+      btnFix.onclick = () => {
+        STATE.selectedPatches.delete(patchName);
+        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+        modal.classList.add('hidden');
+      };
+    }
+    if (btnIgnore) {
+      btnIgnore.onclick = () => modal.classList.add('hidden');
+    }
+    modal.classList.remove('hidden');
+  } else if (STATE.targetMode === 'non-root' && newCheckedState === false) {
+    if (title) title.textContent = 'Peringatan: Mode Non-Root Terpilih';
+    if (msg) msg.textContent = 'Anda berada di Mode Non-Root. Tanpa patch GmsCore/MicroG, aplikasi tidak akan bisa login ke Akun Google pada perangkat tanpa root. Ingin centang otomatis kembali?';
+    if (btnFix) {
+      btnFix.textContent = 'Centang Otomatis (Check)';
+      btnFix.onclick = () => {
+        STATE.selectedPatches.add(patchName);
+        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+        modal.classList.add('hidden');
+      };
+    }
+    if (btnIgnore) {
+      btnIgnore.onclick = () => modal.classList.add('hidden');
+    }
+    modal.classList.remove('hidden');
+  }
+}

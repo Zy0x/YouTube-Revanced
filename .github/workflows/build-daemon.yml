@@ -1,5 +1,8 @@
 name: Build & Package RVX Daemon and Apps
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   # CI/CD push trigger disabled temporarily per user request
@@ -45,8 +48,11 @@ jobs:
           chmod +x bin/rvx-daemon
           ls -lh bin/rvx-daemon
 
-      - name: Package Root Module ZIP
+      - name: Package Root Module ZIP with current WebUI
         run: |
+          rm -rf webroot
+          mkdir -p webroot
+          cp -r web/. webroot/
           zip -r9 YouTube-RVX-Root-Module.zip module.prop customize.sh service.sh action.sh uninstall.sh META-INF bin webroot
 
       - name: Setup Java 17
@@ -75,7 +81,7 @@ jobs:
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RVX-Dual-Release-v2.1.25
+          name: RVX-Manual-Build-${{ github.run_number }}
           path: |
             bin/rvx-daemon
             YouTube-RVX-Root-Module.zip

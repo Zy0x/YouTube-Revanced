@@ -573,10 +573,36 @@ function deleteCustomSource(sourceId) {
 
 function resetSourcesToDefault() {
   const installed = STATE.sources.filter(source => source.isPreinstalled || source.isDefault);
-  STATE.sources = installed.length ? installed : JSON.parse(JSON.stringify(DEFAULT_SOURCES));
+  const restored = installed.length ? installed : JSON.parse(JSON.stringify(DEFAULT_SOURCES));
+  const restoredIds = new Set(restored.map(source => source.id));
+  [STATE.sourceManifestCache, STATE.sourceManifestCacheKey, STATE.sourceManifestLoadToken,
+    STATE.sourceManifestStatus, STATE.sourceReleases].forEach(cache => {
+    Object.keys(cache || {}).forEach(id => {
+      if (!restoredIds.has(id)) delete cache[id];
+    });
+  });
+  STATE.sources = restored;
   savePersistedSources(STATE.sources);
+  STATE.channelLoadToken += 1;
+  STATE.channelLoading = false;
   STATE.currentSource = null;
   STATE.patchTag = '';
+  STATE.selectedRelease = null;
+  STATE.patchReleases = [];
+  STATE.allManifestPatches = [];
+  STATE.patches = [];
+  STATE.availableVersions = [];
+  STATE.sourceVersions = [];
+  STATE.recommendedVersion = '';
+  STATE.currentVersion = '';
+  STATE.preReleasePatches = false;
+  STATE.targetMode = null;
+  STATE.showAllVersions = false;
+  STATE.selectedPatches.clear();
+  STATE.selectedOptions = {};
+  STATE.activePreset = '';
+  if (typeof resetOtherVersionCatalog === 'function') resetOtherVersionCatalog();
+  STATE.availableApps = getAllSupportedApps();
   RVX_STORAGE.local.removeItem('rvx_active_source');
 }
 

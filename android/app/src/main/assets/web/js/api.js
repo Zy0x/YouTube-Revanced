@@ -181,14 +181,14 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
         if (latestPre) {
           const optDev = document.createElement('option');
           optDev.value = 'dev';
-          optDev.textContent = `Pre-release / Dev (${latestPre.tag_name})`;
+          optDev.textContent = `Prarilis / Pengembangan (${latestPre.tag_name})`;
           select.appendChild(optDev);
         }
 
         if (latestStable) {
           const optStable = document.createElement('option');
           optStable.value = 'latest';
-          optStable.textContent = `Stable / Official (${latestStable.tag_name})`;
+          optStable.textContent = `Stabil / Resmi (${latestStable.tag_name})`;
           select.appendChild(optStable);
         }
 
@@ -196,7 +196,7 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
         bundleReleases.slice(0, 10).forEach(rel => {
           const opt = document.createElement('option');
           opt.value = rel.tag_name;
-          opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Pre' : 'Stable'})`;
+          opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Prarilis' : 'Stabil'})`;
           select.appendChild(opt);
         });
 
@@ -491,7 +491,7 @@ function extractVersionsForApp(patches, pkgName) {
   return { allVersions, recommendedVersion: recommended };
 }
 
-function selectApp(pkgId) {
+function selectApp(pkgId, { renderLegacy = true } = {}) {
   const foundApp = STATE.availableApps.find(a => a.packageName === pkgId);
   if (!foundApp) return;
 
@@ -522,9 +522,12 @@ function selectApp(pkgId) {
     }
   });
 
-  renderAppCards();
-  renderVersionSelector();
-  renderMorphePatchList();
+  const wizardIsActive = document.getElementById('screenWizard')?.classList.contains('active');
+  if (renderLegacy && !wizardIsActive) {
+    renderAppCards();
+    renderVersionSelector();
+    renderMorphePatchList();
+  }
   syncAllSummaries();
   fetchInstalledAppInfo();
   if (STATE.uiMode === 'tui') renderTuiView();
@@ -780,13 +783,18 @@ function isLocalDaemonPage() {
 }
 
 async function fetchInstalledAppInfo() {
+  const requestId = (window.__rvxInstalledAppInfoRequestId || 0) + 1;
+  window.__rvxInstalledAppInfoRequestId = requestId;
   const text = document.getElementById('installedVerText');
   const pkg = STATE.currentApp?.packageName || 'com.google.android.youtube';
+  const isCurrentRequest = () => requestId === window.__rvxInstalledAppInfoRequestId
+    && STATE.currentApp?.packageName === pkg;
 
   // 1. Direct native bridge query if inside Android app
   if (window.RVXNativeBridge?.getInstalledAppVersion) {
     try {
       const nativeVer = window.RVXNativeBridge.getInstalledAppVersion(pkg);
+      if (!isCurrentRequest()) return;
       if (nativeVer && nativeVer.trim().length > 0) {
         STATE.installedVersion = nativeVer.trim();
         if (text) text.textContent = `v${STATE.installedVersion}`;
@@ -798,7 +806,7 @@ async function fetchInstalledAppInfo() {
   }
 
   if (!STATE.daemonOnline) {
-    if (text) text.textContent = 'Pilih APK secara lokal';
+    if (isCurrentRequest() && text) text.textContent = 'Pilih APK secara lokal';
     return;
   }
   try {
@@ -806,6 +814,7 @@ async function fetchInstalledAppInfo() {
     if (!res.ok) {
       res = await fetch(`${STATE.daemonUrl}/api/v1/system/youtube-info`);
     }
+    if (!isCurrentRequest()) return;
     if (res.ok) {
       const data = await res.json();
       const detected = (data.installed_version && data.installed_version !== 'Unknown')

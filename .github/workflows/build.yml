@@ -11,6 +11,11 @@ on:
         required: true
         default: 'recommended'
         type: string
+      release_tag:
+        description: 'Published RVX release identity (optional, e.g. v21.39.525-R2)'
+        required: false
+        default: ''
+        type: string
       patch_source:
         description: 'Patch Source'
         required: true
@@ -76,6 +81,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_PAYLOAD: ${{ toJson(github.event.client_payload) }}
           INPUT_VERSION: ${{ inputs.youtube_version }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
           INPUT_SOURCE: ${{ inputs.patch_source }}
           INPUT_TAG: ${{ inputs.patch_tag }}
           INPUT_MODE: ${{ inputs.build_mode }}
@@ -88,12 +94,14 @@ jobs:
             printf '%s\n' "$EVENT_PAYLOAD" > "$CONFIG_FILE"
 
             VERSION=$(jq -r '.youtube_version // "recommended"' "$CONFIG_FILE")
+            RELEASE_TAG=$(jq -r '.release_tag // ""' "$CONFIG_FILE")
             SOURCE=$(jq -r '.patch_source // "anddea"' "$CONFIG_FILE")
             TAG=$(jq -r '.patch_tag // "dev"' "$CONFIG_FILE")
             MODE=$(jq -r '.build_mode // "test"' "$CONFIG_FILE")
           else
             echo "📥 Reading configuration from GitHub Form (workflow_dispatch)..."
             VERSION="${INPUT_VERSION:-recommended}"
+            RELEASE_TAG="${INPUT_RELEASE_TAG:-}"
             SOURCE="${INPUT_SOURCE:-anddea}"
             TAG="${INPUT_TAG:-dev}"
             MODE="${INPUT_MODE:-test}"
@@ -123,21 +131,39 @@ jobs:
             exit 1
           fi
 
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "source=$SOURCE" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "mode=$MODE" >> $GITHUB_OUTPUT
-          echo "config=$CONFIG_FILE" >> $GITHUB_OUTPUT
+          if [[ -n "$RELEASE_TAG" && ! "$RELEASE_TAG" =~ ^[vV]?[0-9]+(\.[0-9]+){1,3}(-R[0-9]+)?$ ]]; then
+            echo "❌ Invalid RVX release tag: $RELEASE_TAG"
+            exit 1
+          fi
+
+          if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+            echo "❌ Invalid patch tag format"
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "config=$CONFIG_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Run Build Script
+        env:
+          TARGET_VERSION: ${{ steps.params.outputs.version }}
+          RVX_RELEASE_TAG: ${{ steps.params.outputs.release_tag }}
+          PATCH_SOURCE: ${{ steps.params.outputs.source }}
+          PATCH_TAG: ${{ steps.params.outputs.tag }}
+          BUILD_MODE: ${{ steps.params.outputs.mode }}
+          CONFIG_FILE: ${{ steps.params.outputs.config }}
         run: |
           chmod +x tools/*.sh
           bash tools/build-module.sh \
-            "${{ steps.params.outputs.version }}" \
-            "${{ steps.params.outputs.source }}" \
-            "${{ steps.params.outputs.tag }}" \
-            "${{ steps.params.outputs.mode }}" \
-            "${{ steps.params.outputs.config }}"
+            "$TARGET_VERSION" \
+            "$PATCH_SOURCE" \
+            "$PATCH_TAG" \
+            "$BUILD_MODE" \
+            "$CONFIG_FILE"
 
       - name: Upload Test Artifacts (Test Mode)
         if: steps.params.outputs.mode == 'test'

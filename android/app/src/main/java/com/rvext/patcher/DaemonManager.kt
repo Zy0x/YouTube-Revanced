@@ -1,4 +1,4 @@
-package com.rvx.patcher
+package com.rvext.patcher
 
 import android.content.Context
 import android.util.Log
@@ -24,8 +24,8 @@ class DaemonManager(private val context: Context) {
         private set
     private var activePort: Int = if (context.packageName.endsWith(".qa")) 8098 else DEFAULT_PORT
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(500, TimeUnit.MILLISECONDS)
-        .readTimeout(800, TimeUnit.MILLISECONDS)
+        .connectTimeout(1500, TimeUnit.MILLISECONDS)
+        .readTimeout(1500, TimeUnit.MILLISECONDS)
         .build()
 
     val baseUrl: String
@@ -110,7 +110,7 @@ class DaemonManager(private val context: Context) {
             }.start()
 
             // Poll until daemon is responsive
-            val ready = pollUntilReady(maxWaitMs = 6000)
+            val ready = pollUntilReady(maxWaitMs = 12000)
             if (ready) {
                 Log.i(TAG, "Daemon started successfully and is listening on $baseUrl")
             } else {
@@ -204,13 +204,13 @@ class DaemonManager(private val context: Context) {
 
     suspend fun isDaemonAlive(port: Int = activePort): Boolean = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("http://127.0.0.1:$port/api/v1/system/status")
+            .url("http://127.0.0.1:$port/api/v1/system/health")
             .build()
         try {
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use false
                 val status = JSONObject(response.body?.string() ?: return@use false)
-                val owned = status.optString("web_runtime") == "local-daemon" &&
+                val owned = status.optString("status") == "online" &&
                     status.optString("daemon_version") == BuildConfig.VERSION_NAME &&
                     File(status.optString("modpath")).canonicalPath == context.filesDir.canonicalPath
                 if (owned) hasVerifiedRootAccess = status.optBoolean("root_available", false)

@@ -13,6 +13,12 @@ HTML are generated from it.
 - Color tokens live in `web/css/editorial-base.css`. Shared layout and workflow
   components live in `web/css/editorial-workbench.css`.
 - Status colors communicate verified results. An unknown result stays neutral.
+- The returning dashboard puts application search and selection before optional
+  device diagnostics. Diagnostics stay collapsed until the user opens them.
+- The wizard has eight detailed decisions grouped into four visible stages:
+  application, patch, storage, and review.
+- Theme preference supports system, dark, and light modes through shared color
+  tokens. The system setting follows the operating system preference.
 - Main actions stay in the wizard footer. Configuration can be saved even when
   the current runtime cannot build an APK.
 
@@ -26,6 +32,8 @@ HTML are generated from it.
   Unknown applications do not receive an arbitrary fallback.
 - Device diagnostics distinguish the requested install mode from measured root
   access. Failed or incomplete checks never become successful checks.
+- GmsCore is a prerequisite only for YouTube Non-root sign-in. It is not shown
+  as a general requirement for other applications or installation modes.
 - Opening a saved app restores the selected source and release before applying
   saved patches. Opening the card never starts a build.
 - Result actions require a successful build and its output file/blob. The result

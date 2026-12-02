@@ -157,7 +157,7 @@ pub async fn run_install(modpath: PathBuf, bootmode: Option<String>) -> anyhow::
     // 8. Clean legacy leftovers
     let _ = run_shell_command("rm -rf /data/adb/revanced /data/adb/service.d/*revanced*.sh /data/adb/service.d/*youtube*.sh /data/adb/post-fs-data.d/*revanced*.sh 2>/dev/null").await;
 
-    // 9. Permissions for bin and webroot
+    // 9. Permissions for bin and the complete WebUI tree
     let bin_dir = modpath.join("bin");
     if bin_dir.exists() {
         let _ = run_shell_command(&format!(
@@ -168,11 +168,7 @@ pub async fn run_install(modpath: PathBuf, bootmode: Option<String>) -> anyhow::
     }
     let webroot_dir = modpath.join("webroot");
     if webroot_dir.exists() {
-        let _ = run_shell_command(&format!(
-            "chmod 644 \"{}\"/* 2>/dev/null",
-            webroot_dir.display()
-        ))
-        .await;
+        set_webroot_permissions(&webroot_dir).await;
     }
 
     println!("- Installation Successful !!");
@@ -188,6 +184,38 @@ pub async fn run_install(modpath: PathBuf, bootmode: Option<String>) -> anyhow::
     }
 
     Ok(())
+}
+
+async fn set_webroot_permissions(root: &std::path::Path) {
+    #[cfg(not(unix))]
+    let _ = root;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut pending = vec![root.to_path_buf()];
+        while let Some(directory) = pending.pop() {
+            let _ = tokio::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o755))
+                .await;
+            let Ok(mut entries) = tokio::fs::read_dir(&directory).await else {
+                continue;
+            };
+            while let Ok(Some(entry)) = entries.next_entry().await {
+                let path = entry.path();
+                if entry
+                    .file_type()
+                    .await
+                    .map(|kind| kind.is_dir())
+                    .unwrap_or(false)
+                {
+                    pending.push(path);
+                } else {
+                    let _ =
+                        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644))
+                            .await;
+                }
+            }
+        }
+    }
 }
 
 fn resolve_pkg_for_apk(name: &str) -> String {

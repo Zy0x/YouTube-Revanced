@@ -10,16 +10,16 @@ if (releaseSigningFile.exists()) {
 }
 
 android {
-    namespace 'com.rvx.patcher'
+    namespace 'com.rvext.patcher'
     compileSdk 34
 
     defaultConfig {
-        applicationId providers.gradleProperty('rvxApplicationId').getOrElse('com.rvx.patcher')
+        applicationId providers.gradleProperty('rvxApplicationId').getOrElse('com.rvext.patcher')
         minSdk 26
         targetSdk 34
-        versionCode 20261110
-        versionName "2.1.48"
-        manifestPlaceholders = [appLabel: providers.gradleProperty('rvxAppLabel').getOrElse('RVX Patcher')]
+        versionCode 20261202
+        versionName "2.1.49"
+        manifestPlaceholders = [appLabel: providers.gradleProperty('rvxAppLabel').getOrElse('RVext Patcher')]
         buildConfigField 'boolean', 'PREFER_ROOT', providers.gradleProperty('rvxPreferRoot').getOrElse('true').toBoolean().toString()
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

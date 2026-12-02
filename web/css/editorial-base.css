@@ -4,6 +4,7 @@
   --rvx-canvas-raised: #191815;
   --rvx-panel: #1d1c19;
   --rvx-panel-hover: #282621;
+  --rvx-panel-high: #302d28;
   --rvx-line: #34302b;
   --rvx-line-soft: #292622;
   --rvx-ink: #f0eee9;
@@ -35,6 +36,40 @@
   --morphe-slate-blue-hover: #3c3833;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html[data-rvx-theme="light"] {
+  color-scheme: light;
+  /* Warm, tonal surface roles keep the light theme from looking like raw white cards. */
+  --rvx-canvas: #f5f2ed;
+  --rvx-canvas-raised: #fffbf7;
+  --rvx-panel: #f0ebe5;
+  --rvx-panel-hover: #e9e3dc;
+  --rvx-panel-high: #e4ddd5;
+  --rvx-line: #bdb5ac;
+  --rvx-line-soft: #ded7cf;
+  --rvx-ink: #26231f;
+  --rvx-ink-2: #514b44;
+  --rvx-ink-3: #6b645b;
+  --rvx-accent: #b83d2f;
+  --rvx-accent-hover: #a9362a;
+  --rvx-accent-soft: rgba(184, 61, 47, .10);
+  --rvx-positive: #386b2f;
+  --rvx-warning: #765000;
+  --rvx-danger: #a33c32;
+  --morphe-bg: var(--rvx-canvas);
+  --morphe-surface: var(--rvx-canvas-raised);
+  --morphe-card: var(--rvx-panel);
+  --morphe-card-hover: var(--rvx-panel-hover);
+  --morphe-border: var(--rvx-line-soft);
+  --morphe-border-strong: var(--rvx-line);
+  --morphe-text: var(--rvx-ink);
+  --morphe-text-sub: var(--rvx-ink-2);
+  --morphe-text-muted: var(--rvx-ink-3);
+  --morphe-muted: var(--rvx-ink-2);
+  --morphe-sky: var(--rvx-accent);
+  --morphe-slate-blue: #e9e5df;
+  --morphe-slate-blue-hover: #ded9d1;
 }
 
 html,

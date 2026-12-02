@@ -19,8 +19,8 @@ use serde_json::json;
 
 use downloads::{create_download_plan, download_stock_apk};
 use patch::{
-    export_zip, get_app_info, get_mount_status, get_status, get_youtube_info, install_jre,
-    install_root, mount_apps, start_patch, stream_logs, umount_apps,
+    export_zip, get_app_info, get_health, get_mount_status, get_status, get_youtube_info,
+    install_jre, install_root, mount_apps, start_patch, stream_logs, umount_apps,
 };
 use previews::{get_option_previews, upload_option_assets};
 use releases::get_source_releases;
@@ -59,6 +59,7 @@ pub fn router(state: AppState) -> Router {
             require_daemon_token,
         ));
     Router::new()
+        .route("/system/health", get(get_health))
         .route("/system/status", get(get_status))
         .route("/session/bootstrap", get(bootstrap_session))
         .route("/system/app-info", get(get_app_info))
@@ -118,12 +119,6 @@ fn request_is_same_origin(headers: &HeaderMap) -> bool {
                 })
                 .unwrap_or(false)
         })
-}
-
-fn request_origin<'a>(headers: &'a HeaderMap) -> Option<&'a str> {
-    headers
-        .get(header::ORIGIN)
-        .and_then(|value| value.to_str().ok())
 }
 
 async fn bootstrap_session(State(state): State<AppState>, headers: HeaderMap) -> Response {

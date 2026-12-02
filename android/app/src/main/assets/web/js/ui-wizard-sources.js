@@ -1,163 +1,12 @@
-function getSourceBadgeClass(badge) {
-  if (!badge) return 'badge-source-morphe';
-  const b = String(badge).toLowerCase();
-  if (b.includes('recommend')) return 'badge-source-recommended';
-  if (b.includes('classic')) return 'badge-source-classic';
-  if (b.includes('morphe')) return 'badge-source-morphe';
-  if (b.includes('upstream')) return 'badge-source-upstream';
-  if (b.includes('daily')) return 'badge-source-daily';
-  if (b.includes('community')) return 'badge-source-community';
-  if (b.includes('enhanced')) return 'badge-source-enhanced';
-  if (b.includes('lightweight')) return 'badge-source-lightweight';
-  if (b.includes('custom')) return 'badge-source-custom';
-  return 'badge-source-morphe';
-}
-
 let wizardSourcePickerFilter = 'compatible';
+let wizardSourceReleaseFilter = 'all';
+let wizardSourcePickerSort = 'latest';
 let wizardSourcePickerSearch = '';
+let wizardSourcePendingSelection = null;
+let wizardSourcePickerPreserveNextOpen = false;
+let wizardSourcePickerScrollTop = 0;
 let wizardSourcePickerEventsBound = false;
-let wizardAppSearchQuery = '';
-let wizardAppSearchEventsBound = false;
-let wizardAppSearchTimer = null;
-let wizardAppListObserver = null;
-let appIconObserver = null;
-let homeAppListObserver = null;
-const WIZARD_APP_BATCH_SIZE = 32;
-
-function renderAppIcon(app) {
-  const packageName = String(app?.packageName || '').trim();
-  const iconUrl = app?.iconUrl || `${STATE.daemonUrl}/api/v1/apps/icon?package=${encodeURIComponent(packageName)}`;
-  return `
-    <div class="yt-card-icon app-icon-shell" style="background:${app?.accentColor || '#273244'};">
-      <span class="app-icon-fallback" aria-hidden="true">${app?.iconSvg || GENERIC_APP_SVG}</span>
-      <img class="app-icon-image" data-app-icon data-src="${escapeHtml(iconUrl)}" alt="" loading="lazy" decoding="async">
-    </div>
-  `;
-}
-
-function formatAppCoverage(app) {
-  const sourceCount = app?.sourcesCount || 1;
-  if (app?.catalogCoverageUnknown) return `${sourceCount} sumber patch`;
-  return `${app?.patchCount || 0} patches • ${sourceCount} sumber`;
-}
-
-function hydrateAppIcons(root) {
-  if (!appIconObserver && 'IntersectionObserver' in window) {
-    appIconObserver = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        const image = entry.target;
-        appIconObserver.unobserve(image);
-        if (image.dataset.src) {
-          image.src = image.dataset.src;
-          delete image.dataset.src;
-        }
-      });
-    }, { rootMargin: '120px 0px' });
-  }
-
-  root.querySelectorAll('img[data-app-icon][data-src]').forEach(image => {
-    const settle = () => {
-      if (image.complete && image.naturalWidth > 0) {
-        image.closest('.app-icon-shell')?.classList.add('has-image');
-      } else if (image.complete) {
-        image.remove();
-      }
-    };
-    image.addEventListener('load', settle, { once: true });
-    image.addEventListener('error', () => image.remove(), { once: true });
-    if (appIconObserver) {
-      appIconObserver.observe(image);
-    } else {
-      image.src = image.dataset.src;
-      delete image.dataset.src;
-    }
-  });
-}
-
-function createWizardAppCard(app) {
-  const isSelected = STATE.currentApp && STATE.currentApp.packageName === app.packageName;
-  const isConfigured = isAppConfigured(app.packageName);
-  const card = document.createElement('div');
-  card.className = `morphe-app-card ${isSelected ? 'active-app' : ''}`;
-  card.setAttribute('role', 'radio');
-  card.dataset.packageName = app.packageName;
-  card.setAttribute('aria-checked', isSelected ? 'true' : 'false');
-  card.tabIndex = 0;
-
-  card.innerHTML = `
-    ${renderAppIcon(app)}
-    <div class="yt-card-text">
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <h3 class="yt-card-title">${escapeHtml(app.name)}</h3>
-        ${isConfigured ? '<span class="badge-configured">Terkonfigurasi</span>' : ''}
-      </div>
-      <p class="yt-card-sub">${formatAppCoverage(app)}</p>
-    </div>
-    <div class="app-card-arrow">›</div>
-  `;
-
-  card.addEventListener('click', async () => {
-    if (STATE.currentApp?.packageName === app.packageName) return;
-    STATE.currentSource = null;
-    STATE.patchTag = '';
-    STATE.patchReleases = [];
-    STATE.channelLoading = false;
-    STATE.channelLoadToken += 1;
-    STATE.currentVersion = '';
-    STATE.targetMode = null;
-    STATE.modeEditorExpanded = true;
-    STATE.selectedPatches.clear();
-    STATE.activePreset = '';
-    selectApp(app.packageName);
-    renderWizardAppStep();
-    updateWizardNavigationState();
-    document.querySelector(`[data-package-name="${app.packageName}"]`)?.focus({ preventScroll: true });
-  });
-
-  card.addEventListener('keydown', event => {
-    if (!['Enter', ' '].includes(event.key)) return;
-    event.preventDefault();
-    card.click();
-  });
-  return card;
-}
-
-function appendWizardAppBatch(container, apps) {
-  container.querySelector('.wizard-app-load-more')?.remove();
-  if (wizardAppListObserver) {
-    wizardAppListObserver.disconnect();
-    wizardAppListObserver = null;
-  }
-
-  const start = Number(container.dataset.renderedApps || 0);
-  const end = Math.min(start + WIZARD_APP_BATCH_SIZE, apps.length);
-  const fragment = document.createDocumentFragment();
-  apps.slice(start, end).forEach(app => fragment.appendChild(createWizardAppCard(app)));
-  container.appendChild(fragment);
-  hydrateAppIcons(container);
-  container.dataset.renderedApps = String(end);
-
-  if (end >= apps.length) return;
-
-  const loadMore = document.createElement('button');
-  loadMore.type = 'button';
-  loadMore.className = 'wizard-app-load-more';
-  loadMore.textContent = `Muat berikutnya · ${apps.length - end} tersisa`;
-  const appendNext = () => appendWizardAppBatch(container, apps);
-  loadMore.addEventListener('click', appendNext, { once: true });
-  container.appendChild(loadMore);
-
-  if ('IntersectionObserver' in window) {
-    wizardAppListObserver = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) appendNext();
-    }, {
-      root: container.closest('.wizard-pane-scrollable'),
-      rootMargin: '240px 0px'
-    });
-    wizardAppListObserver.observe(loadMore);
-  }
-}
+let wizardSourceFabScrollBound = false;
 
 function renderWizardSourceStep() {
   const targetPkg = STATE.currentApp?.packageName || '';
@@ -239,14 +88,27 @@ function renderWizardSourcePickerList() {
     const isVerified = verification === 'ready';
     const manifestCompatible = isVerified && isSourceCompatibleWithApp(src.id, targetPkg);
     const isCustom = !src.isPreinstalled && !src.isDefault;
+    const releases = getKnownSourceReleases(src);
+    const hasStableRelease = releases.some(release => !release.prerelease);
+    const hasDevRelease = releases.some(release => release.prerelease);
     if (wizardSourcePickerFilter === 'compatible' && !manifestCompatible) return false;
     if (wizardSourcePickerFilter === 'custom' && !isCustom) return false;
+    if (wizardSourceReleaseFilter === 'stable' && !hasStableRelease) return false;
+    if (wizardSourceReleaseFilter === 'dev' && !hasDevRelease) return false;
     if (!normalizedSearch) return true;
     const haystack = [src.name, src.id, src.repository, src.manifestUrl].filter(Boolean).join(' ').toLowerCase();
     return haystack.includes(normalizedSearch);
   });
 
   matchingSources.sort((a, b) => {
+    if (a.id === wizardSourcePendingSelection) return -1;
+    if (b.id === wizardSourcePendingSelection) return 1;
+    if (wizardSourcePickerSort === 'name') return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
+    const releaseA = getKnownLatestSourceRelease(a);
+    const releaseB = getKnownLatestSourceRelease(b);
+    const dateA = new Date(releaseA?.published_at || releaseA?.created_at || 0).getTime() || 0;
+    const dateB = new Date(releaseB?.published_at || releaseB?.created_at || 0).getTime() || 0;
+    if (dateA !== dateB) return dateB - dateA;
     if (a.id === STATE.currentSource) return -1;
     if (b.id === STATE.currentSource) return 1;
     const readyA = a.bundleStatus === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
@@ -259,9 +121,13 @@ function renderWizardSourcePickerList() {
 
   container.innerHTML = '';
   if (matchingSources.length === 0) {
-    const emptyMessage = wizardSourcePickerFilter === 'compatible'
-      ? 'Tidak ada sumber yang terverifikasi kompatibel untuk aplikasi ini.'
-      : 'Tidak ada sumber yang cocok dengan pencarian.';
+    const emptyMessage = wizardSourceReleaseFilter === 'stable'
+      ? 'Tidak ada sumber dengan rilis stabil yang terdata.'
+      : wizardSourceReleaseFilter === 'dev'
+        ? 'Tidak ada sumber dengan rilis dev atau pra-rilis yang terdata.'
+        : wizardSourcePickerFilter === 'compatible'
+          ? 'Tidak ada sumber yang terverifikasi kompatibel untuk aplikasi ini.'
+          : 'Tidak ada sumber yang cocok dengan pencarian.';
     container.innerHTML = `<div class="wizard-source-empty">${emptyMessage}</div>`;
     return;
   }
@@ -271,19 +137,14 @@ function renderWizardSourcePickerList() {
     const isVerified = verification === 'ready';
     const manifestCompatible = isVerified && isSourceCompatibleWithApp(src.id, targetPkg);
     const isCompatible = manifestCompatible && src.bundleStatus === 'ready';
-    const isActive = src.id === STATE.currentSource;
+    const isActive = src.id === wizardSourcePendingSelection;
     const isCustom = !src.isPreinstalled && !src.isDefault;
     const displayName = src.name || getSourceDisplayName(src.id);
     const repoText = src.repository || src.manifestUrl || '';
-    const latestRelease = STATE.sourceReleases[src.id]?.[0];
-    const releaseDate = latestRelease?.published_at ? formatCompactReleaseDate(latestRelease.published_at) : '';
-    const latestName = latestRelease?.tag_name || latestRelease?.name || '';
     const sourcePatches = filterPatchesForApp(STATE.sourceManifestCache[src.id] || [], targetPkg);
     const descriptions = { 'anddea/revanced-patches': 'Patch YouTube dan YouTube Music dengan pengaturan RVX.', 'MorpheApp/morphe-patches': 'Paket patch dari tim Morphe.' };
     const sourceDescription = descriptions[src.repository] || String(src.description || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '').trim() || (sourcePatches.length ? `${sourcePatches.length} patch untuk ${STATE.currentApp?.name || 'aplikasi ini'}` : 'Daftar fitur mengikuti metadata sumber');
-    const releaseMeta = latestRelease && latestName
-      ? `Rilis ${latestName}${releaseDate ? ` · ${releaseDate}` : ''}`
-      : '';
+    const showCompatibilityTag = !isCompatible;
     const compatibilityLabel = isCompatible
       ? 'Kompatibel'
       : manifestCompatible && src.bundleStatus === 'unverified' ? 'Cocok · rilis belum terverifikasi'
@@ -301,6 +162,7 @@ function renderWizardSourcePickerList() {
     choose.className = 'wizard-source-select';
     choose.setAttribute('role', 'radio');
     choose.setAttribute('aria-checked', String(isActive));
+    item.dataset.sourceId = src.id;
     choose.disabled = !isCompatible;
     choose.setAttribute('aria-label', `${displayName}, ${compatibilityLabel.toLowerCase()} dengan aplikasi ini`);
     if (verification === 'error') choose.title = STATE.sourceManifestStatus[src.id]?.error || 'Manifest sumber tidak dapat dimuat';
@@ -309,23 +171,28 @@ function renderWizardSourcePickerList() {
       <span class="source-item-main">
         <span class="source-item-title-row">
           <span class="source-item-name">${escapeHtml(displayName)}</span>
-        <span class="source-item-tag ${isCompatible ? 'tag-rec' : manifestCompatible ? 'tag-unverified' : isVerified ? 'tag-incompatible' : 'tag-unverified'}">${compatibilityLabel}</span>
+          ${showCompatibilityTag ? `<span class="source-item-tag ${isCompatible ? 'tag-rec' : manifestCompatible ? 'tag-unverified' : isVerified ? 'tag-incompatible' : 'tag-unverified'}">${compatibilityLabel}</span>` : ''}
           ${isCustom ? '<span class="source-item-tag tag-custom">Kustom</span>' : ''}
         </span>
         <span class="source-item-description">${escapeHtml(sourceDescription)}</span>
         <span class="source-item-repo">${escapeHtml(repoText)}</span>
-        ${releaseMeta ? `<span class="source-item-latest">${escapeHtml(releaseMeta)}</span>` : ''}
+        ${renderSourceLatestRelease(src)}
       </span>
-      ${isActive ? '<span class="source-check-icon" aria-hidden="true">✓</span>' : '<span class="summary-card-chevron" aria-hidden="true">›</span>'}
     `;
     choose.addEventListener('click', async () => {
       if (!isCompatible) return;
-      document.getElementById('modalWizardSourcePicker')?.classList.add('hidden');
-      await selectPatchSource(src.id);
-      renderWizardSourceStep();
-      document.getElementById('btnOpenWizardSourcePicker')?.focus();
+      setWizardSourcePendingSelection(src.id);
     });
     item.appendChild(choose);
+
+    const infoButton = document.createElement('button');
+    infoButton.type = 'button';
+    infoButton.className = 'wizard-source-info';
+    infoButton.title = `Lihat informasi dan daftar patch ${displayName}`;
+    infoButton.setAttribute('aria-label', `Informasi lengkap sumber ${displayName}`);
+    infoButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+    infoButton.addEventListener('click', () => openWizardSourceDetails(src, infoButton));
+    item.appendChild(infoButton);
 
     if (isCustom) {
       const deleteButton = document.createElement('button');
@@ -335,7 +202,22 @@ function renderWizardSourcePickerList() {
       deleteButton.setAttribute('aria-label', `Hapus sumber ${displayName}`);
       deleteButton.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
       deleteButton.addEventListener('click', async () => {
-        if (!confirm(`Hapus sumber "${displayName}"?`)) return;
+        if (deleteButton.dataset.confirmDelete !== 'true') {
+          deleteButton.dataset.confirmDelete = 'true';
+          deleteButton.classList.add('is-confirming');
+          deleteButton.title = `Ketuk lagi untuk menghapus ${displayName}`;
+          deleteButton.setAttribute('aria-label', `Konfirmasi hapus sumber ${displayName}`);
+          setText('wizardSourcePendingStatus', `Ketuk ikon hapus sekali lagi untuk menghapus "${displayName}".`);
+          clearTimeout(Number(deleteButton.dataset.confirmTimer || 0));
+          deleteButton.dataset.confirmTimer = String(setTimeout(() => {
+            delete deleteButton.dataset.confirmDelete;
+            deleteButton.classList.remove('is-confirming');
+            deleteButton.title = `Hapus sumber ${displayName}`;
+            deleteButton.setAttribute('aria-label', `Hapus sumber ${displayName}`);
+          }, 4000));
+          return;
+        }
+        clearTimeout(Number(deleteButton.dataset.confirmTimer || 0));
         deleteCustomSource(src.id);
         if (STATE.currentSource) await selectPatchSource(STATE.currentSource);
         renderWizardSourceStep();
@@ -345,41 +227,173 @@ function renderWizardSourcePickerList() {
 
     container.appendChild(item);
   });
+
+}
+
+function setWizardSourcePendingSelection(sourceId) {
+  const source = STATE.sources.find(entry => entry.id === sourceId);
+  if (!source) {
+    wizardSourcePendingSelection = null;
+    document.querySelectorAll('#wizardSourcesGrid .wizard-source-item').forEach(item => {
+      item.classList.remove('active');
+      const button = item.querySelector('.wizard-source-select');
+      button?.setAttribute('aria-checked', 'false');
+      const radio = button?.querySelector('.source-item-radio');
+      if (radio) radio.replaceChildren();
+    });
+    const status = document.getElementById('wizardSourcePendingStatus');
+    const confirm = document.getElementById('btnConfirmWizardSource');
+    if (status) status.textContent = 'Belum dipilih';
+    if (confirm) {
+      confirm.disabled = true;
+      const label = confirm.querySelector('span');
+      if (label) label.textContent = 'Lanjut ke rilis';
+    }
+    return;
+  }
+  wizardSourcePendingSelection = sourceId;
+  document.querySelectorAll('#wizardSourcesGrid .wizard-source-item').forEach(item => {
+    const selected = item.dataset.sourceId === sourceId;
+    item.classList.toggle('active', selected);
+    const button = item.querySelector('.wizard-source-select');
+    if (button) {
+      button.setAttribute('aria-checked', String(selected));
+      const radio = button.querySelector('.source-item-radio');
+      if (radio) radio.innerHTML = selected ? '<span class="source-radio-dot"></span>' : '';
+    }
+  });
+  const status = document.getElementById('wizardSourcePendingStatus');
+  const confirm = document.getElementById('btnConfirmWizardSource');
+  if (status) status.textContent = 'Sumber dipilih';
+  if (confirm) confirm.disabled = source.bundleStatus !== 'ready' || !isSourceCompatibleWithApp(source.id, STATE.currentApp?.packageName || '');
+}
+
+function resetWizardSourcePickerView() {
+  document.querySelector('.wizard-picker-card')?.classList.remove('is-adding-source');
+  document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
+  const drawer = document.getElementById('wizAddSourceDrawer');
+  drawer?.classList.add('hidden');
+  const title = document.getElementById('modalWizardSourceTitle');
+  const subtitle = document.getElementById('modalWizardSourceSub');
+  if (title) title.textContent = `Sumber patch · ${STATE.currentApp?.name || 'Aplikasi'}`;
+  const status = document.getElementById('wizardAddSourceStatus');
+  if (status) status.textContent = '';
 }
 
 function bindWizardSourceToolbar() {
   const drawer = document.getElementById('wizAddSourceDrawer');
-  const btnToggle = document.getElementById('btnWizToggleAddSource');
   const btnClose = document.getElementById('btnWizCloseAddSource');
   const btnCancel = document.getElementById('btnWizCancelAddSource');
   const btnSave = document.getElementById('btnWizSaveCustomSource');
   const btnReset = document.getElementById('btnWizResetSources');
+  const btnConfirmReset = document.getElementById('btnWizConfirmResetSources');
+  const btnCancelReset = document.getElementById('btnWizCancelResetSources');
+  const resetConfirm = document.getElementById('wizardSourceResetConfirm');
+  const sourceToolbar = document.getElementById('wizardSourceToolbar');
+  const resetStatus = document.getElementById('wizardSourceResetStatus');
   const modal = document.getElementById('modalWizardSourcePicker');
   const openButton = document.getElementById('btnOpenWizardSourcePicker');
-  const closeButton = document.getElementById('btnCloseWizardSourcePicker');
+  const backButton = document.getElementById('btnBackWizardSourceFooter');
+  const fab = document.getElementById('btnWizToggleAddSource');
+  const pickerCard = document.querySelector('#modalWizardSourcePicker .wizard-picker-card');
+  const pickerBody = document.querySelector('#modalWizardSourcePicker .wizard-picker-body');
+  const detailsModal = document.getElementById('modalWizardSourceDetails');
+  const closeDetailsButton = document.getElementById('btnCloseWizardSourceDetails');
+  let fabLastScrollTop = pickerBody?.scrollTop || 0;
+  const setFabVisible = visible => {
+    if (!fab) return;
+    const blocked = pickerCard?.classList.contains('is-adding-source') || !resetConfirm?.classList.contains('hidden');
+    const shown = Boolean(visible && !blocked);
+    fab.classList.toggle('is-hidden-by-scroll', !shown);
+    fab.setAttribute('aria-hidden', String(!shown));
+    fab.tabIndex = shown ? 0 : -1;
+  };
+
+  if (pickerBody && fab && !wizardSourceFabScrollBound) {
+    wizardSourceFabScrollBound = true;
+    pickerBody.addEventListener('scroll', () => {
+      const currentTop = pickerBody.scrollTop;
+      const delta = currentTop - fabLastScrollTop;
+      if (currentTop <= 8) {
+        setFabVisible(true);
+        fabLastScrollTop = currentTop;
+      } else if (Math.abs(delta) >= 8) {
+        setFabVisible(delta < 0);
+        fabLastScrollTop = currentTop;
+      }
+    }, { passive: true });
+  }
 
   if (openButton && modal) {
     openButton.onclick = () => {
-      wizardOverlayReturnFocus = openButton;
-      wizardSourcePickerFilter = 'compatible';
-      wizardSourcePickerSearch = '';
+      wizardOverlayReturnFocus = document.querySelector('#wizardStep2 .wizard-pane-title') || openButton;
+      const preservePickerState = wizardSourcePickerPreserveNextOpen;
+      wizardSourcePickerPreserveNextOpen = false;
+      if (!preservePickerState) {
+        wizardSourcePickerFilter = 'compatible';
+        wizardSourceReleaseFilter = 'all';
+        wizardSourcePickerSort = 'latest';
+        wizardSourcePickerSearch = '';
+        wizardSourcePickerScrollTop = 0;
+      }
+      wizardSourcePendingSelection = STATE.currentSource || null;
+      resetWizardSourcePickerView();
+      pickerCard?.classList.remove('is-resetting');
+      const confirmLabel = document.querySelector('#btnConfirmWizardSource span');
+      if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
+      if (confirmSelection) confirmSelection.disabled = !wizardSourcePendingSelection;
       const input = document.getElementById('inputSearchWizardSource');
-      if (input) input.value = '';
+      if (input && !preservePickerState) input.value = '';
+      const sortSelect = document.getElementById('wizardSourceSort');
+      if (sortSelect) sortSelect.value = wizardSourcePickerSort;
+      resetStatus && (resetStatus.textContent = '');
+      resetConfirm?.classList.add('hidden');
+      document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
+      sourceToolbar?.classList.remove('hidden');
+      btnReset?.setAttribute('aria-expanded', 'false');
       document.querySelectorAll('.source-filter-pill').forEach(pill => {
-        const selected = pill.dataset.filter === 'compatible';
+        const selected = pill.dataset.filter === wizardSourcePickerFilter;
+        pill.classList.toggle('active', selected);
+        pill.setAttribute('aria-selected', String(selected));
+      });
+      document.querySelectorAll('.wizard-source-release-pill').forEach(pill => {
+        const selected = pill.dataset.releaseFilter === wizardSourceReleaseFilter;
         pill.classList.toggle('active', selected);
         pill.setAttribute('aria-selected', String(selected));
       });
       renderWizardSourcePickerList();
+      setWizardSourcePendingSelection(wizardSourcePendingSelection);
       modal.classList.remove('hidden');
+      const body = document.querySelector('.wizard-picker-body');
+      if (body) body.scrollTop = wizardSourcePickerScrollTop;
+      fabLastScrollTop = body?.scrollTop || 0;
+      setFabVisible((body?.scrollTop || 0) <= 8);
       requestAnimationFrame(() => document.getElementById('modalWizardSourceTitle')?.focus());
     };
   }
   const closePicker = () => {
     modal?.classList.add('hidden');
-    requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
+    pickerCard?.classList.remove('is-resetting');
+    setFabVisible(false);
+    wizardSourcePendingSelection = STATE.currentSource || null;
+    resetWizardSourcePickerView();
+    if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) goToWizardStep(1);
+    else requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
   };
-  if (closeButton && modal) closeButton.onclick = closePicker;
+  if (backButton && modal) backButton.onclick = closePicker;
+  const closeDetails = () => {
+    if (!detailsModal || detailsModal.classList.contains('hidden')) return;
+    detailsModal.classList.add('hidden');
+    wizardSourceDetailsRequestId += 1;
+    const returnId = detailsModal.dataset.returnFocus;
+    requestAnimationFrame(() => document.getElementById(returnId)?.focus());
+  };
+  if (closeDetailsButton) closeDetailsButton.onclick = closeDetails;
+  if (detailsModal) {
+    detailsModal.onclick = event => {
+      if (event.target === detailsModal) closeDetails();
+    };
+  }
   if (modal) {
     modal.onclick = event => {
       if (event.target === modal) closePicker();
@@ -403,25 +417,61 @@ function bindWizardSourceToolbar() {
         renderWizardSourcePickerList();
       });
     });
+    document.querySelectorAll('.wizard-source-release-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        wizardSourceReleaseFilter = pill.dataset.releaseFilter || 'all';
+        document.querySelectorAll('.wizard-source-release-pill').forEach(other => {
+          const selected = other === pill;
+          other.classList.toggle('active', selected);
+          other.setAttribute('aria-selected', String(selected));
+        });
+        renderWizardSourcePickerList();
+        setWizardSourcePendingSelection(wizardSourcePendingSelection);
+      });
+    });
+    document.getElementById('wizardSourceSort')?.addEventListener('change', event => {
+      wizardSourcePickerSort = event.target.value === 'name' ? 'name' : 'latest';
+      renderWizardSourcePickerList();
+      setWizardSourcePendingSelection(wizardSourcePendingSelection);
+    });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
-        if (!document.getElementById('modalWizardSourcePicker')?.classList.contains('hidden')) closePicker();
+        if (!document.getElementById('modalWizardSourceDetails')?.classList.contains('hidden')) {
+          closeDetails();
+        } else if (document.querySelector('.wizard-picker-card')?.classList.contains('is-adding-source')) {
+          document.getElementById('btnWizCancelAddSource')?.click();
+        } else if (!document.getElementById('modalWizardSourcePicker')?.classList.contains('hidden')) {
+          closePicker();
+        }
       }
     });
   }
 
-  if (btnToggle && drawer) {
-    btnToggle.onclick = () => {
-      const willOpen = drawer.classList.contains('hidden');
-      drawer.classList.toggle('hidden', !willOpen);
-      if (willOpen) document.getElementById('inputWizSourceName')?.focus();
-    };
-  }
+  if (fab && drawer) fab.onclick = () => enterAddSourceMode();
+  const enterAddSourceMode = () => {
+    document.querySelector('.wizard-picker-card')?.classList.add('is-adding-source');
+    setFabVisible(false);
+    drawer?.classList.remove('hidden');
+    const title = document.getElementById('modalWizardSourceTitle');
+    const subtitle = document.getElementById('modalWizardSourceSub');
+    if (title) title.textContent = 'Tambah sumber patch';
+    if (subtitle) subtitle.textContent = 'Isi repositori patch yang ingin ditambahkan.';
+    const status = document.getElementById('wizardAddSourceStatus');
+    if (status) status.textContent = '';
+    const body = document.querySelector('.wizard-picker-body');
+    if (body) body.scrollTop = 0;
+    requestAnimationFrame(() => title?.focus());
+  };
+  const exitAddSource = () => {
+    resetWizardSourcePickerView();
+    setFabVisible(true);
+    requestAnimationFrame(() => fab?.focus());
+  };
   if (btnClose && drawer) {
-    btnClose.onclick = () => drawer.classList.add('hidden');
+    btnClose.onclick = exitAddSource;
   }
   if (btnCancel && drawer) {
-    btnCancel.onclick = () => drawer.classList.add('hidden');
+    btnCancel.onclick = exitAddSource;
   }
 
   if (btnSave && drawer) {
@@ -430,37 +480,151 @@ function bindWizardSourceToolbar() {
       const repoInput = document.getElementById('inputWizSourceRepo');
       const name = nameInput ? nameInput.value.trim() : '';
       const repo = repoInput ? repoInput.value.trim() : '';
+      const status = document.getElementById('wizardAddSourceStatus');
 
       if (!repo) {
-        alert('Harap masukkan repositori GitHub (owner/repo) atau URL manifest raw.');
+        if (status) status.textContent = 'Masukkan repositori GitHub atau URL manifest terlebih dahulu.';
+        repoInput?.focus();
+        return;
+      }
+      const repoValue = repo.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git\/?$/i, '').replace(/\/$/, '');
+      const isRepo = /^[\w.-]+\/[\w.-]+$/.test(repoValue);
+      let validManifestUrl = false;
+      try {
+        const parsed = new URL(repo);
+        validManifestUrl = ['https:', 'http:'].includes(parsed.protocol) && /\.json(?:$|[?#])/i.test(parsed.href);
+      } catch (_) {}
+      if (!isRepo && !validManifestUrl) {
+        if (status) status.textContent = 'Gunakan format owner/repo atau URL HTTP(S) menuju manifest .json.';
+        repoInput?.focus();
         return;
       }
 
       const added = addCustomSource({
         name: name || repo,
-        repository: repo.includes('://') ? '' : repo,
-        manifestUrl: repo.includes('://') ? repo : '',
+        repository: isRepo ? repoValue : '',
+        manifestUrl: isRepo ? '' : repo,
         defaultReleaseType: 'latest'
       });
 
       if (added) {
+        btnSave.disabled = true;
+        const saveLabel = btnSave.querySelector('span');
+        if (saveLabel) saveLabel.textContent = 'Memeriksa sumber…';
+        if (status) status.textContent = 'Sumber disimpan. Memeriksa daftar patch dan bundle…';
+        const results = await Promise.allSettled([
+          loadSourceManifest(added, true, ''),
+          added.repository ? loadSourceReleaseList(added, true) : Promise.resolve([])
+        ]);
+        refreshSourceBundleAvailability(added);
         if (nameInput) nameInput.value = '';
         if (repoInput) repoInput.value = '';
-        drawer.classList.add('hidden');
-        await selectPatchSource(added.id);
+        wizardSourcePickerFilter = 'all';
+        wizardSourceReleaseFilter = 'all';
+        wizardSourcePickerSearch = '';
+        const searchInput = document.getElementById('inputSearchWizardSource');
+        if (searchInput) searchInput.value = '';
+        document.querySelectorAll('.source-filter-pill').forEach(pill => {
+          const selected = pill.dataset.filter === 'all';
+          pill.classList.toggle('active', selected);
+          pill.setAttribute('aria-selected', String(selected));
+        });
+        document.querySelectorAll('.wizard-source-release-pill').forEach(pill => {
+          const selected = pill.dataset.releaseFilter === 'all';
+          pill.classList.toggle('active', selected);
+          pill.setAttribute('aria-selected', String(selected));
+        });
+        wizardSourcePendingSelection = added.id;
+        resetWizardSourcePickerView();
+        renderWizardSourcePickerList();
+        setWizardSourcePendingSelection(added.id);
+        setFabVisible(true);
+        const manifestReady = results[0].status === 'fulfilled' && Array.isArray(results[0].value);
+        const pendingStatus = document.getElementById('wizardSourcePendingStatus');
+        if (pendingStatus) pendingStatus.textContent = manifestReady
+          ? `Sumber ditambahkan · ${added.name}. Konfirmasi untuk menggunakannya.`
+          : `Sumber disimpan, tetapi metadata patch belum dapat diverifikasi · ${added.name}.`;
+        btnSave.disabled = false;
+        if (saveLabel) saveLabel.textContent = 'Tambahkan sumber';
+      }
+    };
+  }
+
+  const confirmSelection = document.getElementById('btnConfirmWizardSource');
+  if (confirmSelection) {
+    confirmSelection.onclick = async () => {
+      const sourceId = wizardSourcePendingSelection;
+      if (!sourceId || confirmSelection.disabled) return;
+      const previousSourceId = STATE.currentSource;
+      const keepCurrentRelease = sourceId === STATE.currentSource && Boolean(STATE.patchTag);
+      const pendingStatus = document.getElementById('wizardSourcePendingStatus');
+      confirmSelection.disabled = true;
+      confirmSelection.querySelector('span').textContent = 'Memeriksa sumber…';
+      if (pendingStatus) pendingStatus.textContent = 'Memeriksa rilis sumber yang dipilih…';
+      const sourceScrollTop = document.querySelector('.wizard-picker-body')?.scrollTop || 0;
+      const ready = keepCurrentRelease ? true : await selectPatchSource(sourceId);
+      if (ready) {
+        wizardSourcePickerScrollTop = sourceScrollTop;
         modal?.classList.add('hidden');
+        wizardSourcePendingSelection = sourceId;
+        resetWizardSourcePickerView();
+        const confirmLabel = confirmSelection.querySelector('span');
+        if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
         renderWizardSourceStep();
+        requestAnimationFrame(() => openPatchTagPickerModal());
+      } else {
+        if (previousSourceId && previousSourceId !== sourceId) await selectPatchSource(previousSourceId);
+        confirmSelection.querySelector('span').textContent = 'Lanjut ke rilis';
+        if (pendingStatus) pendingStatus.textContent = 'Sumber belum siap digunakan. Periksa rilis dan bundle patch, lalu coba lagi.';
+        setWizardSourcePendingSelection(sourceId);
       }
     };
   }
 
   if (btnReset) {
-    btnReset.onclick = async () => {
-      if (confirm('Reset seluruh daftar sumber kembali ke bawaan resmi?')) {
-        resetSourcesToDefault();
-        modal?.classList.add('hidden');
-        renderWizardSourceStep();
-      }
+    btnReset.onclick = () => {
+      pickerCard?.classList.add('is-resetting');
+      resetStatus && (resetStatus.textContent = '');
+      document.getElementById('wizardSourceConfirmRow')?.classList.add('hidden');
+      sourceToolbar?.classList.add('hidden');
+      resetConfirm?.classList.remove('hidden');
+      setFabVisible(false);
+      btnReset.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => btnCancelReset?.focus());
+    };
+  }
+  if (btnCancelReset) {
+    btnCancelReset.onclick = () => {
+      pickerCard?.classList.remove('is-resetting');
+      resetConfirm?.classList.add('hidden');
+      document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
+      sourceToolbar?.classList.remove('hidden');
+      setFabVisible(true);
+      btnReset?.setAttribute('aria-expanded', 'false');
+      btnReset?.focus();
+    };
+  }
+  if (btnConfirmReset) {
+    btnConfirmReset.onclick = () => {
+      pickerCard?.classList.remove('is-resetting');
+      resetSourcesToDefault();
+      wizardSourcePendingSelection = null;
+      wizardSourcePickerFilter = 'compatible';
+      document.querySelectorAll('.source-filter-pill').forEach(pill => {
+        const selected = pill.dataset.filter === 'compatible';
+        pill.classList.toggle('active', selected);
+        pill.setAttribute('aria-selected', String(selected));
+      });
+      resetConfirm?.classList.add('hidden');
+      document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
+      sourceToolbar?.classList.remove('hidden');
+      setFabVisible(true);
+      btnReset?.setAttribute('aria-expanded', 'false');
+      if (resetStatus) resetStatus.textContent = 'Sumber bawaan dipulihkan. Pilih ulang sumber untuk melanjutkan.';
+      renderWizardSourcePickerList();
+      setWizardSourcePendingSelection(null);
+      renderWizardSourceStep();
+      requestAnimationFrame(() => btnReset?.focus());
     };
   }
 }
@@ -537,14 +701,16 @@ function renderStep2ChannelSection() {
 let tagPickerFilter = 'all';
 let tagPickerSearch = '';
 let tagPickerEventsBound = false;
+let tagPickerPendingTag = '';
 
 function bindPatchTagPickerModalEvents() {
   if (tagPickerEventsBound) return;
   tagPickerEventsBound = true;
 
   const modal = document.getElementById('modalPatchTagPicker');
-  const btnClose = document.getElementById('btnCloseTagPicker');
+  const btnBackToSource = document.getElementById('btnBackTagPicker');
   const btnApplyManual = document.getElementById('btnApplyManualTag');
+  const btnConfirmTag = document.getElementById('btnConfirmPatchTag');
   const inputManual = document.getElementById('inputManualTag');
   const btnToggleManual = document.getElementById('btnToggleManualTag');
   const drawerManual = document.getElementById('drawerManualTag');
@@ -552,18 +718,21 @@ function bindPatchTagPickerModalEvents() {
   const searchInput = document.getElementById('inputSearchPatchTag');
   const filterPills = modal?.querySelectorAll('.tag-filter-pill') || [];
 
-  const closePicker = () => {
+  const returnToSource = () => {
     modal?.classList.add('hidden');
-    requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
+    if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) {
+      wizardSourcePickerPreserveNextOpen = true;
+      requestAnimationFrame(() => document.getElementById('btnOpenWizardSourcePicker')?.click());
+    } else requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
   };
-  if (btnClose && modal) btnClose.onclick = closePicker;
+  if (btnBackToSource && modal) btnBackToSource.onclick = returnToSource;
 
   if (modal) {
     modal.onclick = (e) => {
-      if (e.target === modal) closePicker();
+      if (e.target === modal) returnToSource();
     };
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !modal.classList.contains('hidden')) closePicker();
+      if (event.key === 'Escape' && !modal.classList.contains('hidden')) returnToSource();
     });
   }
 
@@ -575,19 +744,41 @@ function bindPatchTagPickerModalEvents() {
   }
 
   if (btnApplyManual && inputManual) {
-    btnApplyManual.onclick = async () => {
+    btnApplyManual.onclick = () => {
       const val = inputManual.value.trim();
       if (!val) return;
+      tagPickerPendingTag = val;
+      renderFilteredTagsList();
+      updatePendingReleaseAction(val);
+    };
+  }
+  if (btnConfirmTag) {
+    btnConfirmTag.onclick = async () => {
+      const tag = tagPickerPendingTag;
+      if (!tag || btnConfirmTag.disabled) return;
+      const release = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === tag);
+      const status = document.getElementById('wizardReleasePendingStatus');
+      btnConfirmTag.disabled = true;
+      btnConfirmTag.querySelector('span').textContent = 'Memeriksa saluran…';
+      if (status) status.textContent = `Memeriksa ${tag} dan menyiapkan metadata patch…`;
+      const ready = await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+      if (!ready) {
+        btnConfirmTag.querySelector('span').textContent = 'Coba lagi';
+        if (status) status.textContent = 'Saluran belum siap. Periksa koneksi atau pilih rilis lain.';
+        updatePendingReleaseAction(tag);
+        return;
+      }
       if (modal) modal.classList.add('hidden');
-      const release = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === val);
-      await syncReleaseChannelSelection(val, release ? Boolean(release.prerelease) : null);
-      inputManual.value = '';
+      if (inputManual) inputManual.value = '';
+      goToWizardStep(3);
     };
   }
 
   if (searchInput) {
     searchInput.oninput = (e) => {
       tagPickerSearch = e.target.value.toLowerCase().trim();
+      const list = document.getElementById('modalTagsList');
+      if (list) list.scrollTop = 0;
       renderFilteredTagsList();
     };
   }
@@ -597,6 +788,8 @@ function bindPatchTagPickerModalEvents() {
       filterPills.forEach(p => p.classList.remove('active'));
       pill.classList.add('active');
       tagPickerFilter = pill.dataset.filter || 'all';
+      const list = document.getElementById('modalTagsList');
+      if (list) list.scrollTop = 0;
       renderFilteredTagsList();
     };
   });
@@ -605,6 +798,7 @@ function bindPatchTagPickerModalEvents() {
 function renderFilteredTagsList() {
   const listContainer = document.getElementById('modalTagsList');
   if (!listContainer) return;
+  const preservedScrollTop = listContainer.scrollTop;
   const modal = document.getElementById('modalPatchTagPicker');
 
   const releases = STATE.patchReleases || [];
@@ -634,7 +828,7 @@ function renderFilteredTagsList() {
   filtered.slice(0, 30).forEach(rel => {
     const tagName = rel.tag_name || rel.name;
     const isPre = !!rel.prerelease;
-    const isSelected = STATE.patchTag === tagName;
+    const isSelected = tagPickerPendingTag === tagName;
     const isLatestRelease = Boolean(newestTag && tagName === newestTag);
     const dateStr = rel.published_at ? formatCompactReleaseDate(rel.published_at) : '';
 
@@ -668,19 +862,33 @@ function renderFilteredTagsList() {
       event.preventDefault();
       row.click();
     });
-    row.addEventListener('click', async (e) => {
+    row.addEventListener('click', (e) => {
       if (e.target.closest('.btn-tag-changelog')) {
         e.stopPropagation();
         showPatchNotesModal(tagName);
         return;
       }
-      if (modal) modal.classList.add('hidden');
-      await syncReleaseChannelSelection(tagName, isPre);
-      document.getElementById('btnChannelPicker')?.focus();
+      tagPickerPendingTag = tagName;
+      renderFilteredTagsList();
+      updatePendingReleaseAction(tagName);
     });
 
     listContainer.appendChild(row);
   });
+  listContainer.scrollTop = preservedScrollTop;
+}
+
+function updatePendingReleaseAction(tag) {
+  const button = document.getElementById('btnConfirmPatchTag');
+  const status = document.getElementById('wizardReleasePendingStatus');
+  if (!button) return;
+  const selected = String(tag || '').trim();
+  button.disabled = !selected || Boolean(STATE.channelLoading);
+  const label = button.querySelector('span');
+  if (label) label.textContent = 'Lanjut ke versi APK';
+  if (status) status.textContent = selected
+    ? `Rilis dipilih: ${selected}`
+    : 'Belum dipilih';
 }
 
 function openPatchTagPickerModal() {
@@ -691,11 +899,10 @@ function openPatchTagPickerModal() {
 
   const activeSrc = STATE.sources.find(s => s.id === STATE.currentSource);
   if (!activeSrc) return;
-  wizardOverlayReturnFocus = document.getElementById('btnChannelPicker');
-  const releases = STATE.patchReleases || [];
-
-  if (titleEl) titleEl.textContent = 'Pilih rilis patch';
-  if (subEl) subEl.textContent = `Sumber: ${activeSrc.name || getSourceDisplayName(activeSrc.id)} • ${releases.length} rilis tersedia`;
+  wizardOverlayReturnFocus = document.querySelector('#wizardStep2 .wizard-pane-title');
+  tagPickerPendingTag = STATE.patchTag || '';
+  const sourceName = activeSrc.name || getSourceDisplayName(activeSrc.id);
+  if (titleEl) titleEl.textContent = `Rilis · ${sourceName}`;
 
   tagPickerFilter = 'all';
   tagPickerSearch = '';
@@ -706,6 +913,7 @@ function openPatchTagPickerModal() {
 
   bindPatchTagPickerModalEvents();
   renderFilteredTagsList();
+  updatePendingReleaseAction(tagPickerPendingTag);
 
   if (modal) {
     modal.classList.remove('hidden');
@@ -715,12 +923,12 @@ function openPatchTagPickerModal() {
   // The current release is available immediately from the registry. Fetch the
   // historical list only after this overlay is already visible.
   if (activeSrc?.releaseStatus === 'catalog' && activeSrc.repository) {
-    if (subEl) subEl.textContent = `Sumber: ${activeSrc.name || getSourceDisplayName(activeSrc.id)} • memuat riwayat…`;
+    if (subEl) subEl.textContent = `Memuat ${sourceName}…`;
     loadSourceReleaseList(activeSrc, true).then(fullReleases => {
       if (STATE.currentSource !== activeSrc.id) return;
       const bundleReleases = fullReleases.filter(release => sourceReleaseBundleAsset(activeSrc, release));
       if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
-      if (subEl) subEl.textContent = `Sumber: ${activeSrc.name || getSourceDisplayName(activeSrc.id)} • ${STATE.patchReleases.length} rilis tersedia`;
+      if (subEl) subEl.textContent = sourceName;
       renderFilteredTagsList();
     });
   }
@@ -749,85 +957,6 @@ function formatCompactReleaseDate(isoStr) {
   const date = new Date(isoStr);
   if (!isoStr || Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
-}
-
-/* ==========================================================================
-   STEP 2: TARGET APPLICATION SELECTION
-   ========================================================================== */
-
-function renderWizardAppStep() {
-  const container = document.getElementById('wizardAppsGrid');
-  if (!container) return;
-  if (wizardAppListObserver) {
-    wizardAppListObserver.disconnect();
-    wizardAppListObserver = null;
-  }
-  container.innerHTML = '';
-  container.dataset.renderedApps = '0';
-
-  const notice = document.getElementById('wizardCatalogNotice');
-  const failedManifestSources = STATE.sources.filter(source => STATE.sourceManifestStatus[source.id]?.status === 'error');
-  const unverifiedBundleSources = STATE.sources.filter(source => source.bundleStatus === 'unverified');
-  const missingBundleSources = STATE.sources.filter(source => source.bundleStatus === 'missing');
-  const failedSources = [...new Map([...failedManifestSources, ...unverifiedBundleSources].map(source => [source.id, source])).values()];
-  const noticeIssues = [
-    failedManifestSources.length ? `${failedManifestSources.length} manifest gagal dimuat` : '',
-    unverifiedBundleSources.length ? `${unverifiedBundleSources.length} rilis belum bisa diverifikasi` : '',
-    missingBundleSources.length ? `${missingBundleSources.length} sumber tidak menyediakan bundle .mpp yang bisa dipakai` : ''
-  ].filter(Boolean).join(' · ');
-  if (notice) {
-    notice.hidden = !noticeIssues;
-    notice.innerHTML = noticeIssues ? `
-      <div class="catalog-health-copy">
-        <strong>Katalog aplikasi mengikuti manifest sumber</strong>
-        <span>${noticeIssues}. Aplikasi yang tampil hanya berasal dari manifest valid.</span>
-      </div>
-      ${failedManifestSources.length || unverifiedBundleSources.length ? '<button type="button" class="catalog-health-retry">Coba lagi</button>' : ''}
-    ` : '';
-    const retry = notice.querySelector('.catalog-health-retry');
-    retry?.addEventListener('click', async () => {
-      retry.disabled = true;
-      retry.textContent = 'Memuat…';
-      await Promise.all(failedSources.flatMap(source => [
-        loadSourceManifest(source, true),
-        loadSourceReleaseList(source, true)
-      ]));
-      failedSources.forEach(source => refreshSourceBundleAvailability(source));
-      STATE.availableApps = getAllSupportedApps();
-      renderWizardAppStep();
-    });
-  }
-
-  const apps = STATE.availableApps || [];
-
-  if (apps.length === 0) {
-    container.innerHTML = failedSources.length
-      ? '<div class="morphe-ver-row"><span class="morphe-muted-hint">Belum ada aplikasi yang dapat diverifikasi. Periksa status sumber di atas, lalu coba muat ulang.</span></div>'
-      : '<div class="morphe-ver-row"><span class="morphe-muted-hint">Memuat aplikasi yang didukung...</span></div>';
-    return;
-  }
-
-  const searchInput = document.getElementById('wizardAppSearch');
-  if (searchInput) {
-    searchInput.value = wizardAppSearchQuery;
-    if (!wizardAppSearchEventsBound) {
-      searchInput.addEventListener('input', () => {
-        wizardAppSearchQuery = searchInput.value.trim().toLowerCase();
-        clearTimeout(wizardAppSearchTimer);
-        wizardAppSearchTimer = setTimeout(renderWizardAppStep, 80);
-      });
-      wizardAppSearchEventsBound = true;
-    }
-  }
-  const filteredApps = apps.filter(app => `${app.name} ${app.packageName}`.toLowerCase().includes(wizardAppSearchQuery));
-  const count = document.getElementById('wizardAppCount');
-  if (count) count.textContent = `${filteredApps.length} dari ${apps.length}`;
-  if (filteredApps.length === 0) {
-    container.innerHTML = '<div class="morphe-ver-row"><span class="morphe-muted-hint">Tidak ada aplikasi yang cocok dengan pencarian.</span></div>';
-    return;
-  }
-
-  appendWizardAppBatch(container, filteredApps);
 }
 
 /* ==========================================================================

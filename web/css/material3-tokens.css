@@ -1,0 +1,372 @@
+/* Returning dashboard, four-stage map, light-theme overrides, and Material 3 base tokens. */
+.wizard-journey { justify-content: space-between; gap: 12px; }
+.wizard-journey button { min-height: 44px; font-size: 13px; }
+.install-mode-copy small { line-height: 1.45; }
+.theme-preference-select { width: 100%; margin-top: 8px; }
+.theme-preference-note { margin: 7px 0 0; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.45; }
+
+/* Reuse the same surfaces and text contrast when the user selects light mode. */
+html[data-rvx-theme="light"] body,
+html[data-rvx-theme="light"] .morphe-shell,
+html[data-rvx-theme="light"] .wizard-screen,
+html[data-rvx-theme="light"] .morphe-screen { background: var(--rvx-canvas); color: var(--rvx-ink); }
+html[data-rvx-theme="light"] .morphe-sheet-card,
+html[data-rvx-theme="light"] .modal-card,
+html[data-rvx-theme="light"] .wizard-picker-card,
+html[data-rvx-theme="light"] .modal-card-tags,
+html[data-rvx-theme="light"] .selection-dialog,
+html[data-rvx-theme="light"] .other-versions-card { background: var(--rvx-canvas-raised) !important; color: var(--rvx-ink); box-shadow: 0 18px 48px rgba(35, 29, 22, .16) !important; }
+html[data-rvx-theme="light"] .wizard-header-menu,
+html[data-rvx-theme="light"] .doctor-item,
+html[data-rvx-theme="light"] .step2-summary-card,
+html[data-rvx-theme="light"] .wizard-summary-card,
+html[data-rvx-theme="light"] .wizard-storage-card,
+html[data-rvx-theme="light"] .engine-card,
+html[data-rvx-theme="light"] .morphe-logs-card { background: var(--rvx-panel) !important; border-color: var(--rvx-line-soft) !important; color: var(--rvx-ink); box-shadow: none; }
+html[data-rvx-theme="light"] .morphe-app-card .yt-card-title,
+html[data-rvx-theme="light"] .morphe-patch-title,
+html[data-rvx-theme="light"] .morphe-patch-name,
+html[data-rvx-theme="light"] .doctor-title,
+html[data-rvx-theme="light"] .modal-title { color: var(--rvx-ink) !important; }
+html[data-rvx-theme="light"] .morphe-app-card .yt-card-sub { color: var(--rvx-ink-2); }
+html[data-rvx-theme="light"] .doctor-badge-ready { color: #245321; background: #e4f0df; border-color: #a9c69e; }
+html[data-rvx-theme="light"] .doctor-badge-warning { color: #654500; background: #fff2cf; border-color: #d8bd75; }
+html[data-rvx-theme="light"] .doctor-badge-checking { color: var(--rvx-ink-2); background: var(--rvx-panel-hover); }
+html[data-rvx-theme="light"] .wizard-app-search-wrap,
+html[data-rvx-theme="light"] .tag-search-field,
+html[data-rvx-theme="light"] .patch-search-field { background: var(--rvx-canvas-raised); border-color: var(--rvx-line-soft); border-radius: 16px; }
+html[data-rvx-theme="light"] .morphe-apps-grid {
+  gap: 0;
+  padding: 4px 12px;
+  overflow: hidden;
+  border: 1px solid var(--rvx-line-soft);
+  border-radius: 20px;
+  background: var(--rvx-panel);
+}
+html[data-rvx-theme="light"] .morphe-app-card {
+  min-height: 76px;
+  padding: 13px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--rvx-line-soft);
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+}
+html[data-rvx-theme="light"] .morphe-app-card:last-child { border-bottom: 0; }
+@media (hover: hover) and (pointer: fine) {
+  html[data-rvx-theme="light"] .morphe-app-card:hover { padding-inline: 12px; background: var(--rvx-panel-hover) !important; }
+}
+html[data-rvx-theme="light"] .morphe-app-card.active-app {
+  background: var(--rvx-accent-soft) !important;
+  box-shadow: inset 3px 0 var(--rvx-accent);
+}
+html[data-rvx-theme="light"] .wizard-app-load-more { border-radius: 14px; }
+html[data-rvx-theme="light"] .morphe-sheet-card,
+html[data-rvx-theme="light"] .modal-card,
+html[data-rvx-theme="light"] .wizard-picker-card,
+html[data-rvx-theme="light"] .modal-card-tags { border: 1px solid var(--rvx-line-soft); }
+html[data-rvx-theme="light"] .settings-group,
+html[data-rvx-theme="light"] .settings-card { background: var(--rvx-panel); border-color: var(--rvx-line-soft); border-radius: 20px; }
+html[data-rvx-theme="light"] #screenHome .morphe-bottom-dock { background: linear-gradient(180deg, rgba(245,242,237,0) 0%, rgba(245,242,237,.97) 38%, #f5f2ed 100%); }
+html[data-rvx-theme="light"] .wizard-picker-card .modal-subtitle { color: var(--rvx-ink-2); }
+
+@media (max-width: 600px) {
+  #screenHome.morphe-screen.active { padding-inline: 16px; }
+  #screenHome .dashboard-top-nav { min-height: 56px; }
+  .doctor-summary { min-height: 56px; }
+  .doctor-summary .doctor-subtitle { max-width: 210px; }
+  .doctor-summary .doctor-badge { max-width: 145px; font-size: 11px; }
+  .doctor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .doctor-footer { flex-direction: column; align-items: stretch; }
+  .doctor-footer button { align-self: flex-start; }
+  #screenHome .wizard-app-toolbar { grid-template-columns: minmax(0, 1fr); }
+  #screenHome .wizard-app-count { text-align: right; }
+  .wizard-journey { gap: 10px; }
+  .wizard-journey button { font-size: 12px; }
+}
+
+@media (max-width: 360px) {
+  .doctor-summary-state { gap: 7px; }
+  .doctor-summary .doctor-subtitle { max-width: 170px; }
+  .wizard-journey { gap: 7px; }
+  .wizard-journey button { font-size: 11px; }
+}
+
+/* Material 3 tonal surfaces and calm interaction states for the patcher UI. */
+:root {
+  color-scheme: dark;
+  --m3-surface: #151310;
+  --m3-surface-container-lowest: #100e0c;
+  --m3-surface-container-low: #1c1a17;
+  --m3-surface-container: #211f1b;
+  --m3-surface-container-high: #2b2824;
+  --m3-surface-container-highest: #35312c;
+  --m3-on-surface: #f2eee8;
+  --m3-on-surface-variant: #cec5bb;
+  --m3-outline: #968c82;
+  --m3-outline-variant: #49433d;
+  --m3-primary: #ffb4a8;
+  --m3-on-primary: #571f17;
+  --m3-primary-container: #78372e;
+  --m3-on-primary-container: #ffdad3;
+  --m3-primary-outline: rgba(255, 180, 168, .48);
+  --m3-selected-container: #3a3530;
+  --m3-on-selected-container: #e7ddd2;
+  --m3-secondary-container: #3a3530;
+  --m3-on-secondary-container: #e7ddd2;
+  --m3-tertiary: #d5c58f;
+  --m3-success: #b6d2ac;
+  --m3-on-success: #1b2619;
+  --m3-warning: #f0c777;
+  --m3-error: #ffb4ab;
+  --m3-shadow: rgba(20, 16, 12, .24);
+  --m3-shape-small: 12px;
+  --m3-shape-medium: 16px;
+  --m3-shape-large: 24px;
+  --m3-shape-extra-large: 28px;
+  --m3-motion-standard: cubic-bezier(.2, 0, 0, 1);
+  --rvx-canvas: var(--m3-surface);
+  --rvx-canvas-raised: var(--m3-surface-container-low);
+  --rvx-panel: var(--m3-surface-container);
+  --rvx-panel-hover: var(--m3-surface-container-high);
+  --rvx-panel-high: var(--m3-surface-container-highest);
+  --rvx-line: var(--m3-outline);
+  --rvx-line-soft: var(--m3-outline-variant);
+  --rvx-ink: var(--m3-on-surface);
+  --rvx-ink-2: var(--m3-on-surface-variant);
+  --rvx-ink-3: #aaa096;
+  --rvx-accent: var(--m3-primary);
+  --rvx-accent-hover: #ffd0c8;
+  --rvx-accent-soft: rgba(255, 180, 168, .12);
+  --rvx-positive: var(--m3-success);
+  --rvx-warning: var(--m3-warning);
+  --rvx-danger: var(--m3-error);
+  --rvx-radius: var(--m3-shape-medium);
+  --morphe-bg: var(--m3-surface);
+  --morphe-surface: var(--m3-surface-container-low);
+  --morphe-card: var(--m3-surface-container);
+  --morphe-card-hover: var(--m3-surface-container-high);
+  --morphe-border: var(--m3-outline-variant);
+  --morphe-border-strong: var(--m3-outline);
+  --morphe-text: var(--m3-on-surface);
+  --morphe-text-sub: var(--m3-on-surface-variant);
+  --morphe-text-muted: #aaa096;
+  --morphe-muted: var(--m3-on-surface-variant);
+  --morphe-sky: var(--m3-primary);
+  font-family: Roboto, "Segoe UI", Arial, sans-serif;
+}
+
+html[data-rvx-theme="light"] {
+  color-scheme: light;
+  --m3-surface: #f7f4ef;
+  --m3-surface-container-lowest: #fffdfa;
+  --m3-surface-container-low: #f1ede7;
+  --m3-surface-container: #ebe6de;
+  --m3-surface-container-high: #e5dfd7;
+  --m3-surface-container-highest: #ded8cf;
+  --m3-on-surface: #211d19;
+  --m3-on-surface-variant: #514941;
+  --m3-outline: #80766d;
+  --m3-outline-variant: #d0c7bd;
+  --m3-primary: #a43e32;
+  --m3-on-primary: #fff8f6;
+  --m3-primary-container: #ffdad3;
+  --m3-on-primary-container: #3d0803;
+  --m3-primary-outline: rgba(164, 62, 50, .32);
+  --m3-selected-container: #e8e0d6;
+  --m3-on-selected-container: #29241f;
+  --m3-secondary-container: #e8e0d6;
+  --m3-on-secondary-container: #29241f;
+  --m3-tertiary: #695b2e;
+  --m3-success: #386747;
+  --m3-on-success: #ffffff;
+  --m3-warning: #765600;
+  --m3-error: #a23b32;
+  --m3-shadow: rgba(45, 35, 25, .13);
+  --rvx-ink-3: #70675e;
+  --rvx-accent-hover: #873127;
+  --rvx-accent-soft: rgba(164, 62, 50, .12);
+  --rvx-positive: var(--m3-success);
+  --rvx-warning: var(--m3-warning);
+  --rvx-danger: var(--m3-error);
+  --morphe-slate-blue: var(--m3-secondary-container);
+  --morphe-slate-blue-hover: var(--m3-surface-container-high);
+}
+
+html, body { background: var(--m3-surface); color: var(--m3-on-surface); }
+html, body { overflow-x: hidden; }
+body { font-family: Roboto, "Segoe UI", Arial, sans-serif; line-height: 1.5; }
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+.morphe-shell { background: var(--m3-surface); }
+.wizard-screen, .morphe-screen { color: var(--m3-on-surface); }
+
+/* Compact top app bar and clear, low-pressure stage navigation. */
+.wizard-top-bar.wizard-compact-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: calc(64px + env(safe-area-inset-top));
+  margin-bottom: 12px;
+  background: var(--m3-surface);
+}
+.wizard-compact-header .wizard-brand { min-width: 0; gap: 10px; }
+.wizard-compact-header .wizard-brand-title { display: inline; }
+.wizard-brand-icon { width: 36px; height: 36px; overflow: hidden; border-radius: 12px; background: #0d1226; box-shadow: none; }
+.wizard-brand-icon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wizard-brand-title { font-size: 16px; font-weight: 650; letter-spacing: -.015em; }
+.wizard-header-step { font-size: 13px; font-weight: 550; letter-spacing: 0; }
+.wizard-header-counter { font-variant-numeric: tabular-nums; font-family: inherit; font-weight: 700; }
+.icon-circle-btn { width: 44px; height: 44px; border-radius: 50%; color: var(--m3-on-surface-variant); }
+.icon-circle-btn:focus-visible { background: var(--m3-surface-container-high); color: var(--m3-on-surface); }
+@media (hover: hover) and (pointer: fine) {
+  .icon-circle-btn:hover { background: var(--m3-surface-container-high); color: var(--m3-on-surface); }
+}
+@media (hover: none) {
+  .icon-circle-btn:hover:not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--m3-on-surface-variant);
+  }
+}
+#btnWizardStepRefresh[data-pointer-activated]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+.wizard-refresh-button svg { transform-box: view-box; transform-origin: 50% 50%; will-change: transform; }
+.wizard-refresh-button.is-loading svg { animation-duration: 1s; animation-timing-function: linear; }
+.wizard-header-progress { height: 2px; border-radius: 999px; background: var(--m3-surface-container-highest); }
+.wizard-header-progress span { border-radius: inherit; background: var(--m3-primary); }
+
+/* Tonal cards and dialogs replace stark white blocks and hard-edged sheets. */
+.step2-summary-card, .wizard-summary-card, .wizard-storage-card, .engine-card,
+.system-doctor-card, .morphe-logs-card, .settings-card, .settings-group {
+  border-color: var(--m3-outline-variant);
+  border-radius: var(--m3-shape-large);
+  background: var(--m3-surface-container-low);
+  box-shadow: none;
+}
+.step2-summary-card { min-height: 76px; padding: 14px 16px; }
+.step2-summary-card:hover { border-color: var(--m3-outline); background: var(--m3-surface-container); transform: none; }
+.summary-card-avatar, .summary-card-channel-icon { width: 44px; height: 44px; flex-basis: 44px; border-radius: 14px; background: var(--m3-secondary-container); color: var(--m3-primary); }
+.summary-card-avatar { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+.summary-card-title { font-size: 15px; font-weight: 650; }
+.summary-card-subtitle { color: var(--m3-on-surface-variant); font-size: 13px; }
+.choice-badge-rec, .source-item-tag, .tag-simple-badge, .badge-version, .settings-badge {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.modal-overlay { background: rgba(18, 16, 13, .52); backdrop-filter: blur(4px); }
+.morphe-sheet-card, .modal-card, .wizard-picker-card, .modal-card-tags, .selection-dialog, .other-versions-card {
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-shape-extra-large);
+  background: var(--m3-surface-container-low);
+  color: var(--m3-on-surface);
+  box-shadow: 0 20px 60px var(--m3-shadow);
+}
+.modal-header { border-bottom-color: var(--m3-outline-variant); }
+.modal-title, .modal-subtitle { color: var(--m3-on-surface); }
+.modal-subtitle { color: var(--m3-on-surface-variant); }
+.modal-footer { border-top-color: var(--m3-outline-variant); }
+.wizard-header-menu { border-color: var(--m3-outline-variant); border-radius: 18px; background: var(--m3-surface-container-high); box-shadow: 0 12px 32px var(--m3-shadow); }
+.wizard-header-menu button { min-height: 48px; border-radius: 14px; color: var(--m3-on-surface); }
+.wizard-header-menu button:hover { background: var(--m3-surface-container-highest); }
+
+.m3-mode-segmented-control { gap: 4px; padding: 4px; border: 0; border-radius: 20px; background: var(--m3-surface-container-high); }
+.m3-mode-segment-btn { min-height: 76px; border: 1px solid transparent; border-radius: 16px; }
+.m3-mode-segment-btn.active { border-color: transparent; background: var(--m3-secondary-container); box-shadow: none; }
+.m3-mode-segment-btn.active .m3-mode-segment-icon { border-color: transparent; background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+
+/* The app picker uses discrete, calm list cards instead of one endless outlined box. */
+html[data-rvx-theme="light"] .morphe-apps-grid {
+  gap: 8px;
+  padding: 4px 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-rvx-theme="light"] .morphe-app-card {
+  min-height: 72px;
+  padding: 11px 14px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: var(--m3-surface-container-low) !important;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-rvx-theme="light"] .morphe-app-card:hover {
+    padding-inline: 14px;
+    border-color: var(--m3-outline-variant);
+    background: var(--m3-surface-container) !important;
+  }
+}
+html[data-rvx-theme="light"] .morphe-app-card.active-app {
+  border-color: var(--m3-primary-outline);
+  background: var(--m3-selected-container) !important;
+  box-shadow: none;
+}
+html[data-rvx-theme="light"] .morphe-app-card.active-app .yt-card-title,
+html[data-rvx-theme="light"] .morphe-app-card.active-app .yt-card-sub { color: var(--m3-on-selected-container); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
+[role="radio"]:focus-visible, [role="button"]:focus-visible {
+  outline: 3px solid var(--m3-primary) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .wizard-screen { width: 100%; min-width: 0; padding-inline: 16px; }
+  .wizard-journey { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-bottom: 12px; overflow: visible; }
+  .wizard-journey button { min-width: 0; min-height: 36px; flex-direction: row; gap: 4px; padding-inline: 2px; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+  .wizard-step-indicator { width: 16px; height: 16px; flex-basis: 16px; border-radius: 6px; }
+  .wizard-journey button.completed .wizard-step-indicator { width: 18px; height: 18px; flex-basis: 18px; }
+  .wizard-journey button.completed .wizard-step-check { width: 12px; height: 12px; }
+  .wizard-pane-title { font-size: 29px; }
+  .wizard-pane-desc { font-size: 15px; }
+  .wizard-app-toolbar { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .wizard-app-search-wrap { min-height: 52px; padding-inline: 14px; }
+  .wizard-app-count { padding-right: 2px; text-align: right; }
+  .morphe-apps-grid { padding: 4px 0; }
+  .morphe-app-card, .morphe-yt-card { min-height: 72px; padding: 10px; gap: 12px; }
+  .morphe-app-card.active-app { padding-inline: 10px; }
+  .yt-card-icon { width: 44px; height: 44px; }
+  .wizard-pane-scrollable { padding-bottom: 20px; scrollbar-width: none; }
+  .wizard-pane-scrollable::-webkit-scrollbar { width: 0; height: 0; }
+  .wizard-nav-dock { padding: 8px 8px max(8px, env(safe-area-inset-bottom, 8px)); border-radius: 18px; }
+  .wizard-nav-actions { gap: 8px; }
+  .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-back { flex-basis: 35%; min-height: 50px; gap: 5px; padding-inline: 4px; font-size: 13px; }
+  .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next { min-height: 52px; gap: 6px; padding-inline: 8px; }
+  .wizard-nav-icon { width: 17px; height: 17px; flex-basis: 17px; }
+  .wizard-next-title { font-size: 13px; }
+  .wizard-next-destination { font-size: 10px; }
+  #wizardStep8 .wizard-nav-actions { padding: 0; }
+  #wizardStep8 .wizard-nav-actions #btnWizardStartBuild { min-height: 56px; }
+}
+@media (min-width: 521px) and (max-width: 600px) {
+  .wizard-journey { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-bottom: 12px; overflow: visible; }
+  .wizard-journey button { min-width: 0; min-height: 36px; flex-direction: row; gap: 4px; padding-inline: 2px; font-size: 11px; white-space: nowrap; }
+  .wizard-journey button.completed .wizard-step-indicator { width: 18px; height: 18px; flex-basis: 18px; }
+  .wizard-journey button.completed .wizard-step-check { width: 12px; height: 12px; }
+}
+@media (hover: none) {
+  .morphe-app-card:not(.active-app):hover, .morphe-yt-card:hover {
+    padding-inline: 10px;
+    border-color: transparent;
+    background: var(--m3-surface-container-low);
+  }
+  .morphe-app-card:not(.active-app):hover .app-card-arrow { color: var(--m3-on-surface-variant); transform: none; }
+  html[data-rvx-theme="light"] .morphe-app-card:not(.active-app):hover {
+    border-color: transparent;
+    background: var(--m3-surface-container-low) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .wizard-refresh-button.is-loading svg { animation: none !important; will-change: auto; }
+}

@@ -70,7 +70,10 @@ if [ -f "$RVAPK" ] && [ -n "$STOCKAPK" ]; then
 fi
 
 [ -d "$MODPATH/bin" ] && chmod 755 "$MODPATH/bin"/* 2>/dev/null
-[ -d "$MODPATH/webroot" ] && chmod 644 "$MODPATH/webroot"/* 2>/dev/null
+if [ -d "$MODPATH/webroot" ]; then
+	find "$MODPATH/webroot" -type d -exec chmod 755 {} + 2>/dev/null
+	find "$MODPATH/webroot" -type f -exec chmod 644 {} + 2>/dev/null
+fi
 
 ui_print "- Installation Successful !!"
 am start -n com.google.android.youtube/com.google.android.apps.youtube.app.WatchWhileActivity >/dev/null 2>&1

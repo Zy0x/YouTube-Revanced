@@ -7,8 +7,7 @@ use axum::{
     response::{IntoResponse, Json, Response},
 };
 use serde_json::{json, Value};
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn safe_upload_path(raw: &str, fallback: &str) -> std::path::PathBuf {
     let mut clean = std::path::PathBuf::new();
@@ -240,9 +239,6 @@ pub(crate) async fn get_option_previews(
         .insert(key, result.clone());
     Json(result).into_response()
 }
-
-#[cfg(unix)]
-use crate::utils::run_shell_command;
 
 pub(crate) async fn upload_option_assets(
     State(state): State<AppState>,

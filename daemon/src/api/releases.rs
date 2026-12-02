@@ -2,7 +2,7 @@ use crate::state::AppState;
 use axum::{
     extract::{Query, State},
     http::StatusCode,
-    response::{IntoResponse, Json, Response},
+    response::{IntoResponse, Json},
 };
 use serde_json::json;
 
@@ -184,11 +184,6 @@ fn html_hrefs(html: &str) -> Vec<String> {
         }
     }
     hrefs
-}
-
-#[derive(serde::Deserialize)]
-pub(crate) struct AppIconQuery {
-    package: String,
 }
 
 #[derive(serde::Deserialize)]

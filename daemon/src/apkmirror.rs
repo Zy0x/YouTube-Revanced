@@ -16,7 +16,7 @@ pub fn validate_apk_file(path: &Path) -> Result<bool, String> {
     }
 
     let file = File::open(path).map_err(|e| e.to_string())?;
-    let mut archive = match zip::ZipArchive::new(file) {
+    let archive = match zip::ZipArchive::new(file) {
         Ok(a) => a,
         Err(_) => return Ok(false),
     };

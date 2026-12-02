@@ -26,10 +26,15 @@ release identity. The password is never printed by the build script.
 Artifacts and their SHA-256 hashes are saved under `build_out/releases/<version>`.
 Both APKs use the release build type and the same fixed signing key:
 
-- `com.rvx.patcher`: normal release.
-- `com.rvx.patcher.qa`: optional Infinix test release, labelled **RVX Patcher Uji**.
+- `com.rvext.patcher`: normal release.
+- `com.rvext.patcher.qa`: optional Infinix test release, labelled **RVext Patcher Uji**.
   It uses a separate private workspace and port, and does not request root at
   startup. It can coexist with an older installation signed by another key.
+
+The Android application ID is `com.rvext.patcher`. An installed `com.rvx.patcher`
+is a separate Android app after this rename, so Android keeps its data and does
+not migrate it automatically. Keep the old installation until any required
+settings or files have been copied manually.
 
 Android cannot update an installed package using a different signing key. The
 test build leaves that existing application and its data intact. Testing does not

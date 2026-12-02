@@ -1,5 +1,9 @@
 # Eight-step setup — 2.1.43
 
+The eight detailed decisions are presented as four stages: Application, Patch,
+Storage, and Review. The visible progress indicator tracks these stages while
+the wizard preserves the existing detailed pages and their explicit actions.
+
 The configuration wizard now has eight pages, followed by the existing download
 and build progress screen:
 

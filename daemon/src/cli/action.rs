@@ -95,7 +95,7 @@ pub async fn run_action(modpath: PathBuf) -> anyhow::Result<()> {
             .await
             .map_or(false, |out| !out.trim().is_empty());
         if !is_running {
-            println!("🌐 Starting RVX Patcher Daemon on port {}...", port);
+            println!("🌐 Starting RVext Patcher Daemon on port {}...", port);
             let _ = run_shell_command(&format!("chmod 755 \"{}\"", daemon_bin.display())).await;
             let log_file = modpath.join("daemon.log");
             let cmd = format!(

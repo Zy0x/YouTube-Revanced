@@ -856,3 +856,52 @@ button:focus-visible,
     min-height: 44px;
   }
 }
+
+/* Returning dashboard: make the app picker the first visible task. */
+#screenHome.morphe-screen.active {
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 18px calc(104px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rvx-line) transparent;
+}
+
+#screenHome .dashboard-top-nav { min-height: 62px; margin-bottom: 12px; }
+#screenHome .system-doctor-card { margin: 0 0 18px; padding: 0; overflow: hidden; }
+.doctor-summary {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.doctor-summary::-webkit-details-marker { display: none; }
+.doctor-summary-state { display: inline-flex; align-items: center; gap: 11px; }
+.doctor-expand-mark { width: 9px; height: 9px; border-right: 1.7px solid var(--rvx-ink-3); border-bottom: 1.7px solid var(--rvx-ink-3); transform: rotate(45deg) translateY(-2px); transition: transform .16s ease; }
+#systemDoctorCard[open] .doctor-expand-mark { transform: rotate(225deg) translate(-2px, -1px); }
+.doctor-details { padding: 0 12px 12px; }
+.doctor-intro { margin: 0 0 10px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; }
+.doctor-summary .doctor-title { font-size: 14px; }
+.doctor-summary .doctor-subtitle { font-size: 12px; }
+.doctor-summary .doctor-badge { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.doctor-badge-neutral { background: var(--rvx-panel-hover); color: var(--rvx-ink-2); border: 1px solid var(--rvx-line-soft); }
+.doctor-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+.doctor-item { min-height: 54px; }
+.doc-label { font-size: 12px; line-height: 1.3; }
+.doc-val { font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.doctor-footer { align-items: center; margin-top: 10px; gap: 12px; }
+.doctor-footer p { margin: 0; font-size: 13px; line-height: 1.5; }
+.doctor-footer button { min-height: 44px; font-size: 13px; }
+#screenHome .morphe-home-center { min-height: 0; justify-content: flex-start; gap: 0; padding: 0; }
+.home-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+#screenHome .morphe-home-greeting { margin: 0; font-size: clamp(23px, 5vw, 28px); line-height: 1.2; }
+.home-subtitle { margin: 4px 0 0; color: var(--rvx-ink-2); font-size: 14px; line-height: 1.45; }
+#screenHome .wizard-app-toolbar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: 6px; }
+#screenHome .wizard-app-search-wrap { min-height: 46px; }
+#screenHome .morphe-apps-grid { padding-bottom: 16px; }

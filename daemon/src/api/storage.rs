@@ -13,17 +13,40 @@ pub(crate) const STORAGE_CONFIG_FILE: &str = "config/storage.json";
 pub(crate) fn runtime_has_root_access() -> bool {
     #[cfg(unix)]
     {
-        std::process::Command::new("id")
-            .arg("-u")
-            .output()
+        // This check runs on request paths. Spawning `id -u` from a Tokio
+        // worker can stall the Android native-translation runtime and prevent
+        // the HTTP server from answering even its health checks.
+        std::fs::read_to_string("/proc/self/status")
             .ok()
-            .filter(|output| output.status.success())
-            .and_then(|output| String::from_utf8(output.stdout).ok())
-            .is_some_and(|uid| uid.trim() == "0")
+            .and_then(|status| effective_uid(&status))
+            .is_some_and(|effective_uid| effective_uid == 0)
     }
     #[cfg(not(unix))]
     {
         false
+    }
+}
+
+fn effective_uid(status: &str) -> Option<u32> {
+    status.lines().find_map(|line| {
+        let mut values = line.strip_prefix("Uid:")?.split_whitespace();
+        values.nth(1)?.parse::<u32>().ok()
+    })
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    #[test]
+    fn reads_effective_uid_without_spawning_a_process() {
+        assert_eq!(
+            super::effective_uid("Name:\ttest\nUid:\t1000\t0\t0\t0\n"),
+            Some(0)
+        );
+        assert_eq!(
+            super::effective_uid("Uid:\t1000\t1000\t1000\t1000\n"),
+            Some(1000)
+        );
+        assert_eq!(super::effective_uid("Name:\ttest\n"), None);
     }
 }
 
@@ -263,6 +286,8 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
 }
 
 fn storage_browse_roots(state: &AppState, kind: &str) -> Vec<PathBuf> {
+    #[cfg(not(windows))]
+    let _ = kind;
     let mut roots = Vec::new();
 
     #[cfg(windows)]
@@ -579,11 +604,20 @@ pub(crate) async fn file_operation(
     State(state): State<AppState>,
     Json(payload): Json<FileOpRequest>,
 ) -> impl IntoResponse {
-    let src = PathBuf::from(&payload.source_path);
-    if !src.exists() {
+    let src = match tokio::fs::canonicalize(&payload.source_path).await {
+        Ok(path) => path,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({"error": "Berkas sumber tidak ditemukan"})),
+            )
+                .into_response();
+        }
+    };
+    if !src.is_file() || !is_user_storage_path(&state, &src).await {
         return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": format!("Berkas sumber tidak ditemukan: {}", payload.source_path) })),
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "Berkas sumber tidak berada di penyimpanan pengguna yang diizinkan" })),
         )
             .into_response();
     }
@@ -597,14 +631,53 @@ pub(crate) async fn file_operation(
                 .into_response();
         }
     };
-    let dest_dir = PathBuf::from(&payload.target_dir);
-    if let Err(_) = tokio::fs::create_dir_all(&dest_dir).await {
-        let _ =
-            crate::utils::run_shell_command(&format!("mkdir -p \"{}\"", dest_dir.display())).await;
+    let dest_unchecked = match safe_storage_path(&state, &payload.target_dir, "output") {
+        Ok(path) => path,
+        Err(error) => {
+            return (StatusCode::BAD_REQUEST, Json(json!({"error": error}))).into_response()
+        }
+    };
+    if let Err(error) = tokio::fs::create_dir_all(&dest_unchecked).await {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"error": format!("Folder tujuan tidak dapat dibuat: {error}")})),
+        )
+            .into_response();
+    }
+    let dest_dir = match tokio::fs::canonicalize(&dest_unchecked).await {
+        Ok(path) => path,
+        Err(_) => {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({"error": "Folder tujuan tidak dapat dibuka"})),
+            )
+                .into_response()
+        }
+    };
+    if !dest_dir.is_dir() || !is_user_storage_path(&state, &dest_dir).await {
+        return (StatusCode::FORBIDDEN, Json(json!({"error": "Folder tujuan tidak berada di penyimpanan pengguna yang diizinkan"}))).into_response();
     }
 
     let dest_file = dest_dir.join(filename);
+    if tokio::fs::symlink_metadata(&dest_file)
+        .await
+        .map(|metadata| metadata.file_type().is_symlink())
+        .unwrap_or(false)
+    {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({"error": "Berkas tujuan berupa symlink dan tidak dapat ditimpa"})),
+        )
+            .into_response();
+    }
     let is_move = payload.action.trim().eq_ignore_ascii_case("move");
+    if !is_move && !payload.action.trim().eq_ignore_ascii_case("copy") {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": "Aksi file tidak dikenal"})),
+        )
+            .into_response();
+    }
 
     let op_res = if is_move {
         state.log(format!(
@@ -614,10 +687,13 @@ pub(crate) async fn file_operation(
         ));
         match tokio::fs::rename(&src, &dest_file).await {
             Ok(_) => Ok(()),
-            Err(_) => {
-                let cmd = format!("mv -f \"{}\" \"{}\"", src.display(), dest_file.display());
-                crate::utils::run_shell_command(&cmd).await.map(|_| ())
-            }
+            Err(_) => match tokio::fs::copy(&src, &dest_file).await {
+                Ok(_) => tokio::fs::remove_file(&src)
+                    .await
+                    .map(|_| ())
+                    .map_err(|error| error.to_string()),
+                Err(error) => Err(error.to_string()),
+            },
         }
     } else {
         state.log(format!(
@@ -625,13 +701,10 @@ pub(crate) async fn file_operation(
             src.display(),
             dest_file.display()
         ));
-        match tokio::fs::copy(&src, &dest_file).await {
-            Ok(_) => Ok(()),
-            Err(_) => {
-                let cmd = format!("cp -f \"{}\" \"{}\"", src.display(), dest_file.display());
-                crate::utils::run_shell_command(&cmd).await.map(|_| ())
-            }
-        }
+        tokio::fs::copy(&src, &dest_file)
+            .await
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     };
 
     match op_res {
@@ -662,6 +735,37 @@ pub(crate) async fn file_operation(
                 .into_response()
         }
     }
+}
+
+async fn is_user_storage_path(state: &AppState, candidate: &Path) -> bool {
+    let (default_workspace, default_output) = storage_defaults(state);
+    let mut roots = vec![
+        default_workspace,
+        default_output,
+        state.modpath.join("storage"),
+        state.modpath.join("output"),
+    ];
+    if let Some(selection) = read_storage_selection(state).await {
+        for key in ["workspacePath", "outputPath", "storagePath"] {
+            if let Some(path) = selection.get(key).and_then(Value::as_str) {
+                roots.push(PathBuf::from(path));
+            }
+        }
+    }
+    #[cfg(target_os = "android")]
+    {
+        roots.push(PathBuf::from("/sdcard"));
+        roots.push(PathBuf::from("/storage/emulated/0"));
+    }
+    #[cfg(windows)]
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        roots.push(PathBuf::from(profile));
+    }
+    roots.into_iter().any(|root| {
+        std::fs::canonicalize(root)
+            .map(|root| candidate.starts_with(root))
+            .unwrap_or(false)
+    })
 }
 
 #[derive(serde::Deserialize)]
@@ -742,18 +846,20 @@ mod storage_tests {
     use super::*;
 
     fn test_state() -> AppState {
+        static NEXT_TEST_STATE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
+        let seq = NEXT_TEST_STATE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         AppState::new(
             std::env::temp_dir().join(format!(
-                "rvx-storage-test-{}-{}",
+                "rvx-storage-test-{}-{}-{}",
                 std::process::id(),
-                unique
+                unique,
+                seq
             )),
             String::new(),
-            vec![],
         )
     }
 

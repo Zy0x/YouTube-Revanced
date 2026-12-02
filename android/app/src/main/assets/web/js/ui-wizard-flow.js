@@ -184,7 +184,7 @@ function reviewDeviceDependencies() {
 }
 
 function renderWizardResourcePlan(plan) {
-  const labels = { ready: 'Tersedia', cached: 'Cache lokal', download: 'Perlu diunduh', required: 'Perlu diunduh', generated: 'Dibuat saat proses', 'not-needed': 'Tidak diperlukan', unavailable: 'Belum tersedia', 'native-only': 'Mesin native', device: 'Periksa perangkat', planned: 'Belum diperiksa' };
+  const labels = { ready: 'Tersedia', cached: 'Cache lokal', download: 'Perlu diunduh', required: 'Perlu diunduh', generated: 'Dibuat saat proses', 'not-needed': 'Tidak diperlukan', unavailable: 'Belum tersedia', unverified: 'Tanpa hash sumber', 'native-only': 'Mesin native', device: 'Periksa perangkat', planned: 'Belum diperiksa' };
   const items = [...(plan?.items || []), ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
     const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran belum diberikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : item.state === 'not-needed' ? 'Tidak digunakan untuk pilihan ini.' : 'Disiapkan pada tahap proses.');

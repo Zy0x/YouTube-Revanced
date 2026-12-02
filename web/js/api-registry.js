@@ -3,12 +3,14 @@
  * Version: 2.1.15
  */
 
+let registryIntegrityError = false;
+
 function initSecurity() {
   const statusText = document.getElementById('authStatusText');
   if (STATE.authToken) {
     verifyGithubToken(STATE.authToken);
   } else if (statusText) {
-    statusText.textContent = 'Guest';
+    statusText.textContent = 'Tamu';
   }
 }
 
@@ -28,7 +30,7 @@ async function verifyGithubToken(token) {
       return true;
     }
   } catch (_) {}
-  if (statusText) statusText.textContent = 'Invalid';
+  if (statusText) statusText.textContent = 'Tidak valid';
   return false;
 }
 
@@ -86,6 +88,24 @@ async function fetchJsonSafe(url) {
   return null;
 }
 
+async function fetchRegistryJsonVerified(url) {
+  const canonicalUrl = url.split(/[?#]/, 1)[0];
+  if (canonicalUrl.replace(/^\/+/, '').startsWith('registry/v2/') === false) {
+    throw new Error('Registry indexes must stay on the bundled registry origin');
+  }
+  const response = await fetch(url, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Registry returned HTTP ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  const checksumResponse = await fetch(`${canonicalUrl}.sha256`, { cache: 'no-store' });
+  if (!checksumResponse.ok) throw new Error('Registry checksum file is missing');
+  const expected = (await checksumResponse.text()).trim().split(/\s+/)[0].toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(expected)) throw new Error('Registry checksum format is invalid');
+  const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', bytes));
+  const actual = [...digest].map(value => value.toString(16).padStart(2, '0')).join('');
+  if (actual !== expected) throw new Error('Registry checksum does not match its index');
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 function registryV2ToLegacy(index, appsDocument) {
   if (index?.schemaVersion !== 2 || !Array.isArray(index.sources)) return null;
   const apps = Array.isArray(appsDocument?.apps)
@@ -137,16 +157,31 @@ function registryV2ToLegacy(index, appsDocument) {
 }
 
 async function fetchRegistryV2({ refresh = false } = {}) {
+  registryIntegrityError = false;
   const suffix = refresh ? `?refresh=${Date.now()}` : '';
-  const index = await fetchJsonSafe(`registry/v2/index.json${suffix}`);
+  let index;
+  try {
+    index = await fetchRegistryJsonVerified(`registry/v2/index.json${suffix}`);
+  } catch (error) {
+    registryIntegrityError = true;
+    console.error('Registry index integrity check failed:', error);
+    return null;
+  }
   if (index?.schemaVersion !== 2) return null;
   const appsUrl = index.appsIndexUrl || 'registry/v2/apps/index.json';
-  const apps = await fetchJsonSafe(`${appsUrl}${suffix}`);
+  let apps;
+  try {
+    apps = await fetchRegistryJsonVerified(`${appsUrl}${suffix}`);
+  } catch (error) {
+    registryIntegrityError = true;
+    console.error('Registry app index integrity check failed:', error);
+    return null;
+  }
   return registryV2ToLegacy(index, apps);
 }
 
 async function loadRegistryCatalogCached() {
-  const cacheKey = 'rvx_registry_catalog_v3';
+  const cacheKey = 'rvx_registry_catalog_v4';
   let cachedData = null;
   let cachedEtag = '';
   let cachedRecord = null;
@@ -161,6 +196,7 @@ async function loadRegistryCatalogCached() {
   const refreshCache = async () => {
     try {
       let fresh = await fetchRegistryV2({ refresh: true });
+      if (registryIntegrityError) return null;
       if (!fresh?.sources && window.RVX_RUNTIME?.isRootWebUI && STATE.daemonOnline) {
         const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`);
         if (response.ok) fresh = await response.json();
@@ -213,9 +249,15 @@ function getCachedRegistryAppMetadata(fallbackApps = []) {
   return Array.isArray(fallbackApps) ? fallbackApps : [];
 }
 
-async function refreshRegistryAppMetadata(force = false) {
-  let data = await fetchJsonSafe(`registry/v2/apps/index.json${force ? `?refresh=${Date.now()}` : ''}`);
-  if ((!Array.isArray(data?.apps) || data.apps.length === 0) && window.RVX_RUNTIME?.isRootWebUI && STATE.daemonOnline) {
+async function refreshRegistryAppMetadata(force = false, { render = true } = {}) {
+  let data = null;
+  try {
+    data = await fetchRegistryJsonVerified(`registry/v2/apps/index.json${force ? `?refresh=${Date.now()}` : ''}`);
+  } catch (error) {
+    registryIntegrityError = true;
+    console.error('Registry app index integrity check failed:', error);
+  }
+  if (!registryIntegrityError && (!Array.isArray(data?.apps) || data.apps.length === 0) && window.RVX_RUNTIME?.isRootWebUI && STATE.daemonOnline) {
     const suffix = force ? '?refresh=true' : '';
     data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/apps${suffix}`);
   }
@@ -231,18 +273,18 @@ async function refreshRegistryAppMetadata(force = false) {
   if (force) {
     STATE.registryApps = data.apps;
     STATE.availableApps = getAllSupportedApps();
-    if (STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
+    if (render && STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
       renderWizardAppStep();
     }
   }
   return true;
 }
 
-async function refreshRegistryCatalogNow() {
+async function refreshRegistryCatalogNow({ render = true, refreshAppMetadata = true } = {}) {
   try {
     const fresh = await fetchRegistryV2({ refresh: true });
     if (!fresh?.sources) return false;
-    applyRegistryCatalogUpdate(fresh);
+    applyRegistryCatalogUpdate(fresh, { render, refreshAppMetadata });
     return true;
   } catch (_) {
     return false;
@@ -366,10 +408,10 @@ function sourceReleaseManifestUrl(sourceConfig, tag = STATE.patchTag) {
   return `https://raw.githubusercontent.com/${repository}/refs/tags/${encodedTag}/patches-list.json`;
 }
 
-async function loadSourceManifest(sourceConfig, force = false) {
-  const registryBundleId = resolveSourceRegistryBundleId(sourceConfig);
-  const resolvedTag = resolveSourceReleaseTag(sourceConfig);
-  const releaseManifestUrl = sourceReleaseManifestUrl(sourceConfig);
+async function loadSourceManifest(sourceConfig, force = false, requestedTag = STATE.patchTag) {
+  const registryBundleId = resolveSourceRegistryBundleId(sourceConfig, requestedTag);
+  const resolvedTag = resolveSourceReleaseTag(sourceConfig, requestedTag);
+  const releaseManifestUrl = sourceReleaseManifestUrl(sourceConfig, requestedTag);
   if (!sourceConfig?.id || (!releaseManifestUrl && !sourceConfig.manifestUrl && !registryBundleId)) return null;
   const sourceId = sourceConfig.id;
   const cacheKey = registryBundleId
@@ -519,7 +561,7 @@ function mergeRegistryCatalogSources(baseSources, registryData) {
   return [...baseSources, ...discoveredSources];
 }
 
-function applyRegistryCatalogUpdate(registryData) {
+function applyRegistryCatalogUpdate(registryData, { render = true, refreshAppMetadata = true } = {}) {
   if (!registryData?.sources || !Array.isArray(STATE.sources) || STATE.sources.length === 0) return;
   const baseSources = STATE.sources.filter(source => !source.isDiscovered);
   STATE.sources = mergeRegistryCatalogSources(baseSources, registryData);
@@ -546,12 +588,14 @@ function applyRegistryCatalogUpdate(registryData) {
   }
   STATE.availableApps = getAllSupportedApps();
 
-  if (STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
-    renderWizardAppStep();
-  } else if (STATE.wizardStep === 2 && typeof renderWizardSourceStep === 'function') {
-    renderWizardSourceStep();
+  if (render) {
+    if (STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
+      renderWizardAppStep();
+    } else if (STATE.wizardStep === 2 && typeof renderWizardSourceStep === 'function') {
+      renderWizardSourceStep();
+    }
   }
-  setTimeout(() => { refreshRegistryAppMetadata(true); }, 0);
+  if (refreshAppMetadata) setTimeout(() => { refreshRegistryAppMetadata(true); }, 0);
 }
 
 async function loadSourceReleaseList(sourceConfig, force = false) {

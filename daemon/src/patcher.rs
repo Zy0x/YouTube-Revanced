@@ -1,13 +1,11 @@
 use crate::state::AppState;
 use crate::utils::get_java_binary_in;
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::process::Command;
+use tokio::io::{AsyncBufReadExt, BufReader};
 
 pub const MORPHE_CLI_URL: &str = "https://github.com/MorpheApp/morphe-desktop/releases/download/v1.20.0/morphe-desktop-1.20.0-all.jar";
 
@@ -79,6 +77,72 @@ pub struct PatchRequest {
     pub prepared_workspace: Option<PathBuf>,
     #[serde(skip)]
     pub prepared_output: Option<PathBuf>,
+}
+
+impl PatchRequest {
+    /// Stable fingerprint for all choices that can change the produced APK.
+    /// The preflight plan binds to this so a reviewed plan cannot be reused
+    /// after changing the mode, bundle, patch set, options, or input.
+    pub(crate) fn configuration_fingerprint(&self) -> Result<String, String> {
+        let options = self
+            .options
+            .iter()
+            .collect::<std::collections::BTreeMap<_, _>>();
+        let canonical = serde_json::json!({
+            "packageName": self.package_name,
+            "targetVersion": self.target_version,
+            "patchSource": self.patch_source,
+            "patchTag": self.patch_tag,
+            "patchBundleUrl": self.patch_bundle_url,
+            "patchBundleSha256": self.patch_bundle_sha256,
+            "manifestUrl": self.manifest_url,
+            "manifestSha256": self.manifest_sha256,
+            "sourceCommit": self.source_commit,
+            "isRoot": self.is_root,
+            "includedPatches": self.included_patches,
+            "excludedPatches": self.excluded_patches,
+            "options": options,
+            "morpheEngineOptions": self.morphe_engine_options,
+            "inputApkPath": self.input_apk_path,
+        });
+        let bytes = serde_json::to_vec(&canonical).map_err(|e| e.to_string())?;
+        let mut hasher = Sha256::new();
+        hasher.update(bytes);
+        Ok(format!("{:x}", hasher.finalize()))
+    }
+}
+
+pub(crate) fn output_file_name(app_alias: &str, target_version: &str, is_root: bool) -> String {
+    if is_root {
+        format!("{}Revanced.apk", app_alias)
+    } else {
+        format!("{}.RVX.v{}-NonRoot.apk", app_alias, target_version)
+    }
+}
+
+fn validate_patched_identity(
+    identity: &crate::apk::ApkIdentity,
+    request: &PatchRequest,
+) -> Result<(), String> {
+    if identity.version != request.target_version {
+        return Err(format!(
+            "Patched APK version mismatch: expected {}, got {}",
+            request.target_version, identity.version
+        ));
+    }
+    if request.is_root && identity.package != request.package_name {
+        return Err(format!(
+            "Root mode must preserve the installed package {}; got {}",
+            request.package_name, identity.package
+        ));
+    }
+    if !request.is_root && identity.package == request.package_name {
+        return Err(format!(
+            "Non-root mode must use a separate package so it can coexist with {}; enable the source's package rename/GmsCore patch",
+            request.package_name
+        ));
+    }
+    Ok(())
 }
 
 pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
@@ -178,7 +242,15 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         .to_string();
 
     validate_patch_bundle_url(&mpp_url)?;
-    state.log("  Source metadata was already verified during release selection.");
+    let bundle_hash_is_pinned = req
+        .patch_bundle_sha256
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty());
+    if bundle_hash_is_pinned {
+        state.log("  SHA-256 from the selected source will be checked before patching.");
+    } else {
+        state.log("⚠️ Selected source did not provide a SHA-256; origin cannot be cryptographically verified.");
+    }
 
     let bundle_marker = build_dir.join("patches.mpp.url");
     let cached_url = tokio::fs::read_to_string(&bundle_marker)
@@ -235,9 +307,14 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state,
         "bundle",
         "ready",
-        "Bundle rilis terpilih terverifikasi",
+        "Bundle diunduh dan strukturnya diperiksa",
     );
-    state.log("DEPENDENCIES_READY|APK, Java, mesin Morphe, dan bundle telah diverifikasi");
+    let actual_bundle_sha256 = sha256_file(&patch_mpp).await?;
+    state.log(format!(
+        "BUNDLE_PROVENANCE|{}|{}",
+        actual_bundle_sha256, bundle_hash_is_pinned
+    ));
+    state.log("DEPENDENCIES_READY|APK, Java, mesin Morphe, dan struktur bundle telah diperiksa");
 
     let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
 
@@ -363,11 +440,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         _ => req.package_name.split('.').last().unwrap_or("App"),
     };
 
-    let final_name = if req.is_root {
-        format!("{}Revanced.apk", app_alias)
-    } else {
-        format!("{}.RVX.v{}-NonRoot.apk", app_alias, req.target_version)
-    };
+    let final_name = output_file_name(app_alias, &req.target_version, req.is_root);
     let published_output = if req.is_root {
         state
             .modpath
@@ -501,15 +574,43 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         .await
         .map_err(|e| format!("Validasi hasil tidak selesai: {}", e))?
         .map_err(|e| format!("APK hasil patch tidak valid: {}", e))?;
-    if identity.version != req.target_version
-        || (req.is_root && identity.package != req.package_name)
-    {
-        return Err("Paket atau versi APK hasil patch tidak sesuai konfigurasi".into());
-    }
+    validate_patched_identity(&identity, req)?;
     tokio::fs::rename(&output_apk, &published_output)
         .await
         .map_err(|e| format!("Hasil tervalidasi tidak dapat disimpan: {}", e))?;
     let output_apk = published_output;
+
+    let output_sha256 = sha256_file(&output_apk).await?;
+    let input_sha256 = sha256_file(&stock_apk).await?;
+    let provenance = serde_json::json!({
+        "schemaVersion": 1,
+        "packageName": req.package_name,
+        "targetVersion": req.target_version,
+        "mode": if req.is_root { "root" } else { "non-root" },
+        "patchSource": req.patch_source,
+        "patchTag": req.patch_tag,
+        "patchBundleUrl": mpp_url,
+        "patchBundleSha256": actual_bundle_sha256,
+        "expectedPatchBundleSha256": req.patch_bundle_sha256,
+        "bundleHashPinnedBySource": req.patch_bundle_sha256.as_deref().is_some_and(|value| !value.trim().is_empty()),
+        "includedPatches": req.included_patches,
+        "excludedPatches": req.excluded_patches,
+        "inputApkSha256": input_sha256,
+        "outputApk": output_apk,
+        "outputApkSha256": output_sha256,
+        "generatedAtUnixSeconds": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
+    });
+    let provenance_path = output_apk.with_extension("provenance.json");
+    if let Err(error) = tokio::fs::write(
+        &provenance_path,
+        serde_json::to_vec_pretty(&provenance).unwrap_or_default(),
+    )
+    .await
+    {
+        state.log(format!("⚠️ Provenance file was not written: {}", error));
+    } else {
+        state.log(format!("BUILD_PROVENANCE|{}", provenance_path.display()));
+    }
 
     state.log(format!("✅ Output APK generated: {}", output_apk.display()));
     if req.is_root {
@@ -521,6 +622,8 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
                 e
             )
         })?;
+        let exported_provenance = exported.with_extension("provenance.json");
+        let _ = tokio::fs::copy(&provenance_path, exported_provenance).await;
         state.log(format!(
             "OUTPUT_FILE|{}|{}",
             exported.display(),
@@ -579,186 +682,8 @@ async fn resolve_request_locations(
     Ok((default_w, default_o))
 }
 
-fn validate_patch_bundle_url(url: &str) -> Result<(), String> {
-    let normalized = url.trim().to_ascii_lowercase();
-    let path = normalized.split(['?', '#']).next().unwrap_or_default();
-
-    if !(normalized.starts_with("https://") || normalized.starts_with("http://")) {
-        return Err("Patch bundle URL must use HTTP or HTTPS".to_string());
-    }
-    if !path.ends_with(".mpp") {
-        return Err(format!(
-            "Selected source did not provide a Morphe .mpp bundle: {}",
-            url
-        ));
-    }
-    Ok(())
-}
-
-pub(crate) async fn validate_downloaded_patch_bundle(path: &Path) -> Result<(), String> {
-    let path = path.to_path_buf();
-    tokio::task::spawn_blocking(move || crate::dependencies::validate_zip(&path, None))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-pub(crate) async fn verify_file_sha256(path: &Path, expected: Option<&str>) -> Result<(), String> {
-    let Some(expected) = expected.map(str::trim).filter(|value| !value.is_empty()) else {
-        return Ok(());
-    };
-    if expected.len() != 64
-        || !expected
-            .chars()
-            .all(|character| character.is_ascii_hexdigit())
-    {
-        return Err("Patch bundle SHA-256 is invalid".to_string());
-    }
-    let mut file = tokio::fs::File::open(path)
-        .await
-        .map_err(|e| format!("Failed to hash patch bundle: {}", e))?;
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0_u8; 1024 * 1024];
-    loop {
-        let read = file
-            .read(&mut buffer)
-            .await
-            .map_err(|e| format!("Failed to hash patch bundle: {}", e))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    let actual = format!("{:x}", hasher.finalize());
-    if !actual.eq_ignore_ascii_case(expected) {
-        return Err(format!(
-            "Patch bundle SHA-256 mismatch (expected {}, got {})",
-            expected, actual
-        ));
-    }
-    Ok(())
-}
-
 pub use crate::apk::find_local_stock;
-
-pub(crate) async fn download_file(
-    client: &reqwest::Client,
-    url: &str,
-    target: &Path,
-    state: &AppState,
-    label: &str,
-) -> Result<(), String> {
-    let part = target.with_file_name(format!(
-        "{}.part",
-        target
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("download")
-    ));
-    let mut last_error = String::new();
-    for attempt in 0..3 {
-        if attempt > 0 {
-            crate::dependencies::status(
-                state,
-                label,
-                "retrying",
-                &format!(
-                    "Mengulang unduhan {}/3 setelah gangguan jaringan atau berkas terpotong",
-                    attempt + 1
-                ),
-            );
-            tokio::time::sleep(std::time::Duration::from_millis(250 * attempt)).await;
-        }
-        let result: Result<(), (bool, String)> = async {
-            let response = client
-                .get(url)
-                .timeout(std::time::Duration::from_secs(600))
-                .send()
-                .await
-                .map_err(|e| (true, format!("Koneksi unduhan gagal: {}", e)))?;
-            let status = response.status();
-            if !status.is_success() {
-                return Err((
-                    status.is_server_error() || status.as_u16() == 429 || status.as_u16() == 408,
-                    format!(
-                        "Sumber unduhan mengembalikan HTTP {}: {}",
-                        status.as_u16(),
-                        url
-                    ),
-                ));
-            }
-            let content_type = response
-                .headers()
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or("");
-            if content_type.contains("text/html") || content_type.contains("application/json") {
-                return Err((
-                    false,
-                    "Server memberikan halaman HTML/JSON, bukan berkas dependency".into(),
-                ));
-            }
-            let total = response.content_length().unwrap_or(0);
-            let mut file = tokio::fs::File::create(&part)
-                .await
-                .map_err(|e| (false, format!("Cache tidak dapat ditulis: {}", e)))?;
-            let mut stream = response.bytes_stream();
-            let mut received = 0u64;
-            let mut reported = 0u64;
-            state.log(format!("DOWNLOAD_PROGRESS|{}|0|{}", label, total));
-            while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|e| (true, format!("Unduhan terputus: {}", e)))?;
-                file.write_all(&chunk)
-                    .await
-                    .map_err(|e| (false, format!("Cache tidak dapat ditulis: {}", e)))?;
-                received += chunk.len() as u64;
-                if received.saturating_sub(reported) >= (total / 100).max(256 * 1024)
-                    || total > 0 && received >= total
-                {
-                    state.log(format!(
-                        "DOWNLOAD_PROGRESS|{}|{}|{}",
-                        label, received, total
-                    ));
-                    reported = received;
-                }
-            }
-            if received == 0 || total > 0 && received != total {
-                return Err((
-                    true,
-                    format!("Unduhan belum lengkap: {} dari {} byte", received, total),
-                ));
-            }
-            file.flush().await.map_err(|e| (false, e.to_string()))?;
-            file.sync_all().await.map_err(|e| (false, e.to_string()))?;
-            drop(file);
-            #[cfg(windows)]
-            if target.exists() {
-                tokio::fs::remove_file(target)
-                    .await
-                    .map_err(|e| (false, e.to_string()))?;
-            }
-            tokio::fs::rename(&part, target)
-                .await
-                .map_err(|e| (false, format!("Tidak dapat mengaktifkan unduhan: {}", e)))?;
-            state.log(format!(
-                "DOWNLOAD_PROGRESS|{}|{}|{}",
-                label, received, total
-            ));
-            Ok(())
-        }
-        .await;
-        match result {
-            Ok(()) => return Ok(()),
-            Err((retryable, error)) => {
-                last_error = error;
-                if !retryable {
-                    break;
-                }
-            }
-        }
-    }
-    let _ = tokio::fs::remove_file(&part).await;
-    Err(last_error)
-}
+pub(crate) use crate::patcher_io::*;
 
 async fn resolve_persistent_keystore(state: &AppState, build_dir: &Path) -> PathBuf {
     let public_rvx_ks = PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore");
@@ -816,78 +741,86 @@ async fn resolve_persistent_keystore(state: &AppState, build_dir: &Path) -> Path
 }
 
 #[cfg(test)]
-mod download_tests {
-    use super::*;
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    async fn server(responses: Vec<&'static [u8]>) -> (String, tokio::task::JoinHandle<usize>) {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}/artifact", listener.local_addr().unwrap());
-        let handle = tokio::spawn(async move {
-            let mut count = 0;
-            for response in responses {
-                let (mut socket, _) = listener.accept().await.unwrap();
-                let mut request = [0u8; 2048];
-                let _ = socket.read(&mut request).await;
-                socket.write_all(response).await.unwrap();
-                socket.shutdown().await.unwrap();
-                count += 1;
-            }
-            count
-        });
-        (url, handle)
+mod config_fingerprint_tests {
+    use super::{output_file_name, validate_patched_identity, validate_sha256, PatchRequest};
+    use serde_json::json;
+
+    fn request() -> PatchRequest {
+        serde_json::from_value(json!({
+            "package_name": "com.google.android.youtube",
+            "target_version": "21.13.164",
+            "patch_source": "anddea",
+            "patch_tag": "v4.4.0-dev.3",
+            "patch_bundle_url": "https://example.invalid/patches.mpp",
+            "patch_bundle_sha256": "a".repeat(64),
+            "is_root": true,
+            "included_patches": ["Disable ads", "Theme"],
+            "options": {"Theme:color": "dark"},
+            "input_apk_path": "/tmp/youtube.apk"
+        }))
+        .unwrap()
     }
-    fn state() -> AppState {
-        AppState::new(std::env::temp_dir(), String::new(), vec![])
+
+    #[test]
+    fn fingerprint_is_stable_for_same_configuration() {
+        let first = request();
+        let second = request();
+        assert_eq!(
+            first.configuration_fingerprint().unwrap(),
+            second.configuration_fingerprint().unwrap()
+        );
     }
-    fn target() -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "rvx-download-test-{}-{}.bin",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ))
+
+    #[test]
+    fn fingerprint_changes_when_mode_patch_or_bundle_hash_changes() {
+        let original = request().configuration_fingerprint().unwrap();
+        let mut changed = request();
+        changed.is_root = false;
+        assert_ne!(original, changed.configuration_fingerprint().unwrap());
+
+        let mut changed = request();
+        changed.included_patches.push("Another patch".into());
+        assert_ne!(original, changed.configuration_fingerprint().unwrap());
+
+        let mut changed = request();
+        changed.patch_bundle_sha256 = Some("b".repeat(64));
+        assert_ne!(original, changed.configuration_fingerprint().unwrap());
     }
-    #[tokio::test]
-    async fn retries_server_errors_then_activates_complete_file() {
-        let (url,server)=server(vec![b"HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 5\r\nConnection: close\r\n\r\nvalid"]).await;
-        let state = state();
-        let path = target();
-        download_file(&state.client, &url, &path, &state, "cli")
-            .await
-            .unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"valid");
-        assert_eq!(server.await.unwrap(), 2);
-        std::fs::remove_file(path).unwrap();
+
+    #[test]
+    fn sha256_metadata_must_be_a_64_character_hex_digest() {
+        assert!(validate_sha256(&"a".repeat(64)).is_ok());
+        assert!(validate_sha256("abc").is_err());
+        assert!(validate_sha256(&"g".repeat(64)).is_err());
     }
-    #[tokio::test]
-    async fn retries_truncated_stream_instead_of_marking_it_ready() {
-        let (url, server) = server(vec![
-            b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\nConnection: close\r\n\r\nshort",
-            b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\ncomplete",
-        ])
-        .await;
-        let state = state();
-        let path = target();
-        download_file(&state.client, &url, &path, &state, "bundle")
-            .await
-            .unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"complete");
-        assert_eq!(server.await.unwrap(), 2);
-        std::fs::remove_file(path).unwrap();
+
+    #[test]
+    fn root_and_non_root_outputs_have_distinct_names() {
+        assert_eq!(
+            output_file_name("YouTube", "21.13.164", true),
+            "YouTubeRevanced.apk"
+        );
+        assert_eq!(
+            output_file_name("YouTube", "21.13.164", false),
+            "YouTube.RVX.v21.13.164-NonRoot.apk"
+        );
     }
-    #[tokio::test]
-    async fn html_failure_keeps_previous_complete_file() {
-        let (url,server)=server(vec![b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 4\r\nConnection: close\r\n\r\noops"]).await;
-        let state = state();
-        let path = target();
-        std::fs::write(&path, b"existing").unwrap();
-        assert!(download_file(&state.client, &url, &path, &state, "cli")
-            .await
-            .is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), b"existing");
-        assert_eq!(server.await.unwrap(), 1);
-        std::fs::remove_file(path).unwrap();
+
+    #[test]
+    fn root_preserves_package_and_non_root_requires_a_separate_package() {
+        let mut request = request();
+        let root_identity = crate::apk::ApkIdentity {
+            package: request.package_name.clone(),
+            version: request.target_version.clone(),
+        };
+        assert!(validate_patched_identity(&root_identity, &request).is_ok());
+
+        request.is_root = false;
+        assert!(validate_patched_identity(&root_identity, &request).is_err());
+        let nonroot_identity = crate::apk::ApkIdentity {
+            package: "anddea.youtube".into(),
+            version: request.target_version.clone(),
+        };
+        assert!(validate_patched_identity(&nonroot_identity, &request).is_ok());
     }
 }

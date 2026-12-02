@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'rvx-shell-v2.1.48';
+const SHELL_CACHE = 'rvx-shell-v2.1.49';
 const METADATA_CACHE = 'rvx-metadata-v2';
 const ARTIFACT_CACHE = 'rvx-immutable-v1';
 
@@ -21,6 +21,8 @@ const SHELL_ASSETS = [
   './css/editorial-workbench.css',
   './css/storage.css',
   './css/wizard-flow.css',
+  './css/material3-tokens.css',
+  './css/material3.css',
   './js/runtime.js',
   './js/state.js',
   './js/ui-model.js',
@@ -34,8 +36,11 @@ const SHELL_ASSETS = [
   './js/ui-patch-options.js',
   './js/ui-storage-consent.js',
   './js/ui-morphe.js',
+  './js/ui-wizard-apps.js',
+  './js/ui-source-details.js',
   './js/ui-wizard-sources.js',
   './js/ui-wizard.js',
+  './js/ui-theme.js',
   './js/ui-microg.js',
   './js/ui-morphe-engine.js',
   './js/ui-preset.js',
@@ -46,6 +51,8 @@ const SHELL_ASSETS = [
   './workers/rvx-engine-worker.js',
   './app.js',
   './manifest.json',
+  './assets/branding/rvext-patcher-icon-192.png',
+  './assets/branding/rvext-patcher-icon-512.png',
   './config/sources.json',
   './config/golden-preset.json',
   './registry/v2/index.json',
@@ -120,5 +127,5 @@ self.addEventListener('fetch', event => {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }
-  event.respondWith(caches.match(request, { cacheName: SHELL_CACHE, ignoreSearch: true }).then(cached => cached || fetch(request)));
+  event.respondWith(caches.match(request, { cacheName: SHELL_CACHE }).then(cached => cached || fetch(request)));
 });
