@@ -160,57 +160,33 @@ function renderWizardAppStep() {
   if (!container) return;
   const scrollable = document.getElementById('wizardAppsScroll');
   const toolbar = document.getElementById('wizardAppToolbar');
-  const paneHeader = document.querySelector('#wizardStep1 .wizard-pane-header');
   const searchInput = document.getElementById('wizardAppSearch');
   const searchToggle = document.getElementById('wizardAppSearchToggle');
-  const syncSearchToggleVisibility = () => {
-    const expanded = Boolean(toolbar?.classList.contains('search-open'));
-    if (searchToggle) {
-      searchToggle.hidden = expanded;
-      searchToggle.setAttribute('aria-expanded', String(expanded));
-      searchToggle.setAttribute('aria-label', expanded ? 'Tutup pencarian aplikasi' : 'Buka pencarian aplikasi');
+  const syncHeaderSearchVisibility = () => {
+    if (!searchToggle) return;
+    if (STATE.wizardStep !== 1 || !scrollable || !toolbar) {
+      searchToggle.hidden = true;
+      searchToggle.classList.remove('has-active-query');
+      return;
     }
-    paneHeader?.classList.toggle('search-open', expanded);
-  };
-  syncSearchToggleVisibility();
-  let lastSearchScrollTop = scrollable?.scrollTop || 0;
-  const syncSearchDensity = () => {
-    if (!scrollable || !toolbar) return;
+    const toolbarBottomThreshold = toolbar.offsetTop + Math.max(40, Math.round((toolbar.offsetHeight || 64) * 0.65));
+    const restoreThreshold = Math.max(12, toolbarBottomThreshold - 24);
     const scrollTop = scrollable.scrollTop;
-    const currentlyCompact = toolbar.classList.contains('is-compact');
-
-    // Collapse once the app list starts moving. Resetting the short initial
-    // offset keeps the first card fully visible after the toolbar disappears.
-    const shouldCompact = !currentlyCompact && scrollTop > 32;
-    // Keep compact mode while scrolling down; restore search only as the user
-    // returns to the top, rather than flickering around one pixel threshold.
-    const shouldExpand = currentlyCompact && scrollTop <= 8 && lastSearchScrollTop > scrollTop;
-
-    if (currentlyCompact && toolbar.classList.contains('search-open') && scrollTop > 32) {
-      toolbar.classList.remove('search-open');
-      syncSearchToggleVisibility();
-      if (document.activeElement === searchInput) searchInput.blur();
-    }
-
-    if (shouldCompact || shouldExpand) {
-      const compact = shouldCompact;
-      toolbar.classList.toggle('is-compact', compact);
-      paneHeader?.classList.toggle('has-compact-search', compact);
-      scrollable.scrollTop = 0;
-    }
-    lastSearchScrollTop = scrollable.scrollTop;
+    const wasVisible = !searchToggle.hidden;
+    const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= toolbarBottomThreshold;
+    searchToggle.hidden = !shouldShow;
+    searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(wizardAppSearchQuery));
   };
+  syncHeaderSearchVisibility();
   if (scrollable && toolbar && scrollable.dataset.searchScrollBound !== 'true') {
-    scrollable.addEventListener('scroll', syncSearchDensity, { passive: true });
+    scrollable.addEventListener('scroll', syncHeaderSearchVisibility, { passive: true });
     scrollable.dataset.searchScrollBound = 'true';
   }
   if (toolbar && searchToggle && searchInput && !wizardAppSearchToggleBound) {
     searchToggle.addEventListener('click', () => {
-      const opening = searchToggle.getAttribute('aria-expanded') !== 'true';
-      toolbar.classList.toggle('search-open', opening);
-      syncSearchToggleVisibility();
-      if (opening && scrollable) scrollable.scrollTop = 0;
-      if (opening) requestAnimationFrame(() => searchInput.focus({ preventScroll: true }));
+      if (scrollable) scrollable.scrollTop = 0;
+      syncHeaderSearchVisibility();
+      requestAnimationFrame(() => searchInput.focus({ preventScroll: true }));
     });
     wizardAppSearchToggleBound = true;
   }
@@ -289,5 +265,5 @@ function renderWizardAppStep() {
   }
 
   appendWizardAppBatch(container, filteredApps);
-  requestAnimationFrame(syncSearchDensity);
+  requestAnimationFrame(syncHeaderSearchVisibility);
 }

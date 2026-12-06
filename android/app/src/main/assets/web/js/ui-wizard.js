@@ -141,6 +141,8 @@ function goToWizardStep(step) {
   }
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
+  const appSearchToggle = document.getElementById('wizardAppSearchToggle');
+  if (appSearchToggle && step !== 1) appSearchToggle.hidden = true;
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
     refreshButton.setAttribute('aria-label', `Muat ulang ${detailLabels[step - 1]}`);

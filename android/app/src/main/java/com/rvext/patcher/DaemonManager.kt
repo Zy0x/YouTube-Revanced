@@ -22,7 +22,7 @@ class DaemonManager(private val context: Context) {
     private var process: Process? = null
     @Volatile var hasVerifiedRootAccess: Boolean = false
         private set
-    private var activePort: Int = if (context.packageName.endsWith(".qa")) 8098 else DEFAULT_PORT
+    @Volatile private var activePort: Int = if (context.packageName.endsWith(".qa")) 8098 else DEFAULT_PORT
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(1500, TimeUnit.MILLISECONDS)
         .readTimeout(1500, TimeUnit.MILLISECONDS)
@@ -76,7 +76,9 @@ class DaemonManager(private val context: Context) {
 
             val proc = if (workingSu != null) {
                 Log.i(TAG, "Root available ($workingSu). Spawning daemon via root shell.")
-                val suCmd = "export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"${workingDir.absolutePath}\"; export HOME=\"${workingDir.absolutePath}\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; exec \"${daemonFile.absolutePath}\" --modpath \"${workingDir.absolutePath}\" server --port $activePort"
+                val modPath = workingDir.absolutePath
+                val cleanStale = "for p in /proc/[0-9]*; do [ -r \"\$p/cmdline\" ] || continue; set -- \$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null); case \"\$1:\$2:\$3\" in */librvx_daemon.so:--modpath:$modPath) kill \"\${p#/proc/}\" 2>/dev/null || true ;; esac; done"
+                val suCmd = "$cleanStale; sleep 0.2; export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
                 ProcessBuilder(workingSu, "-c", suCmd)
                     .directory(workingDir)
                     .redirectErrorStream(true)

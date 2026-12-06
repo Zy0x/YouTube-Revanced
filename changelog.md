@@ -1,3 +1,7 @@
+## v2.1.51 (2026-12-06)
+- **Perbaikan Scroll & Pencarian Langkah 1 (Aplikasi)**: Memindahkan tombol pencarian kompak (`#wizardAppSearchToggle`) ke bilah header atas tepat di sebelah tombol muat ulang saat daftar aplikasi digulir melewati bilah pencarian.
+- **Menghilangkan Celah Kosong & Lompatan Scroll**: Menghapus ruang kosong di bawah tab langkah saat menggulir daftar aplikasi dan menghentikan reset posisi scroll otomatis agar gulir daftar terasa mulus.
+
 ## v2.1.50 (2026-12-06)
 - **Dukungan Dual-Engine Dua Arah — Morphe (`.mpp`) + Reseam (`.reseam`)**: Menambahkan integrasi penuh untuk rilis sumber patch terbaru berbasis **Reseam** (seperti `anddea/revanced-patches v5.0.0-dev.1+`) berdampingan dengan sumber **Morphe (`.mpp`)** tanpa menghapus kompatibilitas rilis lama.
 - **Arsitektur 1 Daemon Residen + Eksekusi On-Demand**: Tetap menjalankan hanya satu daemon latar belakang (`rvx-daemon`), sementara engine `morphe-cli` maupun native binary ARM64 `libreseam.so` dijalankan secara *on-demand* (single-shot) hanya ketika build berjalan agar bebas beban RAM/CPU saat idle.

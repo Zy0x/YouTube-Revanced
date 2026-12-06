@@ -77,26 +77,26 @@
 .wizard-journey button:disabled { color: var(--m3-on-surface-variant); opacity: .76; }
 .wizard-journey button:disabled .wizard-step-indicator { border-color: var(--m3-outline-variant); color: var(--m3-on-surface-variant); }
 
+/* Keep brand title single-line and ellipsized if header actions expand on narrow screens. */
+.wizard-compact-header .wizard-brand { min-width: 0; overflow: hidden; }
+.wizard-compact-header .wizard-brand-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Calmer typographic scale and readable supporting text. */
 .wizard-pane-header { max-width: 620px; margin-bottom: 20px; }
 .wizard-pane-title { font-size: clamp(27px, 4vw, 34px); line-height: 1.18; font-weight: 650; letter-spacing: -.025em; }
 .wizard-pane-desc { margin-top: 8px; color: var(--m3-on-surface-variant); font-size: 16px; line-height: 1.55; }
 .wizard-pane-desc strong, .accent-text { color: var(--m3-primary); }
-#wizardStep1 .wizard-pane-desc { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#wizardStep1 .wizard-pane-desc > span:first-child { min-width: 0; flex: 1; }
 .wizard-pane-scrollable { padding-bottom: 16px; scrollbar-color: var(--m3-outline-variant) transparent; }
 
-/* Filled search field, generous target size, and one tonal list container. */
+/* Filled search field, generous target size, and natural scroll flow. */
 .wizard-app-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 6;
+  position: static;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-width: 0;
   margin-bottom: 10px;
-  padding: 8px 0 6px;
+  padding: 0 0 6px;
   background: var(--m3-surface);
 }
 .wizard-app-search-wrap, .tag-search-field, .patch-search-field {
@@ -119,28 +119,17 @@
 #wizardAppSearch::placeholder, .tag-search-input::placeholder, .patch-search-input::placeholder { color: var(--m3-on-surface-variant); opacity: .86; }
 .wizard-app-search-wrap svg { width: 20px; height: 20px; }
 .wizard-app-count { width: 100%; padding: 0; color: var(--m3-on-surface-variant); font: 500 13px/1.3 Roboto, "Segoe UI", Arial, sans-serif; }
-.wizard-app-toolbar, .wizard-app-search-wrap, .wizard-app-count { transition: min-height .18s var(--m3-motion-standard), padding .18s var(--m3-motion-standard), margin .18s var(--m3-motion-standard), opacity .18s var(--m3-motion-standard); }
-.wizard-app-toolbar.is-compact { gap: 0; margin-bottom: 6px; padding-block: 4px; }
-.wizard-app-search-toggle {
-  display: none;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
+.wizard-top-actions .wizard-app-search-toggle {
+  display: grid;
   place-items: center;
-  border: 0;
-  border-radius: 16px;
-  background: var(--m3-surface-container-high);
-  color: var(--m3-on-surface-variant);
+  flex: 0 0 48px;
+  transition: background-color .18s var(--m3-motion-standard), color .18s var(--m3-motion-standard);
 }
-.wizard-app-search-toggle svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
-.wizard-app-search-toggle:hover, .wizard-app-search-toggle:focus-visible { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
-.wizard-pane-header.has-compact-search #wizardAppSearchToggle { display: grid; }
-.wizard-app-toolbar.is-compact:not(.search-open) { display: none; }
-.wizard-app-toolbar.is-compact.search-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-bottom: 6px; padding-block: 4px; }
-.wizard-app-toolbar.is-compact.search-open .wizard-app-search-wrap { display: flex; min-height: 46px; grid-column: 1; grid-row: 1; border-radius: 16px; }
-.wizard-app-toolbar.is-compact.search-open #wizardAppSearch { font-size: 14px; }
-.wizard-app-toolbar.is-compact.search-open .wizard-app-search-wrap svg { width: 18px; height: 18px; }
-.wizard-app-toolbar.is-compact.search-open .wizard-app-count { grid-column: 1; grid-row: 2; width: 100%; text-align: right; }
+.wizard-top-actions .wizard-app-search-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.wizard-top-actions .wizard-app-search-toggle.has-active-query {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
 .morphe-apps-grid {
   width: 100%;
   display: flex;
@@ -715,8 +704,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-add-source-fab.is-hidden-by-scroll,
 .wizard-picker-card.is-adding-source .wizard-add-source-fab { visibility: hidden; pointer-events: none; opacity: 0; transform: translateY(12px) scale(.88); }
 @media (prefers-reduced-motion: reduce) { .wizard-add-source-fab { transition: none; } }
-#wizardStep1 .wizard-pane-header { max-width: none; margin-bottom: 10px; }
-#wizardStep1 .wizard-pane-desc { justify-content: flex-end; gap: 0; margin: 0; }
+#wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
 
 @media (max-width: 700px) {
   .wizard-picker-card > .modal-header { min-height: 0; padding-bottom: 8px !important; }
@@ -772,8 +760,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 }
 .wizard-journey { min-height: 54px; }
 .wizard-journey button { min-height: 48px; }
-.wizard-app-search-wrap,
-.wizard-app-toolbar.is-compact.search-open .wizard-app-search-wrap { min-height: 48px; }
+.wizard-app-search-wrap { min-height: 48px; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-back,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-height: 48px; }
@@ -917,8 +904,5 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   .wizard-picker-card > .wizard-picker-body { margin-bottom: 0; padding-bottom: 12px; }
 }
 
-/* The collapsed search affordance and expanded field are mutually exclusive. */
-.wizard-pane-header.has-compact-search.search-open { margin-bottom: 0 !important; }
-.wizard-pane-header.has-compact-search.search-open .wizard-pane-desc { display: none; }
-.wizard-pane-header.has-compact-search.search-open #wizardAppSearchToggle { display: none; }
+/* Header search button stays hidden whenever Step 1's inline bar is visible or off Step 1. */
 #wizardAppSearchToggle[hidden] { display: none !important; }

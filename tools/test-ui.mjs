@@ -532,3 +532,18 @@ test('dual-engine Reseam manifest normalization, release matching, and diagnosti
   assert.match(fetchedUrls[0], /^\/api\/v1\/sources\/manifest\?url=/);
   assert.equal(typeof manifestUrl, 'string');
 });
+
+test('step 1 search toggle lives in the top header bar and eliminates compact scroll gaps', () => {
+  const html = read('web/index.html');
+  const styles = read('web/css/material3.css');
+  const appsJs = read('web/js/ui-wizard-apps.js');
+  const wizardJs = read('web/js/ui-wizard.js');
+
+  assert.match(html, /class="wizard-top-actions"[\s\S]*?id="wizardAppSearchToggle"[\s\S]*?id="btnWizardStepRefresh"/);
+  assert.doesNotMatch(html, /id="wizardStep1"[\s\S]{0,240}id="wizardAppSearchToggle"/);
+  assert.doesNotMatch(styles, /has-compact-search/);
+  assert.match(styles, /#wizardStep1 \.wizard-pane-header \{ max-width: none; margin: 0; \}/);
+  assert.match(styles, /\.wizard-top-actions \.wizard-app-search-toggle/);
+  assert.match(appsJs, /STATE\.wizardStep !== 1/);
+  assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?step !== 1[\s\S]*?\.hidden = true/);
+});
