@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.51
+   Version: 2.1.52
    ========================================================================== */
 
 /* ==========================================================================
@@ -9493,6 +9493,47 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 
 /* Header search button stays hidden whenever Step 1's inline bar is visible or off Step 1. */
 #wizardAppSearchToggle[hidden] { display: none !important; }
+.wizard-apps-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+#wizardStep1 .wizard-pane-scrollable { padding-bottom: 72px; }
+.wizard-back-to-top-fab {
+  position: absolute;
+  right: 8px;
+  bottom: 12px;
+  z-index: 8;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 16px;
+  background: var(--m3-surface-container-highest);
+  color: var(--m3-on-surface);
+  box-shadow: 0 4px 14px var(--m3-shadow);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(12px) scale(.9);
+  transition: opacity .2s var(--m3-motion-standard), transform .2s var(--m3-motion-standard), background-color .18s var(--m3-motion-standard), visibility .2s;
+}
+.wizard-back-to-top-fab.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.wizard-back-to-top-fab:hover,
+.wizard-back-to-top-fab:focus-visible {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wizard-back-to-top-fab { transition: none; }
+}
 
 
   </style>
@@ -9550,10 +9591,13 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      <div class="wizard-pane-header">
       <h2 class="wizard-pane-title sr-only" tabindex="-1">Pilih aplikasi</h2>
      </div>
-     <div class="wizard-pane-scrollable" id="wizardAppsScroll">
-      <div class="catalog-health-notice" hidden="" id="wizardCatalogNotice"> </div>
-      <div class="wizard-app-toolbar" id="wizardAppToolbar"><label class="wizard-app-search-wrap" for="wizardAppSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Cari aplikasi atau ID paket" autocomplete="off" id="wizardAppSearch" placeholder="Cari aplikasi atau ID paket…" type="search"/></label> <span aria-live="polite" class="wizard-app-count" id="wizardAppCount"></span></div>
-      <div aria-label="Pilih Aplikasi Target" class="morphe-apps-grid" id="wizardAppsGrid" role="radiogroup"> </div>
+     <div class="wizard-apps-stage">
+      <div class="wizard-pane-scrollable" id="wizardAppsScroll">
+       <div class="catalog-health-notice" hidden="" id="wizardCatalogNotice"> </div>
+       <div class="wizard-app-toolbar" id="wizardAppToolbar"><label class="wizard-app-search-wrap" for="wizardAppSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Cari aplikasi atau ID paket" autocomplete="off" id="wizardAppSearch" placeholder="Cari aplikasi atau ID paket…" type="search"/></label> <span aria-live="polite" class="wizard-app-count" id="wizardAppCount"></span></div>
+       <div aria-label="Pilih Aplikasi Target" class="morphe-apps-grid" id="wizardAppsGrid" role="radiogroup"> </div>
+      </div>
+      <button aria-hidden="true" aria-label="Kembali ke atas daftar" class="wizard-back-to-top-fab" id="btnWizardAppsBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
       <div class="wizard-nav-dock">
        <p class="wizard-nav-hint" id="wizardStep1Hint" role="status"></p>
@@ -15232,6 +15276,7 @@ window.addEventListener('rvx:signature_mismatch', () => {
 let wizardAppSearchQuery = '';
 let wizardAppSearchEventsBound = false;
 let wizardAppSearchToggleBound = false;
+let wizardAppBackToTopBound = false;
 let wizardAppSearchTimer = null;
 let wizardAppListObserver = null;
 let appIconObserver = null;
@@ -15393,20 +15438,31 @@ function renderWizardAppStep() {
   const toolbar = document.getElementById('wizardAppToolbar');
   const searchInput = document.getElementById('wizardAppSearch');
   const searchToggle = document.getElementById('wizardAppSearchToggle');
+  const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
   const syncHeaderSearchVisibility = () => {
-    if (!searchToggle) return;
-    if (STATE.wizardStep !== 1 || !scrollable || !toolbar) {
-      searchToggle.hidden = true;
-      searchToggle.classList.remove('has-active-query');
-      return;
+    const onStep1 = STATE.wizardStep === 1 && scrollable && toolbar;
+    if (searchToggle) {
+      if (!onStep1) {
+        searchToggle.hidden = true;
+        searchToggle.classList.remove('has-active-query');
+      } else {
+        const toolbarBottomThreshold = toolbar.offsetTop + Math.max(40, Math.round((toolbar.offsetHeight || 64) * 0.65));
+        const restoreThreshold = Math.max(12, toolbarBottomThreshold - 24);
+        const scrollTop = scrollable.scrollTop;
+        const wasVisible = !searchToggle.hidden;
+        const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= toolbarBottomThreshold;
+        searchToggle.hidden = !shouldShow;
+        searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(wizardAppSearchQuery));
+      }
     }
-    const toolbarBottomThreshold = toolbar.offsetTop + Math.max(40, Math.round((toolbar.offsetHeight || 64) * 0.65));
-    const restoreThreshold = Math.max(12, toolbarBottomThreshold - 24);
-    const scrollTop = scrollable.scrollTop;
-    const wasVisible = !searchToggle.hidden;
-    const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= toolbarBottomThreshold;
-    searchToggle.hidden = !shouldShow;
-    searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(wizardAppSearchQuery));
+    if (backToTopFab) {
+      const scrollTop = onStep1 ? scrollable.scrollTop : 0;
+      const wasVisible = backToTopFab.classList.contains('is-visible');
+      const shouldShowFab = Boolean(onStep1) && (wasVisible ? scrollTop > 340 : scrollTop >= 440);
+      backToTopFab.classList.toggle('is-visible', shouldShowFab);
+      backToTopFab.setAttribute('aria-hidden', String(!shouldShowFab));
+      backToTopFab.tabIndex = shouldShowFab ? 0 : -1;
+    }
   };
   syncHeaderSearchVisibility();
   if (scrollable && toolbar && scrollable.dataset.searchScrollBound !== 'true') {
@@ -15420,6 +15476,18 @@ function renderWizardAppStep() {
       requestAnimationFrame(() => searchInput.focus({ preventScroll: true }));
     });
     wizardAppSearchToggleBound = true;
+  }
+  if (scrollable && backToTopFab && !wizardAppBackToTopBound) {
+    backToTopFab.addEventListener('click', () => {
+      const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      if (typeof scrollable.scrollTo === 'function') {
+        scrollable.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      } else {
+        scrollable.scrollTop = 0;
+      }
+      if (document.activeElement === backToTopFab) backToTopFab.blur();
+    });
+    wizardAppBackToTopBound = true;
   }
   if (wizardAppListObserver) {
     wizardAppListObserver.disconnect();
@@ -16772,6 +16840,12 @@ function goToWizardStep(step) {
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
   if (appSearchToggle && step !== 1) appSearchToggle.hidden = true;
+  const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
+  if (backToTopFab && step !== 1) {
+    backToTopFab.classList.remove('is-visible');
+    backToTopFab.setAttribute('aria-hidden', 'true');
+    backToTopFab.tabIndex = -1;
+  }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
     refreshButton.setAttribute('aria-label', `Muat ulang ${detailLabels[step - 1]}`);

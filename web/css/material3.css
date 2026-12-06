@@ -906,3 +906,44 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 
 /* Header search button stays hidden whenever Step 1's inline bar is visible or off Step 1. */
 #wizardAppSearchToggle[hidden] { display: none !important; }
+.wizard-apps-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+#wizardStep1 .wizard-pane-scrollable { padding-bottom: 72px; }
+.wizard-back-to-top-fab {
+  position: absolute;
+  right: 8px;
+  bottom: 12px;
+  z-index: 8;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: 16px;
+  background: var(--m3-surface-container-highest);
+  color: var(--m3-on-surface);
+  box-shadow: 0 4px 14px var(--m3-shadow);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(12px) scale(.9);
+  transition: opacity .2s var(--m3-motion-standard), transform .2s var(--m3-motion-standard), background-color .18s var(--m3-motion-standard), visibility .2s;
+}
+.wizard-back-to-top-fab.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.wizard-back-to-top-fab:hover,
+.wizard-back-to-top-fab:focus-visible {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wizard-back-to-top-fab { transition: none; }
+}

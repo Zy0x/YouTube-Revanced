@@ -1,3 +1,6 @@
+## v2.1.52 (2026-12-06)
+- **Tombol Kembali ke Atas (FAB `↑`) Daftar Aplikasi**: Menambahkan tombol aksi mengambang Material 3 di sudut kanan bawah di atas bilah navigasi Langkah 1 yang otomatis muncul saat daftar digulir jauh agar pengguna dapat kembali ke aplikasi populer paling atas dalam satu ketukan.
+
 ## v2.1.51 (2026-12-06)
 - **Perbaikan Scroll & Pencarian Langkah 1 (Aplikasi)**: Memindahkan tombol pencarian kompak (`#wizardAppSearchToggle`) ke bilah header atas tepat di sebelah tombol muat ulang saat daftar aplikasi digulir melewati bilah pencarian.
 - **Menghilangkan Celah Kosong & Lompatan Scroll**: Menghapus ruang kosong di bawah tab langkah saat menggulir daftar aplikasi dan menghentikan reset posisi scroll otomatis agar gulir daftar terasa mulus.

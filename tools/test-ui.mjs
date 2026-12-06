@@ -541,9 +541,13 @@ test('step 1 search toggle lives in the top header bar and eliminates compact sc
 
   assert.match(html, /class="wizard-top-actions"[\s\S]*?id="wizardAppSearchToggle"[\s\S]*?id="btnWizardStepRefresh"/);
   assert.doesNotMatch(html, /id="wizardStep1"[\s\S]{0,240}id="wizardAppSearchToggle"/);
+  assert.match(html, /class="wizard-apps-stage"[\s\S]*?id="wizardAppsScroll"[\s\S]*?id="btnWizardAppsBackToTop"/);
   assert.doesNotMatch(styles, /has-compact-search/);
   assert.match(styles, /#wizardStep1 \.wizard-pane-header \{ max-width: none; margin: 0; \}/);
   assert.match(styles, /\.wizard-top-actions \.wizard-app-search-toggle/);
-  assert.match(appsJs, /STATE\.wizardStep !== 1/);
+  assert.match(styles, /\.wizard-back-to-top-fab\.is-visible/);
+  assert.match(appsJs, /STATE\.wizardStep === 1/);
+  assert.match(appsJs, /btnWizardAppsBackToTop/);
   assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?step !== 1[\s\S]*?\.hidden = true/);
+  assert.match(wizardJs, /getElementById\('btnWizardAppsBackToTop'\)[\s\S]*?step !== 1/);
 });

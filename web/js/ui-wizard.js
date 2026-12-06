@@ -143,6 +143,12 @@ function goToWizardStep(step) {
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
   if (appSearchToggle && step !== 1) appSearchToggle.hidden = true;
+  const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
+  if (backToTopFab && step !== 1) {
+    backToTopFab.classList.remove('is-visible');
+    backToTopFab.setAttribute('aria-hidden', 'true');
+    backToTopFab.tabIndex = -1;
+  }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
     refreshButton.setAttribute('aria-label', `Muat ulang ${detailLabels[step - 1]}`);
