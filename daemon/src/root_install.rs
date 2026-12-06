@@ -10,7 +10,9 @@ pub fn installer_present() -> bool {
         && [
             "/system/bin/su",
             "/data/adb/ap/bin/su",
+            "/data/adb/ksu/bin/su",
             "/data/adb/magisk/su",
+            "/debug_ramdisk/su",
         ]
         .iter()
         .any(|path| Path::new(path).is_file())
@@ -32,7 +34,9 @@ pub async fn root_command(script: &str) -> Result<String, String> {
         let su = [
             "/system/bin/su",
             "/data/adb/ap/bin/su",
+            "/data/adb/ksu/bin/su",
             "/data/adb/magisk/su",
+            "/debug_ramdisk/su",
         ]
         .into_iter()
         .find(|path| Path::new(path).is_file())

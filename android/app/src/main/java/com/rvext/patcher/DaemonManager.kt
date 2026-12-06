@@ -62,7 +62,7 @@ class DaemonManager(private val context: Context) {
             builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
             builder.redirectErrorStream(true)
 
-            val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/magisk/su", "su")
+            val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "/debug_ramdisk/su", "su")
             val workingSu = if (!BuildConfig.PREFER_ROOT) null else suCandidates.firstOrNull { bin ->
                 try {
                     val p = ProcessBuilder(bin, "-c", "id").start()

@@ -162,7 +162,7 @@ try {
             $artifacts += $testApk
         }
         if ($IncludeEmulatorVariant) {
-            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=x86_64', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
+            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=x86_64', '-PrvxPreferRoot=true', '--no-daemon', '--console=plain')
             $emuApk = Join-Path $releaseDirectory "RVext-Patcher-$version-emulator-x86_64-release.apk"
             Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $emuApk -Force
             Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $emuApk)
