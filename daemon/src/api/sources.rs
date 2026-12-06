@@ -129,11 +129,14 @@ enum RegistryProbe {
     },
 }
 
-async fn probe_registry_catalog(
+async fn probe_registry_ecosystem(
     client: &reqwest::Client,
+    ecosystem: &str,
     known_etag: Option<&str>,
 ) -> Result<RegistryProbe, String> {
-    let url = "https://patch-bundles.api.jmancentral.com/bundles?limit=1&offset=0&ecosystem=morphe&channel=latest&metadata_status=verified";
+    let url = format!(
+        "https://patch-bundles.api.jmancentral.com/bundles?limit=1&offset=0&ecosystem={ecosystem}&channel=latest&metadata_status=verified"
+    );
     let mut request = client.get(url).header("User-Agent", "RVX-Setup-Wizard/2.1");
     if let Some(etag) = known_etag {
         request = request.header(header::IF_NONE_MATCH, etag);
@@ -157,6 +160,24 @@ async fn probe_registry_catalog(
             .and_then(|value| value.to_str().ok())
             .map(str::to_string),
     })
+}
+
+async fn probe_registry_catalog(
+    client: &reqwest::Client,
+    known_etag: Option<&str>,
+    known_reseam_etag: Option<&str>,
+) -> Result<RegistryProbe, String> {
+    let (morphe, reseam) = futures_util::future::join(
+        probe_registry_ecosystem(client, "morphe", known_etag),
+        probe_registry_ecosystem(client, "reseam", known_reseam_etag),
+    )
+    .await;
+    match (morphe?, reseam) {
+        (RegistryProbe::Unchanged, Ok(RegistryProbe::Unchanged)) => Ok(RegistryProbe::Unchanged),
+        (RegistryProbe::Unchanged, Err(_)) => Ok(RegistryProbe::Unchanged),
+        (RegistryProbe::Unchanged, Ok(current)) => Ok(current),
+        (current, _) => Ok(current),
+    }
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -254,16 +275,18 @@ pub(crate) async fn get_source_catalog(
     if force_refresh {
         if let Some(cached) = cached_value.as_ref() {
             let known_etag = cached.get("catalogEtag").and_then(Value::as_str);
+            let known_reseam_etag = cached.get("reseamEtag").and_then(Value::as_str);
             let known_generation = cached.get("catalogGeneration").and_then(Value::as_str);
-            match probe_registry_catalog(&state.client, known_etag).await {
+            match probe_registry_catalog(&state.client, known_etag, known_reseam_etag).await {
                 Ok(RegistryProbe::Unchanged) => {
                     return catalog_response(cached.clone(), &headers);
                 }
                 Ok(RegistryProbe::Current { etag, generation }) => {
                     let same_generation = generation.as_deref().is_some()
                         && generation.as_deref() == known_generation;
-                    let same_etag = etag.as_deref().is_some() && etag.as_deref() == known_etag;
-                    if same_generation || same_etag {
+                    let same_etag = etag.as_deref().is_some()
+                        && (etag.as_deref() == known_etag || etag.as_deref() == known_reseam_etag);
+                    if same_generation && same_etag {
                         return catalog_response(cached.clone(), &headers);
                     }
                 }
@@ -289,13 +312,13 @@ pub(crate) async fn get_source_catalog(
         ),
     )
     .await;
-    let (bundles, etag, generation) = match (morphe_res, reseam_res) {
+    let (bundles, etag, reseam_etag, generation) = match (morphe_res, reseam_res) {
         (Ok(mut m), Ok(r)) => {
             m.rows.extend(r.rows);
-            (m.rows, m.etag, m.generation)
+            (m.rows, m.etag, r.etag, m.generation)
         }
-        (Ok(m), Err(_)) => (m.rows, m.etag, m.generation),
-        (Err(_), Ok(r)) => (r.rows, r.etag, r.generation),
+        (Ok(m), Err(_)) => (m.rows, m.etag, None, m.generation),
+        (Err(_), Ok(r)) => (r.rows, None, r.etag, r.generation),
         (Err(error), Err(_)) => {
             if let Some(cached) = registry_catalog_cache().read().await.as_ref() {
                 return catalog_response(cached.value.clone(), &headers);
@@ -430,6 +453,7 @@ pub(crate) async fn get_source_catalog(
         "appCount": app_rows.len(),
         "provider": "Patch Bundle Registry",
         "catalogEtag": etag,
+        "reseamEtag": reseam_etag,
         "catalogGeneration": generation
     });
     *registry_catalog_cache().write().await = Some(TimedJson {

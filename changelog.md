@@ -1,3 +1,7 @@
+## v2.1.56 (2026-12-07)
+- **Pembaruan Rilis Sumber Patch Otomatis, Anti-Limit, dan Non-Disruptif**: Saat modal **Sumber patch** atau **Rilis** dibuka, aplikasi langsung menyegarkan rilis terbaru sumber kompatibel di latar belakang menggunakan cache bersyarat `ETag` (`304 Not Modified`) dan cache aset per-tag tanpa membakar kuota 60/jam REST API GitHub, mendukung refresh manual menyeluruh di Tahap 2, menangani cooldown rate-limit (`403`/`429`) dengan status jujur, dan menjaga pilihan sumber, tag, versi, serta daftar patch aktif tidak pernah terganggu atau ter-reset saat pengguna melanjut ke tahap build.
+- **Tata Letak Opsi A Sumber Patch, Tombol Ikon Header Ramping, & FAB `↑` Konsisten**: Memindahkan kotak **Cari sumber…** ke bawah filter di dalam area gulir sehingga ikut tersembunyi ke ikon `🔍` header atas saat daftar digulir, memindahkan tombol tambah `+` ke sebelah ikon pemulihan sumber bawaan yang berbeda bentuk di header atas agar bilah bawah simetris, merapikan tombol `⚙ Atur` (`44 px`) dan pil jumlah patch non-tombol di Fitur patch, serta menyediakan FAB `↑` kembali ke atas dengan auto-hide pintar di seluruh halaman gulir wizard.
+
 ## v2.1.55 (2026-12-06)
 - **Perapian Jarak & Penyelarasan Kontrol Halaman Patch**: Memberi jarak vertikal yang bersih antar bilah kontrol atas (`Cari nama patch`, filter segmen, pengelompokan, dan pil preset) agar tidak saling menempel, menyelaraskan lebar kolom tombol `Pilihan •••` dengan penghitung patch aktif serta membagi rata tiga tombol preset, serta menambah jarak antara daftar gulir dan bilah aksi bawah.
 

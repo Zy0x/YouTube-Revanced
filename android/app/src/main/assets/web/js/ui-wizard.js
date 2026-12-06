@@ -142,14 +142,17 @@ function goToWizardStep(step) {
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
-  if (appSearchToggle && ![1, 5].includes(step)) appSearchToggle.hidden = true;
+  if (appSearchToggle && ![1, 2, 5].includes(step)) appSearchToggle.hidden = true;
   if (typeof clearWizardBackToTopTimer === 'function') {
-    if (step !== 1) clearWizardBackToTopTimer(1);
-    if (step !== 5) clearWizardBackToTopTimer(5);
+    [1, 3, 4, 5, 6, 7, 8, 'sources', 'releases'].forEach(key => { if (key !== step) clearWizardBackToTopTimer(key); });
   }
-  if (typeof setWizardBackToTopVisible === 'function') {
-    if (step !== 1) setWizardBackToTopVisible(document.getElementById('btnWizardAppsBackToTop'), false);
-    if (step !== 5) setWizardBackToTopVisible(document.getElementById('btnWizardPatchesBackToTop'), false);
+  if (typeof registerWizardBackToTop === 'function' && [3, 4, 6, 7, 8].includes(step)) {
+    const pane = document.getElementById(`wizardStep${step}`);
+    registerWizardBackToTop({
+      step,
+      scrollable: pane?.querySelector('.wizard-pane-scrollable'),
+      fab: document.getElementById(`btnWizardStep${step}BackToTop`)
+    })?.sync(false);
   }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
@@ -213,7 +216,8 @@ function updateWizardRefreshStatus(message = '') {
   if (!status) return;
   if (message) {
     status.textContent = message;
-    status.dataset.short = message.startsWith('Memperbarui') ? 'Memuat' : message.startsWith('Gagal') ? 'Gagal' : '';
+    status.dataset.short = (message.startsWith('Memperbarui') || message.startsWith('Memeriksa')) ? 'Memuat'
+      : message.startsWith('Gagal') ? 'Gagal' : message.startsWith('Sebagian') ? 'Limit' : '';
     status.title = message;
     status.classList.add('is-visible');
     return;
@@ -324,24 +328,16 @@ async function refreshWizardStep() {
       renderWizardAppStep();
       updateWizardNavigationState();
     } else if (step === 2) {
-      const source = STATE.sources.find(item => item.id === snapshot.source);
-      if (!source) throw new Error('Source terpilih sudah tidak tersedia');
-      await loadSourceReleaseList(source, true);
-      STATE.patchReleases = (STATE.sourceReleases[source.id] || [])
-        .filter(release => sourceReleaseBundleAsset(source, release));
-      refreshSourceBundleAvailability(source, snapshot.tag || null);
-      if (snapshot.tag && !sourceHasSelectedTag(source, snapshot.tag)) {
-        STATE.patchTag = '';
-        STATE.patches = [];
-        STATE.allManifestPatches = [];
-        STATE.sourceVersions = [];
-        STATE.availableVersions = [];
-        STATE.currentVersion = '';
-        resetOtherVersionCatalog();
-      } else if (snapshot.tag) {
-        ok = await fetchAndRenderPatches(snapshot.source, true);
+      if (typeof refreshWizardStep2 === 'function') {
+        const result = await refreshWizardStep2({ snapshot, contextIsCurrent });
+        ok = result.ok;
+        refreshPartial = Boolean(result.partial);
+      } else {
+        const source = STATE.sources.find(item => item.id === snapshot.source);
+        if (!source) throw new Error('Source terpilih sudah tidak tersedia');
+        await loadSourceReleaseList(source, true);
+        renderWizardSourceStep();
       }
-      renderWizardSourceStep();
     } else {
       if (!snapshot.source || !snapshot.tag) throw new Error('Source atau rilis belum dipilih');
       ok = await fetchAndRenderPatches(snapshot.source, true);

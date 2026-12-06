@@ -1,0 +1,377 @@
+let githubRestRateLimitedUntil = 0;
+const sourceReleaseCheckedAt = new Map();
+const inFlightReleaseRequests = new Map();
+const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
+const RELEASE_PASSIVE_COOLDOWN_MS = 2 * 60 * 1000;
+
+function mergeCatalogReleaseIntoHistory(source) {
+  const seed = source?.catalogRelease;
+  if (!seed || seed.draft) return;
+  const existing = Array.isArray(STATE.sourceReleases[source.id]) ? STATE.sourceReleases[source.id] : [];
+  if (!existing.length || source.releaseStatus === 'catalog') {
+    STATE.sourceReleases[source.id] = [seed];
+    source.releaseStatus = 'catalog';
+    return;
+  }
+  const seedTag = seed.tag_name || seed.name;
+  if (!seedTag || existing.some(rel => (rel.tag_name || rel.name) === seedTag)) return;
+  const seedTime = new Date(seed.published_at || seed.created_at || 0).getTime() || 0;
+  const topTime = new Date(existing[0]?.published_at || existing[0]?.created_at || 0).getTime() || 0;
+  if (seedTime >= topTime) {
+    STATE.sourceReleases[source.id] = [seed, ...existing];
+  }
+}
+
+function parseRetrySeconds(headers, fallback = 60) {
+  const retryAfter = Number(headers?.get?.('retry-after') || headers?.get?.('x-rvx-retry-after'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return Math.min(3600, Math.round(retryAfter));
+  const resetEpoch = Number(headers?.get?.('x-ratelimit-reset'));
+  if (Number.isFinite(resetEpoch) && resetEpoch > 0) {
+    return Math.max(15, Math.min(3600, Math.ceil(resetEpoch - Date.now() / 1000)));
+  }
+  return fallback;
+}
+
+async function fetchReleasesViaDaemon(repo, force = false, summaryOnly = false) {
+  if (!STATE.daemonOnline) return { ok: false, status: 'offline' };
+  const suffix = `${force ? '&fresh=true' : ''}${summaryOnly ? '&summary_only=true' : ''}`;
+  const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/releases?repo=${encodeURIComponent(repo)}${suffix}`, {
+    signal: rvxTimeoutSignal(20000)
+  });
+  const headerStatus = String(response.headers?.get?.('x-rvx-release-status') || '').toLowerCase();
+  const retryAfterSec = parseRetrySeconds(response.headers, 60);
+  if (response.status === 429) {
+    const body = await response.json().catch(() => ({}));
+    return {
+      ok: false,
+      status: 'rate-limited',
+      retryAfterSec: body?.retry_after_seconds || retryAfterSec,
+      error: body?.error || 'GitHub rate limit'
+    };
+  }
+  if (!response.ok) return { ok: false, status: 'error', error: `Local release proxy ${response.status}` };
+  const json = await response.json();
+  const releases = Array.isArray(json)
+    ? json.filter(r => !r.draft).sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0))
+    : [];
+  return {
+    ok: true,
+    releases,
+    status: headerStatus === 'rate-limited' ? 'rate-limited' : headerStatus === 'stale-fallback' ? 'cached' : 'ready',
+    retryAfterSec: headerStatus === 'rate-limited' ? retryAfterSec : 0
+  };
+}
+
+async function fetchReleasesViaGithubApi(repo) {
+  if (Date.now() < githubRestRateLimitedUntil) {
+    return {
+      ok: false,
+      status: 'rate-limited',
+      retryAfterSec: Math.max(1, Math.ceil((githubRestRateLimitedUntil - Date.now()) / 1000)),
+      error: 'GitHub REST rate-limit cooldown'
+    };
+  }
+  const headers = { 'Accept': 'application/vnd.github.v3+json' };
+  if (STATE.authToken) headers['Authorization'] = `Bearer ${STATE.authToken}`;
+  const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+    headers,
+    signal: rvxTimeoutSignal(15000)
+  });
+  if (res.status === 403 || res.status === 429 || res.headers?.get?.('x-ratelimit-remaining') === '0') {
+    const retryAfterSec = parseRetrySeconds(res.headers, 120);
+    githubRestRateLimitedUntil = Date.now() + retryAfterSec * 1000;
+    if (!res.ok) {
+      return { ok: false, status: 'rate-limited', retryAfterSec, error: `GitHub API ${res.status}` };
+    }
+  }
+  if (!res.ok) return { ok: false, status: 'error', error: `GitHub API ${res.status}` };
+  const raw = await res.json();
+  const releases = Array.isArray(raw)
+    ? raw.filter(r => !r.draft).sort((a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0))
+    : [];
+  return { ok: true, releases, status: 'ready', retryAfterSec: 0 };
+}
+
+async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly = false } = {}) {
+  if (!sourceConfig?.id) return [];
+  const needFullUpgrade = !summaryOnly && sourceConfig.releaseStatus === 'summary';
+  if (!force && !needFullUpgrade
+    && sourceConfig.releaseStatus !== 'catalog'
+    && Object.prototype.hasOwnProperty.call(STATE.sourceReleases, sourceConfig.id)) {
+    const lastChecked = sourceReleaseCheckedAt.get(sourceConfig.id) || 0;
+    if (Date.now() - lastChecked < RELEASE_PASSIVE_COOLDOWN_MS) return STATE.sourceReleases[sourceConfig.id];
+  }
+  if (inFlightReleaseRequests.has(sourceConfig.id)) {
+    return inFlightReleaseRequests.get(sourceConfig.id);
+  }
+  let releaseCache = {};
+  try { releaseCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}'); } catch (_) {}
+  const cached = releaseCache[sourceConfig.id];
+  if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < RELEASE_CACHE_TTL_MS && Array.isArray(cached.releases) && (summaryOnly || !cached.summaryOnly)) {
+    STATE.sourceReleases[sourceConfig.id] = cached.releases;
+    mergeCatalogReleaseIntoHistory(sourceConfig);
+    sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
+    sourceConfig.releaseMeta = { status: 'cached', error: '', retryAfterSec: 0, checkedAt: cached.fetchedAt };
+    return STATE.sourceReleases[sourceConfig.id];
+  }
+  const repo = sourceConfig.repository || '';
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    let manifestOk = true;
+    if (sourceConfig.manifestUrl && force) {
+      const updated = await loadSourceManifest(sourceConfig, true, '');
+      manifestOk = Array.isArray(updated);
+    }
+    STATE.sourceReleases[sourceConfig.id] = STATE.sourceReleases[sourceConfig.id] || [];
+    sourceConfig.releaseStatus = sourceConfig.manifestUrl ? (manifestOk ? 'ready' : 'error') : 'error';
+    sourceConfig.releaseMeta = {
+      status: sourceConfig.manifestUrl ? (manifestOk ? 'live' : 'error') : 'error',
+      error: sourceConfig.manifestUrl ? (manifestOk ? '' : 'Gagal memperbarui manifest URL') : 'Repositori tidak valid',
+      retryAfterSec: 0,
+      checkedAt: Date.now()
+    };
+    return STATE.sourceReleases[sourceConfig.id];
+  }
+
+  const work = (async () => {
+    const preferGithubRest = Boolean(STATE.authToken) || !STATE.daemonOnline;
+    const strategies = preferGithubRest
+      ? [() => fetchReleasesViaGithubApi(repo), () => fetchReleasesViaDaemon(repo, force, summaryOnly)]
+      : [() => fetchReleasesViaDaemon(repo, force, summaryOnly), () => fetchReleasesViaGithubApi(repo)];
+    let bestResult = null;
+    for (const runStrategy of strategies) {
+      try {
+        const result = await runStrategy();
+        if (result.ok && result.status === 'ready') {
+          bestResult = result;
+          break;
+        }
+        if (!bestResult || (result.ok && !bestResult.ok) || result.status === 'rate-limited') {
+          bestResult = result;
+        }
+      } catch (err) {
+        if (!bestResult) bestResult = { ok: false, status: 'error', error: err.message || 'Fetch failed', retryAfterSec: 0 };
+      }
+    }
+    sourceReleaseCheckedAt.set(sourceConfig.id, Date.now());
+    if (bestResult?.ok && Array.isArray(bestResult.releases) && (bestResult.releases.length > 0 || bestResult.status === 'ready')) {
+      STATE.sourceReleases[sourceConfig.id] = bestResult.releases;
+      mergeCatalogReleaseIntoHistory(sourceConfig);
+      sourceConfig.releaseStatus = bestResult.status === 'rate-limited' ? 'cached'
+        : bestResult.status === 'cached' ? 'cached'
+          : summaryOnly ? 'summary' : 'ready';
+      sourceConfig.releaseMeta = {
+        status: bestResult.status === 'rate-limited' ? 'rate-limited' : bestResult.status === 'cached' ? 'cached' : 'live',
+        error: bestResult.error || '',
+        retryAfterSec: bestResult.retryAfterSec || 0,
+        checkedAt: Date.now()
+      };
+      if (bestResult.status === 'ready') {
+        try {
+          const latestCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}');
+          latestCache[sourceConfig.id] = { fetchedAt: Date.now(), summaryOnly, releases: STATE.sourceReleases[sourceConfig.id] };
+          RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(latestCache));
+        } catch (_) {}
+      }
+      return STATE.sourceReleases[sourceConfig.id];
+    }
+    const existingList = Array.isArray(STATE.sourceReleases[sourceConfig.id]) && STATE.sourceReleases[sourceConfig.id].length
+      ? STATE.sourceReleases[sourceConfig.id]
+      : (Array.isArray(cached?.releases) ? cached.releases : []);
+    STATE.sourceReleases[sourceConfig.id] = existingList;
+    mergeCatalogReleaseIntoHistory(sourceConfig);
+    sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
+    sourceConfig.releaseMeta = {
+      status: bestResult?.status === 'rate-limited' ? 'rate-limited' : 'error',
+      error: bestResult?.error || 'Gagal memuat daftar rilis terbaru',
+      retryAfterSec: bestResult?.retryAfterSec || 0,
+      checkedAt: Date.now()
+    };
+    return STATE.sourceReleases[sourceConfig.id];
+  })();
+
+  inFlightReleaseRequests.set(sourceConfig.id, work);
+  try { return await work; } finally { inFlightReleaseRequests.delete(sourceConfig.id); }
+}
+
+async function refreshPatchSourcesCatalogAndReleases({ force = false, compatibleOnly = true, shouldAbort = null, onSourceUpdated = null } = {}) {
+  const catalogPromise = refreshRegistryCatalogNow({ render: false, refreshAppMetadata: false });
+  const targetPkg = STATE.currentApp?.packageName || '';
+  const pendingId = typeof wizardSourcePendingSelection !== 'undefined' ? wizardSourcePendingSelection : null;
+  const prioritizedIds = new Set([STATE.currentSource, pendingId].filter(Boolean));
+  const releaseTimeOf = src => {
+    const rel = typeof getKnownLatestSourceRelease === 'function' ? getKnownLatestSourceRelease(src) : src.catalogRelease;
+    return new Date(rel?.published_at || rel?.created_at || 0).getTime() || 0;
+  };
+  const targets = (STATE.sources || [])
+    .filter(src => !compatibleOnly || prioritizedIds.has(src.id) || isSourceCompatibleWithApp(src.id, targetPkg))
+    .sort((a, b) => (Number(prioritizedIds.has(b.id)) - Number(prioritizedIds.has(a.id))) || (releaseTimeOf(b) - releaseTimeOf(a)));
+
+  let updated = 0;
+  let rateLimited = 0;
+  let failed = 0;
+  let maxRetrySec = 0;
+  let cursor = 0;
+  const workerCount = Math.min(4, Math.max(1, targets.length));
+
+  const runWorker = async () => {
+    while (cursor < targets.length) {
+      if (typeof shouldAbort === 'function' && shouldAbort()) return;
+      const source = targets[cursor++];
+      const checkedAt = sourceReleaseCheckedAt.get(source.id) || 0;
+      if (!force && Date.now() - checkedAt < RELEASE_PASSIVE_COOLDOWN_MS && source.releaseStatus !== 'catalog') {
+        continue;
+      }
+      await loadSourceReleaseList(source, force, { summaryOnly: !prioritizedIds.has(source.id) });
+      if (typeof shouldAbort === 'function' && shouldAbort()) return;
+      const keepTag = source.id === STATE.currentSource && STATE.patchTag && STATE.wizardStep > 2 ? STATE.patchTag : null;
+      refreshSourceBundleAvailability(source, keepTag);
+      const meta = source.releaseMeta || {};
+      if (meta.status === 'live' || meta.status === 'cached') updated += 1;
+      else if (meta.status === 'rate-limited') {
+        rateLimited += 1;
+        maxRetrySec = Math.max(maxRetrySec, meta.retryAfterSec || 0);
+      } else failed += 1;
+      if (typeof onSourceUpdated === 'function') onSourceUpdated(source);
+    }
+  };
+  const [catalogUpdated] = await Promise.all([
+    catalogPromise,
+    ...Array.from({ length: workerCount }, runWorker)
+  ]);
+  return { aborted: Boolean(typeof shouldAbort === 'function' && shouldAbort()), catalogUpdated, total: targets.length, updated, rateLimited, failed, retryAfterSec: maxRetrySec };
+}
+
+let step2AutoRefreshInFlight = false;
+let lastStep2AutoRefreshAt = 0;
+
+function syncSourcePickerRowRelease(source) {
+  if (!source?.id || typeof renderSourceLatestRelease !== 'function') return;
+  const safeId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(source.id) : source.id;
+  const current = document.querySelector(`#wizardSourcesGrid [data-source-latest="${safeId}"]`);
+  if (!current) return;
+  const temp = document.createElement('div');
+  temp.innerHTML = renderSourceLatestRelease(source);
+  if (temp.firstElementChild) current.replaceWith(temp.firstElementChild);
+  if (typeof wizardSourcePendingSelection !== 'undefined' && wizardSourcePendingSelection === source.id) {
+    const confirm = document.getElementById('btnConfirmWizardSource');
+    if (confirm) {
+      confirm.disabled = source.bundleStatus !== 'ready' || !isSourceCompatibleWithApp(source.id, STATE.currentApp?.packageName || '');
+    }
+  }
+}
+
+function scheduleWizardSourcePickerAutoRefresh() {
+  if (step2AutoRefreshInFlight || STATE.channelLoading || STATE.activeScreen === 'progress') return;
+  const modal = document.getElementById('modalWizardSourcePicker');
+  if (!modal || modal.classList.contains('hidden')) return;
+  const pickerCard = modal.querySelector('.wizard-picker-card');
+  if (pickerCard?.classList.contains('is-adding-source') || pickerCard?.classList.contains('is-resetting')) return;
+  const targetPkg = STATE.currentApp?.packageName || '';
+  const hasSeedOnly = (STATE.sources || []).some(src => isSourceCompatibleWithApp(src.id, targetPkg) && src.releaseStatus === 'catalog');
+  if (!hasSeedOnly && Date.now() - lastStep2AutoRefreshAt < RELEASE_PASSIVE_COOLDOWN_MS) return;
+
+  step2AutoRefreshInFlight = true;
+  if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus('Memeriksa rilis terbaru…');
+  refreshPatchSourcesCatalogAndReleases({
+    force: false,
+    compatibleOnly: true,
+    shouldAbort: () => STATE.wizardStep !== 2 || STATE.activeScreen === 'progress' || STATE.channelLoading || modal.classList.contains('hidden'),
+    onSourceUpdated: source => {
+      if (!modal.classList.contains('hidden')) syncSourcePickerRowRelease(source);
+    }
+  }).then(summary => {
+    lastStep2AutoRefreshAt = Date.now();
+    if (summary.aborted) {
+      if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus();
+      return;
+    }
+    if (STATE.wizardStep === 2 && !modal.classList.contains('hidden') && typeof renderWizardActiveSource === 'function') {
+      renderWizardActiveSource();
+    }
+    if (typeof updateWizardRefreshStatus === 'function') {
+      if (summary.rateLimited > 0) {
+        updateWizardRefreshStatus(`Sebagian · limit API (${summary.retryAfterSec || 60}d)`);
+      } else {
+        STATE.stepRefreshState[2] = {
+          updatedAt: Date.now(),
+          ok: !(summary.total > 0 && summary.updated === 0 && !summary.catalogUpdated),
+          partial: summary.failed > 0
+        };
+        updateWizardRefreshStatus();
+      }
+    }
+  }).catch(() => {
+    if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus();
+  }).finally(() => {
+    step2AutoRefreshInFlight = false;
+  });
+}
+
+async function refreshWizardStep2({ snapshot, contextIsCurrent }) {
+  const sourceModal = document.getElementById('modalWizardSourcePicker');
+  const tagModal = document.getElementById('modalPatchTagPicker');
+  const sourceModalOpen = Boolean(sourceModal && !sourceModal.classList.contains('hidden'));
+  const tagModalOpen = Boolean(tagModal && !tagModal.classList.contains('hidden'));
+  const pickerBody = sourceModal?.querySelector('.wizard-picker-body');
+  const savedSourceScroll = pickerBody?.scrollTop || 0;
+
+  const summary = await refreshPatchSourcesCatalogAndReleases({
+    force: true,
+    compatibleOnly: true,
+    shouldAbort: () => !contextIsCurrent() || STATE.activeScreen === 'progress' || STATE.channelLoading,
+    onSourceUpdated: source => {
+      if (sourceModalOpen && contextIsCurrent()) syncSourcePickerRowRelease(source);
+    }
+  });
+  lastStep2AutoRefreshAt = Date.now();
+
+  if (summary.total > 0 && summary.updated === 0 && summary.rateLimited > 0 && !summary.catalogUpdated) {
+    throw new Error(`Limit API GitHub tercapai. Coba lagi dalam ${summary.retryAfterSec || 60} detik.`);
+  }
+  if (summary.total > 0 && summary.updated === 0 && !summary.catalogUpdated) {
+    throw new Error('Gagal memeriksa rilis terbaru dari sumber patch.');
+  }
+
+  let ok = true;
+  if (snapshot.source) {
+    const source = STATE.sources.find(item => item.id === snapshot.source);
+    if (source) {
+      STATE.patchReleases = (STATE.sourceReleases[source.id] || [])
+        .filter(release => sourceReleaseBundleAsset(source, release));
+      refreshSourceBundleAvailability(source, snapshot.tag || null);
+      const isLive = source.releaseMeta?.status === 'live';
+      if (snapshot.tag && isLive && !sourceHasSelectedTag(source, snapshot.tag)) {
+        STATE.patchTag = '';
+        STATE.patches = [];
+        STATE.allManifestPatches = [];
+        STATE.sourceVersions = [];
+        STATE.availableVersions = [];
+        STATE.currentVersion = '';
+        resetOtherVersionCatalog();
+      } else if (snapshot.tag && STATE.wizardStep === 2) {
+        ok = await fetchAndRenderPatches(snapshot.source, true);
+      }
+    }
+  }
+
+  if (contextIsCurrent()) {
+    if (typeof renderWizardSourceStep === 'function') renderWizardSourceStep();
+    if (sourceModalOpen && pickerBody) {
+      pickerBody.scrollTop = savedSourceScroll;
+      if (typeof wizardSourcePendingSelection !== 'undefined' && typeof setWizardSourcePendingSelection === 'function') {
+        setWizardSourcePendingSelection(wizardSourcePendingSelection);
+      }
+    }
+    if (tagModalOpen && typeof renderFilteredTagsList === 'function') {
+      renderFilteredTagsList();
+      if (typeof tagPickerPendingTag !== 'undefined' && typeof updatePendingReleaseAction === 'function') {
+        updatePendingReleaseAction(tagPickerPendingTag);
+      }
+    }
+  }
+  return {
+    ok,
+    partial: summary.rateLimited > 0 || summary.failed > 0
+  };
+}
+

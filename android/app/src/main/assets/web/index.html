@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.55" rel="stylesheet"/>
+  <link href="style.css?v=2.1.56" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -86,11 +86,14 @@
     </div>
     <!-- PANE 3: APP TARGET VERSION -->
     <div class="wizard-step-pane" id="wizardStep3"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Pilih versi APK</h2> <p class="wizard-pane-desc">Pilih versi APK asli untuk <strong id="wizardVersionAppName">YouTube</strong> .</p></div>
-     <div class="wizard-pane-scrollable"><div class="version-catalog-meta"><span id="wizardVersionCatalogSummary">Memeriksa kompatibilitas patch…</span> <span id="wizardVersionCatalogCount"></span></div>
-      <div aria-hidden="true" class="version-list-labels"><span>Versi tersedia</span> <span>Cakupan patch</span></div>
-      <div aria-label="Pilih versi APK" class="version-choice-list" id="wizardVersionList" role="radiogroup"> </div>
-      <div class="external-version-card hidden" id="wizardExternalVersionCard"> </div>
-      <div class="version-more-row"><span class="version-visible-count" id="wizardVersionVisibleCount"></span> <button aria-controls="modalOtherVersions" aria-haspopup="dialog" class="morphe-subtle-link" id="btnOpenOtherVersions" type="button">Lihat versi lainnya</button></div>
+     <div class="wizard-apps-stage">
+      <div class="wizard-pane-scrollable"><div class="version-catalog-meta"><span id="wizardVersionCatalogSummary">Memeriksa kompatibilitas patch…</span> <span id="wizardVersionCatalogCount"></span></div>
+       <div aria-hidden="true" class="version-list-labels"><span>Versi tersedia</span> <span>Cakupan patch</span></div>
+       <div aria-label="Pilih versi APK" class="version-choice-list" id="wizardVersionList" role="radiogroup"> </div>
+       <div class="external-version-card hidden" id="wizardExternalVersionCard"> </div>
+       <div class="version-more-row"><span class="version-visible-count" id="wizardVersionVisibleCount"></span> <button aria-controls="modalOtherVersions" aria-haspopup="dialog" class="morphe-subtle-link" id="btnOpenOtherVersions" type="button">Lihat versi lainnya</button></div>
+      </div>
+      <button aria-hidden="true" aria-label="Kembali ke atas daftar versi" class="wizard-back-to-top-fab" id="btnWizardStep3BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
       <div class="wizard-nav-dock">
        <p class="wizard-nav-hint" id="wizardStep3Hint" role="status"></p>
@@ -99,25 +102,28 @@
     </div>
     <!-- PANE 4: TARGET MODE & PATCHES -->
     <div class="wizard-step-pane" id="wizardStep4"><div class="wizard-pane-header mode-curation-header"><h2 class="wizard-pane-title" tabindex="-1">Cara pemasangan</h2> <p class="wizard-pane-desc">Pilih cara Anda akan memasang aplikasi hasil patch.</p></div>
-     <div class="wizard-pane-scrollable mode-curation-scroll">
-      <section aria-labelledby="installModeHeading" class="curation-section install-mode-section">
-       <div class="curation-section-heading"><div><h3 id="installModeHeading">Pilih lingkungan perangkat</h3></div> <span class="curation-status-badge" id="wizardModeStatus">Belum dipilih</span></div>
-       <div aria-label="Mode pemasangan" class="install-mode-grid" role="radiogroup">
-        <div aria-checked="false" class="install-mode-card" id="modeCardRoot" role="radio" tabindex="0">
-         <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span> <span class="install-mode-copy"><strong>Root</strong> <small>Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.</small></span>
-         <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+     <div class="wizard-apps-stage">
+      <div class="wizard-pane-scrollable mode-curation-scroll">
+       <section aria-labelledby="installModeHeading" class="curation-section install-mode-section">
+        <div class="curation-section-heading"><div><h3 id="installModeHeading">Pilih lingkungan perangkat</h3></div> <span class="curation-status-badge" id="wizardModeStatus">Belum dipilih</span></div>
+        <div aria-label="Mode pemasangan" class="install-mode-grid" role="radiogroup">
+         <div aria-checked="false" class="install-mode-card" id="modeCardRoot" role="radio" tabindex="0">
+          <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span> <span class="install-mode-copy"><strong>Root</strong> <small>Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.</small></span>
+          <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+         </div>
+         <div aria-checked="false" class="install-mode-card" id="modeCardNonRoot" role="radio" tabindex="0">
+          <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><rect height="19" rx="2" width="10" x="7" y="2.5"/><path d="M10 18h4"/><path d="M9.5 6.5h5"/></svg></span> <span class="install-mode-copy"><strong>Non-root</strong> <small>APK terpisah. Untuk YouTube, GmsCore diperlukan agar bisa login.</small></span>
+          <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+         </div>
         </div>
-        <div aria-checked="false" class="install-mode-card" id="modeCardNonRoot" role="radio" tabindex="0">
-         <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><rect height="19" rx="2" width="10" x="7" y="2.5"/><path d="M10 18h4"/><path d="M9.5 6.5h5"/></svg></span> <span class="install-mode-copy"><strong>Non-root</strong> <small>APK terpisah. Untuk YouTube, GmsCore diperlukan agar bisa login.</small></span>
-         <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+        <div class="mode-help hidden" id="wizardModeHelp">
+         <p id="wizardModeHelpText">
+         </p>
+         <button class="morphe-subtle-link hidden" id="btnCheckModeMicrog" type="button">Periksa GmsCore</button>
         </div>
-       </div>
-       <div class="mode-help hidden" id="wizardModeHelp">
-        <p id="wizardModeHelpText">
-        </p>
-        <button class="morphe-subtle-link hidden" id="btnCheckModeMicrog" type="button">Periksa GmsCore</button>
-       </div>
-      </section>
+       </section>
+      </div>
+      <button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep4BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
       <div class="wizard-nav-dock">
        <p class="wizard-nav-hint" id="wizardStep4Hint" role="status"></p>
@@ -169,11 +175,11 @@
       </div>
     </div>
     <div class="wizard-step-pane" id="wizardStep6"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Pengaturan lanjutan</h2> <p class="wizard-pane-desc">Atur mesin build bila diperlukan. Anda dapat melanjutkan dengan pengaturan bawaan.</p></div>
-     <div class="wizard-pane-scrollable"><div class="curation-tab-view" id="viewCurateEngine"> </div></div>
+     <div class="wizard-apps-stage"><div class="wizard-pane-scrollable"><div class="curation-tab-view" id="viewCurateEngine"> </div></div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep6BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep6Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep6Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Lokasi penyimpanan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
     </div>
     <div class="wizard-step-pane" id="wizardStep7"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Lokasi penyimpanan</h2> <p class="wizard-pane-desc">Tentukan folder berkas kerja dan folder hasil akhir.</p></div>
-     <div class="wizard-pane-scrollable">
+     <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
       <button class="storage-default-shortcut" id="btnWizardDefaultFolders" type="button"><strong>Gunakan folder bawaan</strong> <span>Internal Storage / Rvext / Workspace &amp; Output</span></button>
       <section aria-labelledby="wizardWorkspaceTitle" class="wizard-storage-card">
        <div class="wizard-storage-card-heading"><h3 id="wizardWorkspaceTitle">Workspace</h3> <span class="storage-choice-state" id="wizardWorkspaceState">Belum dipilih</span></div>
@@ -197,12 +203,12 @@
        <label>Output <input autocomplete="off" class="morphe-input" id="wizardOutputManual" placeholder="/storage/emulated/0/Rvext/Output" spellcheck="false" type="text"/></label>
        <button class="btn-clean-ghost" id="btnApplyWizardStoragePaths" type="button">Gunakan alamat ini</button>
       </details>
-     </div>
+     </div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep7BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep7Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep7Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Tinjau pilihan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
     </div>
     <!-- PANE 5: BUILD & FINISH -->
     <div class="wizard-step-pane" id="wizardStep8"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Tinjau pilihan</h2> <p class="wizard-pane-desc">Periksa konfigurasi dan resource yang diperlukan. Unduhan belum dimulai.</p></div>
-     <div class="wizard-pane-scrollable">
+     <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
       <div class="wizard-validation-notice hidden" id="wizardValidationNotice" role="alert"> </div>
       <div class="wizard-summary-card">
        <div class="wizard-summary-grid">
@@ -271,7 +277,7 @@
        <div><strong id="browserApkInputTitle">APK target</strong> <small id="browserApkInputStatus">Pilih APK yang versinya sesuai dengan konfigurasi.</small></div>
        <label class="btn-clean-ghost browser-apk-picker"><span>Pilih APK</span> <input accept=".apk,application/vnd.android.package-archive" hidden="" id="inputBrowserApk" type="file"/></label>
       </section>
-     </div>
+     </div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep8BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="wizard-nav-dock wizard-nav-dock-review"><div class="wizard-nav-actions">
       <button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep8Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnWizardFinish" type="button">Simpan konfigurasi</button>
@@ -673,13 +679,9 @@
     </div>
    </div>
   </div>
-  <div aria-labelledby="modalWizardSourceTitle" aria-modal="true" class="modal-overlay wizard-full-page-overlay hidden" id="modalWizardSourcePicker" role="dialog"><div class="modal-card wizard-picker-card selection-dialog"><div class="modal-header"><div class="wizard-source-heading"><h3 class="modal-title" id="modalWizardSourceTitle" tabindex="-1">Sumber patch · YouTube</h3></div><button aria-controls="wizardSourceResetConfirm" aria-expanded="false" aria-label="Pulihkan sumber bawaan" class="wizard-source-reset-header" id="btnWizResetSources" title="Pulihkan sumber bawaan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></button>
+  <div aria-labelledby="modalWizardSourceTitle" aria-modal="true" class="modal-overlay wizard-full-page-overlay hidden" id="modalWizardSourcePicker" role="dialog"><div class="modal-card wizard-picker-card selection-dialog"><div class="modal-header"><div class="wizard-source-heading"><h3 class="modal-title" id="modalWizardSourceTitle" tabindex="-1">Sumber patch · YouTube</h3></div><div class="wizard-source-header-actions"><button aria-label="Tambah sumber patch" class="wizard-add-source-fab" id="btnWizToggleAddSource" title="Tambah sumber patch" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button aria-controls="wizardSourceResetConfirm" aria-expanded="false" aria-label="Pulihkan sumber bawaan" class="wizard-source-reset-header" id="btnWizResetSources" title="Pulihkan sumber bawaan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button></div>
     </div>
     <div class="tag-picker-search-bar">
-     <div class="tag-search-field">
-      <svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
-      <input autocomplete="off" class="tag-search-input" id="inputSearchWizardSource" placeholder="Cari sumber…" type="search"/>
-     </div>
      <div aria-label="Filter sumber" class="tag-filter-pills" role="tablist">
       <button aria-selected="true" class="tag-filter-pill source-filter-pill active" data-filter="compatible" role="tab" type="button">Kompatibel</button>
       <button aria-selected="false" class="tag-filter-pill source-filter-pill" data-filter="all" role="tab" type="button">Semua</button>
@@ -695,28 +697,35 @@
       <label class="wizard-source-sort"><span>Urutkan</span><select id="wizardSourceSort"><option value="latest">Terbaru</option><option value="name">Nama A–Z</option></select></label>
      </div>
     </div>
-    <div class="modal-body wizard-picker-body">
-     <div aria-label="Pilih Sumber Patch" class="wizard-sources-compact-list" id="wizardSourcesGrid" role="radiogroup"> </div>
-     <section aria-label="Form tambah sumber patch" class="wizard-drawer-panel hidden" id="wizAddSourceDrawer">
-      <div class="drawer-header"><p class="wizard-add-source-intro">Gunakan format <strong>owner/repo</strong> dari GitHub atau URL langsung ke berkas manifest .json.</p><button aria-label="Kembali ke daftar sumber" class="btn-drawer-close" id="btnWizCloseAddSource" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h11"/></svg></button></div>
-      <div class="drawer-grid wizard-add-source-fields">
-       <div class="form-group">
-        <label for="inputWizSourceName">Nama tampilan <span>(opsional)</span></label>
-        <input autocomplete="off" class="morphe-input" id="inputWizSourceName" maxlength="40" placeholder="Contoh: Patch komunitas saya" type="text"/>
-        <small>Nama ini hanya digunakan di aplikasi Anda.</small>
-       </div>
-       <div class="form-group">
-        <label for="inputWizSourceRepo">Repositori atau URL manifest</label>
-        <input autocomplete="url" class="morphe-input" id="inputWizSourceRepo" placeholder="owner/repo atau URL patches-list.json" type="text"/>
-        <small>Repositori harus menyediakan rilis dan bundle patch yang didukung agar bisa dipilih.</small>
-       </div>
+    <div class="wizard-apps-stage">
+     <div class="modal-body wizard-picker-body">
+      <div class="tag-search-field" id="wizardSourceSearchAnchor">
+       <svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+       <input autocomplete="off" class="tag-search-input" id="inputSearchWizardSource" placeholder="Cari sumber…" type="search"/>
       </div>
-      <p class="wizard-add-source-status" id="wizardAddSourceStatus" role="status" aria-live="polite"></p>
-     </section>
+      <div aria-label="Pilih Sumber Patch" class="wizard-sources-compact-list" id="wizardSourcesGrid" role="radiogroup"> </div>
+      <section aria-label="Form tambah sumber patch" class="wizard-drawer-panel hidden" id="wizAddSourceDrawer">
+       <div class="drawer-header"><p class="wizard-add-source-intro">Gunakan format <strong>owner/repo</strong> dari GitHub atau URL langsung ke berkas manifest .json.</p><button aria-label="Kembali ke daftar sumber" class="btn-drawer-close" id="btnWizCloseAddSource" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h11"/></svg></button></div>
+       <div class="drawer-grid wizard-add-source-fields">
+        <div class="form-group">
+         <label for="inputWizSourceName">Nama tampilan <span>(opsional)</span></label>
+         <input autocomplete="off" class="morphe-input" id="inputWizSourceName" maxlength="40" placeholder="Contoh: Patch komunitas saya" type="text"/>
+         <small>Nama ini hanya digunakan di aplikasi Anda.</small>
+        </div>
+        <div class="form-group">
+         <label for="inputWizSourceRepo">Repositori atau URL manifest</label>
+         <input autocomplete="url" class="morphe-input" id="inputWizSourceRepo" placeholder="owner/repo atau URL patches-list.json" type="text"/>
+         <small>Repositori harus menyediakan rilis dan bundle patch yang didukung agar bisa dipilih.</small>
+        </div>
+       </div>
+       <p class="wizard-add-source-status" id="wizardAddSourceStatus" role="status" aria-live="polite"></p>
+      </section>
+     </div>
+     <button aria-hidden="true" aria-label="Kembali ke atas daftar sumber" class="wizard-back-to-top-fab" id="btnWizardSourcesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
     </div>
     <div class="modal-footer wizard-picker-footer">
      <div class="wizard-add-source-footer" id="wizardAddSourceFooter"><button class="wizard-source-action wizard-source-action-cancel" id="btnWizCancelAddSource" type="button">Kembali</button><button class="wizard-source-confirm-button" id="btnWizSaveCustomSource" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Tambahkan sumber</span></button></div>
-     <div class="wizard-source-confirm-row" id="wizardSourceConfirmRow"><button aria-label="Kembali ke pemilihan aplikasi" class="wizard-source-footer-back" id="btnBackWizardSourceFooter" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button><p class="wizard-source-pending-status sr-only" id="wizardSourcePendingStatus" role="status" aria-live="polite">Belum dipilih</p><button class="wizard-source-confirm-button" disabled id="btnConfirmWizardSource" type="button"><span>Lanjut ke rilis</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button><button aria-label="Tambah sumber patch" class="wizard-add-source-fab" id="btnWizToggleAddSource" title="Tambah sumber patch" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+     <div class="wizard-source-confirm-row" id="wizardSourceConfirmRow"><button aria-label="Kembali ke pemilihan aplikasi" class="wizard-source-footer-back" id="btnBackWizardSourceFooter" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button><p class="wizard-source-pending-status sr-only" id="wizardSourcePendingStatus" role="status" aria-live="polite">Belum dipilih</p><button class="wizard-source-confirm-button" disabled id="btnConfirmWizardSource" type="button"><span>Lanjut ke rilis</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
      <div class="wizard-source-reset-confirm hidden" id="wizardSourceResetConfirm" role="group" aria-label="Konfirmasi pemulihan sumber bawaan">
       <div class="wizard-source-reset-copy"><strong>Pulihkan sumber bawaan?</strong><span>Sumber kustom akan dihapus dan pilihan patch saat ini dikosongkan.</span></div>
       <div class="wizard-source-reset-actions"><button class="wizard-source-action wizard-source-action-cancel" id="btnWizCancelResetSources" type="button">Batal</button><button class="wizard-source-action wizard-source-action-confirm" id="btnWizConfirmResetSources" type="button">Pulihkan</button></div>
@@ -746,7 +755,7 @@
      </div>
     </div>
     <div class="modal-body tags-overlay-body">
-     <div aria-label="Daftar Versi Rilis" class="modal-tags-scroll-list" id="modalTagsList" role="radiogroup"> </div>
+     <div class="wizard-apps-stage"><div aria-label="Daftar Versi Rilis" class="modal-tags-scroll-list" id="modalTagsList" role="radiogroup"> </div><button aria-hidden="true" aria-label="Kembali ke atas daftar rilis" class="wizard-back-to-top-fab" id="btnWizardReleasesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="tag-manual-accordion">
       <button class="tag-manual-toggle-btn" id="btnToggleManualTag" type="button"><span>Punya commit/tag manual? Masukkan di sini</span> <span class="manual-toggle-arrow" id="manualToggleIcon">▾</span></button>
       <div class="tag-manual-drawer hidden" id="drawerManualTag">
@@ -865,57 +874,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.55">
+  <script src="js/runtime.js?v=2.1.56">
   </script>
-  <script src="js/state.js?v=2.1.55">
+  <script src="js/state.js?v=2.1.56">
   </script>
-  <script src="js/ui-model.js?v=2.1.55">
+  <script src="js/ui-model.js?v=2.1.56">
   </script>
-  <script src="js/artifact-store.js?v=2.1.55">
+  <script src="js/artifact-store.js?v=2.1.56">
   </script>
-  <script src="js/local-engine.js?v=2.1.55">
+  <script src="js/local-engine.js?v=2.1.56">
   </script>
-  <script src="js/api-registry.js?v=2.1.55">
+  <script src="js/api-registry.js?v=2.1.56">
   </script>
-  <script src="js/api.js?v=2.1.55">
+  <script src="js/api-releases.js?v=2.1.56">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.55">
+  <script src="js/api.js?v=2.1.56">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.55">
+  <script src="js/ui-patch-options.js?v=2.1.56">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.55">
+  <script src="js/ui-storage-consent.js?v=2.1.56">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.55">
+  <script src="js/ui-morphe.js?v=2.1.56">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.55">
+  <script src="js/ui-wizard-apps.js?v=2.1.56">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.55">
+  <script src="js/ui-source-details.js?v=2.1.56">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.55">
+  <script src="js/ui-wizard-sources.js?v=2.1.56">
   </script>
-  <script src="js/ui-microg.js?v=2.1.55">
+  <script src="js/ui-wizard.js?v=2.1.56">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.55">
+  <script src="js/ui-microg.js?v=2.1.56">
   </script>
-  <script src="js/ui-preset.js?v=2.1.55">
+  <script src="js/ui-morphe-engine.js?v=2.1.56">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.55">
+  <script src="js/ui-preset.js?v=2.1.56">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.55">
+  <script src="js/ui-smart-recovery.js?v=2.1.56">
   </script>
-  <script src="js/ui-tui.js?v=2.1.55">
+  <script src="js/ui-dashboard.js?v=2.1.56">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.55">
+  <script src="js/ui-tui.js?v=2.1.56">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.55">
+  <script src="js/ui-navigation.js?v=2.1.56">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.55">
+  <script src="js/ui-workflow.js?v=2.1.56">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.55">
+  <script src="js/ui-dependencies.js?v=2.1.56">
   </script>
-  <script src="js/ui-theme.js?v=2.1.55">
+  <script src="js/ui-wizard-flow.js?v=2.1.56">
   </script>
-  <script src="app.js?v=2.1.55">
+  <script src="js/ui-theme.js?v=2.1.56">
+  </script>
+  <script src="app.js?v=2.1.56">
   </script>
  </body>
 </html>

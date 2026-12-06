@@ -1,7 +1,7 @@
 use crate::state::AppState;
 use axum::{
     extract::{Query, State},
-    http::StatusCode,
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Json, Response},
 };
 use serde_json::{json, Value};
@@ -10,57 +10,73 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
-pub(crate) async fn get_source_releases(
-    State(state): State<AppState>,
-    Query(query): Query<SourceReleaseQuery>,
-) -> impl IntoResponse {
-    let parts: Vec<&str> = query.repo.split('/').collect();
-    let valid_part = |part: &str| {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
-    };
-    if parts.len() != 2 || !parts.iter().all(|part| valid_part(part)) {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Invalid GitHub repository." })),
-        )
-            .into_response();
+#[derive(Clone)]
+struct CachedRepoReleases {
+    fetched_at: Instant,
+    etag: Option<String>,
+    last_modified: Option<String>,
+    cooldown_until: Option<Instant>,
+    is_summary: bool,
+    releases: Vec<Value>,
+}
+
+#[derive(Clone)]
+struct CachedTagAssets {
+    fetched_at: Instant,
+    assets: Vec<Value>,
+}
+
+static REPO_RELEASE_CACHE: OnceLock<RwLock<HashMap<String, CachedRepoReleases>>> = OnceLock::new();
+static TAG_ASSET_CACHE: OnceLock<RwLock<HashMap<String, CachedTagAssets>>> = OnceLock::new();
+
+fn repo_release_cache() -> &'static RwLock<HashMap<String, CachedRepoReleases>> {
+    REPO_RELEASE_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn tag_asset_cache() -> &'static RwLock<HashMap<String, CachedTagAssets>> {
+    TAG_ASSET_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn parse_retry_after_secs(headers: &reqwest::header::HeaderMap) -> u64 {
+    if let Some(secs) = headers
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.trim().parse::<u64>().ok())
+    {
+        return secs.clamp(15, 600);
     }
+    60
+}
 
-    let feed_url = format!("https://github.com/{}/releases.atom", query.repo);
-    let feed_response = match state.client.get(&feed_url).send().await {
-        Ok(response) if response.status().is_success() => response,
-        Ok(response) => {
-            return (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({ "error": format!("GitHub returned {}", response.status()) })),
-            )
-                .into_response()
+fn releases_response(
+    releases: Vec<Value>,
+    status_label: &str,
+    retry_after_secs: Option<u64>,
+) -> Response {
+    let mut headers = HeaderMap::new();
+    if let Ok(val) = HeaderValue::from_str(status_label) {
+        headers.insert("x-rvx-release-status", val);
+    }
+    if let Some(secs) = retry_after_secs {
+        if let Ok(val) = HeaderValue::from_str(&secs.to_string()) {
+            headers.insert(header::RETRY_AFTER, val.clone());
+            headers.insert("x-rvx-retry-after", val);
         }
-        Err(error) => {
-            return (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({ "error": error.to_string() })),
-            )
-                .into_response()
-        }
-    };
-    let feed = match feed_response.text().await {
-        Ok(text) => text,
-        Err(error) => {
-            return (
-                StatusCode::BAD_GATEWAY,
-                Json(json!({ "error": error.to_string() })),
-            )
-                .into_response()
-        }
-    };
+    }
+    (StatusCode::OK, headers, Json(json!(releases))).into_response()
+}
 
-    let release_prefix = format!("https://github.com/{}/releases/tag/", query.repo);
-    let asset_prefix = format!("/{}/releases/download/", query.repo);
-    let mut releases = Vec::new();
+struct AtomEntryMeta {
+    tag: String,
+    name: String,
+    updated: String,
+    body: String,
+    prerelease: bool,
+}
+
+fn parse_atom_entries(feed: &str, repo: &str) -> Vec<AtomEntryMeta> {
+    let release_prefix = format!("https://github.com/{}/releases/tag/", repo);
+    let mut out = Vec::new();
     for entry in feed.split("<entry>").skip(1).take(10) {
         let Some(end) = entry.find("</entry>") else {
             continue;
@@ -81,66 +97,355 @@ pub(crate) async fn get_source_releases(
         if !release_url.starts_with(&release_prefix) {
             continue;
         }
-        let tag = release_url.trim_start_matches(&release_prefix);
+        let tag = release_url.trim_start_matches(&release_prefix).to_string();
         if tag.is_empty() {
             continue;
         }
-
-        let expanded_url = format!(
-            "https://github.com/{}/releases/expanded_assets/{}",
-            query.repo, tag
-        );
-        let assets_html = match state.client.get(&expanded_url).send().await {
-            Ok(response) if response.status().is_success() => {
-                response.text().await.unwrap_or_default()
-            }
-            _ => continue,
-        };
-        let mut assets = Vec::new();
-        let mut has_bundle = false;
-        for href in html_hrefs(&assets_html) {
-            if !href.starts_with(&asset_prefix) {
-                continue;
-            }
-            let lower = href.to_ascii_lowercase();
-            let is_bundle = lower.ends_with(".mpp") || lower.ends_with(".reseam");
-            let is_manifest =
-                lower.ends_with("/patches.json") || lower.ends_with("/patches-list.json");
-            if !is_bundle && !is_manifest {
-                continue;
-            }
-            if is_bundle {
-                has_bundle = true;
-            }
-            let asset_name = href.rsplit('/').next().unwrap_or_default();
-            assets.push(json!({
-                "name": asset_name,
-                "browser_download_url": format!("https://github.com{}", href)
-            }));
-        }
-        if !has_bundle || assets.is_empty() {
-            continue;
-        }
-
         let normalized_tag = tag.to_ascii_lowercase();
         let prerelease = ["dev", "pre", "alpha", "beta", "rc"]
             .iter()
             .any(|marker| normalized_tag.contains(marker));
-        releases.push(json!({
-            "tag_name": tag,
-            "name": name,
-            "published_at": updated,
-            "prerelease": prerelease,
-            "draft": false,
-            "body": xml_text(entry, "content").unwrap_or_default(),
-            "assets": assets
+        out.push(AtomEntryMeta {
+            tag,
+            name,
+            updated,
+            body: xml_text(entry, "content").unwrap_or_default(),
+            prerelease,
+        });
+    }
+    out
+}
+
+async fn resolve_release_assets(
+    client: &reqwest::Client,
+    repo: &str,
+    tag: &str,
+) -> Result<Vec<Value>, StatusCode> {
+    let cache_key = format!("{repo}@{tag}");
+    if let Some(cached) = tag_asset_cache().read().await.get(&cache_key) {
+        let ttl = if cached.assets.is_empty() {
+            Duration::from_secs(60)
+        } else {
+            Duration::from_secs(12 * 60 * 60)
+        };
+        if cached.fetched_at.elapsed() < ttl {
+            return Ok(cached.assets.clone());
+        }
+    }
+
+    let expanded_url = format!("https://github.com/{repo}/releases/expanded_assets/{tag}");
+    let response = client
+        .get(&expanded_url)
+        .header("User-Agent", "RVX-Setup-Wizard/2.1")
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if matches!(
+        response.status(),
+        StatusCode::TOO_MANY_REQUESTS | StatusCode::FORBIDDEN
+    ) {
+        return Err(response.status());
+    }
+    if !response.status().is_success() {
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+    let assets_html = response.text().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let asset_prefix = format!("/{repo}/releases/download/");
+    let mut assets = Vec::new();
+    let mut has_bundle = false;
+    for href in html_hrefs(&assets_html) {
+        if !href.starts_with(&asset_prefix) {
+            continue;
+        }
+        let lower = href.to_ascii_lowercase();
+        let is_bundle = lower.ends_with(".mpp") || lower.ends_with(".reseam");
+        let is_manifest = lower.ends_with("/patches.json") || lower.ends_with("/patches-list.json");
+        if !is_bundle && !is_manifest {
+            continue;
+        }
+        if is_bundle {
+            has_bundle = true;
+        }
+        let asset_name = href.rsplit('/').next().unwrap_or_default();
+        assets.push(json!({
+            "name": asset_name,
+            "browser_download_url": format!("https://github.com{href}")
         }));
-        if releases.len() >= 10 {
+    }
+    let valid_assets = if has_bundle { assets } else { Vec::new() };
+    {
+        let mut cache = tag_asset_cache().write().await;
+        if cache.len() > 600 {
+            cache.retain(|_, v| v.fetched_at.elapsed() < Duration::from_secs(6 * 60 * 60));
+        }
+        cache.insert(
+            cache_key,
+            CachedTagAssets {
+                fetched_at: Instant::now(),
+                assets: valid_assets.clone(),
+            },
+        );
+    }
+    Ok(valid_assets)
+}
+
+pub(crate) async fn get_source_releases(
+    State(state): State<AppState>,
+    Query(query): Query<SourceReleaseQuery>,
+) -> impl IntoResponse {
+    const FEED_FRESH_TTL: Duration = Duration::from_secs(120);
+    let parts: Vec<&str> = query.repo.split('/').collect();
+    let valid_part = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.'))
+    };
+    if parts.len() != 2 || !parts.iter().all(|part| valid_part(part)) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Invalid GitHub repository." })),
+        )
+            .into_response();
+    }
+
+    let repo_key = query.repo.to_ascii_lowercase();
+    let force_refresh = query.fresh.unwrap_or(false);
+    let summary_only = query.summary_only.unwrap_or(false);
+    let existing = repo_release_cache().read().await.get(&repo_key).cloned();
+    if let Some(cached) = existing.as_ref() {
+        if let Some(until) = cached.cooldown_until {
+            if Instant::now() < until {
+                let remaining = until
+                    .saturating_duration_since(Instant::now())
+                    .as_secs()
+                    .max(1);
+                if !cached.releases.is_empty() {
+                    return releases_response(
+                        cached.releases.clone(),
+                        "rate-limited",
+                        Some(remaining),
+                    );
+                }
+                return (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    Json(json!({ "error": "GitHub sedang membatasi permintaan sementara.", "rate_limited": true, "retry_after_seconds": remaining })),
+                )
+                    .into_response();
+            }
+        }
+        if !force_refresh
+            && (summary_only || !cached.is_summary)
+            && cached.fetched_at.elapsed() < FEED_FRESH_TTL
+        {
+            return releases_response(cached.releases.clone(), "fresh-cache", None);
+        }
+    }
+
+    let feed_url = format!("https://github.com/{}/releases.atom", query.repo);
+    let mut request = state
+        .client
+        .get(&feed_url)
+        .header("User-Agent", "RVX-Setup-Wizard/2.1");
+    let upgrading_summary = !summary_only && existing.as_ref().is_some_and(|c| c.is_summary);
+    if !upgrading_summary {
+        if let Some(etag) = existing.as_ref().and_then(|c| c.etag.as_deref()) {
+            request = request.header(header::IF_NONE_MATCH, etag);
+        }
+        if let Some(lm) = existing.as_ref().and_then(|c| c.last_modified.as_deref()) {
+            request = request.header(header::IF_MODIFIED_SINCE, lm);
+        }
+    }
+
+    let feed_response = match request.send().await {
+        Ok(res) if res.status() == reqwest::StatusCode::NOT_MODIFIED => {
+            if let Some(mut cached) = existing {
+                cached.fetched_at = Instant::now();
+                cached.cooldown_until = None;
+                let releases = cached.releases.clone();
+                repo_release_cache().write().await.insert(repo_key, cached);
+                return releases_response(releases, "not-modified", None);
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "GitHub returned 304 without cache" })),
+            )
+                .into_response();
+        }
+        Ok(res)
+            if matches!(
+                res.status(),
+                reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::FORBIDDEN
+            ) =>
+        {
+            let secs = parse_retry_after_secs(res.headers());
+            let until = Instant::now() + Duration::from_secs(secs);
+            if let Some(mut cached) = existing {
+                cached.cooldown_until = Some(until);
+                let releases = cached.releases.clone();
+                repo_release_cache().write().await.insert(repo_key, cached);
+                if !releases.is_empty() {
+                    return releases_response(releases, "rate-limited", Some(secs));
+                }
+            }
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({ "error": format!("GitHub returned {}", res.status()), "rate_limited": true, "retry_after_seconds": secs })),
+            )
+                .into_response();
+        }
+        Ok(res) if res.status().is_success() => res,
+        Ok(res) => {
+            if let Some(cached) = existing.filter(|c| !c.releases.is_empty()) {
+                return releases_response(cached.releases, "stale-fallback", None);
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": format!("GitHub returned {}", res.status()) })),
+            )
+                .into_response();
+        }
+        Err(error) => {
+            if let Some(cached) = existing.filter(|c| !c.releases.is_empty()) {
+                return releases_response(cached.releases, "stale-fallback", None);
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": error.to_string() })),
+            )
+                .into_response();
+        }
+    };
+
+    let etag = feed_response
+        .headers()
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let last_modified = feed_response
+        .headers()
+        .get(header::LAST_MODIFIED)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let feed = match feed_response.text().await {
+        Ok(text) => text,
+        Err(error) => {
+            if let Some(cached) = existing.filter(|c| !c.releases.is_empty()) {
+                return releases_response(cached.releases, "stale-fallback", None);
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": error.to_string() })),
+            )
+                .into_response();
+        }
+    };
+
+    let mut entries = parse_atom_entries(&feed, &query.repo);
+    if summary_only && entries.len() > 2 {
+        let first_pre = entries[0].prerelease;
+        let opp_idx = entries.iter().position(|e| e.prerelease != first_pre);
+        let mut selected = Vec::with_capacity(2);
+        let mut rest: Vec<Option<AtomEntryMeta>> = entries.into_iter().map(Some).collect();
+        if let Some(first) = rest[0].take() {
+            selected.push(first);
+        }
+        if let Some(idx) = opp_idx {
+            if let Some(other) = rest[idx].take() {
+                selected.push(other);
+            }
+        } else if rest.len() > 1 {
+            if let Some(second) = rest[1].take() {
+                selected.push(second);
+            }
+        }
+        entries = selected;
+    }
+    let mut resolved_assets: Vec<Option<Vec<Value>>> = vec![None; entries.len()];
+    let mut hit_rate_limit = false;
+    for chunk_start in (0..entries.len()).step_by(4) {
+        let chunk_end = (chunk_start + 4).min(entries.len());
+        let futures = (chunk_start..chunk_end).map(|idx| {
+            let client = state.client.clone();
+            let repo = query.repo.clone();
+            let tag = entries[idx].tag.clone();
+            async move { (idx, resolve_release_assets(&client, &repo, &tag).await) }
+        });
+        for (idx, res) in futures_util::future::join_all(futures).await {
+            match res {
+                Ok(assets) => resolved_assets[idx] = Some(assets),
+                Err(code)
+                    if matches!(code, StatusCode::TOO_MANY_REQUESTS | StatusCode::FORBIDDEN) =>
+                {
+                    hit_rate_limit = true;
+                }
+                Err(_) => {}
+            }
+        }
+        if hit_rate_limit {
             break;
         }
     }
 
-    (StatusCode::OK, Json(json!(releases))).into_response()
+    let mut releases = Vec::new();
+    for (entry, maybe_assets) in entries.into_iter().zip(resolved_assets.into_iter()) {
+        let Some(assets) = maybe_assets else {
+            continue;
+        };
+        if assets.is_empty() {
+            continue;
+        }
+        releases.push(json!({
+            "tag_name": entry.tag,
+            "name": entry.name,
+            "published_at": entry.updated,
+            "prerelease": entry.prerelease,
+            "draft": false,
+            "body": entry.body,
+            "assets": assets
+        }));
+    }
+
+    let cached_record = CachedRepoReleases {
+        fetched_at: Instant::now(),
+        etag,
+        last_modified,
+        cooldown_until: if hit_rate_limit {
+            Some(Instant::now() + Duration::from_secs(60))
+        } else {
+            None
+        },
+        is_summary: summary_only && existing.as_ref().map(|c| c.is_summary).unwrap_or(true),
+        releases: if releases.is_empty() {
+            existing
+                .as_ref()
+                .map(|c| c.releases.clone())
+                .unwrap_or_default()
+        } else {
+            releases.clone()
+        },
+    };
+    let final_releases = cached_record.releases.clone();
+    repo_release_cache()
+        .write()
+        .await
+        .insert(repo_key, cached_record);
+    if hit_rate_limit && final_releases.is_empty() {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": "GitHub sedang membatasi permintaan aset rilis.", "rate_limited": true, "retry_after_seconds": 60 })),
+        )
+            .into_response();
+    }
+    releases_response(
+        final_releases,
+        if hit_rate_limit {
+            "rate-limited"
+        } else {
+            "fresh"
+        },
+        if hit_rate_limit { Some(60) } else { None },
+    )
 }
 
 fn xml_text(xml: &str, tag: &str) -> Option<String> {
@@ -204,6 +509,8 @@ fn html_hrefs(html: &str) -> Vec<String> {
 #[derive(serde::Deserialize)]
 pub(crate) struct SourceReleaseQuery {
     repo: String,
+    fresh: Option<bool>,
+    summary_only: Option<bool>,
 }
 
 #[derive(serde::Deserialize)]
@@ -360,5 +667,29 @@ mod manifest_proxy_tests {
         .is_ok());
         assert!(is_allowed_manifest_url("http://github.com/a/b/patches.json").is_err());
         assert!(is_allowed_manifest_url("https://127.0.0.1/patches.json").is_err());
+    }
+
+    #[test]
+    fn parses_atom_entries_with_prerelease_detection() {
+        let xml = r#"
+        <feed>
+          <entry>
+            <title>v2.6.0-dev.2</title>
+            <updated>2026-12-06T12:00:00Z</updated>
+            <link rel="alternate" type="text/html" href="https://github.com/MorpheApp/morphe-patches/releases/tag/v2.6.0-dev.2"/>
+            <content>Dev release</content>
+          </entry>
+          <entry>
+            <title>v2.5.0</title>
+            <updated>2026-12-04T12:00:00Z</updated>
+            <link rel="alternate" type="text/html" href="https://github.com/MorpheApp/morphe-patches/releases/tag/v2.5.0"/>
+          </entry>
+        </feed>"#;
+        let entries = super::parse_atom_entries(xml, "MorpheApp/morphe-patches");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].tag, "v2.6.0-dev.2");
+        assert!(entries[0].prerelease);
+        assert_eq!(entries[1].tag, "v2.5.0");
+        assert!(!entries[1].prerelease);
     }
 }

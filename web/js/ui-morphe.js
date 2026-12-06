@@ -351,7 +351,6 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       <span class="wizard-patch-copy">
       <span class="wizard-patch-title-line">
           <strong>${escapeHtml(patch.name)}</strong>
-          ${hasOptions ? '<span class="patch-options-badge">Beropsi</span>' : ''}
         ${hasOptions && patchHasCustomizedOptions(patch) ? '<span class="patch-options-badge is-customized">Diatur</span>' : ''}
         </span>
         <span class="wizard-patch-description">${escapeHtml(patch.description || 'Tidak ada deskripsi dari sumber patch.')}</span>

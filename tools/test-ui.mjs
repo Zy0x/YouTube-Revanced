@@ -170,9 +170,11 @@ test('patch source picker stages selection and exposes release filters plus the 
   assert.match(html, /id="btnBackTagPicker"/);
   assert.match(html, /id="btnBackWizardSourceFooter"/);
   assert.match(html, /wizardSourceConfirmRow[\s\S]*?btnBackWizardSourceFooter[\s\S]*?btnConfirmWizardSource/);
-  assert.match(html, /class="wizard-source-reset-header" id="btnWizResetSources"/);
-  assert.match(html, /class="wizard-add-source-fab" id="btnWizToggleAddSource"/);
-  assert.match(html, /wizardSourceConfirmRow[\s\S]*?btnConfirmWizardSource[\s\S]*?btnWizToggleAddSource/);
+  assert.match(html, /wizard-source-header-actions[\s\S]*?id="btnWizToggleAddSource"[\s\S]*?id="btnWizResetSources"/);
+  assert.match(html, /wizard-picker-body[\s\S]*?id="wizardSourceSearchAnchor"[\s\S]*?id="wizardSourcesGrid"/);
+  assert.match(html, /id="btnWizardSourcesBackToTop"/);
+  assert.match(html, /id="btnWizardReleasesBackToTop"/);
+  assert.doesNotMatch(html, /wizardSourceConfirmRow[\s\S]*?btnWizToggleAddSource/);
   assert.match(html, /class="wizard-pane-title sr-only"[^>]*>Pilih aplikasi/);
   assert.doesNotMatch(html, /Cari aplikasi yang ingin Anda patch/);
   assert.match(html, /Sumber patch · YouTube/);
@@ -189,17 +191,17 @@ test('patch source picker stages selection and exposes release filters plus the 
   assert.match(sources, /btnConfirmTag\.onclick = async/);
   assert.match(sources, /goToWizardStep\(3\)/);
   assert.match(sources, /wizardSourcePickerPreserveNextOpen = true/);
-  assert.match(sources, /setFabVisible\(delta < 0\)/);
-  assert.match(sources, /if \(currentTop <= 8\) \{[\s\S]*?setFabVisible\(true\)/);
+  assert.match(sources, /step: 'sources'/);
+  assert.match(sources, /step: 'releases'/);
   assert.doesNotMatch(sources, /choose\.addEventListener\('click',[\s\S]{0,220}modalWizardSourcePicker/);
   assert.match(styles, /\.wizard-picker-card\.is-adding-source/);
   assert.match(styles, /overflow-y: auto !important/);
-  assert.match(styles, /wizard-source-confirm-row \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto/);
+  assert.match(styles, /wizard-source-confirm-row \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\);/);
   assert.match(styles, /wizard-source-confirm-row \.wizard-source-confirm-button \{ width: 100%/);
-  assert.match(styles, /\.wizard-add-source-fab\.is-hidden-by-scroll/);
+  assert.match(styles, /\.wizard-source-header-actions/);
   assert.match(styles, /\.wizard-nav-dock:not\(\.wizard-nav-dock-review\) \{ display: flex; min-height: 0; align-items: center/);
   assert.match(styles, /\.wizard-next-destination::before \{ content: "·"/);
-  assert.match(styles, /\.wizard-nav-dock:not\(\.wizard-nav-dock-review\) \.wizard-nav-actions \.btn-next:only-child \{ min-width: 0; min-height: 44px/);
+  assert.match(styles, /\.wizard-nav-dock:not\(\.wizard-nav-dock-review\) \.wizard-nav-actions \.btn-next:only-child \{ min-width: 0; min-height: 48px/);
 });
 test('wizard stage tabs use compact indicators and accessible full labels', () => {
   const html = read('web/index.html');
@@ -551,11 +553,99 @@ test('step 1 search toggle lives in the top header bar and eliminates compact sc
   assert.match(styles, /#wizardStep5 \.patch-curation-tools[\s\S]*?position: static !important/);
   assert.match(styles, /#wizardStep5 \.patch-curation-tools::before\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(html, /class="sr-only"[^>]*id="patchCurationHeading"|id="patchCurationHeading"[^>]*class="sr-only"/);
-  assert.match(appsJs, /STATE\.wizardStep === step/);
+  assert.match(appsJs, /typeof isActive === 'function'/);
   assert.match(appsJs, /scheduleWizardBackToTopIdleHide/);
   assert.match(appsJs, /clearWizardBackToTopTimer/);
   assert.match(appsJs, /syncHeaderSearchToggleForStep/);
-  assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?!\[1,\s*5\]\.includes\(step\)[\s\S]*?\.hidden = true/);
-  assert.match(wizardJs, /getElementById\('btnWizardAppsBackToTop'\)/);
+  assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?!\[1,\s*2,\s*5\]\.includes\(step\)[\s\S]*?\.hidden = true/);
+  assert.match(appsJs, /getElementById\('btnWizardAppsBackToTop'\)/);
+  assert.match(wizardJs, /getElementById\(`btnWizardStep\$\{step\}BackToTop`\)/);
   assert.match(wizardJs, /getElementById\('btnWizardPatchesBackToTop'\)/);
+  [3, 4, 6, 7, 8].forEach(n => assert.match(html, new RegExp(`id="btnWizardStep${n}BackToTop"`)));
+});
+
+test('release refresh avoids unauthenticated GitHub REST rate limits, handles 429 cooldowns, and stays non-disruptive', async () => {
+  const store = new Map();
+  const calls = [];
+  let renderedSteps = [];
+  const sandbox = {
+    STATE: {
+      daemonOnline: true,
+      daemonUrl: '',
+      authToken: '',
+      wizardStep: 2,
+      activeScreen: 'wizard',
+      channelLoading: false,
+      currentSource: 'morphe',
+      patchTag: 'v2.5.0',
+      sources: [
+        { id: 'morphe', repository: 'MorpheApp/morphe-patches', bundleAssetPattern: '*.mpp', releaseStatus: 'catalog', registryPackages: ['com.google.android.youtube'], catalogRelease: { tag_name: 'v2.5.0', published_at: '2026-12-04T00:00:00Z', assets: [{ name: 'patches.mpp', browser_download_url: 'https://example/v2.5.0.mpp' }] } }
+      ],
+      sourceReleases: { morphe: [{ tag_name: 'v2.4.0', published_at: '2026-12-01T00:00:00Z', assets: [{ name: 'patches.mpp', browser_download_url: 'https://example/v2.4.0.mpp' }] }] },
+      sourceManifestStatus: {}
+    },
+    RVX_STORAGE: { local: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) } },
+    rvxTimeoutSignal: () => undefined,
+    fetch: async url => {
+      calls.push(String(url));
+      if (String(url).startsWith('/api/v1/sources/releases')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Map([['x-rvx-release-status', 'fresh']]),
+          json: async () => [{ tag_name: 'v2.6.0-dev.2', prerelease: true, published_at: '2026-12-06T00:00:00Z', assets: [{ name: 'patches.mpp', browser_download_url: 'https://example/v2.6.0-dev.2.mpp' }] }]
+        };
+      }
+      if (String(url).startsWith('https://api.github.com/')) {
+        return { ok: false, status: 429, headers: new Map([['retry-after', '90']]) };
+      }
+      return { ok: false, status: 404, headers: new Map() };
+    },
+    loadSourceManifest: async () => [],
+    renderWizardAppStep: () => renderedSteps.push(1),
+    renderWizardSourceStep: () => renderedSteps.push(2),
+    renderWizardVersionStep: () => renderedSteps.push(3),
+    getAllSupportedApps: () => [],
+    extractSupportedApps: () => [],
+    refreshRegistryAppMetadata: async () => false,
+    CSS: { escape: s => s }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`
+    ${read('web/js/api-registry.js')}
+    ${read('web/js/api-releases.js')}
+  `, sandbox);
+
+  // Catalog seed merges newer tag without discarding older release history
+  sandbox.STATE.sources[0].releaseStatus = 'ready';
+  sandbox.mergeCatalogReleaseIntoHistory(sandbox.STATE.sources[0]);
+  assert.equal(sandbox.STATE.sourceReleases.morphe.length, 2);
+  assert.equal(sandbox.STATE.sourceReleases.morphe[0].tag_name, 'v2.5.0');
+
+  // Unauthenticated refresh uses daemon Atom/ETag proxy first instead of api.github.com
+  const releases = await sandbox.loadSourceReleaseList(sandbox.STATE.sources[0], true);
+  assert.equal(releases[0].tag_name, 'v2.6.0-dev.2');
+  assert.match(calls[0], /^\/api\/v1\/sources\/releases\?repo=MorpheApp%2Fmorphe-patches&fresh=true$/);
+  assert.equal(calls.filter(u => u.includes('api.github.com')).length, 0);
+
+  // Hitting 429 on GitHub REST enters cooldown cleanly and skips repeated api.github.com calls
+  sandbox.STATE.daemonOnline = false;
+  const src2 = { id: 'piko', repository: 'crimera/piko', releaseStatus: 'catalog' };
+  const firstFail = await sandbox.loadSourceReleaseList(src2, true);
+  assert.equal(src2.releaseMeta.status, 'rate-limited');
+  assert.equal(firstFail.length, 0);
+  const restCallsBeforeSecond = calls.filter(u => u.includes('api.github.com')).length;
+  await sandbox.loadSourceReleaseList(src2, true);
+  assert.equal(calls.filter(u => u.includes('api.github.com')).length, restCallsBeforeSecond);
+
+  // Active patching / Step > 2 never gets re-rendered or disrupted by catalog updates
+  renderedSteps = [];
+  sandbox.STATE.wizardStep = 5;
+  sandbox.applyRegistryCatalogUpdate({ sources: [], apps: [] }, { render: true, refreshAppMetadata: false });
+  assert.equal(renderedSteps.length, 0);
+
+  const sourcesJs = read('web/js/ui-wizard-sources.js');
+  const wizardJs = read('web/js/ui-wizard.js');
+  assert.match(sourcesJs, /scheduleWizardSourcePickerAutoRefresh/);
+  assert.match(wizardJs, /refreshWizardStep2/);
 });

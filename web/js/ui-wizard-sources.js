@@ -6,7 +6,6 @@ let wizardSourcePendingSelection = null;
 let wizardSourcePickerPreserveNextOpen = false;
 let wizardSourcePickerScrollTop = 0;
 let wizardSourcePickerEventsBound = false;
-let wizardSourceFabScrollBound = false;
 
 function renderWizardSourceStep() {
   const targetPkg = STATE.currentApp?.packageName || '';
@@ -299,30 +298,30 @@ function bindWizardSourceToolbar() {
   const pickerBody = document.querySelector('#modalWizardSourcePicker .wizard-picker-body');
   const detailsModal = document.getElementById('modalWizardSourceDetails');
   const closeDetailsButton = document.getElementById('btnCloseWizardSourceDetails');
-  let fabLastScrollTop = pickerBody?.scrollTop || 0;
-  const setFabVisible = visible => {
-    if (!fab) return;
-    const blocked = pickerCard?.classList.contains('is-adding-source') || !resetConfirm?.classList.contains('hidden');
-    const shown = Boolean(visible && !blocked);
-    fab.classList.toggle('is-hidden-by-scroll', !shown);
-    fab.setAttribute('aria-hidden', String(!shown));
-    fab.tabIndex = shown ? 0 : -1;
+  const syncSourcesUi = () => {
+    const active = STATE.wizardStep === 2 && modal && !modal.classList.contains('hidden')
+      && !pickerCard?.classList.contains('is-adding-source') && Boolean(resetConfirm?.classList.contains('hidden'));
+    const sourcesCtrl = typeof registerWizardBackToTop === 'function' ? registerWizardBackToTop({
+      step: 'sources',
+      scrollable: pickerBody,
+      fab: document.getElementById('btnWizardSourcesBackToTop'),
+      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+        && !pickerCard?.classList.contains('is-adding-source') && Boolean(resetConfirm?.classList.contains('hidden')),
+      onScrollSync: typeof syncHeaderSearchToggleForStep === 'function'
+        ? () => syncHeaderSearchToggleForStep({
+            step: 2,
+            scrollable: pickerBody,
+            anchor: document.getElementById('wizardSourceSearchAnchor'),
+            searchInput: document.getElementById('inputSearchWizardSource'),
+            query: wizardSourcePickerSearch,
+            isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+              && !pickerCard?.classList.contains('is-adding-source') && Boolean(resetConfirm?.classList.contains('hidden'))
+          })
+        : null
+    }) : null;
+    if (!active) clearWizardBackToTopTimer?.('sources');
+    sourcesCtrl?.sync(false);
   };
-
-  if (pickerBody && fab && !wizardSourceFabScrollBound) {
-    wizardSourceFabScrollBound = true;
-    pickerBody.addEventListener('scroll', () => {
-      const currentTop = pickerBody.scrollTop;
-      const delta = currentTop - fabLastScrollTop;
-      if (currentTop <= 8) {
-        setFabVisible(true);
-        fabLastScrollTop = currentTop;
-      } else if (Math.abs(delta) >= 8) {
-        setFabVisible(delta < 0);
-        fabLastScrollTop = currentTop;
-      }
-    }, { passive: true });
-  }
 
   if (openButton && modal) {
     openButton.onclick = () => {
@@ -366,17 +365,17 @@ function bindWizardSourceToolbar() {
       modal.classList.remove('hidden');
       const body = document.querySelector('.wizard-picker-body');
       if (body) body.scrollTop = wizardSourcePickerScrollTop;
-      fabLastScrollTop = body?.scrollTop || 0;
-      setFabVisible((body?.scrollTop || 0) <= 8);
+      syncSourcesUi();
       requestAnimationFrame(() => document.getElementById('modalWizardSourceTitle')?.focus());
+      if (typeof scheduleWizardSourcePickerAutoRefresh === 'function') scheduleWizardSourcePickerAutoRefresh();
     };
   }
   const closePicker = () => {
     modal?.classList.add('hidden');
     pickerCard?.classList.remove('is-resetting');
-    setFabVisible(false);
     wizardSourcePendingSelection = STATE.currentSource || null;
     resetWizardSourcePickerView();
+    syncSourcesUi();
     if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) goToWizardStep(1);
     else requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
   };
@@ -450,7 +449,6 @@ function bindWizardSourceToolbar() {
   if (fab && drawer) fab.onclick = () => enterAddSourceMode();
   const enterAddSourceMode = () => {
     document.querySelector('.wizard-picker-card')?.classList.add('is-adding-source');
-    setFabVisible(false);
     drawer?.classList.remove('hidden');
     const title = document.getElementById('modalWizardSourceTitle');
     const subtitle = document.getElementById('modalWizardSourceSub');
@@ -460,11 +458,12 @@ function bindWizardSourceToolbar() {
     if (status) status.textContent = '';
     const body = document.querySelector('.wizard-picker-body');
     if (body) body.scrollTop = 0;
+    syncSourcesUi();
     requestAnimationFrame(() => title?.focus());
   };
   const exitAddSource = () => {
     resetWizardSourcePickerView();
-    setFabVisible(true);
+    syncSourcesUi();
     requestAnimationFrame(() => fab?.focus());
   };
   if (btnClose && drawer) {
@@ -538,7 +537,7 @@ function bindWizardSourceToolbar() {
         resetWizardSourcePickerView();
         renderWizardSourcePickerList();
         setWizardSourcePendingSelection(added.id);
-        setFabVisible(true);
+        syncSourcesUi();
         const manifestReady = results[0].status === 'fulfilled' && Array.isArray(results[0].value);
         const pendingStatus = document.getElementById('wizardSourcePendingStatus');
         if (pendingStatus) pendingStatus.textContent = manifestReady
@@ -568,6 +567,7 @@ function bindWizardSourceToolbar() {
         modal?.classList.add('hidden');
         wizardSourcePendingSelection = sourceId;
         resetWizardSourcePickerView();
+        syncSourcesUi();
         const confirmLabel = confirmSelection.querySelector('span');
         if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
         renderWizardSourceStep();
@@ -588,7 +588,7 @@ function bindWizardSourceToolbar() {
       document.getElementById('wizardSourceConfirmRow')?.classList.add('hidden');
       sourceToolbar?.classList.add('hidden');
       resetConfirm?.classList.remove('hidden');
-      setFabVisible(false);
+      syncSourcesUi();
       btnReset.setAttribute('aria-expanded', 'true');
       requestAnimationFrame(() => btnCancelReset?.focus());
     };
@@ -599,7 +599,7 @@ function bindWizardSourceToolbar() {
       resetConfirm?.classList.add('hidden');
       document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
       sourceToolbar?.classList.remove('hidden');
-      setFabVisible(true);
+      syncSourcesUi();
       btnReset?.setAttribute('aria-expanded', 'false');
       btnReset?.focus();
     };
@@ -618,7 +618,7 @@ function bindWizardSourceToolbar() {
       resetConfirm?.classList.add('hidden');
       document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
       sourceToolbar?.classList.remove('hidden');
-      setFabVisible(true);
+      syncSourcesUi();
       btnReset?.setAttribute('aria-expanded', 'false');
       if (resetStatus) resetStatus.textContent = 'Sumber bawaan dipulihkan. Pilih ulang sumber untuk melanjutkan.';
       renderWizardSourcePickerList();
@@ -721,6 +721,7 @@ function bindPatchTagPickerModalEvents() {
 
   const returnToSource = () => {
     modal?.classList.add('hidden');
+    clearWizardBackToTopTimer?.('releases');
     if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) {
       wizardSourcePickerPreserveNextOpen = true;
       requestAnimationFrame(() => document.getElementById('btnOpenWizardSourcePicker')?.click());
@@ -926,19 +927,36 @@ function openPatchTagPickerModal() {
 
   if (modal) {
     modal.classList.remove('hidden');
+    clearWizardBackToTopTimer?.('sources');
+    const searchToggle = document.getElementById('wizardAppSearchToggle');
+    if (searchToggle) searchToggle.hidden = true;
+    const relCtrl = typeof registerWizardBackToTop === 'function' ? registerWizardBackToTop({
+      step: 'releases',
+      scrollable: document.getElementById('modalTagsList'),
+      fab: document.getElementById('btnWizardReleasesBackToTop'),
+      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+    }) : null;
+    relCtrl?.sync(false);
     requestAnimationFrame(() => titleEl?.focus());
   }
 
-  // The current release is available immediately from the registry. Fetch the
-  // historical list only after this overlay is already visible.
-  if (activeSrc?.releaseStatus === 'catalog' && activeSrc.repository) {
-    if (subEl) subEl.textContent = `Memuat ${sourceName}…`;
+  // Show cached releases immediately, then refresh in background without disrupting selection.
+  const shouldRefreshTags = Boolean(activeSrc?.repository)
+    && !STATE.channelLoading
+    && STATE.activeScreen !== 'progress'
+    && (activeSrc.releaseStatus === 'catalog' || activeSrc.releaseStatus === 'summary' || Date.now() - (activeSrc.releaseMeta?.checkedAt || 0) > 120000);
+  if (shouldRefreshTags) {
+    if (subEl) subEl.textContent = `Memeriksa pembaruan ${sourceName}…`;
     loadSourceReleaseList(activeSrc, true).then(fullReleases => {
-      if (STATE.currentSource !== activeSrc.id) return;
+      if (STATE.currentSource !== activeSrc.id || STATE.wizardStep !== 2 || modal?.classList.contains('hidden')) return;
       const bundleReleases = fullReleases.filter(release => sourceReleaseBundleAsset(activeSrc, release));
       if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
-      if (subEl) subEl.textContent = sourceName;
-      renderFilteredTagsList();
+      if (subEl) {
+        subEl.textContent = activeSrc.releaseMeta?.status === 'rate-limited'
+          ? `${sourceName} · Cache dipakai (limit API sementara)`
+          : sourceName;
+      }
+      if (!STATE.channelLoading) renderFilteredTagsList();
     });
   }
 }

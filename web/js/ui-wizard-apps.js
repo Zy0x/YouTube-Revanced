@@ -12,10 +12,11 @@ const WIZARD_BACK_TO_TOP_SHOW_UP = 280;
 const WIZARD_BACK_TO_TOP_HIDE_TOP = 200;
 const wizardBackToTopControllers = new Map();
 
-function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '' }) {
+function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '', isActive = null }) {
   const searchToggle = document.getElementById('wizardAppSearchToggle');
   if (!searchToggle) return;
-  const active = STATE.wizardStep === step && scrollable && anchor;
+  const activeStep = typeof isActive === 'function' ? isActive() : STATE.wizardStep === step;
+  const active = Boolean(activeStep && scrollable && anchor);
   if (!active) {
     searchToggle.hidden = true;
     searchToggle.classList.remove('has-active-query');
@@ -81,7 +82,7 @@ function scheduleWizardBackToTopIdleHide(ctrl) {
   }, WIZARD_BACK_TO_TOP_IDLE_MS);
 }
 
-function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null }) {
+function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null, isActive = null }) {
   if (!scrollable || !fab) return null;
   let ctrl = wizardBackToTopControllers.get(step);
   if (!ctrl) {
@@ -93,12 +94,13 @@ function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null })
       pointerActive: false,
       scrollingToTop: false,
       lastScrollTop: scrollable.scrollTop || 0,
-      onScrollSync
+      onScrollSync,
+      isActive
     };
     wizardBackToTopControllers.set(step, ctrl);
 
     const sync = (fromScroll = false) => {
-      const onTargetStep = STATE.wizardStep === step;
+      const onTargetStep = typeof ctrl.isActive === 'function' ? ctrl.isActive() : STATE.wizardStep === step;
       if (ctrl.onScrollSync) ctrl.onScrollSync(onTargetStep);
       if (!onTargetStep) {
         clearWizardBackToTopTimer(step);
@@ -154,6 +156,7 @@ function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null })
     ctrl.scrollable = scrollable;
     ctrl.fab = fab;
     if (onScrollSync) ctrl.onScrollSync = onScrollSync;
+    if (isActive !== undefined) ctrl.isActive = isActive;
   }
   return ctrl;
 }

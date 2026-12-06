@@ -218,18 +218,25 @@ async function loadRegistryCatalogCached() {
 
   const refreshCache = async () => {
     try {
-      let fresh = await fetchRegistryV2({ refresh: true });
-      if (registryIntegrityError) return null;
-      if (!fresh?.sources && window.RVX_RUNTIME?.isRootWebUI && STATE.daemonOnline) {
-        const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`);
-        if (response.ok) fresh = await response.json();
+      let fresh = null;
+      if (STATE.daemonOnline) {
+        try {
+          const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`, { signal: rvxTimeoutSignal(12000) });
+          if (response.ok) fresh = await response.json();
+        } catch (_) {}
+      }
+      if (!fresh?.sources) {
+        fresh = await fetchRegistryV2({ refresh: true });
+        if (registryIntegrityError) return null;
       }
       if (!fresh?.sources) return null;
       const etag = fresh.catalogEtag || '';
       RVX_STORAGE.local.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), etag, data: fresh }));
       const changed = !cachedData
         || fresh.catalogGeneration !== cachedData.catalogGeneration
-        || fresh.catalogEtag !== cachedData.catalogEtag;
+        || fresh.catalogEtag !== cachedData.catalogEtag
+        || fresh.reseamEtag !== cachedData.reseamEtag
+        || (fresh.sources?.length || 0) !== (cachedData.sources?.length || 0);
       if (changed) {
         window.dispatchEvent(new CustomEvent('rvx:registry-updated', { detail: fresh }));
       }
@@ -305,8 +312,22 @@ async function refreshRegistryAppMetadata(force = false, { render = true } = {})
 
 async function refreshRegistryCatalogNow({ render = true, refreshAppMetadata = true } = {}) {
   try {
-    const fresh = await fetchRegistryV2({ refresh: true });
+    let fresh = null;
+    if (STATE.daemonOnline) {
+      try {
+        const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`, { signal: rvxTimeoutSignal(12000) });
+        if (response.ok) fresh = await response.json();
+      } catch (_) {}
+    }
+    if (!fresh?.sources) fresh = await fetchRegistryV2({ refresh: true });
     if (!fresh?.sources) return false;
+    try {
+      RVX_STORAGE.local.setItem('rvx_registry_catalog_v4', JSON.stringify({
+        savedAt: Date.now(),
+        etag: fresh.catalogEtag || '',
+        data: fresh
+      }));
+    } catch (_) {}
     applyRegistryCatalogUpdate(fresh, { render, refreshAppMetadata });
     return true;
   } catch (_) {
@@ -672,6 +693,7 @@ function mergeRegistryCatalogSources(baseSources, registryData) {
 
 function applyRegistryCatalogUpdate(registryData, { render = true, refreshAppMetadata = true } = {}) {
   if (!registryData?.sources || !Array.isArray(STATE.sources) || STATE.sources.length === 0) return;
+  const isPatchingOrBeyond = STATE.activeScreen === 'progress' || STATE.wizardStep > 2 || STATE.channelLoading;
   const baseSources = STATE.sources.filter(source => !source.isDiscovered);
   STATE.sources = mergeRegistryCatalogSources(baseSources, registryData);
   STATE.registryApps = getCachedRegistryAppMetadata(registryData.apps);
@@ -682,89 +704,25 @@ function applyRegistryCatalogUpdate(registryData, { render = true, refreshAppMet
       status: 'ready',
       packageNames: new Set(source.registryPackages)
     };
-    const hasFullReleaseHistory = Array.isArray(STATE.sourceReleases[source.id])
-      && STATE.sourceReleases[source.id].length > 1
-      && (source.releaseStatus === 'ready' || source.releaseStatus === 'cached');
-    if (source.catalogRelease && !hasFullReleaseHistory) {
-      STATE.sourceReleases[source.id] = [source.catalogRelease];
-      source.releaseStatus = 'catalog';
+    if (typeof mergeCatalogReleaseIntoHistory === 'function') {
+      mergeCatalogReleaseIntoHistory(source);
     }
-    refreshSourceBundleAvailability(source);
+    refreshSourceBundleAvailability(source, isPatchingOrBeyond && source.id === STATE.currentSource && STATE.patchTag ? STATE.patchTag : null);
   });
 
-  if (STATE.currentSource && !STATE.sources.some(source => source.id === STATE.currentSource)) {
+  if (STATE.currentSource && !isPatchingOrBeyond && !STATE.sources.some(source => source.id === STATE.currentSource)) {
     STATE.currentSource = null;
   }
   STATE.availableApps = getAllSupportedApps();
 
-  if (render) {
+  if (render && !isPatchingOrBeyond) {
     if (STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
       renderWizardAppStep();
     } else if (STATE.wizardStep === 2 && typeof renderWizardSourceStep === 'function') {
       renderWizardSourceStep();
     }
   }
-  if (refreshAppMetadata) setTimeout(() => { refreshRegistryAppMetadata(true); }, 0);
-}
-
-async function loadSourceReleaseList(sourceConfig, force = false) {
-  if (!sourceConfig?.id) return [];
-  // A catalog seed contains only the current release. Do not mistake it for
-  // the full history or the picker will reorder itself after opening.
-  if (!force
-    && sourceConfig.releaseStatus !== 'catalog'
-    && Object.prototype.hasOwnProperty.call(STATE.sourceReleases, sourceConfig.id)) {
-    return STATE.sourceReleases[sourceConfig.id];
-  }
-  let releaseCache = {};
-  try { releaseCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}'); } catch (_) {}
-  const cached = releaseCache[sourceConfig.id];
-  if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < 30 * 60 * 1000 && Array.isArray(cached.releases)) {
-    STATE.sourceReleases[sourceConfig.id] = cached.releases;
-    sourceConfig.releaseStatus = 'cached';
-    return cached.releases;
-  }
-  const repo = sourceConfig.repository || '';
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    STATE.sourceReleases[sourceConfig.id] = [];
-    sourceConfig.releaseStatus = 'error';
-    return [];
-  }
-
-  try {
-    const headers = { 'Accept': 'application/vnd.github.v3+json' };
-    if (STATE.authToken) headers['Authorization'] = `Bearer ${STATE.authToken}`;
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers });
-    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-    const releases = await res.json();
-    STATE.sourceReleases[sourceConfig.id] = Array.isArray(releases)
-      ? releases.filter(release => !release.draft).sort((a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0))
-      : [];
-    sourceConfig.releaseStatus = 'ready';
-    releaseCache[sourceConfig.id] = { fetchedAt: Date.now(), releases: STATE.sourceReleases[sourceConfig.id] };
-    try { RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(releaseCache)); } catch (_) {}
-  } catch (_) {
-    try {
-      // An empty daemonUrl means the daemon shares this page's origin.
-      if (!STATE.daemonOnline) throw new Error('Local release proxy unavailable');
-      const fallback = await fetch(`${STATE.daemonUrl}/api/v1/sources/releases?repo=${encodeURIComponent(repo)}`, {
-        signal: rvxTimeoutSignal(20000)
-      });
-      if (!fallback.ok) throw new Error(`Local release proxy ${fallback.status}`);
-      const releases = await fallback.json();
-      STATE.sourceReleases[sourceConfig.id] = Array.isArray(releases)
-        ? releases.filter(release => !release.draft).sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0))
-        : [];
-      sourceConfig.releaseStatus = 'ready';
-      releaseCache[sourceConfig.id] = { fetchedAt: Date.now(), releases: STATE.sourceReleases[sourceConfig.id] };
-      try { RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(releaseCache)); } catch (_) {}
-      return STATE.sourceReleases[sourceConfig.id];
-    } catch (_) {
-      STATE.sourceReleases[sourceConfig.id] = Array.isArray(cached?.releases) ? cached.releases : [];
-      sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
-    }
-  }
-  return STATE.sourceReleases[sourceConfig.id];
+  if (refreshAppMetadata && !isPatchingOrBeyond) setTimeout(() => { refreshRegistryAppMetadata(true); }, 0);
 }
 
 function sourceBundlePatterns(sourceConfig) {

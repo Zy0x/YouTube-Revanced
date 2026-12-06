@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.55
+   Version: 2.1.56
    ========================================================================== */
 
 /* ==========================================================================
@@ -9015,7 +9015,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   min-height: 0;
   flex: 1 1 0%;
   margin: 0;
-  padding: 0 0 12px;
+  padding: 6px 4px 12px 0;
   overflow-x: hidden !important;
   overflow-y: auto !important;
   overscroll-behavior-y: contain;
@@ -9024,6 +9024,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   scrollbar-width: thin;
   scrollbar-color: var(--m3-outline-variant) transparent;
 }
+.wizard-picker-card .wizard-picker-body .tag-search-field { margin-bottom: 8px; }
+.wizard-picker-card.is-adding-source .wizard-picker-body .tag-search-field { display: none !important; }
 .wizard-picker-body::-webkit-scrollbar,
 .modal-card-tags .modal-tags-scroll-list::-webkit-scrollbar { width: 4px; }
 .wizard-picker-body::-webkit-scrollbar-thumb,
@@ -9102,7 +9104,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wizard-source-item .btn-delete-custom-src:hover { background: var(--m3-surface-container-high); color: var(--m3-error); }
 .wizard-source-empty { padding: 32px 16px; color: var(--m3-on-surface-variant); }
 .wizard-picker-card > .wizard-picker-footer { min-height: 0; display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; margin: 0; padding: 10px 0 max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--m3-outline-variant); }
-.wizard-source-confirm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; position: relative; min-width: 0; align-items: center; gap: 8px; padding-right: 56px; }
+.wizard-source-confirm-row { display: grid; grid-template-columns: auto minmax(0, 1fr); position: relative; min-width: 0; align-items: center; gap: 8px; }
 .wizard-source-pending-status { min-width: 0; flex: 1 1 auto; margin: 0; overflow: hidden; color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; }
 .wizard-source-confirm-button { min-height: 48px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--m3-primary); color: var(--m3-on-primary); font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .18s var(--m3-motion-standard), transform .18s var(--m3-motion-standard); }
 .wizard-source-confirm-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -9282,58 +9284,32 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-source-heading { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 12px; }
 .wizard-source-heading .modal-title,
 .wizard-release-heading .modal-title { min-width: 0; overflow: hidden; font-size: 16px; line-height: 1.35; font-weight: 600; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-source-reset-header {
-  width: auto;
-  min-width: 48px;
-  min-height: 44px;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--m3-surface-container-high);
-  color: var(--m3-on-surface-variant);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.wizard-source-reset-header svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.wizard-source-reset-header:hover { background: var(--m3-surface-container-highest); color: var(--m3-on-surface); }
-.wizard-picker-card.is-adding-source .wizard-source-reset-header { display: none; }
-.wizard-picker-card.is-resetting .wizard-source-reset-header { visibility: hidden; pointer-events: none; }
-.wizard-source-footer-back { min-width: 82px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface); font-size: 12px; font-weight: 600; cursor: pointer; }
-.wizard-source-footer-back:hover { background: var(--m3-surface-container-highest); }
-.wizard-source-footer-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wizard-source-header-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+.wizard-source-reset-header,
 .wizard-add-source-fab {
-  position: absolute;
-  z-index: 5;
-  right: 0;
-  top: 50%;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 16px;
-  background: var(--m3-primary);
-  color: var(--m3-on-primary);
-  box-shadow: 0 3px 10px var(--m3-shadow);
+  border-radius: 14px;
+  background: var(--m3-surface-container-high);
+  color: var(--m3-on-surface-variant);
   cursor: pointer;
-  opacity: 1;
-  transform: translateY(-50%) scale(1);
-  transition: opacity .22s var(--m3-motion-standard), transform .22s var(--m3-motion-standard), background-color .18s var(--m3-motion-standard), visibility .22s;
+  transition: background-color .18s var(--m3-motion-standard), color .18s var(--m3-motion-standard);
 }
-.wizard-add-source-fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.wizard-add-source-fab { background: var(--m3-primary); color: var(--m3-on-primary); }
+.wizard-source-reset-header svg,
+.wizard-add-source-fab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wizard-source-reset-header:hover { background: var(--m3-surface-container-highest); color: var(--m3-on-surface); }
 .wizard-add-source-fab:hover { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
-.wizard-add-source-fab:focus-visible { outline: 3px solid var(--m3-on-surface); outline-offset: 3px; }
-.wizard-add-source-fab.is-hidden-by-scroll,
-.wizard-picker-card.is-adding-source .wizard-add-source-fab { visibility: hidden; pointer-events: none; opacity: 0; transform: translateY(calc(-50% + 12px)) scale(.88); }
-@media (prefers-reduced-motion: reduce) { .wizard-add-source-fab { transition: none; } }
+.wizard-add-source-fab:focus-visible { outline: 3px solid var(--m3-on-surface); outline-offset: 2px; }
+.wizard-picker-card.is-adding-source .wizard-source-header-actions { display: none; }
+.wizard-picker-card.is-resetting .wizard-source-header-actions { visibility: hidden; pointer-events: none; }
 #wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
 
 /* Stage 2 downstream steps: Versi APK (#3), Cara pemasangan (#4), and Fitur patch (#5). */
@@ -9390,7 +9366,10 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep5 .patch-visible-count { display: none; }
 #wizardStep5 .patch-group-label { grid-column: 1; width: 100%; min-width: 0; margin: 0; }
 #wizardStep5 #wizardPatchGroup { width: 100%; max-width: none; min-height: 40px; padding: 0 32px 0 12px; }
-#wizardStep5 .patch-selection-count { grid-column: 2; justify-self: stretch; justify-content: center; min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 14px; background: var(--m3-surface-container-high); font-size: 11px; color: var(--m3-on-surface-variant); }
+.wizard-source-footer-back { min-width: 82px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface); font-size: 12px; font-weight: 600; cursor: pointer; }
+.wizard-source-footer-back:hover { background: var(--m3-surface-container-highest); }
+.wizard-source-footer-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#wizardStep5 .patch-selection-count { grid-column: 2; justify-self: stretch; justify-content: center; min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--m3-outline-variant); border-radius: 14px; background: transparent; font-size: 11px; color: var(--m3-on-surface-variant); }
 #wizardStep5 .patch-selection-count strong { font-size: 12px; color: var(--m3-primary); }
 #wizardStep5 .patch-bulk-trigger,
 #wizardStep5 #wizardPatchGroup,
@@ -9415,7 +9394,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep5 .patch-toggle span { width: 12px; height: 12px; background: var(--m3-outline); }
 #wizardStep5 .wizard-patch-row.selected .patch-toggle { border-color: var(--m3-primary); background: var(--m3-primary); }
 #wizardStep5 .wizard-patch-row.selected .patch-toggle span { background: var(--m3-on-primary); transform: translateX(14px); }
-#wizardStep5 .wizard-patch-options { border: 0 !important; border-radius: 12px; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant); }
+#wizardStep5 .wizard-patch-options { height: auto !important; min-height: 44px !important; padding: 0 12px !important; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant); }
 
 @media (max-width: 700px) {
   .modal-overlay.wizard-full-page-overlay,
@@ -9455,9 +9434,11 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions { min-width: 0; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-back { min-width: 72px; min-height: 48px; flex: 0 0 auto; gap: 4px; padding-inline: 10px; border-radius: 14px; font-size: 12px; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-width: 0; min-height: 44px; flex: 0 0 auto; justify-content: center; gap: 5px; padding: 0 12px; border-radius: 14px; text-align: center; }
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-height: 48px; }
+.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-width: 0; min-height: 48px; flex: 0 0 auto; justify-content: center; gap: 5px; padding: 0 12px; border-radius: 14px; text-align: center; }
+.wizard-nav-dock:not(.wizard-nav-dock-review):has(> .wizard-nav-hint:empty) .wizard-nav-actions,
+.wizard-nav-dock-no-hint .wizard-nav-actions { flex: 1 1 auto; margin-left: 0; }
+.wizard-nav-dock:not(.wizard-nav-dock-review):has(> .wizard-nav-hint:empty) .wizard-nav-actions .btn-next,
+.wizard-nav-dock-no-hint .wizard-nav-actions .btn-next { flex: 1 1 0; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-copy,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .btn-next:only-child .wizard-next-copy { flex-direction: row; align-items: center; gap: 5px; white-space: nowrap; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-title { font-size: 12px; line-height: 1; }
@@ -9487,8 +9468,11 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 /* Header search button stays hidden whenever Step 1's inline bar is visible or off Step 1. */
 #wizardAppSearchToggle[hidden] { display: none !important; }
 .wizard-apps-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
-#wizardStep1 .wizard-pane-scrollable,
-#wizardStep5 .wizard-pane-scrollable { padding-bottom: 72px; }
+.wizard-picker-card .wizard-apps-stage,
+.wizard-release-page-card .wizard-apps-stage { margin-bottom: 0; }
+.wizard-apps-stage .wizard-pane-scrollable,
+.wizard-apps-stage .wizard-picker-body,
+.wizard-apps-stage .modal-tags-scroll-list { padding-bottom: 72px; }
 .wizard-back-to-top-fab {
   position: absolute;
   right: 8px;
@@ -9611,11 +9595,14 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
     <!-- PANE 3: APP TARGET VERSION -->
     <div class="wizard-step-pane" id="wizardStep3"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Pilih versi APK</h2> <p class="wizard-pane-desc">Pilih versi APK asli untuk <strong id="wizardVersionAppName">YouTube</strong> .</p></div>
-     <div class="wizard-pane-scrollable"><div class="version-catalog-meta"><span id="wizardVersionCatalogSummary">Memeriksa kompatibilitas patch…</span> <span id="wizardVersionCatalogCount"></span></div>
-      <div aria-hidden="true" class="version-list-labels"><span>Versi tersedia</span> <span>Cakupan patch</span></div>
-      <div aria-label="Pilih versi APK" class="version-choice-list" id="wizardVersionList" role="radiogroup"> </div>
-      <div class="external-version-card hidden" id="wizardExternalVersionCard"> </div>
-      <div class="version-more-row"><span class="version-visible-count" id="wizardVersionVisibleCount"></span> <button aria-controls="modalOtherVersions" aria-haspopup="dialog" class="morphe-subtle-link" id="btnOpenOtherVersions" type="button">Lihat versi lainnya</button></div>
+     <div class="wizard-apps-stage">
+      <div class="wizard-pane-scrollable"><div class="version-catalog-meta"><span id="wizardVersionCatalogSummary">Memeriksa kompatibilitas patch…</span> <span id="wizardVersionCatalogCount"></span></div>
+       <div aria-hidden="true" class="version-list-labels"><span>Versi tersedia</span> <span>Cakupan patch</span></div>
+       <div aria-label="Pilih versi APK" class="version-choice-list" id="wizardVersionList" role="radiogroup"> </div>
+       <div class="external-version-card hidden" id="wizardExternalVersionCard"> </div>
+       <div class="version-more-row"><span class="version-visible-count" id="wizardVersionVisibleCount"></span> <button aria-controls="modalOtherVersions" aria-haspopup="dialog" class="morphe-subtle-link" id="btnOpenOtherVersions" type="button">Lihat versi lainnya</button></div>
+      </div>
+      <button aria-hidden="true" aria-label="Kembali ke atas daftar versi" class="wizard-back-to-top-fab" id="btnWizardStep3BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
       <div class="wizard-nav-dock">
        <p class="wizard-nav-hint" id="wizardStep3Hint" role="status"></p>
@@ -9624,25 +9611,28 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
     <!-- PANE 4: TARGET MODE & PATCHES -->
     <div class="wizard-step-pane" id="wizardStep4"><div class="wizard-pane-header mode-curation-header"><h2 class="wizard-pane-title" tabindex="-1">Cara pemasangan</h2> <p class="wizard-pane-desc">Pilih cara Anda akan memasang aplikasi hasil patch.</p></div>
-     <div class="wizard-pane-scrollable mode-curation-scroll">
-      <section aria-labelledby="installModeHeading" class="curation-section install-mode-section">
-       <div class="curation-section-heading"><div><h3 id="installModeHeading">Pilih lingkungan perangkat</h3></div> <span class="curation-status-badge" id="wizardModeStatus">Belum dipilih</span></div>
-       <div aria-label="Mode pemasangan" class="install-mode-grid" role="radiogroup">
-        <div aria-checked="false" class="install-mode-card" id="modeCardRoot" role="radio" tabindex="0">
-         <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span> <span class="install-mode-copy"><strong>Root</strong> <small>Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.</small></span>
-         <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+     <div class="wizard-apps-stage">
+      <div class="wizard-pane-scrollable mode-curation-scroll">
+       <section aria-labelledby="installModeHeading" class="curation-section install-mode-section">
+        <div class="curation-section-heading"><div><h3 id="installModeHeading">Pilih lingkungan perangkat</h3></div> <span class="curation-status-badge" id="wizardModeStatus">Belum dipilih</span></div>
+        <div aria-label="Mode pemasangan" class="install-mode-grid" role="radiogroup">
+         <div aria-checked="false" class="install-mode-card" id="modeCardRoot" role="radio" tabindex="0">
+          <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span> <span class="install-mode-copy"><strong>Root</strong> <small>Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.</small></span>
+          <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+         </div>
+         <div aria-checked="false" class="install-mode-card" id="modeCardNonRoot" role="radio" tabindex="0">
+          <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><rect height="19" rx="2" width="10" x="7" y="2.5"/><path d="M10 18h4"/><path d="M9.5 6.5h5"/></svg></span> <span class="install-mode-copy"><strong>Non-root</strong> <small>APK terpisah. Untuk YouTube, GmsCore diperlukan agar bisa login.</small></span>
+          <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+         </div>
         </div>
-        <div aria-checked="false" class="install-mode-card" id="modeCardNonRoot" role="radio" tabindex="0">
-         <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><rect height="19" rx="2" width="10" x="7" y="2.5"/><path d="M10 18h4"/><path d="M9.5 6.5h5"/></svg></span> <span class="install-mode-copy"><strong>Non-root</strong> <small>APK terpisah. Untuk YouTube, GmsCore diperlukan agar bisa login.</small></span>
-         <span aria-hidden="true" class="install-mode-radio"><span></span></span>
+        <div class="mode-help hidden" id="wizardModeHelp">
+         <p id="wizardModeHelpText">
+         </p>
+         <button class="morphe-subtle-link hidden" id="btnCheckModeMicrog" type="button">Periksa GmsCore</button>
         </div>
-       </div>
-       <div class="mode-help hidden" id="wizardModeHelp">
-        <p id="wizardModeHelpText">
-        </p>
-        <button class="morphe-subtle-link hidden" id="btnCheckModeMicrog" type="button">Periksa GmsCore</button>
-       </div>
-      </section>
+       </section>
+      </div>
+      <button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep4BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
       <div class="wizard-nav-dock">
        <p class="wizard-nav-hint" id="wizardStep4Hint" role="status"></p>
@@ -9694,11 +9684,11 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </div>
     </div>
     <div class="wizard-step-pane" id="wizardStep6"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Pengaturan lanjutan</h2> <p class="wizard-pane-desc">Atur mesin build bila diperlukan. Anda dapat melanjutkan dengan pengaturan bawaan.</p></div>
-     <div class="wizard-pane-scrollable"><div class="curation-tab-view" id="viewCurateEngine"> </div></div>
+     <div class="wizard-apps-stage"><div class="wizard-pane-scrollable"><div class="curation-tab-view" id="viewCurateEngine"> </div></div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep6BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep6Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep6Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Lokasi penyimpanan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
     </div>
     <div class="wizard-step-pane" id="wizardStep7"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Lokasi penyimpanan</h2> <p class="wizard-pane-desc">Tentukan folder berkas kerja dan folder hasil akhir.</p></div>
-     <div class="wizard-pane-scrollable">
+     <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
       <button class="storage-default-shortcut" id="btnWizardDefaultFolders" type="button"><strong>Gunakan folder bawaan</strong> <span>Internal Storage / Rvext / Workspace &amp; Output</span></button>
       <section aria-labelledby="wizardWorkspaceTitle" class="wizard-storage-card">
        <div class="wizard-storage-card-heading"><h3 id="wizardWorkspaceTitle">Workspace</h3> <span class="storage-choice-state" id="wizardWorkspaceState">Belum dipilih</span></div>
@@ -9722,12 +9712,12 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
        <label>Output <input autocomplete="off" class="morphe-input" id="wizardOutputManual" placeholder="/storage/emulated/0/Rvext/Output" spellcheck="false" type="text"/></label>
        <button class="btn-clean-ghost" id="btnApplyWizardStoragePaths" type="button">Gunakan alamat ini</button>
       </details>
-     </div>
+     </div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep7BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep7Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep7Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Tinjau pilihan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
     </div>
     <!-- PANE 5: BUILD & FINISH -->
     <div class="wizard-step-pane" id="wizardStep8"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Tinjau pilihan</h2> <p class="wizard-pane-desc">Periksa konfigurasi dan resource yang diperlukan. Unduhan belum dimulai.</p></div>
-     <div class="wizard-pane-scrollable">
+     <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
       <div class="wizard-validation-notice hidden" id="wizardValidationNotice" role="alert"> </div>
       <div class="wizard-summary-card">
        <div class="wizard-summary-grid">
@@ -9796,7 +9786,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
        <div><strong id="browserApkInputTitle">APK target</strong> <small id="browserApkInputStatus">Pilih APK yang versinya sesuai dengan konfigurasi.</small></div>
        <label class="btn-clean-ghost browser-apk-picker"><span>Pilih APK</span> <input accept=".apk,application/vnd.android.package-archive" hidden="" id="inputBrowserApk" type="file"/></label>
       </section>
-     </div>
+     </div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep8BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="wizard-nav-dock wizard-nav-dock-review"><div class="wizard-nav-actions">
       <button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep8Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnWizardFinish" type="button">Simpan konfigurasi</button>
@@ -10198,13 +10188,9 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
    </div>
   </div>
-  <div aria-labelledby="modalWizardSourceTitle" aria-modal="true" class="modal-overlay wizard-full-page-overlay hidden" id="modalWizardSourcePicker" role="dialog"><div class="modal-card wizard-picker-card selection-dialog"><div class="modal-header"><div class="wizard-source-heading"><h3 class="modal-title" id="modalWizardSourceTitle" tabindex="-1">Sumber patch · YouTube</h3></div><button aria-controls="wizardSourceResetConfirm" aria-expanded="false" aria-label="Pulihkan sumber bawaan" class="wizard-source-reset-header" id="btnWizResetSources" title="Pulihkan sumber bawaan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></button>
+  <div aria-labelledby="modalWizardSourceTitle" aria-modal="true" class="modal-overlay wizard-full-page-overlay hidden" id="modalWizardSourcePicker" role="dialog"><div class="modal-card wizard-picker-card selection-dialog"><div class="modal-header"><div class="wizard-source-heading"><h3 class="modal-title" id="modalWizardSourceTitle" tabindex="-1">Sumber patch · YouTube</h3></div><div class="wizard-source-header-actions"><button aria-label="Tambah sumber patch" class="wizard-add-source-fab" id="btnWizToggleAddSource" title="Tambah sumber patch" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button aria-controls="wizardSourceResetConfirm" aria-expanded="false" aria-label="Pulihkan sumber bawaan" class="wizard-source-reset-header" id="btnWizResetSources" title="Pulihkan sumber bawaan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button></div>
     </div>
     <div class="tag-picker-search-bar">
-     <div class="tag-search-field">
-      <svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
-      <input autocomplete="off" class="tag-search-input" id="inputSearchWizardSource" placeholder="Cari sumber…" type="search"/>
-     </div>
      <div aria-label="Filter sumber" class="tag-filter-pills" role="tablist">
       <button aria-selected="true" class="tag-filter-pill source-filter-pill active" data-filter="compatible" role="tab" type="button">Kompatibel</button>
       <button aria-selected="false" class="tag-filter-pill source-filter-pill" data-filter="all" role="tab" type="button">Semua</button>
@@ -10220,28 +10206,35 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <label class="wizard-source-sort"><span>Urutkan</span><select id="wizardSourceSort"><option value="latest">Terbaru</option><option value="name">Nama A–Z</option></select></label>
      </div>
     </div>
-    <div class="modal-body wizard-picker-body">
-     <div aria-label="Pilih Sumber Patch" class="wizard-sources-compact-list" id="wizardSourcesGrid" role="radiogroup"> </div>
-     <section aria-label="Form tambah sumber patch" class="wizard-drawer-panel hidden" id="wizAddSourceDrawer">
-      <div class="drawer-header"><p class="wizard-add-source-intro">Gunakan format <strong>owner/repo</strong> dari GitHub atau URL langsung ke berkas manifest .json.</p><button aria-label="Kembali ke daftar sumber" class="btn-drawer-close" id="btnWizCloseAddSource" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h11"/></svg></button></div>
-      <div class="drawer-grid wizard-add-source-fields">
-       <div class="form-group">
-        <label for="inputWizSourceName">Nama tampilan <span>(opsional)</span></label>
-        <input autocomplete="off" class="morphe-input" id="inputWizSourceName" maxlength="40" placeholder="Contoh: Patch komunitas saya" type="text"/>
-        <small>Nama ini hanya digunakan di aplikasi Anda.</small>
-       </div>
-       <div class="form-group">
-        <label for="inputWizSourceRepo">Repositori atau URL manifest</label>
-        <input autocomplete="url" class="morphe-input" id="inputWizSourceRepo" placeholder="owner/repo atau URL patches-list.json" type="text"/>
-        <small>Repositori harus menyediakan rilis dan bundle patch yang didukung agar bisa dipilih.</small>
-       </div>
+    <div class="wizard-apps-stage">
+     <div class="modal-body wizard-picker-body">
+      <div class="tag-search-field" id="wizardSourceSearchAnchor">
+       <svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+       <input autocomplete="off" class="tag-search-input" id="inputSearchWizardSource" placeholder="Cari sumber…" type="search"/>
       </div>
-      <p class="wizard-add-source-status" id="wizardAddSourceStatus" role="status" aria-live="polite"></p>
-     </section>
+      <div aria-label="Pilih Sumber Patch" class="wizard-sources-compact-list" id="wizardSourcesGrid" role="radiogroup"> </div>
+      <section aria-label="Form tambah sumber patch" class="wizard-drawer-panel hidden" id="wizAddSourceDrawer">
+       <div class="drawer-header"><p class="wizard-add-source-intro">Gunakan format <strong>owner/repo</strong> dari GitHub atau URL langsung ke berkas manifest .json.</p><button aria-label="Kembali ke daftar sumber" class="btn-drawer-close" id="btnWizCloseAddSource" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h11"/></svg></button></div>
+       <div class="drawer-grid wizard-add-source-fields">
+        <div class="form-group">
+         <label for="inputWizSourceName">Nama tampilan <span>(opsional)</span></label>
+         <input autocomplete="off" class="morphe-input" id="inputWizSourceName" maxlength="40" placeholder="Contoh: Patch komunitas saya" type="text"/>
+         <small>Nama ini hanya digunakan di aplikasi Anda.</small>
+        </div>
+        <div class="form-group">
+         <label for="inputWizSourceRepo">Repositori atau URL manifest</label>
+         <input autocomplete="url" class="morphe-input" id="inputWizSourceRepo" placeholder="owner/repo atau URL patches-list.json" type="text"/>
+         <small>Repositori harus menyediakan rilis dan bundle patch yang didukung agar bisa dipilih.</small>
+        </div>
+       </div>
+       <p class="wizard-add-source-status" id="wizardAddSourceStatus" role="status" aria-live="polite"></p>
+      </section>
+     </div>
+     <button aria-hidden="true" aria-label="Kembali ke atas daftar sumber" class="wizard-back-to-top-fab" id="btnWizardSourcesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
     </div>
     <div class="modal-footer wizard-picker-footer">
      <div class="wizard-add-source-footer" id="wizardAddSourceFooter"><button class="wizard-source-action wizard-source-action-cancel" id="btnWizCancelAddSource" type="button">Kembali</button><button class="wizard-source-confirm-button" id="btnWizSaveCustomSource" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Tambahkan sumber</span></button></div>
-     <div class="wizard-source-confirm-row" id="wizardSourceConfirmRow"><button aria-label="Kembali ke pemilihan aplikasi" class="wizard-source-footer-back" id="btnBackWizardSourceFooter" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button><p class="wizard-source-pending-status sr-only" id="wizardSourcePendingStatus" role="status" aria-live="polite">Belum dipilih</p><button class="wizard-source-confirm-button" disabled id="btnConfirmWizardSource" type="button"><span>Lanjut ke rilis</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button><button aria-label="Tambah sumber patch" class="wizard-add-source-fab" id="btnWizToggleAddSource" title="Tambah sumber patch" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+     <div class="wizard-source-confirm-row" id="wizardSourceConfirmRow"><button aria-label="Kembali ke pemilihan aplikasi" class="wizard-source-footer-back" id="btnBackWizardSourceFooter" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button><p class="wizard-source-pending-status sr-only" id="wizardSourcePendingStatus" role="status" aria-live="polite">Belum dipilih</p><button class="wizard-source-confirm-button" disabled id="btnConfirmWizardSource" type="button"><span>Lanjut ke rilis</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
      <div class="wizard-source-reset-confirm hidden" id="wizardSourceResetConfirm" role="group" aria-label="Konfirmasi pemulihan sumber bawaan">
       <div class="wizard-source-reset-copy"><strong>Pulihkan sumber bawaan?</strong><span>Sumber kustom akan dihapus dan pilihan patch saat ini dikosongkan.</span></div>
       <div class="wizard-source-reset-actions"><button class="wizard-source-action wizard-source-action-cancel" id="btnWizCancelResetSources" type="button">Batal</button><button class="wizard-source-action wizard-source-action-confirm" id="btnWizConfirmResetSources" type="button">Pulihkan</button></div>
@@ -10271,7 +10264,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      </div>
     </div>
     <div class="modal-body tags-overlay-body">
-     <div aria-label="Daftar Versi Rilis" class="modal-tags-scroll-list" id="modalTagsList" role="radiogroup"> </div>
+     <div class="wizard-apps-stage"><div aria-label="Daftar Versi Rilis" class="modal-tags-scroll-list" id="modalTagsList" role="radiogroup"> </div><button aria-hidden="true" aria-label="Kembali ke atas daftar rilis" class="wizard-back-to-top-fab" id="btnWizardReleasesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="tag-manual-accordion">
       <button class="tag-manual-toggle-btn" id="btnToggleManualTag" type="button"><span>Punya commit/tag manual? Masukkan di sini</span> <span class="manual-toggle-arrow" id="manualToggleIcon">▾</span></button>
       <div class="tag-manual-drawer hidden" id="drawerManualTag">
@@ -12121,18 +12114,25 @@ async function loadRegistryCatalogCached() {
 
   const refreshCache = async () => {
     try {
-      let fresh = await fetchRegistryV2({ refresh: true });
-      if (registryIntegrityError) return null;
-      if (!fresh?.sources && window.RVX_RUNTIME?.isRootWebUI && STATE.daemonOnline) {
-        const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`);
-        if (response.ok) fresh = await response.json();
+      let fresh = null;
+      if (STATE.daemonOnline) {
+        try {
+          const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`, { signal: rvxTimeoutSignal(12000) });
+          if (response.ok) fresh = await response.json();
+        } catch (_) {}
+      }
+      if (!fresh?.sources) {
+        fresh = await fetchRegistryV2({ refresh: true });
+        if (registryIntegrityError) return null;
       }
       if (!fresh?.sources) return null;
       const etag = fresh.catalogEtag || '';
       RVX_STORAGE.local.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), etag, data: fresh }));
       const changed = !cachedData
         || fresh.catalogGeneration !== cachedData.catalogGeneration
-        || fresh.catalogEtag !== cachedData.catalogEtag;
+        || fresh.catalogEtag !== cachedData.catalogEtag
+        || fresh.reseamEtag !== cachedData.reseamEtag
+        || (fresh.sources?.length || 0) !== (cachedData.sources?.length || 0);
       if (changed) {
         window.dispatchEvent(new CustomEvent('rvx:registry-updated', { detail: fresh }));
       }
@@ -12208,8 +12208,22 @@ async function refreshRegistryAppMetadata(force = false, { render = true } = {})
 
 async function refreshRegistryCatalogNow({ render = true, refreshAppMetadata = true } = {}) {
   try {
-    const fresh = await fetchRegistryV2({ refresh: true });
+    let fresh = null;
+    if (STATE.daemonOnline) {
+      try {
+        const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/catalog?refresh=true`, { signal: rvxTimeoutSignal(12000) });
+        if (response.ok) fresh = await response.json();
+      } catch (_) {}
+    }
+    if (!fresh?.sources) fresh = await fetchRegistryV2({ refresh: true });
     if (!fresh?.sources) return false;
+    try {
+      RVX_STORAGE.local.setItem('rvx_registry_catalog_v4', JSON.stringify({
+        savedAt: Date.now(),
+        etag: fresh.catalogEtag || '',
+        data: fresh
+      }));
+    } catch (_) {}
     applyRegistryCatalogUpdate(fresh, { render, refreshAppMetadata });
     return true;
   } catch (_) {
@@ -12575,6 +12589,7 @@ function mergeRegistryCatalogSources(baseSources, registryData) {
 
 function applyRegistryCatalogUpdate(registryData, { render = true, refreshAppMetadata = true } = {}) {
   if (!registryData?.sources || !Array.isArray(STATE.sources) || STATE.sources.length === 0) return;
+  const isPatchingOrBeyond = STATE.activeScreen === 'progress' || STATE.wizardStep > 2 || STATE.channelLoading;
   const baseSources = STATE.sources.filter(source => !source.isDiscovered);
   STATE.sources = mergeRegistryCatalogSources(baseSources, registryData);
   STATE.registryApps = getCachedRegistryAppMetadata(registryData.apps);
@@ -12585,89 +12600,25 @@ function applyRegistryCatalogUpdate(registryData, { render = true, refreshAppMet
       status: 'ready',
       packageNames: new Set(source.registryPackages)
     };
-    const hasFullReleaseHistory = Array.isArray(STATE.sourceReleases[source.id])
-      && STATE.sourceReleases[source.id].length > 1
-      && (source.releaseStatus === 'ready' || source.releaseStatus === 'cached');
-    if (source.catalogRelease && !hasFullReleaseHistory) {
-      STATE.sourceReleases[source.id] = [source.catalogRelease];
-      source.releaseStatus = 'catalog';
+    if (typeof mergeCatalogReleaseIntoHistory === 'function') {
+      mergeCatalogReleaseIntoHistory(source);
     }
-    refreshSourceBundleAvailability(source);
+    refreshSourceBundleAvailability(source, isPatchingOrBeyond && source.id === STATE.currentSource && STATE.patchTag ? STATE.patchTag : null);
   });
 
-  if (STATE.currentSource && !STATE.sources.some(source => source.id === STATE.currentSource)) {
+  if (STATE.currentSource && !isPatchingOrBeyond && !STATE.sources.some(source => source.id === STATE.currentSource)) {
     STATE.currentSource = null;
   }
   STATE.availableApps = getAllSupportedApps();
 
-  if (render) {
+  if (render && !isPatchingOrBeyond) {
     if (STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
       renderWizardAppStep();
     } else if (STATE.wizardStep === 2 && typeof renderWizardSourceStep === 'function') {
       renderWizardSourceStep();
     }
   }
-  if (refreshAppMetadata) setTimeout(() => { refreshRegistryAppMetadata(true); }, 0);
-}
-
-async function loadSourceReleaseList(sourceConfig, force = false) {
-  if (!sourceConfig?.id) return [];
-  // A catalog seed contains only the current release. Do not mistake it for
-  // the full history or the picker will reorder itself after opening.
-  if (!force
-    && sourceConfig.releaseStatus !== 'catalog'
-    && Object.prototype.hasOwnProperty.call(STATE.sourceReleases, sourceConfig.id)) {
-    return STATE.sourceReleases[sourceConfig.id];
-  }
-  let releaseCache = {};
-  try { releaseCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}'); } catch (_) {}
-  const cached = releaseCache[sourceConfig.id];
-  if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < 30 * 60 * 1000 && Array.isArray(cached.releases)) {
-    STATE.sourceReleases[sourceConfig.id] = cached.releases;
-    sourceConfig.releaseStatus = 'cached';
-    return cached.releases;
-  }
-  const repo = sourceConfig.repository || '';
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    STATE.sourceReleases[sourceConfig.id] = [];
-    sourceConfig.releaseStatus = 'error';
-    return [];
-  }
-
-  try {
-    const headers = { 'Accept': 'application/vnd.github.v3+json' };
-    if (STATE.authToken) headers['Authorization'] = `Bearer ${STATE.authToken}`;
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, { headers });
-    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-    const releases = await res.json();
-    STATE.sourceReleases[sourceConfig.id] = Array.isArray(releases)
-      ? releases.filter(release => !release.draft).sort((a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0))
-      : [];
-    sourceConfig.releaseStatus = 'ready';
-    releaseCache[sourceConfig.id] = { fetchedAt: Date.now(), releases: STATE.sourceReleases[sourceConfig.id] };
-    try { RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(releaseCache)); } catch (_) {}
-  } catch (_) {
-    try {
-      // An empty daemonUrl means the daemon shares this page's origin.
-      if (!STATE.daemonOnline) throw new Error('Local release proxy unavailable');
-      const fallback = await fetch(`${STATE.daemonUrl}/api/v1/sources/releases?repo=${encodeURIComponent(repo)}`, {
-        signal: rvxTimeoutSignal(20000)
-      });
-      if (!fallback.ok) throw new Error(`Local release proxy ${fallback.status}`);
-      const releases = await fallback.json();
-      STATE.sourceReleases[sourceConfig.id] = Array.isArray(releases)
-        ? releases.filter(release => !release.draft).sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0))
-        : [];
-      sourceConfig.releaseStatus = 'ready';
-      releaseCache[sourceConfig.id] = { fetchedAt: Date.now(), releases: STATE.sourceReleases[sourceConfig.id] };
-      try { RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(releaseCache)); } catch (_) {}
-      return STATE.sourceReleases[sourceConfig.id];
-    } catch (_) {
-      STATE.sourceReleases[sourceConfig.id] = Array.isArray(cached?.releases) ? cached.releases : [];
-      sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
-    }
-  }
-  return STATE.sourceReleases[sourceConfig.id];
+  if (refreshAppMetadata && !isPatchingOrBeyond) setTimeout(() => { refreshRegistryAppMetadata(true); }, 0);
 }
 
 function sourceBundlePatterns(sourceConfig) {
@@ -12759,6 +12710,386 @@ function refreshSourceBundleAvailability(sourceConfig, tag = null) {
     : (sourceConfig.bundleUrl && (hasBundleRelease || catalogFallbackUrl) ? 'ready' : 'missing');
   return sourceConfig.bundleUrl;
 }
+
+</script>
+  <script>
+let githubRestRateLimitedUntil = 0;
+const sourceReleaseCheckedAt = new Map();
+const inFlightReleaseRequests = new Map();
+const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
+const RELEASE_PASSIVE_COOLDOWN_MS = 2 * 60 * 1000;
+
+function mergeCatalogReleaseIntoHistory(source) {
+  const seed = source?.catalogRelease;
+  if (!seed || seed.draft) return;
+  const existing = Array.isArray(STATE.sourceReleases[source.id]) ? STATE.sourceReleases[source.id] : [];
+  if (!existing.length || source.releaseStatus === 'catalog') {
+    STATE.sourceReleases[source.id] = [seed];
+    source.releaseStatus = 'catalog';
+    return;
+  }
+  const seedTag = seed.tag_name || seed.name;
+  if (!seedTag || existing.some(rel => (rel.tag_name || rel.name) === seedTag)) return;
+  const seedTime = new Date(seed.published_at || seed.created_at || 0).getTime() || 0;
+  const topTime = new Date(existing[0]?.published_at || existing[0]?.created_at || 0).getTime() || 0;
+  if (seedTime >= topTime) {
+    STATE.sourceReleases[source.id] = [seed, ...existing];
+  }
+}
+
+function parseRetrySeconds(headers, fallback = 60) {
+  const retryAfter = Number(headers?.get?.('retry-after') || headers?.get?.('x-rvx-retry-after'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return Math.min(3600, Math.round(retryAfter));
+  const resetEpoch = Number(headers?.get?.('x-ratelimit-reset'));
+  if (Number.isFinite(resetEpoch) && resetEpoch > 0) {
+    return Math.max(15, Math.min(3600, Math.ceil(resetEpoch - Date.now() / 1000)));
+  }
+  return fallback;
+}
+
+async function fetchReleasesViaDaemon(repo, force = false, summaryOnly = false) {
+  if (!STATE.daemonOnline) return { ok: false, status: 'offline' };
+  const suffix = `${force ? '&fresh=true' : ''}${summaryOnly ? '&summary_only=true' : ''}`;
+  const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/releases?repo=${encodeURIComponent(repo)}${suffix}`, {
+    signal: rvxTimeoutSignal(20000)
+  });
+  const headerStatus = String(response.headers?.get?.('x-rvx-release-status') || '').toLowerCase();
+  const retryAfterSec = parseRetrySeconds(response.headers, 60);
+  if (response.status === 429) {
+    const body = await response.json().catch(() => ({}));
+    return {
+      ok: false,
+      status: 'rate-limited',
+      retryAfterSec: body?.retry_after_seconds || retryAfterSec,
+      error: body?.error || 'GitHub rate limit'
+    };
+  }
+  if (!response.ok) return { ok: false, status: 'error', error: `Local release proxy ${response.status}` };
+  const json = await response.json();
+  const releases = Array.isArray(json)
+    ? json.filter(r => !r.draft).sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0))
+    : [];
+  return {
+    ok: true,
+    releases,
+    status: headerStatus === 'rate-limited' ? 'rate-limited' : headerStatus === 'stale-fallback' ? 'cached' : 'ready',
+    retryAfterSec: headerStatus === 'rate-limited' ? retryAfterSec : 0
+  };
+}
+
+async function fetchReleasesViaGithubApi(repo) {
+  if (Date.now() < githubRestRateLimitedUntil) {
+    return {
+      ok: false,
+      status: 'rate-limited',
+      retryAfterSec: Math.max(1, Math.ceil((githubRestRateLimitedUntil - Date.now()) / 1000)),
+      error: 'GitHub REST rate-limit cooldown'
+    };
+  }
+  const headers = { 'Accept': 'application/vnd.github.v3+json' };
+  if (STATE.authToken) headers['Authorization'] = `Bearer ${STATE.authToken}`;
+  const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+    headers,
+    signal: rvxTimeoutSignal(15000)
+  });
+  if (res.status === 403 || res.status === 429 || res.headers?.get?.('x-ratelimit-remaining') === '0') {
+    const retryAfterSec = parseRetrySeconds(res.headers, 120);
+    githubRestRateLimitedUntil = Date.now() + retryAfterSec * 1000;
+    if (!res.ok) {
+      return { ok: false, status: 'rate-limited', retryAfterSec, error: `GitHub API ${res.status}` };
+    }
+  }
+  if (!res.ok) return { ok: false, status: 'error', error: `GitHub API ${res.status}` };
+  const raw = await res.json();
+  const releases = Array.isArray(raw)
+    ? raw.filter(r => !r.draft).sort((a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0))
+    : [];
+  return { ok: true, releases, status: 'ready', retryAfterSec: 0 };
+}
+
+async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly = false } = {}) {
+  if (!sourceConfig?.id) return [];
+  const needFullUpgrade = !summaryOnly && sourceConfig.releaseStatus === 'summary';
+  if (!force && !needFullUpgrade
+    && sourceConfig.releaseStatus !== 'catalog'
+    && Object.prototype.hasOwnProperty.call(STATE.sourceReleases, sourceConfig.id)) {
+    const lastChecked = sourceReleaseCheckedAt.get(sourceConfig.id) || 0;
+    if (Date.now() - lastChecked < RELEASE_PASSIVE_COOLDOWN_MS) return STATE.sourceReleases[sourceConfig.id];
+  }
+  if (inFlightReleaseRequests.has(sourceConfig.id)) {
+    return inFlightReleaseRequests.get(sourceConfig.id);
+  }
+  let releaseCache = {};
+  try { releaseCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}'); } catch (_) {}
+  const cached = releaseCache[sourceConfig.id];
+  if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < RELEASE_CACHE_TTL_MS && Array.isArray(cached.releases) && (summaryOnly || !cached.summaryOnly)) {
+    STATE.sourceReleases[sourceConfig.id] = cached.releases;
+    mergeCatalogReleaseIntoHistory(sourceConfig);
+    sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
+    sourceConfig.releaseMeta = { status: 'cached', error: '', retryAfterSec: 0, checkedAt: cached.fetchedAt };
+    return STATE.sourceReleases[sourceConfig.id];
+  }
+  const repo = sourceConfig.repository || '';
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    let manifestOk = true;
+    if (sourceConfig.manifestUrl && force) {
+      const updated = await loadSourceManifest(sourceConfig, true, '');
+      manifestOk = Array.isArray(updated);
+    }
+    STATE.sourceReleases[sourceConfig.id] = STATE.sourceReleases[sourceConfig.id] || [];
+    sourceConfig.releaseStatus = sourceConfig.manifestUrl ? (manifestOk ? 'ready' : 'error') : 'error';
+    sourceConfig.releaseMeta = {
+      status: sourceConfig.manifestUrl ? (manifestOk ? 'live' : 'error') : 'error',
+      error: sourceConfig.manifestUrl ? (manifestOk ? '' : 'Gagal memperbarui manifest URL') : 'Repositori tidak valid',
+      retryAfterSec: 0,
+      checkedAt: Date.now()
+    };
+    return STATE.sourceReleases[sourceConfig.id];
+  }
+
+  const work = (async () => {
+    const preferGithubRest = Boolean(STATE.authToken) || !STATE.daemonOnline;
+    const strategies = preferGithubRest
+      ? [() => fetchReleasesViaGithubApi(repo), () => fetchReleasesViaDaemon(repo, force, summaryOnly)]
+      : [() => fetchReleasesViaDaemon(repo, force, summaryOnly), () => fetchReleasesViaGithubApi(repo)];
+    let bestResult = null;
+    for (const runStrategy of strategies) {
+      try {
+        const result = await runStrategy();
+        if (result.ok && result.status === 'ready') {
+          bestResult = result;
+          break;
+        }
+        if (!bestResult || (result.ok && !bestResult.ok) || result.status === 'rate-limited') {
+          bestResult = result;
+        }
+      } catch (err) {
+        if (!bestResult) bestResult = { ok: false, status: 'error', error: err.message || 'Fetch failed', retryAfterSec: 0 };
+      }
+    }
+    sourceReleaseCheckedAt.set(sourceConfig.id, Date.now());
+    if (bestResult?.ok && Array.isArray(bestResult.releases) && (bestResult.releases.length > 0 || bestResult.status === 'ready')) {
+      STATE.sourceReleases[sourceConfig.id] = bestResult.releases;
+      mergeCatalogReleaseIntoHistory(sourceConfig);
+      sourceConfig.releaseStatus = bestResult.status === 'rate-limited' ? 'cached'
+        : bestResult.status === 'cached' ? 'cached'
+          : summaryOnly ? 'summary' : 'ready';
+      sourceConfig.releaseMeta = {
+        status: bestResult.status === 'rate-limited' ? 'rate-limited' : bestResult.status === 'cached' ? 'cached' : 'live',
+        error: bestResult.error || '',
+        retryAfterSec: bestResult.retryAfterSec || 0,
+        checkedAt: Date.now()
+      };
+      if (bestResult.status === 'ready') {
+        try {
+          const latestCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}');
+          latestCache[sourceConfig.id] = { fetchedAt: Date.now(), summaryOnly, releases: STATE.sourceReleases[sourceConfig.id] };
+          RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(latestCache));
+        } catch (_) {}
+      }
+      return STATE.sourceReleases[sourceConfig.id];
+    }
+    const existingList = Array.isArray(STATE.sourceReleases[sourceConfig.id]) && STATE.sourceReleases[sourceConfig.id].length
+      ? STATE.sourceReleases[sourceConfig.id]
+      : (Array.isArray(cached?.releases) ? cached.releases : []);
+    STATE.sourceReleases[sourceConfig.id] = existingList;
+    mergeCatalogReleaseIntoHistory(sourceConfig);
+    sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
+    sourceConfig.releaseMeta = {
+      status: bestResult?.status === 'rate-limited' ? 'rate-limited' : 'error',
+      error: bestResult?.error || 'Gagal memuat daftar rilis terbaru',
+      retryAfterSec: bestResult?.retryAfterSec || 0,
+      checkedAt: Date.now()
+    };
+    return STATE.sourceReleases[sourceConfig.id];
+  })();
+
+  inFlightReleaseRequests.set(sourceConfig.id, work);
+  try { return await work; } finally { inFlightReleaseRequests.delete(sourceConfig.id); }
+}
+
+async function refreshPatchSourcesCatalogAndReleases({ force = false, compatibleOnly = true, shouldAbort = null, onSourceUpdated = null } = {}) {
+  const catalogPromise = refreshRegistryCatalogNow({ render: false, refreshAppMetadata: false });
+  const targetPkg = STATE.currentApp?.packageName || '';
+  const pendingId = typeof wizardSourcePendingSelection !== 'undefined' ? wizardSourcePendingSelection : null;
+  const prioritizedIds = new Set([STATE.currentSource, pendingId].filter(Boolean));
+  const releaseTimeOf = src => {
+    const rel = typeof getKnownLatestSourceRelease === 'function' ? getKnownLatestSourceRelease(src) : src.catalogRelease;
+    return new Date(rel?.published_at || rel?.created_at || 0).getTime() || 0;
+  };
+  const targets = (STATE.sources || [])
+    .filter(src => !compatibleOnly || prioritizedIds.has(src.id) || isSourceCompatibleWithApp(src.id, targetPkg))
+    .sort((a, b) => (Number(prioritizedIds.has(b.id)) - Number(prioritizedIds.has(a.id))) || (releaseTimeOf(b) - releaseTimeOf(a)));
+
+  let updated = 0;
+  let rateLimited = 0;
+  let failed = 0;
+  let maxRetrySec = 0;
+  let cursor = 0;
+  const workerCount = Math.min(4, Math.max(1, targets.length));
+
+  const runWorker = async () => {
+    while (cursor < targets.length) {
+      if (typeof shouldAbort === 'function' && shouldAbort()) return;
+      const source = targets[cursor++];
+      const checkedAt = sourceReleaseCheckedAt.get(source.id) || 0;
+      if (!force && Date.now() - checkedAt < RELEASE_PASSIVE_COOLDOWN_MS && source.releaseStatus !== 'catalog') {
+        continue;
+      }
+      await loadSourceReleaseList(source, force, { summaryOnly: !prioritizedIds.has(source.id) });
+      if (typeof shouldAbort === 'function' && shouldAbort()) return;
+      const keepTag = source.id === STATE.currentSource && STATE.patchTag && STATE.wizardStep > 2 ? STATE.patchTag : null;
+      refreshSourceBundleAvailability(source, keepTag);
+      const meta = source.releaseMeta || {};
+      if (meta.status === 'live' || meta.status === 'cached') updated += 1;
+      else if (meta.status === 'rate-limited') {
+        rateLimited += 1;
+        maxRetrySec = Math.max(maxRetrySec, meta.retryAfterSec || 0);
+      } else failed += 1;
+      if (typeof onSourceUpdated === 'function') onSourceUpdated(source);
+    }
+  };
+  const [catalogUpdated] = await Promise.all([
+    catalogPromise,
+    ...Array.from({ length: workerCount }, runWorker)
+  ]);
+  return { aborted: Boolean(typeof shouldAbort === 'function' && shouldAbort()), catalogUpdated, total: targets.length, updated, rateLimited, failed, retryAfterSec: maxRetrySec };
+}
+
+let step2AutoRefreshInFlight = false;
+let lastStep2AutoRefreshAt = 0;
+
+function syncSourcePickerRowRelease(source) {
+  if (!source?.id || typeof renderSourceLatestRelease !== 'function') return;
+  const safeId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(source.id) : source.id;
+  const current = document.querySelector(`#wizardSourcesGrid [data-source-latest="${safeId}"]`);
+  if (!current) return;
+  const temp = document.createElement('div');
+  temp.innerHTML = renderSourceLatestRelease(source);
+  if (temp.firstElementChild) current.replaceWith(temp.firstElementChild);
+  if (typeof wizardSourcePendingSelection !== 'undefined' && wizardSourcePendingSelection === source.id) {
+    const confirm = document.getElementById('btnConfirmWizardSource');
+    if (confirm) {
+      confirm.disabled = source.bundleStatus !== 'ready' || !isSourceCompatibleWithApp(source.id, STATE.currentApp?.packageName || '');
+    }
+  }
+}
+
+function scheduleWizardSourcePickerAutoRefresh() {
+  if (step2AutoRefreshInFlight || STATE.channelLoading || STATE.activeScreen === 'progress') return;
+  const modal = document.getElementById('modalWizardSourcePicker');
+  if (!modal || modal.classList.contains('hidden')) return;
+  const pickerCard = modal.querySelector('.wizard-picker-card');
+  if (pickerCard?.classList.contains('is-adding-source') || pickerCard?.classList.contains('is-resetting')) return;
+  const targetPkg = STATE.currentApp?.packageName || '';
+  const hasSeedOnly = (STATE.sources || []).some(src => isSourceCompatibleWithApp(src.id, targetPkg) && src.releaseStatus === 'catalog');
+  if (!hasSeedOnly && Date.now() - lastStep2AutoRefreshAt < RELEASE_PASSIVE_COOLDOWN_MS) return;
+
+  step2AutoRefreshInFlight = true;
+  if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus('Memeriksa rilis terbaru…');
+  refreshPatchSourcesCatalogAndReleases({
+    force: false,
+    compatibleOnly: true,
+    shouldAbort: () => STATE.wizardStep !== 2 || STATE.activeScreen === 'progress' || STATE.channelLoading || modal.classList.contains('hidden'),
+    onSourceUpdated: source => {
+      if (!modal.classList.contains('hidden')) syncSourcePickerRowRelease(source);
+    }
+  }).then(summary => {
+    lastStep2AutoRefreshAt = Date.now();
+    if (summary.aborted) {
+      if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus();
+      return;
+    }
+    if (STATE.wizardStep === 2 && !modal.classList.contains('hidden') && typeof renderWizardActiveSource === 'function') {
+      renderWizardActiveSource();
+    }
+    if (typeof updateWizardRefreshStatus === 'function') {
+      if (summary.rateLimited > 0) {
+        updateWizardRefreshStatus(`Sebagian · limit API (${summary.retryAfterSec || 60}d)`);
+      } else {
+        STATE.stepRefreshState[2] = {
+          updatedAt: Date.now(),
+          ok: !(summary.total > 0 && summary.updated === 0 && !summary.catalogUpdated),
+          partial: summary.failed > 0
+        };
+        updateWizardRefreshStatus();
+      }
+    }
+  }).catch(() => {
+    if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus();
+  }).finally(() => {
+    step2AutoRefreshInFlight = false;
+  });
+}
+
+async function refreshWizardStep2({ snapshot, contextIsCurrent }) {
+  const sourceModal = document.getElementById('modalWizardSourcePicker');
+  const tagModal = document.getElementById('modalPatchTagPicker');
+  const sourceModalOpen = Boolean(sourceModal && !sourceModal.classList.contains('hidden'));
+  const tagModalOpen = Boolean(tagModal && !tagModal.classList.contains('hidden'));
+  const pickerBody = sourceModal?.querySelector('.wizard-picker-body');
+  const savedSourceScroll = pickerBody?.scrollTop || 0;
+
+  const summary = await refreshPatchSourcesCatalogAndReleases({
+    force: true,
+    compatibleOnly: true,
+    shouldAbort: () => !contextIsCurrent() || STATE.activeScreen === 'progress' || STATE.channelLoading,
+    onSourceUpdated: source => {
+      if (sourceModalOpen && contextIsCurrent()) syncSourcePickerRowRelease(source);
+    }
+  });
+  lastStep2AutoRefreshAt = Date.now();
+
+  if (summary.total > 0 && summary.updated === 0 && summary.rateLimited > 0 && !summary.catalogUpdated) {
+    throw new Error(`Limit API GitHub tercapai. Coba lagi dalam ${summary.retryAfterSec || 60} detik.`);
+  }
+  if (summary.total > 0 && summary.updated === 0 && !summary.catalogUpdated) {
+    throw new Error('Gagal memeriksa rilis terbaru dari sumber patch.');
+  }
+
+  let ok = true;
+  if (snapshot.source) {
+    const source = STATE.sources.find(item => item.id === snapshot.source);
+    if (source) {
+      STATE.patchReleases = (STATE.sourceReleases[source.id] || [])
+        .filter(release => sourceReleaseBundleAsset(source, release));
+      refreshSourceBundleAvailability(source, snapshot.tag || null);
+      const isLive = source.releaseMeta?.status === 'live';
+      if (snapshot.tag && isLive && !sourceHasSelectedTag(source, snapshot.tag)) {
+        STATE.patchTag = '';
+        STATE.patches = [];
+        STATE.allManifestPatches = [];
+        STATE.sourceVersions = [];
+        STATE.availableVersions = [];
+        STATE.currentVersion = '';
+        resetOtherVersionCatalog();
+      } else if (snapshot.tag && STATE.wizardStep === 2) {
+        ok = await fetchAndRenderPatches(snapshot.source, true);
+      }
+    }
+  }
+
+  if (contextIsCurrent()) {
+    if (typeof renderWizardSourceStep === 'function') renderWizardSourceStep();
+    if (sourceModalOpen && pickerBody) {
+      pickerBody.scrollTop = savedSourceScroll;
+      if (typeof wizardSourcePendingSelection !== 'undefined' && typeof setWizardSourcePendingSelection === 'function') {
+        setWizardSourcePendingSelection(wizardSourcePendingSelection);
+      }
+    }
+    if (tagModalOpen && typeof renderFilteredTagsList === 'function') {
+      renderFilteredTagsList();
+      if (typeof tagPickerPendingTag !== 'undefined' && typeof updatePendingReleaseAction === 'function') {
+        updatePendingReleaseAction(tagPickerPendingTag);
+      }
+    }
+  }
+  return {
+    ok,
+    partial: summary.rateLimited > 0 || summary.failed > 0
+  };
+}
+
 
 </script>
   <script>
@@ -14655,7 +14986,6 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       <span class="wizard-patch-copy">
       <span class="wizard-patch-title-line">
           <strong>${escapeHtml(patch.name)}</strong>
-          ${hasOptions ? '<span class="patch-options-badge">Beropsi</span>' : ''}
         ${hasOptions && patchHasCustomizedOptions(patch) ? '<span class="patch-options-badge is-customized">Diatur</span>' : ''}
         </span>
         <span class="wizard-patch-description">${escapeHtml(patch.description || 'Tidak ada deskripsi dari sumber patch.')}</span>
@@ -15278,10 +15608,11 @@ const WIZARD_BACK_TO_TOP_SHOW_UP = 280;
 const WIZARD_BACK_TO_TOP_HIDE_TOP = 200;
 const wizardBackToTopControllers = new Map();
 
-function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '' }) {
+function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '', isActive = null }) {
   const searchToggle = document.getElementById('wizardAppSearchToggle');
   if (!searchToggle) return;
-  const active = STATE.wizardStep === step && scrollable && anchor;
+  const activeStep = typeof isActive === 'function' ? isActive() : STATE.wizardStep === step;
+  const active = Boolean(activeStep && scrollable && anchor);
   if (!active) {
     searchToggle.hidden = true;
     searchToggle.classList.remove('has-active-query');
@@ -15347,7 +15678,7 @@ function scheduleWizardBackToTopIdleHide(ctrl) {
   }, WIZARD_BACK_TO_TOP_IDLE_MS);
 }
 
-function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null }) {
+function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null, isActive = null }) {
   if (!scrollable || !fab) return null;
   let ctrl = wizardBackToTopControllers.get(step);
   if (!ctrl) {
@@ -15359,12 +15690,13 @@ function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null })
       pointerActive: false,
       scrollingToTop: false,
       lastScrollTop: scrollable.scrollTop || 0,
-      onScrollSync
+      onScrollSync,
+      isActive
     };
     wizardBackToTopControllers.set(step, ctrl);
 
     const sync = (fromScroll = false) => {
-      const onTargetStep = STATE.wizardStep === step;
+      const onTargetStep = typeof ctrl.isActive === 'function' ? ctrl.isActive() : STATE.wizardStep === step;
       if (ctrl.onScrollSync) ctrl.onScrollSync(onTargetStep);
       if (!onTargetStep) {
         clearWizardBackToTopTimer(step);
@@ -15420,6 +15752,7 @@ function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null })
     ctrl.scrollable = scrollable;
     ctrl.fab = fab;
     if (onScrollSync) ctrl.onScrollSync = onScrollSync;
+    if (isActive !== undefined) ctrl.isActive = isActive;
   }
   return ctrl;
 }
@@ -15838,7 +16171,6 @@ let wizardSourcePendingSelection = null;
 let wizardSourcePickerPreserveNextOpen = false;
 let wizardSourcePickerScrollTop = 0;
 let wizardSourcePickerEventsBound = false;
-let wizardSourceFabScrollBound = false;
 
 function renderWizardSourceStep() {
   const targetPkg = STATE.currentApp?.packageName || '';
@@ -16131,30 +16463,30 @@ function bindWizardSourceToolbar() {
   const pickerBody = document.querySelector('#modalWizardSourcePicker .wizard-picker-body');
   const detailsModal = document.getElementById('modalWizardSourceDetails');
   const closeDetailsButton = document.getElementById('btnCloseWizardSourceDetails');
-  let fabLastScrollTop = pickerBody?.scrollTop || 0;
-  const setFabVisible = visible => {
-    if (!fab) return;
-    const blocked = pickerCard?.classList.contains('is-adding-source') || !resetConfirm?.classList.contains('hidden');
-    const shown = Boolean(visible && !blocked);
-    fab.classList.toggle('is-hidden-by-scroll', !shown);
-    fab.setAttribute('aria-hidden', String(!shown));
-    fab.tabIndex = shown ? 0 : -1;
+  const syncSourcesUi = () => {
+    const active = STATE.wizardStep === 2 && modal && !modal.classList.contains('hidden')
+      && !pickerCard?.classList.contains('is-adding-source') && Boolean(resetConfirm?.classList.contains('hidden'));
+    const sourcesCtrl = typeof registerWizardBackToTop === 'function' ? registerWizardBackToTop({
+      step: 'sources',
+      scrollable: pickerBody,
+      fab: document.getElementById('btnWizardSourcesBackToTop'),
+      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+        && !pickerCard?.classList.contains('is-adding-source') && Boolean(resetConfirm?.classList.contains('hidden')),
+      onScrollSync: typeof syncHeaderSearchToggleForStep === 'function'
+        ? () => syncHeaderSearchToggleForStep({
+            step: 2,
+            scrollable: pickerBody,
+            anchor: document.getElementById('wizardSourceSearchAnchor'),
+            searchInput: document.getElementById('inputSearchWizardSource'),
+            query: wizardSourcePickerSearch,
+            isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+              && !pickerCard?.classList.contains('is-adding-source') && Boolean(resetConfirm?.classList.contains('hidden'))
+          })
+        : null
+    }) : null;
+    if (!active) clearWizardBackToTopTimer?.('sources');
+    sourcesCtrl?.sync(false);
   };
-
-  if (pickerBody && fab && !wizardSourceFabScrollBound) {
-    wizardSourceFabScrollBound = true;
-    pickerBody.addEventListener('scroll', () => {
-      const currentTop = pickerBody.scrollTop;
-      const delta = currentTop - fabLastScrollTop;
-      if (currentTop <= 8) {
-        setFabVisible(true);
-        fabLastScrollTop = currentTop;
-      } else if (Math.abs(delta) >= 8) {
-        setFabVisible(delta < 0);
-        fabLastScrollTop = currentTop;
-      }
-    }, { passive: true });
-  }
 
   if (openButton && modal) {
     openButton.onclick = () => {
@@ -16198,17 +16530,17 @@ function bindWizardSourceToolbar() {
       modal.classList.remove('hidden');
       const body = document.querySelector('.wizard-picker-body');
       if (body) body.scrollTop = wizardSourcePickerScrollTop;
-      fabLastScrollTop = body?.scrollTop || 0;
-      setFabVisible((body?.scrollTop || 0) <= 8);
+      syncSourcesUi();
       requestAnimationFrame(() => document.getElementById('modalWizardSourceTitle')?.focus());
+      if (typeof scheduleWizardSourcePickerAutoRefresh === 'function') scheduleWizardSourcePickerAutoRefresh();
     };
   }
   const closePicker = () => {
     modal?.classList.add('hidden');
     pickerCard?.classList.remove('is-resetting');
-    setFabVisible(false);
     wizardSourcePendingSelection = STATE.currentSource || null;
     resetWizardSourcePickerView();
+    syncSourcesUi();
     if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) goToWizardStep(1);
     else requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
   };
@@ -16282,7 +16614,6 @@ function bindWizardSourceToolbar() {
   if (fab && drawer) fab.onclick = () => enterAddSourceMode();
   const enterAddSourceMode = () => {
     document.querySelector('.wizard-picker-card')?.classList.add('is-adding-source');
-    setFabVisible(false);
     drawer?.classList.remove('hidden');
     const title = document.getElementById('modalWizardSourceTitle');
     const subtitle = document.getElementById('modalWizardSourceSub');
@@ -16292,11 +16623,12 @@ function bindWizardSourceToolbar() {
     if (status) status.textContent = '';
     const body = document.querySelector('.wizard-picker-body');
     if (body) body.scrollTop = 0;
+    syncSourcesUi();
     requestAnimationFrame(() => title?.focus());
   };
   const exitAddSource = () => {
     resetWizardSourcePickerView();
-    setFabVisible(true);
+    syncSourcesUi();
     requestAnimationFrame(() => fab?.focus());
   };
   if (btnClose && drawer) {
@@ -16370,7 +16702,7 @@ function bindWizardSourceToolbar() {
         resetWizardSourcePickerView();
         renderWizardSourcePickerList();
         setWizardSourcePendingSelection(added.id);
-        setFabVisible(true);
+        syncSourcesUi();
         const manifestReady = results[0].status === 'fulfilled' && Array.isArray(results[0].value);
         const pendingStatus = document.getElementById('wizardSourcePendingStatus');
         if (pendingStatus) pendingStatus.textContent = manifestReady
@@ -16400,6 +16732,7 @@ function bindWizardSourceToolbar() {
         modal?.classList.add('hidden');
         wizardSourcePendingSelection = sourceId;
         resetWizardSourcePickerView();
+        syncSourcesUi();
         const confirmLabel = confirmSelection.querySelector('span');
         if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
         renderWizardSourceStep();
@@ -16420,7 +16753,7 @@ function bindWizardSourceToolbar() {
       document.getElementById('wizardSourceConfirmRow')?.classList.add('hidden');
       sourceToolbar?.classList.add('hidden');
       resetConfirm?.classList.remove('hidden');
-      setFabVisible(false);
+      syncSourcesUi();
       btnReset.setAttribute('aria-expanded', 'true');
       requestAnimationFrame(() => btnCancelReset?.focus());
     };
@@ -16431,7 +16764,7 @@ function bindWizardSourceToolbar() {
       resetConfirm?.classList.add('hidden');
       document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
       sourceToolbar?.classList.remove('hidden');
-      setFabVisible(true);
+      syncSourcesUi();
       btnReset?.setAttribute('aria-expanded', 'false');
       btnReset?.focus();
     };
@@ -16450,7 +16783,7 @@ function bindWizardSourceToolbar() {
       resetConfirm?.classList.add('hidden');
       document.getElementById('wizardSourceConfirmRow')?.classList.remove('hidden');
       sourceToolbar?.classList.remove('hidden');
-      setFabVisible(true);
+      syncSourcesUi();
       btnReset?.setAttribute('aria-expanded', 'false');
       if (resetStatus) resetStatus.textContent = 'Sumber bawaan dipulihkan. Pilih ulang sumber untuk melanjutkan.';
       renderWizardSourcePickerList();
@@ -16553,6 +16886,7 @@ function bindPatchTagPickerModalEvents() {
 
   const returnToSource = () => {
     modal?.classList.add('hidden');
+    clearWizardBackToTopTimer?.('releases');
     if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) {
       wizardSourcePickerPreserveNextOpen = true;
       requestAnimationFrame(() => document.getElementById('btnOpenWizardSourcePicker')?.click());
@@ -16758,19 +17092,36 @@ function openPatchTagPickerModal() {
 
   if (modal) {
     modal.classList.remove('hidden');
+    clearWizardBackToTopTimer?.('sources');
+    const searchToggle = document.getElementById('wizardAppSearchToggle');
+    if (searchToggle) searchToggle.hidden = true;
+    const relCtrl = typeof registerWizardBackToTop === 'function' ? registerWizardBackToTop({
+      step: 'releases',
+      scrollable: document.getElementById('modalTagsList'),
+      fab: document.getElementById('btnWizardReleasesBackToTop'),
+      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+    }) : null;
+    relCtrl?.sync(false);
     requestAnimationFrame(() => titleEl?.focus());
   }
 
-  // The current release is available immediately from the registry. Fetch the
-  // historical list only after this overlay is already visible.
-  if (activeSrc?.releaseStatus === 'catalog' && activeSrc.repository) {
-    if (subEl) subEl.textContent = `Memuat ${sourceName}…`;
+  // Show cached releases immediately, then refresh in background without disrupting selection.
+  const shouldRefreshTags = Boolean(activeSrc?.repository)
+    && !STATE.channelLoading
+    && STATE.activeScreen !== 'progress'
+    && (activeSrc.releaseStatus === 'catalog' || activeSrc.releaseStatus === 'summary' || Date.now() - (activeSrc.releaseMeta?.checkedAt || 0) > 120000);
+  if (shouldRefreshTags) {
+    if (subEl) subEl.textContent = `Memeriksa pembaruan ${sourceName}…`;
     loadSourceReleaseList(activeSrc, true).then(fullReleases => {
-      if (STATE.currentSource !== activeSrc.id) return;
+      if (STATE.currentSource !== activeSrc.id || STATE.wizardStep !== 2 || modal?.classList.contains('hidden')) return;
       const bundleReleases = fullReleases.filter(release => sourceReleaseBundleAsset(activeSrc, release));
       if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
-      if (subEl) subEl.textContent = sourceName;
-      renderFilteredTagsList();
+      if (subEl) {
+        subEl.textContent = activeSrc.releaseMeta?.status === 'rate-limited'
+          ? `${sourceName} · Cache dipakai (limit API sementara)`
+          : sourceName;
+      }
+      if (!STATE.channelLoading) renderFilteredTagsList();
     });
   }
 }
@@ -16950,14 +17301,17 @@ function goToWizardStep(step) {
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
-  if (appSearchToggle && ![1, 5].includes(step)) appSearchToggle.hidden = true;
+  if (appSearchToggle && ![1, 2, 5].includes(step)) appSearchToggle.hidden = true;
   if (typeof clearWizardBackToTopTimer === 'function') {
-    if (step !== 1) clearWizardBackToTopTimer(1);
-    if (step !== 5) clearWizardBackToTopTimer(5);
+    [1, 3, 4, 5, 6, 7, 8, 'sources', 'releases'].forEach(key => { if (key !== step) clearWizardBackToTopTimer(key); });
   }
-  if (typeof setWizardBackToTopVisible === 'function') {
-    if (step !== 1) setWizardBackToTopVisible(document.getElementById('btnWizardAppsBackToTop'), false);
-    if (step !== 5) setWizardBackToTopVisible(document.getElementById('btnWizardPatchesBackToTop'), false);
+  if (typeof registerWizardBackToTop === 'function' && [3, 4, 6, 7, 8].includes(step)) {
+    const pane = document.getElementById(`wizardStep${step}`);
+    registerWizardBackToTop({
+      step,
+      scrollable: pane?.querySelector('.wizard-pane-scrollable'),
+      fab: document.getElementById(`btnWizardStep${step}BackToTop`)
+    })?.sync(false);
   }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
@@ -17021,7 +17375,8 @@ function updateWizardRefreshStatus(message = '') {
   if (!status) return;
   if (message) {
     status.textContent = message;
-    status.dataset.short = message.startsWith('Memperbarui') ? 'Memuat' : message.startsWith('Gagal') ? 'Gagal' : '';
+    status.dataset.short = (message.startsWith('Memperbarui') || message.startsWith('Memeriksa')) ? 'Memuat'
+      : message.startsWith('Gagal') ? 'Gagal' : message.startsWith('Sebagian') ? 'Limit' : '';
     status.title = message;
     status.classList.add('is-visible');
     return;
@@ -17132,24 +17487,16 @@ async function refreshWizardStep() {
       renderWizardAppStep();
       updateWizardNavigationState();
     } else if (step === 2) {
-      const source = STATE.sources.find(item => item.id === snapshot.source);
-      if (!source) throw new Error('Source terpilih sudah tidak tersedia');
-      await loadSourceReleaseList(source, true);
-      STATE.patchReleases = (STATE.sourceReleases[source.id] || [])
-        .filter(release => sourceReleaseBundleAsset(source, release));
-      refreshSourceBundleAvailability(source, snapshot.tag || null);
-      if (snapshot.tag && !sourceHasSelectedTag(source, snapshot.tag)) {
-        STATE.patchTag = '';
-        STATE.patches = [];
-        STATE.allManifestPatches = [];
-        STATE.sourceVersions = [];
-        STATE.availableVersions = [];
-        STATE.currentVersion = '';
-        resetOtherVersionCatalog();
-      } else if (snapshot.tag) {
-        ok = await fetchAndRenderPatches(snapshot.source, true);
+      if (typeof refreshWizardStep2 === 'function') {
+        const result = await refreshWizardStep2({ snapshot, contextIsCurrent });
+        ok = result.ok;
+        refreshPartial = Boolean(result.partial);
+      } else {
+        const source = STATE.sources.find(item => item.id === snapshot.source);
+        if (!source) throw new Error('Source terpilih sudah tidak tersedia');
+        await loadSourceReleaseList(source, true);
+        renderWizardSourceStep();
       }
-      renderWizardSourceStep();
     } else {
       if (!snapshot.source || !snapshot.tag) throw new Error('Source atau rilis belum dipilih');
       ok = await fetchAndRenderPatches(snapshot.source, true);

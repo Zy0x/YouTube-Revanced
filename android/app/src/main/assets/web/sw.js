@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'rvx-shell-v2.1.55';
+const SHELL_CACHE = 'rvx-shell-v2.1.56';
 const METADATA_CACHE = 'rvx-metadata-v2';
 const ARTIFACT_CACHE = 'rvx-immutable-v1';
 
@@ -32,6 +32,7 @@ const SHELL_ASSETS = [
   './js/artifact-store.js',
   './js/local-engine.js',
   './js/api-registry.js',
+  './js/api-releases.js',
   './js/api.js',
   './js/ui-patch-options.js',
   './js/ui-storage-consent.js',
