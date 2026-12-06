@@ -2,11 +2,47 @@ let wizardAppSearchQuery = '';
 let wizardAppSearchEventsBound = false;
 let wizardAppSearchToggleBound = false;
 let wizardAppBackToTopBound = false;
+let wizardAppBackToTopIdleTimer = null;
+let wizardAppBackToTopPointerActive = false;
+let wizardAppScrollingToTop = false;
+let wizardAppLastScrollTop = 0;
 let wizardAppSearchTimer = null;
 let wizardAppListObserver = null;
 let appIconObserver = null;
 let homeAppListObserver = null;
 const WIZARD_APP_BATCH_SIZE = 32;
+const WIZARD_BACK_TO_TOP_IDLE_MS = 1800;
+const WIZARD_BACK_TO_TOP_SHOW_DOWN = 440;
+const WIZARD_BACK_TO_TOP_SHOW_UP = 280;
+const WIZARD_BACK_TO_TOP_HIDE_TOP = 200;
+
+function clearWizardAppBackToTopTimer() {
+  if (wizardAppBackToTopIdleTimer) {
+    clearTimeout(wizardAppBackToTopIdleTimer);
+    wizardAppBackToTopIdleTimer = null;
+  }
+}
+
+function setWizardAppBackToTopVisible(fab, visible) {
+  if (!fab) return;
+  fab.classList.toggle('is-visible', visible);
+  fab.setAttribute('aria-hidden', String(!visible));
+  fab.tabIndex = visible ? 0 : -1;
+  if (!visible && document.activeElement === fab) fab.blur();
+}
+
+function scheduleWizardAppBackToTopIdleHide(fab) {
+  clearWizardAppBackToTopTimer();
+  if (!fab) return;
+  wizardAppBackToTopIdleTimer = setTimeout(() => {
+    wizardAppBackToTopIdleTimer = null;
+    if (wizardAppBackToTopPointerActive || document.activeElement === fab) {
+      scheduleWizardAppBackToTopIdleHide(fab);
+      return;
+    }
+    setWizardAppBackToTopVisible(fab, false);
+  }, WIZARD_BACK_TO_TOP_IDLE_MS);
+}
 
 function renderAppIcon(app) {
   const packageName = String(app?.packageName || '').trim();
@@ -164,7 +200,7 @@ function renderWizardAppStep() {
   const searchInput = document.getElementById('wizardAppSearch');
   const searchToggle = document.getElementById('wizardAppSearchToggle');
   const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
-  const syncHeaderSearchVisibility = () => {
+  const syncHeaderSearchVisibility = (fromScroll = false) => {
     const onStep1 = STATE.wizardStep === 1 && scrollable && toolbar;
     if (searchToggle) {
       if (!onStep1) {
@@ -181,36 +217,69 @@ function renderWizardAppStep() {
       }
     }
     if (backToTopFab) {
-      const scrollTop = onStep1 ? scrollable.scrollTop : 0;
-      const wasVisible = backToTopFab.classList.contains('is-visible');
-      const shouldShowFab = Boolean(onStep1) && (wasVisible ? scrollTop > 340 : scrollTop >= 440);
-      backToTopFab.classList.toggle('is-visible', shouldShowFab);
-      backToTopFab.setAttribute('aria-hidden', String(!shouldShowFab));
-      backToTopFab.tabIndex = shouldShowFab ? 0 : -1;
+      if (!onStep1) {
+        clearWizardAppBackToTopTimer();
+        wizardAppScrollingToTop = false;
+        wizardAppLastScrollTop = 0;
+        setWizardAppBackToTopVisible(backToTopFab, false);
+      } else {
+        const scrollTop = scrollable.scrollTop;
+        const delta = scrollTop - wizardAppLastScrollTop;
+        wizardAppLastScrollTop = scrollTop;
+        if (scrollTop <= WIZARD_BACK_TO_TOP_HIDE_TOP) {
+          clearWizardAppBackToTopTimer();
+          wizardAppScrollingToTop = false;
+          setWizardAppBackToTopVisible(backToTopFab, false);
+        } else if (fromScroll && !wizardAppScrollingToTop && delta !== 0) {
+          const triggerByUpFlick = delta < -3 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_UP;
+          const triggerByDeepScroll = delta > 0 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_DOWN;
+          if (triggerByUpFlick || triggerByDeepScroll) {
+            setWizardAppBackToTopVisible(backToTopFab, true);
+            scheduleWizardAppBackToTopIdleHide(backToTopFab);
+          }
+        }
+      }
     }
   };
-  syncHeaderSearchVisibility();
+  syncHeaderSearchVisibility(false);
   if (scrollable && toolbar && scrollable.dataset.searchScrollBound !== 'true') {
-    scrollable.addEventListener('scroll', syncHeaderSearchVisibility, { passive: true });
+    scrollable.addEventListener('scroll', () => syncHeaderSearchVisibility(true), { passive: true });
     scrollable.dataset.searchScrollBound = 'true';
   }
   if (toolbar && searchToggle && searchInput && !wizardAppSearchToggleBound) {
     searchToggle.addEventListener('click', () => {
       if (scrollable) scrollable.scrollTop = 0;
-      syncHeaderSearchVisibility();
+      syncHeaderSearchVisibility(false);
       requestAnimationFrame(() => searchInput.focus({ preventScroll: true }));
     });
     wizardAppSearchToggleBound = true;
   }
   if (scrollable && backToTopFab && !wizardAppBackToTopBound) {
+    backToTopFab.addEventListener('pointerdown', () => {
+      wizardAppBackToTopPointerActive = true;
+      clearWizardAppBackToTopTimer();
+    });
+    const releasePointer = () => { wizardAppBackToTopPointerActive = false; };
+    backToTopFab.addEventListener('pointerup', releasePointer);
+    backToTopFab.addEventListener('pointercancel', releasePointer);
+    backToTopFab.addEventListener('focus', () => clearWizardAppBackToTopTimer());
+    backToTopFab.addEventListener('blur', () => {
+      if (backToTopFab.classList.contains('is-visible') && scrollable.scrollTop > WIZARD_BACK_TO_TOP_HIDE_TOP) {
+        scheduleWizardAppBackToTopIdleHide(backToTopFab);
+      }
+    });
     backToTopFab.addEventListener('click', () => {
+      wizardAppBackToTopPointerActive = false;
+      wizardAppScrollingToTop = true;
+      clearWizardAppBackToTopTimer();
+      setWizardAppBackToTopVisible(backToTopFab, false);
       const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
       if (typeof scrollable.scrollTo === 'function') {
         scrollable.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
       } else {
         scrollable.scrollTop = 0;
       }
-      if (document.activeElement === backToTopFab) backToTopFab.blur();
+      setTimeout(() => { wizardAppScrollingToTop = false; }, 650);
     });
     wizardAppBackToTopBound = true;
   }
@@ -289,5 +358,5 @@ function renderWizardAppStep() {
   }
 
   appendWizardAppBatch(container, filteredApps);
-  requestAnimationFrame(syncHeaderSearchVisibility);
+  requestAnimationFrame(() => syncHeaderSearchVisibility(false));
 }

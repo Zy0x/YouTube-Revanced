@@ -1,3 +1,6 @@
+## v2.1.53 (2026-12-06)
+- **FAB Panah Atas Pintar dengan Auto-Hide Saat Diam**: Tombol `↑` di Langkah 1 otomatis bersembunyi secara halus setelah pengguna diam selama ~1,8 detik agar tidak menutupi radio pilihan kartu aplikasi, dan langsung muncul kembali saat pengguna mulai menggeser daftar (terutama gestur gulir naik) tanpa mengganggu penekanan atau fokus keyboard.
+
 ## v2.1.52 (2026-12-06)
 - **Tombol Kembali ke Atas (FAB `↑`) Daftar Aplikasi**: Menambahkan tombol aksi mengambang Material 3 di sudut kanan bawah di atas bilah navigasi Langkah 1 yang otomatis muncul saat daftar digulir jauh agar pengguna dapat kembali ke aplikasi populer paling atas dalam satu ketukan.
 

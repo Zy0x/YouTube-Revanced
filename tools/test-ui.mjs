@@ -548,6 +548,8 @@ test('step 1 search toggle lives in the top header bar and eliminates compact sc
   assert.match(styles, /\.wizard-back-to-top-fab\.is-visible/);
   assert.match(appsJs, /STATE\.wizardStep === 1/);
   assert.match(appsJs, /btnWizardAppsBackToTop/);
+  assert.match(appsJs, /scheduleWizardAppBackToTopIdleHide/);
+  assert.match(appsJs, /clearWizardAppBackToTopTimer/);
   assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?step !== 1[\s\S]*?\.hidden = true/);
   assert.match(wizardJs, /getElementById\('btnWizardAppsBackToTop'\)[\s\S]*?step !== 1/);
 });

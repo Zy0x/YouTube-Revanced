@@ -145,6 +145,7 @@ function goToWizardStep(step) {
   if (appSearchToggle && step !== 1) appSearchToggle.hidden = true;
   const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
   if (backToTopFab && step !== 1) {
+    if (typeof clearWizardAppBackToTopTimer === 'function') clearWizardAppBackToTopTimer();
     backToTopFab.classList.remove('is-visible');
     backToTopFab.setAttribute('aria-hidden', 'true');
     backToTopFab.tabIndex = -1;
