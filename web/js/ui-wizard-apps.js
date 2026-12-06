@@ -1,11 +1,6 @@
 let wizardAppSearchQuery = '';
 let wizardAppSearchEventsBound = false;
 let wizardAppSearchToggleBound = false;
-let wizardAppBackToTopBound = false;
-let wizardAppBackToTopIdleTimer = null;
-let wizardAppBackToTopPointerActive = false;
-let wizardAppScrollingToTop = false;
-let wizardAppLastScrollTop = 0;
 let wizardAppSearchTimer = null;
 let wizardAppListObserver = null;
 let appIconObserver = null;
@@ -15,15 +10,32 @@ const WIZARD_BACK_TO_TOP_IDLE_MS = 1800;
 const WIZARD_BACK_TO_TOP_SHOW_DOWN = 440;
 const WIZARD_BACK_TO_TOP_SHOW_UP = 280;
 const WIZARD_BACK_TO_TOP_HIDE_TOP = 200;
+const wizardBackToTopControllers = new Map();
 
-function clearWizardAppBackToTopTimer() {
-  if (wizardAppBackToTopIdleTimer) {
-    clearTimeout(wizardAppBackToTopIdleTimer);
-    wizardAppBackToTopIdleTimer = null;
+function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '' }) {
+  const searchToggle = document.getElementById('wizardAppSearchToggle');
+  if (!searchToggle) return;
+  const active = STATE.wizardStep === step && scrollable && anchor;
+  if (!active) {
+    searchToggle.hidden = true;
+    searchToggle.classList.remove('has-active-query');
+    return;
   }
+  const threshold = anchor.offsetTop + Math.max(40, Math.round((anchor.offsetHeight || 64) * 0.65));
+  const restoreThreshold = Math.max(12, threshold - 24);
+  const scrollTop = scrollable.scrollTop;
+  const wasVisible = !searchToggle.hidden;
+  const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= threshold;
+  searchToggle.hidden = !shouldShow;
+  searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(String(query || '').trim()));
+  searchToggle.onclick = () => {
+    scrollable.scrollTop = 0;
+    syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query });
+    requestAnimationFrame(() => searchInput?.focus({ preventScroll: true }));
+  };
 }
 
-function setWizardAppBackToTopVisible(fab, visible) {
+function setWizardBackToTopVisible(fab, visible) {
   if (!fab) return;
   fab.classList.toggle('is-visible', visible);
   fab.setAttribute('aria-hidden', String(!visible));
@@ -31,17 +43,119 @@ function setWizardAppBackToTopVisible(fab, visible) {
   if (!visible && document.activeElement === fab) fab.blur();
 }
 
-function scheduleWizardAppBackToTopIdleHide(fab) {
-  clearWizardAppBackToTopTimer();
-  if (!fab) return;
-  wizardAppBackToTopIdleTimer = setTimeout(() => {
-    wizardAppBackToTopIdleTimer = null;
-    if (wizardAppBackToTopPointerActive || document.activeElement === fab) {
-      scheduleWizardAppBackToTopIdleHide(fab);
+function clearWizardBackToTopTimer(step) {
+  if (step === undefined) {
+    wizardBackToTopControllers.forEach(ctrl => {
+      if (ctrl.idleTimer) {
+        clearTimeout(ctrl.idleTimer);
+        ctrl.idleTimer = null;
+      }
+      ctrl.scrollingToTop = false;
+      setWizardBackToTopVisible(ctrl.fab, false);
+    });
+    return;
+  }
+  const ctrl = wizardBackToTopControllers.get(step);
+  if (!ctrl) return;
+  if (ctrl.idleTimer) {
+    clearTimeout(ctrl.idleTimer);
+    ctrl.idleTimer = null;
+  }
+  ctrl.scrollingToTop = false;
+  setWizardBackToTopVisible(ctrl.fab, false);
+}
+
+function scheduleWizardBackToTopIdleHide(ctrl) {
+  if (ctrl.idleTimer) {
+    clearTimeout(ctrl.idleTimer);
+    ctrl.idleTimer = null;
+  }
+  if (!ctrl.fab) return;
+  ctrl.idleTimer = setTimeout(() => {
+    ctrl.idleTimer = null;
+    if (ctrl.pointerActive || document.activeElement === ctrl.fab) {
+      scheduleWizardBackToTopIdleHide(ctrl);
       return;
     }
-    setWizardAppBackToTopVisible(fab, false);
+    setWizardBackToTopVisible(ctrl.fab, false);
   }, WIZARD_BACK_TO_TOP_IDLE_MS);
+}
+
+function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null }) {
+  if (!scrollable || !fab) return null;
+  let ctrl = wizardBackToTopControllers.get(step);
+  if (!ctrl) {
+    ctrl = {
+      step,
+      scrollable,
+      fab,
+      idleTimer: null,
+      pointerActive: false,
+      scrollingToTop: false,
+      lastScrollTop: scrollable.scrollTop || 0,
+      onScrollSync
+    };
+    wizardBackToTopControllers.set(step, ctrl);
+
+    const sync = (fromScroll = false) => {
+      const onTargetStep = STATE.wizardStep === step;
+      if (ctrl.onScrollSync) ctrl.onScrollSync(onTargetStep);
+      if (!onTargetStep) {
+        clearWizardBackToTopTimer(step);
+        ctrl.lastScrollTop = 0;
+        return;
+      }
+      const scrollTop = scrollable.scrollTop;
+      const delta = scrollTop - ctrl.lastScrollTop;
+      ctrl.lastScrollTop = scrollTop;
+      if (scrollTop <= WIZARD_BACK_TO_TOP_HIDE_TOP) {
+        clearWizardBackToTopTimer(step);
+      } else if (fromScroll && !ctrl.scrollingToTop && delta !== 0) {
+        const triggerByUpFlick = delta < -3 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_UP;
+        const triggerByDeepScroll = delta > 0 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_DOWN;
+        if (triggerByUpFlick || triggerByDeepScroll) {
+          setWizardBackToTopVisible(fab, true);
+          scheduleWizardBackToTopIdleHide(ctrl);
+        }
+      }
+    };
+    ctrl.sync = sync;
+
+    scrollable.addEventListener('scroll', () => sync(true), { passive: true });
+    fab.addEventListener('pointerdown', () => {
+      ctrl.pointerActive = true;
+      if (ctrl.idleTimer) { clearTimeout(ctrl.idleTimer); ctrl.idleTimer = null; }
+    });
+    const releasePointer = () => { ctrl.pointerActive = false; };
+    fab.addEventListener('pointerup', releasePointer);
+    fab.addEventListener('pointercancel', releasePointer);
+    fab.addEventListener('focus', () => {
+      if (ctrl.idleTimer) { clearTimeout(ctrl.idleTimer); ctrl.idleTimer = null; }
+    });
+    fab.addEventListener('blur', () => {
+      if (fab.classList.contains('is-visible') && scrollable.scrollTop > WIZARD_BACK_TO_TOP_HIDE_TOP) {
+        scheduleWizardBackToTopIdleHide(ctrl);
+      }
+    });
+    fab.addEventListener('click', () => {
+      ctrl.pointerActive = false;
+      ctrl.scrollingToTop = true;
+      clearWizardBackToTopTimer(step);
+      ctrl.scrollingToTop = true;
+      const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      if (typeof scrollable.scrollTo === 'function') {
+        scrollable.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      } else {
+        scrollable.scrollTop = 0;
+      }
+      setTimeout(() => { ctrl.scrollingToTop = false; }, 650);
+    });
+  } else {
+    ctrl.scrollable = scrollable;
+    ctrl.fab = fab;
+    if (onScrollSync) ctrl.onScrollSync = onScrollSync;
+  }
+  return ctrl;
 }
 
 function renderAppIcon(app) {
@@ -198,90 +312,24 @@ function renderWizardAppStep() {
   const scrollable = document.getElementById('wizardAppsScroll');
   const toolbar = document.getElementById('wizardAppToolbar');
   const searchInput = document.getElementById('wizardAppSearch');
-  const searchToggle = document.getElementById('wizardAppSearchToggle');
   const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
-  const syncHeaderSearchVisibility = (fromScroll = false) => {
-    const onStep1 = STATE.wizardStep === 1 && scrollable && toolbar;
-    if (searchToggle) {
-      if (!onStep1) {
-        searchToggle.hidden = true;
-        searchToggle.classList.remove('has-active-query');
-      } else {
-        const toolbarBottomThreshold = toolbar.offsetTop + Math.max(40, Math.round((toolbar.offsetHeight || 64) * 0.65));
-        const restoreThreshold = Math.max(12, toolbarBottomThreshold - 24);
-        const scrollTop = scrollable.scrollTop;
-        const wasVisible = !searchToggle.hidden;
-        const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= toolbarBottomThreshold;
-        searchToggle.hidden = !shouldShow;
-        searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(wizardAppSearchQuery));
-      }
-    }
-    if (backToTopFab) {
-      if (!onStep1) {
-        clearWizardAppBackToTopTimer();
-        wizardAppScrollingToTop = false;
-        wizardAppLastScrollTop = 0;
-        setWizardAppBackToTopVisible(backToTopFab, false);
-      } else {
-        const scrollTop = scrollable.scrollTop;
-        const delta = scrollTop - wizardAppLastScrollTop;
-        wizardAppLastScrollTop = scrollTop;
-        if (scrollTop <= WIZARD_BACK_TO_TOP_HIDE_TOP) {
-          clearWizardAppBackToTopTimer();
-          wizardAppScrollingToTop = false;
-          setWizardAppBackToTopVisible(backToTopFab, false);
-        } else if (fromScroll && !wizardAppScrollingToTop && delta !== 0) {
-          const triggerByUpFlick = delta < -3 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_UP;
-          const triggerByDeepScroll = delta > 0 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_DOWN;
-          if (triggerByUpFlick || triggerByDeepScroll) {
-            setWizardAppBackToTopVisible(backToTopFab, true);
-            scheduleWizardAppBackToTopIdleHide(backToTopFab);
-          }
-        }
-      }
-    }
-  };
-  syncHeaderSearchVisibility(false);
-  if (scrollable && toolbar && scrollable.dataset.searchScrollBound !== 'true') {
-    scrollable.addEventListener('scroll', () => syncHeaderSearchVisibility(true), { passive: true });
-    scrollable.dataset.searchScrollBound = 'true';
-  }
-  if (toolbar && searchToggle && searchInput && !wizardAppSearchToggleBound) {
-    searchToggle.addEventListener('click', () => {
-      if (scrollable) scrollable.scrollTop = 0;
-      syncHeaderSearchVisibility(false);
-      requestAnimationFrame(() => searchInput.focus({ preventScroll: true }));
-    });
-    wizardAppSearchToggleBound = true;
-  }
-  if (scrollable && backToTopFab && !wizardAppBackToTopBound) {
-    backToTopFab.addEventListener('pointerdown', () => {
-      wizardAppBackToTopPointerActive = true;
-      clearWizardAppBackToTopTimer();
-    });
-    const releasePointer = () => { wizardAppBackToTopPointerActive = false; };
-    backToTopFab.addEventListener('pointerup', releasePointer);
-    backToTopFab.addEventListener('pointercancel', releasePointer);
-    backToTopFab.addEventListener('focus', () => clearWizardAppBackToTopTimer());
-    backToTopFab.addEventListener('blur', () => {
-      if (backToTopFab.classList.contains('is-visible') && scrollable.scrollTop > WIZARD_BACK_TO_TOP_HIDE_TOP) {
-        scheduleWizardAppBackToTopIdleHide(backToTopFab);
-      }
-    });
-    backToTopFab.addEventListener('click', () => {
-      wizardAppBackToTopPointerActive = false;
-      wizardAppScrollingToTop = true;
-      clearWizardAppBackToTopTimer();
-      setWizardAppBackToTopVisible(backToTopFab, false);
-      const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-      if (typeof scrollable.scrollTo === 'function') {
-        scrollable.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
-      } else {
-        scrollable.scrollTop = 0;
-      }
-      setTimeout(() => { wizardAppScrollingToTop = false; }, 650);
-    });
-    wizardAppBackToTopBound = true;
+  const syncHeaderSearchVisibility = () => syncHeaderSearchToggleForStep({
+    step: 1,
+    scrollable,
+    anchor: toolbar,
+    searchInput,
+    query: wizardAppSearchQuery
+  });
+  const backToTopCtrl = registerWizardBackToTop({
+    step: 1,
+    scrollable,
+    fab: backToTopFab,
+    onScrollSync: syncHeaderSearchVisibility
+  });
+  if (backToTopCtrl) {
+    backToTopCtrl.sync(false);
+  } else {
+    syncHeaderSearchVisibility();
   }
   if (wizardAppListObserver) {
     wizardAppListObserver.disconnect();
@@ -358,5 +406,8 @@ function renderWizardAppStep() {
   }
 
   appendWizardAppBatch(container, filteredApps);
-  requestAnimationFrame(() => syncHeaderSearchVisibility(false));
+  requestAnimationFrame(() => {
+    if (backToTopCtrl) backToTopCtrl.sync(false);
+    else syncHeaderSearchVisibility(STATE.wizardStep === 1);
+  });
 }

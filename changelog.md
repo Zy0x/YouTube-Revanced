@@ -1,3 +1,7 @@
+## v2.1.54 (2026-12-06)
+- **Perombakan Total Tahap 2 Patch (Material 3 Terpadu)**: Menyelaraskan sub-halaman Sumber Patch, Rilis, Versi APK, Cara Pemasangan, dan Fitur Patch dengan kartu tonal Material 3 tanpa bingkai ganda, scrollbar netral, pill filter rilis simetris (`Semua | Stabil | Dev`), perbaikan kartu tanggal rilis agar tidak terpotong, penyatuan tombol `< Kembali` di bilah bawah halaman Rilis, serta pemisahan tombol `Reset` dari ikon Muat ulang di header.
+- **Ruang Pemilihan Patch Jauh Lebih Lega**: Memadatkan kontrol pencarian & filter di Sumber Patch serta menonaktifkan sticky header pada kontrol Fitur Patch agar seluruh area gulir menampilkan jauh lebih banyak daftar patch, dilengkapi tombol FAB `↑` dengan auto-hide pintar.
+
 ## v2.1.53 (2026-12-06)
 - **FAB Panah Atas Pintar dengan Auto-Hide Saat Diam**: Tombol `↑` di Langkah 1 otomatis bersembunyi secara halus setelah pengguna diam selama ~1,8 detik agar tidak menutupi radio pilihan kartu aplikasi, dan langsung muncul kembali saat pengguna mulai menggeser daftar (terutama gestur gulir naik) tanpa mengganggu penekanan atau fokus keyboard.
 

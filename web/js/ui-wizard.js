@@ -142,13 +142,14 @@ function goToWizardStep(step) {
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
-  if (appSearchToggle && step !== 1) appSearchToggle.hidden = true;
-  const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
-  if (backToTopFab && step !== 1) {
-    if (typeof clearWizardAppBackToTopTimer === 'function') clearWizardAppBackToTopTimer();
-    backToTopFab.classList.remove('is-visible');
-    backToTopFab.setAttribute('aria-hidden', 'true');
-    backToTopFab.tabIndex = -1;
+  if (appSearchToggle && ![1, 5].includes(step)) appSearchToggle.hidden = true;
+  if (typeof clearWizardBackToTopTimer === 'function') {
+    if (step !== 1) clearWizardBackToTopTimer(1);
+    if (step !== 5) clearWizardBackToTopTimer(5);
+  }
+  if (typeof setWizardBackToTopVisible === 'function') {
+    if (step !== 1) setWizardBackToTopVisible(document.getElementById('btnWizardAppsBackToTop'), false);
+    if (step !== 5) setWizardBackToTopVisible(document.getElementById('btnWizardPatchesBackToTop'), false);
   }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
@@ -749,6 +750,24 @@ function renderWizardModeAndPatchesStep() {
   updateWizardPatchStats();
   updateWizardNavigationState();
   updatePresetPresentation();
+  if (typeof registerWizardBackToTop === 'function') {
+    const patchesScroll = document.getElementById('wizardPatchesScroll');
+    const patchesCtrl = registerWizardBackToTop({
+      step: 5,
+      scrollable: patchesScroll,
+      fab: document.getElementById('btnWizardPatchesBackToTop'),
+      onScrollSync: typeof syncHeaderSearchToggleForStep === 'function'
+        ? () => syncHeaderSearchToggleForStep({
+            step: 5,
+            scrollable: patchesScroll,
+            anchor: document.querySelector('#wizardStep5 .patch-search-field'),
+            searchInput: document.getElementById('inputWizPatchSearch'),
+            query: STATE.patchSearchQuery
+          })
+        : null
+    });
+    patchesCtrl?.sync(false);
+  }
 }
 
 function bindModeSwitcherEvents() {

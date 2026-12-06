@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.53
+   Version: 2.1.54
    ========================================================================== */
 
 /* ==========================================================================
@@ -8900,50 +8900,117 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .wizard-picker-card > .modal-header {
   min-height: 0;
-  padding: 0 0 16px !important;
+  padding: 0 0 8px !important;
   border-bottom: 1px solid var(--m3-outline-variant);
 }
-.wizard-picker-card .modal-title { font-size: 22px; line-height: 1.3; font-weight: 650; letter-spacing: -.02em; }
-.wizard-picker-card .modal-subtitle { margin-top: 4px; color: var(--m3-on-surface-variant); font-size: 14px; line-height: 1.45; }
+.wizard-picker-card .modal-title { font-size: 19px; line-height: 1.25; font-weight: 650; letter-spacing: -.02em; }
+.wizard-picker-card .modal-subtitle { margin-top: 2px; color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.35; }
 .wizard-picker-card .btn-close { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; color: var(--m3-on-surface-variant); }
 .wizard-picker-card .btn-close:hover { background: var(--m3-surface-container-high); color: var(--m3-on-surface); }
-.wizard-picker-card .tag-picker-search-bar { display: grid; gap: 10px; padding: 14px 0 12px !important; }
-.wizard-picker-card .tag-search-field {
-  min-height: 52px;
+.wizard-picker-card .tag-picker-search-bar { display: grid; gap: 6px; padding: 8px 0 8px !important; border: 0 !important; background: transparent !important; }
+.wizard-picker-card .tag-search-field,
+.wizard-release-page-card .tag-search-field {
+  min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--m3-surface-container-high);
   color: var(--m3-on-surface-variant);
 }
-.wizard-picker-card .tag-search-field:focus-within { border-color: var(--m3-primary); box-shadow: none; }
-.wizard-picker-card .tag-search-field svg { width: 20px; height: 20px; color: var(--m3-on-surface-variant); }
-.wizard-picker-card .tag-search-input { min-height: 48px; color: var(--m3-on-surface); font-size: 16px; }
-.wizard-picker-card .tag-search-input::placeholder { color: var(--m3-on-surface-variant); opacity: .88; }
-.wizard-picker-card .tag-filter-pills { display: flex; gap: 4px; padding: 4px; border: 0; border-radius: 16px; background: var(--m3-surface-container-high); }
-.wizard-picker-card .tag-filter-pill {
+.wizard-picker-card .tag-search-field:focus-within,
+.wizard-release-page-card .tag-search-field:focus-within { border-color: var(--m3-primary); box-shadow: none; }
+.wizard-picker-card .tag-search-field svg,
+.wizard-release-page-card .tag-search-field svg { width: 18px; height: 18px; color: var(--m3-on-surface-variant); }
+.wizard-picker-card .tag-search-input,
+.wizard-release-page-card .tag-search-input { min-height: 42px; color: var(--m3-on-surface); font-size: 14px; }
+.wizard-picker-card .tag-search-input::placeholder,
+.wizard-release-page-card .tag-search-input::placeholder { color: var(--m3-on-surface-variant); opacity: .88; }
+.wizard-picker-card .tag-filter-pills,
+.wizard-release-page-card .tag-filter-pills {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 0 !important;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high);
+}
+.wizard-picker-card .tag-filter-pill,
+.wizard-release-page-card .tag-filter-pill {
   min-width: 0;
-  min-height: 40px;
+  min-height: 38px;
   flex: 1 1 0;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: 12px;
+  padding: 0 10px;
+  border: 0 !important;
+  border-radius: 11px;
   background: transparent;
   color: var(--m3-on-surface-variant);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 550;
   transition: background-color .18s var(--m3-motion-standard), color .18s var(--m3-motion-standard);
 }
 .wizard-picker-card .tag-filter-pill.active,
-.wizard-picker-card .tag-filter-pill[aria-selected="true"] { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
-.wizard-source-release-controls { min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 0 12px; }
+.wizard-picker-card .tag-filter-pill[aria-selected="true"],
+.wizard-release-page-card .tag-filter-pill.active,
+.wizard-release-page-card .tag-filter-pill[aria-selected="true"] {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  font-weight: 650;
+}
+.wizard-source-release-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+}
 .wizard-source-release-label,
-.wizard-source-sort > span { flex: 0 0 auto; color: var(--m3-on-surface-variant); font-size: 11px; font-weight: 600; }
-.wizard-source-release-pills { min-width: 0; display: flex; gap: 3px; padding: 3px; border-radius: 13px; background: var(--m3-surface-container-high); }
-.wizard-source-release-pill { min-height: 32px; padding: 0 11px; border: 0; border-radius: 10px; background: transparent; color: var(--m3-on-surface-variant); font-size: 11px; font-weight: 550; cursor: pointer; }
+.wizard-source-sort > span { flex: 0 0 auto; padding-left: 2px; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 600; }
+.wizard-source-release-pills {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high);
+}
+.wizard-source-release-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: 12px;
+  font-weight: 550;
+  text-align: center;
+  cursor: pointer;
+}
 .wizard-source-release-pill.active,
-.wizard-source-release-pill[aria-selected="true"] { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); }
-.wizard-source-sort { min-width: 0; display: flex; align-items: center; gap: 5px; margin-left: auto; }
-.wizard-source-sort select { min-width: 84px; min-height: 34px; padding: 0 25px 0 9px; border: 1px solid var(--m3-outline-variant); border-radius: 11px; background: var(--m3-surface-container); color: var(--m3-on-surface); font: inherit; font-size: 11px; }
+.wizard-source-release-pill[aria-selected="true"] {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+  font-weight: 650;
+}
+.wizard-source-sort { min-width: 0; display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.wizard-source-sort select {
+  min-width: 82px;
+  min-height: 44px;
+  padding: 0 24px 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high);
+  color: var(--m3-on-surface);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+}
 .wizard-picker-card > .wizard-picker-body {
   min-height: 0;
   flex: 1 1 0%;
@@ -8957,36 +9024,48 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   scrollbar-width: thin;
   scrollbar-color: var(--m3-outline-variant) transparent;
 }
+.wizard-picker-body::-webkit-scrollbar,
+.modal-card-tags .modal-tags-scroll-list::-webkit-scrollbar { width: 4px; }
+.wizard-picker-body::-webkit-scrollbar-thumb,
+.modal-card-tags .modal-tags-scroll-list::-webkit-scrollbar-thumb {
+  background: var(--m3-outline-variant);
+  border-radius: 999px;
+}
 .wizard-sources-compact-list {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  gap: 0;
-  padding: 4px 8px;
+  gap: 8px;
+  padding: 2px 0 8px;
   overflow: visible;
-  border: 1px solid var(--m3-outline-variant);
-  border-radius: 20px;
-  background: var(--m3-surface-container-lowest);
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
 }
 .wizard-source-item {
-  min-height: 76px;
-  border: 0;
-  border-bottom: 1px solid var(--m3-outline-variant);
-  border-radius: 0;
-  background: transparent;
-  transition: background-color .18s var(--m3-motion-standard);
+  flex: 0 0 auto;
+  min-height: 74px;
+  border: 1px solid transparent !important;
+  border-radius: 18px !important;
+  background: var(--m3-surface-container) !important;
+  box-shadow: none !important;
+  transition: background-color .16s var(--m3-motion-standard), border-color .16s var(--m3-motion-standard);
 }
-.wizard-source-item:last-child { border-bottom: 0; }
-.wizard-source-item { flex: 0 0 auto; }
-.wizard-source-item:hover { border-color: var(--m3-outline-variant); background: var(--m3-surface-container); }
-.wizard-source-item.active { border-color: var(--m3-outline-variant); border-radius: 14px; background: var(--m3-secondary-container); box-shadow: inset 3px 0 var(--m3-primary); }
-.wizard-source-item.active + .wizard-source-item { border-top-color: transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .wizard-source-item:hover { background: var(--m3-surface-container-high) !important; border-color: transparent !important; }
+}
+.wizard-source-item.active {
+  border-color: var(--m3-primary-outline) !important;
+  border-radius: 18px !important;
+  background: var(--m3-selected-container) !important;
+  box-shadow: none !important;
+}
 .wizard-source-item.incompatible { opacity: .58; }
 .wizard-source-select {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
-  min-height: 76px;
+  min-height: 74px;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 12px;
   padding: 12px 14px;
@@ -8994,20 +9073,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-radius: inherit;
 }
 .wizard-source-select:disabled { color: var(--m3-on-surface-variant) !important; }
-.wizard-source-select:focus-visible { outline: 3px solid var(--m3-primary) !important; outline-offset: -3px; }
-.source-item-radio { width: 20px; height: 20px; display: grid; place-items: center; border: 2px solid var(--m3-outline); border-radius: 50%; color: var(--m3-on-primary); }
+.wizard-source-select:focus-visible { outline: 2px solid var(--m3-primary) !important; outline-offset: -2px; }
+.source-item-radio { width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid var(--m3-outline); border-radius: 50%; color: var(--m3-on-primary); }
 .wizard-source-item.active .source-item-radio { border-color: var(--m3-primary); background: var(--m3-primary); }
 .source-radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m3-on-primary); }
 .wizard-source-select .source-item-main { gap: 4px; }
 .wizard-source-select .source-item-title-row { min-width: 0; min-height: 20px; flex-wrap: nowrap; gap: 6px 8px; }
-.wizard-source-select .source-item-name { min-width: 0; flex: 0 1 auto; color: var(--m3-on-surface); font-size: 14px; font-weight: 600; }
-.wizard-source-item.active .source-item-name { color: var(--m3-on-secondary-container); }
+.wizard-source-select .source-item-name { min-width: 0; flex: 0 1 auto; color: var(--m3-on-surface); font-size: 15px; font-weight: 600; }
+.wizard-source-item.active .source-item-name { color: var(--m3-on-selected-container); }
 .wizard-source-select .source-item-description { overflow: hidden; color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .wizard-source-select .source-item-repo { overflow: hidden; color: var(--m3-on-surface-variant); font-size: 11px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-source-select .source-item-latest { min-width: 0; display: flex; align-items: baseline; gap: 5px; overflow: hidden; color: var(--m3-primary); font-size: 11px; line-height: 1.3; white-space: nowrap; }
+.wizard-source-select .source-item-latest { min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; color: var(--m3-primary); font-size: 11px; line-height: 1.3; white-space: nowrap; }
 .wizard-source-select .source-item-latest-version { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wizard-source-select .source-item-latest-date { flex: 0 0 auto; color: var(--m3-on-surface-variant); white-space: nowrap; }
-.wizard-source-item .wizard-source-info { width: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; align-self: center; display: grid; place-items: center; margin-right: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--m3-on-surface-variant); cursor: pointer; }
+.wizard-source-item .wizard-source-info { width: 48px; min-width: 48px; min-height: 48px; flex: 0 0 48px; align-self: center; display: grid; place-items: center; margin-right: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--m3-on-surface-variant); cursor: pointer; }
 .wizard-source-item .wizard-source-info:hover { background: var(--m3-surface-container-high); color: var(--m3-primary); }
 .wizard-source-item .wizard-source-info:focus-visible { outline: 2px solid var(--m3-primary); outline-offset: -2px; }
 .wizard-source-info svg { width: 20px; height: 20px; }
@@ -9019,17 +9098,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .source-check-icon { width: 24px; height: 24px; display: grid; place-items: center; margin: 0; border-radius: 50%; background: var(--m3-primary); color: var(--m3-on-primary); }
 .source-check-icon svg { width: 17px; height: 17px; fill: currentColor; }
 .wizard-source-select .summary-card-chevron { color: var(--m3-on-surface-variant); }
-.wizard-source-item .btn-delete-custom-src { width: 44px; min-height: 44px; flex-basis: 44px; align-self: center; margin-right: 6px; border-radius: 50%; color: var(--m3-on-surface-variant); opacity: 1; }
+.wizard-source-item .btn-delete-custom-src { width: 48px; min-height: 48px; flex-basis: 48px; align-self: center; margin-right: 4px; border-radius: 50%; color: var(--m3-on-surface-variant); opacity: 1; }
 .wizard-source-item .btn-delete-custom-src:hover { background: var(--m3-surface-container-high); color: var(--m3-error); }
 .wizard-source-empty { padding: 32px 16px; color: var(--m3-on-surface-variant); }
-.wizard-picker-card > .wizard-picker-footer { min-height: 118px; display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch; justify-content: center; gap: 7px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--m3-outline-variant); }
-.wizard-source-confirm-row { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.wizard-picker-card > .wizard-picker-footer { min-height: 0; display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; margin: 0; padding: 10px 0 max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--m3-outline-variant); }
+.wizard-source-confirm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; position: relative; min-width: 0; align-items: center; gap: 8px; padding-right: 56px; }
 .wizard-source-pending-status { min-width: 0; flex: 1 1 auto; margin: 0; overflow: hidden; color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; }
-.wizard-source-confirm-button { min-height: 48px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--m3-primary); color: var(--m3-on-primary); font-size: 14px; font-weight: 650; cursor: pointer; transition: background-color .18s var(--m3-motion-standard), transform .18s var(--m3-motion-standard); }
+.wizard-source-confirm-button { min-height: 48px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--m3-primary); color: var(--m3-on-primary); font-size: 13px; font-weight: 650; cursor: pointer; transition: background-color .18s var(--m3-motion-standard), transform .18s var(--m3-motion-standard); }
 .wizard-source-confirm-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .wizard-source-confirm-button:hover:not(:disabled) { filter: brightness(1.08); }
 .wizard-source-confirm-button:active:not(:disabled) { transform: scale(.98); }
 .wizard-source-confirm-button:disabled { background: var(--m3-surface-container-highest); color: var(--m3-on-surface-variant); cursor: not-allowed; }
+.wizard-source-confirm-row .wizard-source-confirm-button { width: 100%; min-width: 0; min-height: 48px; flex: 1 1 auto; }
 .wizard-source-details-overlay { z-index: 260 !important; padding: 20px; }
 .wizard-source-details-card { width: min(100%, 680px); height: min(84dvh, 860px); max-height: min(84dvh, 860px); display: flex; flex-direction: column; gap: 0; padding: 22px; overflow: hidden; border: 1px solid var(--m3-outline-variant); border-radius: 28px; background: var(--m3-surface-container-low); color: var(--m3-on-surface); box-shadow: 0 24px 64px var(--m3-shadow); }
 .wizard-source-details-card .modal-header { flex: 0 0 auto; padding: 0 0 14px; border-bottom: 1px solid var(--m3-outline-variant); }
@@ -9125,20 +9205,6 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
     border-left: 0 !important;
     border-radius: 28px 28px 0 0 !important;
   }
-  .wizard-picker-card > .modal-header { padding-bottom: 13px !important; }
-  .wizard-picker-card .modal-title { font-size: 20px; }
-  .wizard-picker-card .tag-filter-pill { min-height: 40px; padding-inline: 8px; font-size: 12px; }
-  .wizard-source-release-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding-inline: 4px; }
-  .wizard-source-release-label { min-width: 34px; }
-  .wizard-source-release-pills { gap: 1px; padding: 2px; }
-  .wizard-source-release-pill { min-height: 30px; padding-inline: 7px; font-size: 10px; }
-  .wizard-source-sort { grid-column: auto; justify-self: end; margin-left: 0; }
-  .wizard-source-sort select { min-width: 76px; min-height: 32px; padding-inline: 7px 20px; font-size: 10px; }
-  .wizard-source-sort > span { display: none; }
-  .wizard-picker-card > .wizard-picker-footer { min-height: 128px; }
-  .wizard-source-confirm-row { align-items: stretch; flex-direction: column; gap: 6px; }
-  .wizard-source-confirm-row .wizard-source-confirm-button { width: 100%; min-height: 46px; }
-  .wizard-source-select { grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding-inline: 10px; }
   .wizard-source-details-overlay { align-items: flex-end; padding: 0; }
   .wizard-source-details-card { width: 100%; height: min(88dvh, 900px); max-height: 88dvh; padding: 20px 16px max(16px, env(safe-area-inset-bottom)); border-right: 0; border-bottom: 0; border-left: 0; border-radius: 28px 28px 0 0; }
   .wizard-source-reset-confirm { align-items: flex-start; flex-direction: column; gap: 8px; }
@@ -9148,36 +9214,13 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   .wizard-picker-card.is-adding-source .wizard-picker-footer { min-height: 68px; display: flex; padding: 8px 0 max(4px, env(safe-area-inset-bottom)); }
   .wizard-picker-card.is-adding-source .wizard-add-source-footer { width: 100%; }
   .wizard-picker-card.is-adding-source .wizard-add-source-footer #btnWizCancelAddSource { min-width: 88px; }
-  .wizard-picker-card.is-adding-source .wizard-add-source-footer #btnWizSaveCustomSource { flex: 1 1 auto; min-height: 46px; }
+  .wizard-picker-card.is-adding-source .wizard-add-source-footer #btnWizSaveCustomSource { flex: 1 1 auto; min-height: 48px; }
 }
 
-/* Source and release selection are full working pages, not compact dialogs. */
+/* Source and release selection are full working pages integrated inside Stage 2. */
 .modal-overlay.wizard-full-page-overlay,
 .modal-overlay.wizard-release-page-overlay { z-index: 220; align-items: center; padding: clamp(12px, 2.4vw, 32px); }
-.wizard-picker-card.selection-dialog {
-  width: min(100%, 1440px) !important;
-  height: min(96dvh, 1120px);
-  max-height: min(96dvh, 1120px) !important;
-  padding: clamp(22px, 3vw, 40px) !important;
-  border-radius: 32px !important;
-}
-.wizard-picker-card > .modal-header { padding-bottom: 20px !important; }
-.wizard-picker-card .modal-title { font-size: clamp(22px, 2vw, 28px); }
-.wizard-picker-card .modal-subtitle { font-size: 14px; }
-.wizard-picker-card .tag-picker-search-bar { gap: 12px; padding: 18px 0 14px !important; }
-.wizard-picker-card > .wizard-picker-body { padding-inline: 0; }
-.wizard-picker-card .wizard-source-select { min-height: 84px; gap: 16px; padding: 15px 20px; }
-.wizard-picker-card .source-item-name { font-size: 16px; }
-.wizard-picker-card .source-item-description { font-size: 13px; }
-.wizard-picker-card .source-item-repo,
-.wizard-picker-card .source-item-latest { font-size: 12px; }
-.wizard-picker-card .wizard-source-item { min-height: 84px; }
-.wizard-picker-card .wizard-source-confirm-button { min-height: 52px; padding-inline: 22px; font-size: 15px; }
-.wizard-picker-card.is-adding-source .wizard-add-source-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
-.wizard-picker-card.is-adding-source .wizard-add-source-intro { font-size: 14px; }
-.wizard-picker-card.is-adding-source .wizard-add-source-fields .morphe-input { min-height: 56px; }
-.wizard-picker-card.is-adding-source .wizard-picker-body { padding-top: 20px; }
-
+.wizard-picker-card.selection-dialog,
 .wizard-release-page-card {
   width: min(100%, 1200px) !important;
   height: min(96dvh, 1120px);
@@ -9189,30 +9232,33 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   border-radius: 32px !important;
   background: var(--m3-surface-container-low) !important;
   color: var(--m3-on-surface);
+  position: relative;
 }
-.wizard-release-page-card .modal-header { flex: 0 0 auto; padding-bottom: 18px; border-bottom: 1px solid var(--m3-outline-variant); }
-.wizard-release-heading { min-width: 0; display: flex; align-items: center; gap: 16px; }
-.wizard-release-back { min-height: 48px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--m3-surface-container-high); color: var(--m3-on-surface); font-size: 14px; font-weight: 600; cursor: pointer; }
-.wizard-release-back:hover { background: var(--m3-surface-container-highest); }
-.wizard-release-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.wizard-release-page-card .modal-title { font-size: clamp(22px, 2vw, 28px); }
-.wizard-release-page-card .modal-subtitle { margin-top: 4px; }
-.wizard-release-page-card .tag-picker-search-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(220px, 1fr) auto; align-items: center; gap: 16px; padding: 18px 0 14px; }
-.wizard-release-page-card .tag-search-field { min-height: 52px; border: 1px solid transparent; border-radius: 16px; background: var(--m3-surface-container-high); }
-.wizard-release-page-card .tag-search-input { min-height: 50px; font-size: 16px; }
-.wizard-release-page-card .tag-filter-pills { justify-content: flex-end; }
-.wizard-release-page-card .tag-filter-pill { min-height: 42px; padding-inline: 18px; border-radius: 14px; }
-.wizard-release-page-card .tags-overlay-body { min-height: 0; flex: 1 1 0%; display: flex; flex-direction: column; gap: 14px; padding: 8px 0 0; overflow: hidden; }
-.wizard-release-page-card .modal-tags-scroll-list { min-height: 0; max-height: none; flex: 1 1 0%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 10px; padding: 4px 8px 12px 2px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.wizard-release-page-card .tag-picker-item { height: auto; min-height: 76px; gap: 14px; padding: 14px 16px; border: 1px solid var(--m3-outline-variant); border-radius: 18px; background: var(--m3-surface-container); overflow: visible; }
-.wizard-release-page-card .tag-picker-item.active { border-color: var(--m3-primary); background: var(--m3-secondary-container); }
-.wizard-release-page-card .tag-item-info { gap: 4px; padding-block: 1px; }
+.wizard-picker-card.is-adding-source .wizard-add-source-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.wizard-picker-card.is-adding-source .wizard-add-source-intro { font-size: 14px; }
+.wizard-picker-card.is-adding-source .wizard-add-source-fields .morphe-input { min-height: 56px; }
+.wizard-picker-card.is-adding-source .wizard-picker-body { padding-top: 20px; }
+
+.wizard-release-page-card .modal-header { flex: 0 0 auto; padding: 0 0 12px !important; border-bottom: 1px solid var(--m3-outline-variant); }
+.wizard-release-heading { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.wizard-release-page-card .tag-picker-search-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(220px, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0 !important; border: 0 !important; background: transparent !important; }
+.wizard-release-page-card .tags-overlay-body { min-height: 0; flex: 1 1 0%; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 0; overflow: hidden; }
+.wizard-release-page-card .modal-tags-scroll-list { min-height: 0; max-height: none; flex: 1 1 0%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; padding: 2px 4px 12px 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--m3-outline-variant) transparent; }
+.wizard-release-page-card .tag-picker-item { flex: 0 0 auto; height: auto !important; min-height: 76px; gap: 12px; padding: 14px !important; border: 1px solid transparent !important; border-radius: 18px !important; background: var(--m3-surface-container) !important; box-shadow: none !important; overflow: visible; }
+@media (hover: hover) and (pointer: fine) {
+  .wizard-release-page-card .tag-picker-item:hover { background: var(--m3-surface-container-high) !important; border-color: transparent !important; }
+}
+.wizard-release-page-card .tag-picker-item.active { border-color: var(--m3-primary-outline) !important; background: var(--m3-selected-container) !important; box-shadow: none !important; }
+.wizard-release-page-card .tag-item-radio { width: 22px; height: 22px; border: 2px solid var(--m3-outline); }
+.wizard-release-page-card .tag-picker-item.active .tag-item-radio { border-color: var(--m3-primary); background: var(--m3-primary); }
+.wizard-release-page-card .tag-item-info { gap: 5px; padding-block: 1px; }
 .wizard-release-page-card .tag-item-name-row { flex-wrap: wrap; row-gap: 4px; column-gap: 6px; }
-.wizard-release-page-card .tag-item-name { font-size: 15px; line-height: 1.25; }
-.wizard-release-page-card .tag-item-date { font-size: 12px; line-height: 1.25; }
-.wizard-release-page-card .tag-simple-badge { padding: 3px 8px; font-size: 10px; line-height: 1.15; flex-shrink: 0; }
-.wizard-release-page-card .btn-tag-changelog { min-height: 42px; margin-left: auto; padding-inline: 12px; border-radius: 13px; }
-.wizard-release-page-card .tag-manual-accordion { flex: 0 0 auto; margin-top: 0; padding: 14px 0 0; border-top: 1px solid var(--m3-outline-variant); }
+.wizard-release-page-card .tag-item-name { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.wizard-release-page-card .tag-item-date { color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.3; }
+.wizard-release-page-card .tag-simple-badge { border: 0; border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 550; line-height: 1.15; flex-shrink: 0; }
+.wizard-release-page-card .btn-tag-changelog { min-height: 44px; margin-left: auto; padding-inline: 12px; border: 0 !important; border-radius: 14px; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant) !important; font-weight: 600; }
+.wizard-release-page-card .btn-tag-changelog:hover { background: var(--m3-surface-container-highest) !important; color: var(--m3-on-surface) !important; }
+.wizard-release-page-card .tag-manual-accordion { flex: 0 0 auto; margin-top: 0; padding: 10px 0 0; border: 0 !important; border-top: 1px solid var(--m3-outline-variant) !important; border-radius: 0 !important; background: transparent !important; }
 .wizard-patch-selection-pane > .wizard-pane-header,
 .wizard-patch-selection-pane > .wizard-nav-hint,
 .wizard-patch-selection-pane > .wizard-patch-legacy-hooks { display: none !important; }
@@ -9221,16 +9267,154 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-patch-subpage.hidden { display: none !important; }
 .wizard-patch-subpage:not(.hidden) { display: flex; }
 .wizard-patch-subpage > .wizard-picker-card,
-.wizard-patch-subpage > .wizard-release-page-card { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; min-height: 0; padding: 12px 0 0 !important; overflow: hidden; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.wizard-patch-subpage > .wizard-release-page-card { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; min-height: 0; padding: 6px 0 0 !important; overflow: hidden; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
 .wizard-patch-subpage > .wizard-picker-card { display: flex; flex-direction: column; }
-.wizard-patch-subpage .wizard-picker-footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-.wizard-patch-subpage .wizard-release-page-footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.wizard-patch-subpage .wizard-picker-footer,
+.wizard-patch-subpage .wizard-release-page-footer { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 .wizard-patch-subpage .wizard-source-details-overlay { position: fixed; }
 .wizard-patch-legacy-hooks[hidden] { display: none !important; }
-.wizard-release-page-footer { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--m3-outline-variant); }
-.wizard-release-pending-status { min-width: 0; margin: 0; overflow: hidden; color: var(--m3-on-surface-variant); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-release-confirm-button { min-height: 50px; }
+.wizard-release-page-footer { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--m3-outline-variant); }
+.wizard-release-pending-status { min-width: 0; margin: 0; overflow: hidden; color: var(--m3-on-surface-variant); font-size: 11px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-release-confirm-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.wizard-release-confirm-button { width: 100%; min-width: 0; min-height: 48px; }
 .wizard-release-confirm-button:disabled { background: var(--m3-surface-container-highest); color: var(--m3-on-surface-variant); cursor: not-allowed; }
+
+.wizard-source-heading { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 12px; }
+.wizard-source-heading .modal-title,
+.wizard-release-heading .modal-title { min-width: 0; overflow: hidden; font-size: 16px; line-height: 1.35; font-weight: 600; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-source-reset-header {
+  width: auto;
+  min-width: 48px;
+  min-height: 44px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high);
+  color: var(--m3-on-surface-variant);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wizard-source-reset-header svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wizard-source-reset-header:hover { background: var(--m3-surface-container-highest); color: var(--m3-on-surface); }
+.wizard-picker-card.is-adding-source .wizard-source-reset-header { display: none; }
+.wizard-picker-card.is-resetting .wizard-source-reset-header { visibility: hidden; pointer-events: none; }
+.wizard-source-footer-back { min-width: 82px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface); font-size: 12px; font-weight: 600; cursor: pointer; }
+.wizard-source-footer-back:hover { background: var(--m3-surface-container-highest); }
+.wizard-source-footer-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wizard-add-source-fab {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--m3-primary);
+  color: var(--m3-on-primary);
+  box-shadow: 0 3px 10px var(--m3-shadow);
+  cursor: pointer;
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  transition: opacity .22s var(--m3-motion-standard), transform .22s var(--m3-motion-standard), background-color .18s var(--m3-motion-standard), visibility .22s;
+}
+.wizard-add-source-fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.wizard-add-source-fab:hover { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
+.wizard-add-source-fab:focus-visible { outline: 3px solid var(--m3-on-surface); outline-offset: 3px; }
+.wizard-add-source-fab.is-hidden-by-scroll,
+.wizard-picker-card.is-adding-source .wizard-add-source-fab { visibility: hidden; pointer-events: none; opacity: 0; transform: translateY(calc(-50% + 12px)) scale(.88); }
+@media (prefers-reduced-motion: reduce) { .wizard-add-source-fab { transition: none; } }
+#wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
+
+/* Stage 2 downstream steps: Versi APK (#3), Cara pemasangan (#4), and Fitur patch (#5). */
+#wizardStep3 .version-choice-row,
+#wizardStep4 .install-mode-card {
+  border: 1px solid transparent !important;
+  border-radius: 20px !important;
+  background: var(--m3-surface-container) !important;
+  box-shadow: none !important;
+}
+#wizardStep3 .version-choice-row.active,
+#wizardStep4 .install-mode-card.active {
+  border-color: var(--m3-primary-outline) !important;
+  background: var(--m3-selected-container) !important;
+  box-shadow: none !important;
+}
+#wizardStep4 .install-mode-icon {
+  border: 0 !important;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high) !important;
+  color: var(--m3-on-surface-variant) !important;
+}
+#wizardStep4 .install-mode-card.active .install-mode-icon {
+  background: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+}
+#wizardStep4 .install-mode-radio { border-width: 2px; border-color: var(--m3-outline); }
+#wizardStep4 .install-mode-card.active .install-mode-radio { border-color: var(--m3-primary) !important; }
+#wizardStep4 .install-mode-card.active .install-mode-radio span { background: var(--m3-primary) !important; }
+#wizardStep4 .curation-status-badge {
+  border: 0 !important;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: var(--m3-surface-container-high) !important;
+  color: var(--m3-on-surface-variant) !important;
+  font-size: 12px;
+  font-weight: 600;
+}
+#wizardStep4 .curation-status-badge.is-ready {
+  background: color-mix(in srgb, var(--m3-success) 16%, var(--m3-surface-container)) !important;
+  color: var(--m3-success) !important;
+}
+#wizardStep5 .wizard-pane-header { max-width: none; margin: 0; }
+#wizardStep5 .patch-curation-tools { position: static !important; isolation: auto !important; gap: 6px; padding: 0 0 6px; border-bottom: 0 !important; background: transparent; backdrop-filter: none; }
+#wizardStep5 .patch-curation-tools::before { display: none !important; }
+#wizardStep5 .patch-search-field { min-height: 44px; border-radius: 14px; }
+#wizardStep5 .patch-filter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-top: 0; gap: 6px; }
+#wizardStep5 .patch-view-filters { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 2px; padding: 3px; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; }
+#wizardStep5 .patch-filter-btn { flex: 1 1 0; min-height: 34px; padding: 0 8px; border: 0 !important; border-radius: 11px !important; background: transparent !important; box-shadow: none !important; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
+#wizardStep5 .patch-filter-btn.active { background: var(--m3-secondary-container) !important; color: var(--m3-on-secondary-container) !important; box-shadow: none !important; font-weight: 650; }
+#wizardStep5 .patch-tools-tail { margin-left: 0; }
+#wizardStep5 .patch-visible-count { display: none; }
+#wizardStep5 .patch-group-label { grid-column: 1; width: 100%; min-width: 0; margin: 0; }
+#wizardStep5 #wizardPatchGroup { width: 100%; max-width: none; min-height: 40px; }
+#wizardStep5 .patch-selection-count { grid-column: 2; min-height: 40px; display: inline-flex; align-items: center; padding: 0 11px; border-radius: 14px; background: var(--m3-surface-container-high); font-size: 11px; color: var(--m3-on-surface-variant); }
+#wizardStep5 .patch-selection-count strong { font-size: 12px; color: var(--m3-primary); }
+#wizardStep5 .patch-bulk-trigger,
+#wizardStep5 #wizardPatchGroup,
+#wizardStep5 .preset-pill-btn { min-height: 40px; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant) !important; box-shadow: none !important; font-weight: 550; }
+#wizardStep5 .preset-curation-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 0; gap: 6px; }
+#wizardStep5 .preset-curation-bar::-webkit-scrollbar { display: none; }
+#wizardStep5 .preset-pill-btn { min-height: 36px; flex: 1 0 auto; padding-inline: 10px; font-size: 12px; white-space: nowrap; }
+#wizardStep5 .preset-status { margin: 5px 2px 6px; color: var(--m3-on-surface-variant); font-size: 11px; }
+#wizardStep5 .preset-pill-btn.active { background: var(--m3-secondary-container) !important; color: var(--m3-on-secondary-container) !important; font-weight: 650; }
+#wizardStep5 .wizard-patch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; border-bottom: 0; }
+#wizardStep5 .wizard-patch-row {
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: var(--m3-surface-container);
+}
+#wizardStep5 .wizard-patch-row.selected {
+  border-color: var(--m3-primary-outline);
+  background: var(--m3-selected-container);
+}
+#wizardStep5 .wizard-patch-row.selected::before { display: none; }
+#wizardStep5 .patch-toggle { width: 34px; height: 20px; padding: 3px; border-color: var(--m3-outline); background: var(--m3-surface-container-highest); }
+#wizardStep5 .patch-toggle span { width: 12px; height: 12px; background: var(--m3-outline); }
+#wizardStep5 .wizard-patch-row.selected .patch-toggle { border-color: var(--m3-primary); background: var(--m3-primary); }
+#wizardStep5 .wizard-patch-row.selected .patch-toggle span { background: var(--m3-on-primary); transform: translateX(14px); }
+#wizardStep5 .wizard-patch-options { border: 0 !important; border-radius: 12px; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant); }
 
 @media (max-width: 700px) {
   .modal-overlay.wizard-full-page-overlay,
@@ -9238,105 +9422,48 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   .wizard-picker-card.selection-dialog,
   .wizard-release-page-card { width: 100% !important; height: 100dvh; max-height: 100dvh !important; padding: max(18px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)) !important; border: 0 !important; border-radius: 0 !important; }
   .wizard-patch-subpage > .wizard-picker-card,
-  .wizard-patch-subpage > .wizard-release-page-card { padding: 12px 0 0 !important; }
-  .wizard-picker-card .tag-picker-search-bar { padding: 14px 0 12px !important; }
-  .wizard-picker-card > .modal-header { padding-bottom: 10px !important; }
-  .wizard-picker-card .modal-title { font-size: 20px; }
-  .wizard-picker-card .modal-subtitle { margin-top: 2px; font-size: 12px; }
-  .wizard-picker-card .tag-search-field { min-height: 46px; }
-  .wizard-picker-card .tag-search-input { min-height: 44px; }
-  .wizard-picker-card .tag-filter-pill { min-height: 36px; }
-  .wizard-source-release-controls { min-height: 34px; padding-bottom: 7px; }
-  .wizard-source-item { min-height: 68px !important; }
-  .wizard-picker-card .wizard-source-select { min-height: 68px; gap: 8px; padding: 8px; }
+  .wizard-patch-subpage > .wizard-release-page-card { padding: 6px 0 0 !important; }
+  .wizard-picker-card > .modal-header { min-height: 0; padding-bottom: 8px !important; }
+  .wizard-source-heading .modal-title,
+  .wizard-release-heading .modal-title { font-size: 16px; }
+  .wizard-picker-card .tag-picker-search-bar { gap: 6px; padding: 6px 0 8px !important; }
+  .wizard-source-sort > span { display: none; }
+  .wizard-source-sort select { min-width: 78px; min-height: 48px; padding: 0 24px 0 10px; font-size: 12px; }
   .wizard-picker-card .wizard-source-select .source-item-description { display: none; }
-  .wizard-picker-card .wizard-source-select .source-item-repo { font-size: 10px; }
-  .wizard-picker-card .wizard-source-item .wizard-source-info { min-height: 40px; }
-  .wizard-sources-compact-list { gap: 0; margin-bottom: 0; padding: 2px 4px; }
-  .wizard-picker-card .wizard-source-select { min-height: 68px; gap: 8px; padding: 8px; }
-  .wizard-picker-card .wizard-source-item { min-height: 68px; }
+  .wizard-picker-card .wizard-source-select .source-item-repo { font-size: 11px; }
+  .wizard-picker-card > .wizard-picker-body { padding-bottom: 10px; }
+  .wizard-picker-card > .wizard-picker-footer { position: relative; z-index: 9; min-height: 0; padding: 8px 0 max(6px, env(safe-area-inset-bottom)); }
+  .wizard-source-confirm-row { gap: 7px; }
+  .wizard-source-footer-back { min-width: 82px; padding-inline: 10px; font-size: 12px; }
+  .wizard-source-confirm-row .wizard-source-confirm-button { padding-inline: 12px; font-size: 13px; }
   .wizard-picker-card.is-adding-source .wizard-add-source-fields { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .wizard-picker-card.is-adding-source > .wizard-picker-footer { min-height: 70px; padding: 8px 0 max(4px, env(safe-area-inset-bottom)); }
   .wizard-picker-card.is-adding-source .wizard-add-source-footer { width: 100%; }
   .wizard-picker-card.is-adding-source .wizard-add-source-footer #btnWizSaveCustomSource { flex: 1 1 auto; }
-  .wizard-release-heading { gap: 10px; }
-  .wizard-release-back { width: 48px; min-width: 48px; justify-content: center; padding: 0; }
-  .wizard-release-back span { display: none; }
-  .wizard-release-page-card .tag-picker-search-bar { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 0 12px; }
-  .wizard-release-page-card .tag-filter-pills { justify-content: stretch; }
-  .wizard-release-page-card .tag-filter-pill { flex: 1 1 0; padding-inline: 10px; }
-  .wizard-release-page-card .modal-tags-scroll-list { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .wizard-release-page-card .tag-picker-item { height: auto !important; min-height: 70px; padding: 12px 12px !important; }
-  .wizard-release-page-footer { align-items: stretch; flex-direction: column; gap: 8px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
-  .wizard-release-pending-status { min-height: 20px; white-space: normal; }
-  .wizard-release-confirm-button { width: 100%; min-height: 48px; }
-}
-
-/* Keep the patch source/release pages focused on the choices and results. */
-.wizard-source-heading { min-width: 0; flex: 1 1 auto; display: flex; align-items: center; gap: 12px; }
-.wizard-source-heading .modal-title,
-.wizard-release-heading .modal-title { min-width: 0; overflow: hidden; font-size: 16px; line-height: 1.35; font-weight: 600; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-source-reset-header { width: 40px; min-width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface-variant); cursor: pointer; }
-.wizard-source-reset-header svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.wizard-source-reset-header:hover { background: var(--m3-surface-container-highest); color: var(--m3-on-surface); }
-.wizard-picker-card.is-adding-source .wizard-source-reset-header { display: none; }
-.wizard-picker-card.is-resetting .wizard-source-reset-header { visibility: hidden; pointer-events: none; }
-.wizard-source-footer-back { min-width: 82px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface); font-size: 12px; font-weight: 600; }
-.wizard-source-footer-back svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.wizard-picker-card.selection-dialog { position: relative; }
-.wizard-add-source-fab { position: relative; z-index: 1; width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 16px; background: var(--m3-primary); color: var(--m3-on-primary); box-shadow: 0 3px 10px var(--m3-shadow); cursor: pointer; opacity: 1; transform: translateY(0) scale(1); transition: opacity .22s var(--m3-motion-standard), transform .22s var(--m3-motion-standard), background-color .18s var(--m3-motion-standard), visibility .22s; }
-.wizard-add-source-fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.wizard-add-source-fab:hover { background: var(--m3-primary-container); color: var(--m3-on-primary-container); }
-.wizard-add-source-fab:focus-visible { outline: 3px solid var(--m3-on-surface); outline-offset: 3px; }
-.wizard-add-source-fab.is-hidden-by-scroll,
-.wizard-picker-card.is-adding-source .wizard-add-source-fab { visibility: hidden; pointer-events: none; opacity: 0; transform: translateY(12px) scale(.88); }
-@media (prefers-reduced-motion: reduce) { .wizard-add-source-fab { transition: none; } }
-#wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
-
-@media (max-width: 700px) {
-  .wizard-picker-card > .modal-header { min-height: 0; padding-bottom: 8px !important; }
-  .wizard-source-heading .modal-title,
-  .wizard-release-heading .modal-title { font-size: 15px; }
-  .wizard-picker-card > .wizard-picker-body { padding-bottom: 12px; }
-  .wizard-picker-card > .wizard-picker-footer { position: relative; z-index: 9; }
-  .wizard-add-source-fab { width: 46px; height: 46px; flex-basis: 46px; border-radius: 15px; }
-  .wizard-source-toolbar .wizard-source-footer-back { background: var(--m3-surface-container-high); color: var(--m3-on-surface); }
-  .wizard-picker-card .tag-picker-search-bar { gap: 8px; padding: 10px 0 8px !important; }
-  .wizard-source-release-controls { min-height: 32px; padding-bottom: 2px; }
-  .wizard-source-item,
-  .wizard-picker-card .wizard-source-item { min-height: 58px !important; }
-  .wizard-picker-card .wizard-source-select { min-height: 58px; gap: 8px; padding: 6px 8px; }
-  .wizard-picker-card .wizard-source-select .source-item-repo { display: none; }
-  .wizard-picker-card .wizard-source-select .source-item-main { gap: 1px; }
-  .wizard-picker-card .wizard-source-select .source-item-title-row { min-height: 18px; }
-  .wizard-picker-card .wizard-source-select .source-item-name { font-size: 13px; }
-  .wizard-picker-card .wizard-source-select .source-item-latest { font-size: 10px; line-height: 1.2; }
-  .wizard-picker-card .wizard-source-item .wizard-source-info { width: 40px; min-width: 40px; min-height: 40px; flex-basis: 40px; margin-right: 0; }
-  .wizard-picker-card > .wizard-picker-footer { min-height: 0; gap: 0; padding: 6px 0 max(6px, env(safe-area-inset-bottom)); }
-  .wizard-source-confirm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px; }
-  .wizard-source-pending-status { min-width: 0; font-size: 10px; white-space: nowrap; }
-  .wizard-source-confirm-row .wizard-source-confirm-button { width: 100%; min-width: 0; min-height: 44px; flex: 1 1 auto; gap: 5px; padding-inline: 9px; font-size: 12px; }
-  .wizard-source-footer-back { min-width: 76px; min-height: 42px; gap: 4px; padding-inline: 7px; font-size: 11px; }
-  .wizard-source-footer-back svg { width: 15px; height: 15px; }
-  .wizard-release-page-footer { align-items: center; flex-direction: row; gap: 8px; margin-top: 8px; padding-top: 8px; }
-  .wizard-release-pending-status { min-height: 0; flex: 0 1 112px; font-size: 11px; line-height: 1.25; white-space: nowrap; }
-  .wizard-release-confirm-button { width: auto; min-width: 0; min-height: 46px; flex: 1 1 auto; padding-inline: 12px; font-size: 13px; }
+  .wizard-release-page-card .tag-picker-search-bar { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 0 8px !important; }
+  .wizard-release-page-card .modal-tags-scroll-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
+  .wizard-release-page-card .tag-picker-item { min-height: 72px; padding: 13px 12px !important; }
+  .wizard-release-page-footer { margin-top: 6px; padding: 8px 0 max(6px, env(safe-area-inset-bottom)); }
+  .wizard-journey { min-height: 52px; gap: 4px; padding: 2px; border-radius: 16px; }
+  .wizard-journey button { min-height: 48px; gap: 4px; padding-inline: 3px; font-size: 11px; }
 }
 
 /* A single compact navigation rail for every configuration stage. */
 .wizard-nav-dock:not(.wizard-nav-dock-review) { display: flex; min-height: 0; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 16px; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-hint { min-width: 0; flex: 1 1 auto; margin: 0; overflow: hidden; font-size: 11px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions { min-width: 0; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; }
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-back { min-width: 72px; min-height: 42px; flex: 0 0 auto; gap: 4px; padding-inline: 9px; border-radius: 14px; font-size: 12px; }
+.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-back { min-width: 72px; min-height: 48px; flex: 0 0 auto; gap: 4px; padding-inline: 10px; border-radius: 14px; font-size: 12px; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-width: 0; min-height: 44px; flex: 0 0 auto; justify-content: center; gap: 5px; padding: 0 12px; border-radius: 14px; text-align: center; }
+.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
+.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-height: 48px; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-copy,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .btn-next:only-child .wizard-next-copy { flex-direction: row; align-items: center; gap: 5px; white-space: nowrap; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-title { font-size: 12px; line-height: 1; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-destination { max-width: 36vw; font-size: 11px; line-height: 1; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-destination::before { content: "·"; margin-right: 5px; }
 
-/* Keep the compact layout while preserving Android's 48dp touch targets. */
+/* Preserve Android's 48dp touch targets and active step pill tokens. */
 .icon-circle-btn,
 .wizard-app-search-toggle {
   width: 48px;
@@ -9345,29 +9472,6 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   min-height: 48px;
   flex-basis: 48px;
 }
-.wizard-journey { min-height: 54px; }
-.wizard-journey button { min-height: 48px; }
-.wizard-app-search-wrap { min-height: 48px; }
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-back,
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
-.wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-height: 48px; }
-.wizard-source-info { width: 48px !important; min-width: 48px !important; min-height: 48px !important; flex-basis: 48px !important; }
-.wizard-source-reset-header { width: 48px; min-width: 48px; height: 48px; flex-basis: 48px; }
-.wizard-source-footer-back,
-.wizard-source-confirm-button,
-.wizard-release-confirm-button,
-.wizard-release-back,
-.wizard-release-page-card .tag-filter-pill,
-.wizard-release-page-card .btn-tag-changelog,
-.wizard-picker-card .tag-filter-pill,
-.wizard-source-release-pill,
-.wizard-source-sort select,
-.wizard-drawer-panel .drawer-actions button { min-height: 48px; }
-.wizard-source-release-controls { min-height: 48px; }
-.wizard-source-confirm-row .wizard-source-confirm-button { min-height: 48px; }
-.wizard-add-source-fab { width: 48px; height: 48px; flex-basis: 48px; }
-
-/* Compact controls retain native touch targets without enlarging the visual track. */
 .wizard-journey { min-height: 52px; }
 .wizard-journey button { min-height: 48px; }
 .wizard-journey button.active,
@@ -9375,126 +9479,15 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   background: var(--m3-secondary-container);
   color: var(--m3-on-secondary-container);
 }
-.wizard-picker-card.selection-dialog { position: relative; }
-.wizard-picker-card .tag-filter-pills {
-  min-height: 54px;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--m3-surface-container-high);
-}
-.wizard-picker-card .tag-filter-pill {
-  min-height: 48px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  font-size: 12px;
-}
-.wizard-picker-card .tag-filter-pill.active,
-.wizard-picker-card .tag-filter-pill[aria-selected="true"] {
-  border-radius: 11px;
-  background: var(--m3-secondary-container);
-  color: var(--m3-on-secondary-container);
-}
-.wizard-source-release-controls {
-  min-height: 48px;
-  padding-bottom: 0;
-}
-.wizard-source-release-pills {
-  min-height: 54px;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--m3-surface-container-high);
-}
-.wizard-source-release-pill {
-  min-height: 48px;
-  padding-inline: 9px;
-  border-radius: 11px;
-  background: transparent;
-  font-size: 11px;
-}
-.wizard-source-release-pill.active,
-.wizard-source-release-pill[aria-selected="true"] {
-  border-radius: 11px;
-  background: var(--m3-secondary-container);
-  color: var(--m3-on-secondary-container);
-}
-.wizard-source-reset-header {
-  background: transparent;
-  border-radius: 50%;
-}
-.wizard-source-reset-header:hover { background: var(--m3-surface-container-high); }
-.wizard-picker-card .tag-search-field { min-height: 48px; }
-.wizard-source-confirm-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  padding-right: 56px;
-}
-.wizard-add-source-fab {
-  position: absolute;
-  z-index: 5;
-  right: 0;
-  top: 50%;
-  bottom: auto;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 16px;
-  transform: translateY(-50%) scale(1);
-}
-.wizard-add-source-fab.is-hidden-by-scroll,
-.wizard-picker-card.is-adding-source .wizard-add-source-fab { transform: translateY(calc(-50% + 12px)) scale(.88); }
-.wizard-source-confirm-row .wizard-source-confirm-button {
-  width: 100%;
-  min-width: 0;
-  min-height: 48px;
-  flex: 1 1 auto;
-}
-.wizard-source-footer-back,
-.wizard-source-confirm-button,
-.wizard-source-sort select { min-height: 48px; }
-.wizard-source-info { width: 48px !important; min-width: 48px !important; min-height: 48px !important; flex-basis: 48px !important; }
-.wizard-app-search-toggle,
-.icon-circle-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; flex-basis: 48px; }
 .wizard-app-search-wrap { min-height: 48px; }
-
-@media (max-width: 700px) {
-  .wizard-journey { min-height: 52px; gap: 4px; padding: 2px; border-radius: 16px; }
-  .wizard-journey button { min-height: 48px; gap: 4px; padding-inline: 3px; font-size: 11px; }
-  .wizard-picker-card .tag-search-field { min-height: 48px; }
-  .wizard-picker-card .tag-filter-pills { min-height: 54px; gap: 2px; padding: 3px; }
-  .wizard-picker-card .tag-filter-pill { min-height: 48px; padding-inline: 6px; font-size: 11px; }
-  .wizard-source-release-controls {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-    min-height: 48px;
-    padding: 0;
-  }
-  .wizard-source-release-label { min-width: 0; font-size: 10px; }
-  .wizard-source-release-pills { min-width: 0; min-height: 54px; gap: 1px; padding: 3px; }
-  .wizard-source-release-pill { min-width: 0; min-height: 48px; padding-inline: 5px; font-size: 10px; }
-  .wizard-source-sort { margin: 0; }
-  .wizard-source-sort select { min-width: 76px; min-height: 48px; padding-inline: 7px 20px; font-size: 10px; }
-  .wizard-source-sort > span { display: none; }
-  .wizard-source-confirm-row { grid-template-columns: auto minmax(0, 1fr); gap: 7px; }
-  .wizard-source-footer-back { min-width: 80px; min-height: 48px; padding-inline: 9px; font-size: 12px; }
-  .wizard-source-confirm-row .wizard-source-confirm-button { min-height: 48px; padding-inline: 12px; font-size: 12px; }
-  .wizard-add-source-fab { right: 0; bottom: auto; }
-  .wizard-picker-card > .wizard-picker-body { margin-bottom: 0; padding-bottom: 12px; }
-}
+.wizard-source-info { width: 48px !important; min-width: 48px !important; min-height: 48px !important; flex-basis: 48px !important; }
+.wizard-drawer-panel .drawer-actions button { min-height: 48px; }
 
 /* Header search button stays hidden whenever Step 1's inline bar is visible or off Step 1. */
 #wizardAppSearchToggle[hidden] { display: none !important; }
 .wizard-apps-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-#wizardStep1 .wizard-pane-scrollable { padding-bottom: 72px; }
+#wizardStep1 .wizard-pane-scrollable,
+#wizardStep5 .wizard-pane-scrollable { padding-bottom: 72px; }
 .wizard-back-to-top-fab {
   position: absolute;
   right: 8px;
@@ -9655,47 +9648,44 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
        <div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep4Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button aria-describedby="wizardStep4Hint" class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep4Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Fitur patch</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
       </div>
     </div>
-    <div class="wizard-step-pane" id="wizardStep5"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Fitur patch</h2> <p class="wizard-pane-desc">Pilih fitur yang Anda perlukan. Semua patch dari rilis terpilih tersedia di sini.</p></div>
-     <div class="wizard-pane-scrollable"><div class="curation-tab-view" id="viewCuratePatches"><div class="curation-section-heading patch-curation-heading"><div><h3 id="patchCurationHeading">Tentukan fitur</h3></div>
-        <div aria-live="polite" class="patch-selection-count">
-         <strong id="wizardSelectedPatchCount">0</strong>
-         <span>dari <span id="wizardTotalPatchCount"> 0</span>
-          aktif
-         </span>
-        </div>
-       </div>
-       <div class="patch-curation-tools">
-        <label class="patch-search-field" for="inputWizPatchSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Cari fitur atau nama patch" autocomplete="off" id="inputWizPatchSearch" placeholder="Cari nama atau fungsi patch…" type="search"/></label>
-        <div class="patch-filter-row">
-         <div aria-label="Filter patch" class="patch-view-filters" role="group">
-          <button aria-pressed="true" class="patch-filter-btn active" data-patch-filter="all" type="button">Semua</button>
-          <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="selected" type="button">Aktif</button>
-          <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="options" type="button">Beropsi</button>
-         </div>
-         <div class="patch-tools-tail">
-          <span class="patch-visible-count" id="wizardVisiblePatchCount"></span>
-          <button aria-controls="patchBulkMenu" aria-expanded="false" class="patch-bulk-trigger" id="btnPatchBulkMenu" type="button">Pilihan <span aria-hidden="true">•••</span></button>
-          <div class="patch-bulk-menu hidden" id="patchBulkMenu" role="menu">
-           <button id="btnWizPatchesDefault" role="menuitem" type="button"><strong>Gunakan rekomendasi</strong> <small>Pilihan aman dari sumber patch</small></button>
-           <button id="btnWizPatchesAll" role="menuitem" type="button"><strong>Pilih semua</strong> <small>Aktifkan seluruh patch yang tersedia</small></button>
-           <button id="btnWizPatchesClear" role="menuitem" type="button"><strong>Kosongkan</strong> <small>Nonaktifkan seluruh pilihan</small></button>
-           <button id="btnWizExportPreset" role="menuitem" type="button"><strong>Simpan Preset (.json)</strong> <small>Ekspor racikan patch (kompatibel Xisr)</small></button>
-           <button id="btnWizImportPreset" role="menuitem" type="button"><strong>Muat Preset (.json)</strong> <small>Impor racikan patch dari berkas JSON</small></button>
+    <div class="wizard-step-pane" id="wizardStep5"><div class="wizard-pane-header"><h2 class="wizard-pane-title sr-only" tabindex="-1">Fitur patch</h2></div>
+     <div class="wizard-apps-stage">
+      <div class="wizard-pane-scrollable" id="wizardPatchesScroll"><div class="curation-tab-view" id="viewCuratePatches"><h3 class="sr-only" id="patchCurationHeading">Tentukan fitur</h3>
+        <div class="patch-curation-tools">
+         <label class="patch-search-field" for="inputWizPatchSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Cari fitur atau nama patch" autocomplete="off" id="inputWizPatchSearch" placeholder="Cari nama atau fungsi patch…" type="search"/></label>
+         <div class="patch-filter-row">
+          <div aria-label="Filter patch" class="patch-view-filters" role="group">
+           <button aria-pressed="true" class="patch-filter-btn active" data-patch-filter="all" type="button">Semua</button>
+           <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="selected" type="button">Aktif</button>
+           <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="options" type="button">Beropsi</button>
           </div>
+          <div class="patch-tools-tail">
+           <span class="patch-visible-count" id="wizardVisiblePatchCount"></span>
+           <button aria-controls="patchBulkMenu" aria-expanded="false" class="patch-bulk-trigger" id="btnPatchBulkMenu" type="button">Pilihan <span aria-hidden="true">•••</span></button>
+           <div class="patch-bulk-menu hidden" id="patchBulkMenu" role="menu">
+            <button id="btnWizPatchesDefault" role="menuitem" type="button"><strong>Gunakan rekomendasi</strong> <small>Pilihan aman dari sumber patch</small></button>
+            <button id="btnWizPatchesAll" role="menuitem" type="button"><strong>Pilih semua</strong> <small>Aktifkan seluruh patch yang tersedia</small></button>
+            <button id="btnWizPatchesClear" role="menuitem" type="button"><strong>Kosongkan</strong> <small>Nonaktifkan seluruh pilihan</small></button>
+            <button id="btnWizExportPreset" role="menuitem" type="button"><strong>Simpan Preset (.json)</strong> <small>Ekspor racikan patch (kompatibel Xisr)</small></button>
+            <button id="btnWizImportPreset" role="menuitem" type="button"><strong>Muat Preset (.json)</strong> <small>Impor racikan patch dari berkas JSON</small></button>
+           </div>
+          </div>
+          <label class="patch-group-label" for="wizardPatchGroup"><span class="sr-only">Kelompok fitur</span> <select id="wizardPatchGroup"> <option value="">Semua kelompok</option> <option>Iklan &amp; privasi</option> <option>Pemutaran</option> <option>Tampilan</option> <option>Lainnya</option> </select></label>
+          <div aria-live="polite" class="patch-selection-count"><strong id="wizardSelectedPatchCount">0</strong><span>dari <span id="wizardTotalPatchCount">0</span> aktif</span></div>
          </div>
-         <label class="patch-group-label" for="wizardPatchGroup"><span class="sr-only">Kelompok fitur</span> <select id="wizardPatchGroup"> <option value="">Semua kelompok</option> <option>Iklan &amp; privasi</option> <option>Pemutaran</option> <option>Tampilan</option> <option>Lainnya</option> </select></label>
         </div>
+        <div aria-label="Preset Patch Cepat" class="preset-curation-bar" role="group">
+         <button aria-pressed="false" class="preset-pill-btn" id="btnPresetBalanced" title="Pilihan bawaan sumber, atau fitur inti bila metadata bawaan tidak tersedia." type="button">Rekomendasi</button>
+         <button aria-pressed="false" class="preset-pill-btn" id="btnPresetMinimal" title="Fitur inti untuk iklan, pemutaran latar belakang, dan kompatibilitas." type="button">Minimalis</button>
+         <button aria-pressed="false" class="preset-pill-btn" id="btnPresetPower" title="Lebih banyak fitur; tidak menyertakan patch debug dan perubahan sensitif." type="button">Lengkap</button>
+        </div>
+        <p class="preset-status" id="presetSelectionStatus" role="status">
+         Pilih preset, lalu sesuaikan fitur di bawah.
+        </p>
+        <div aria-label="Daftar patch" class="wizard-patch-list" id="wizardPatchCategoriesContainer" role="group"> </div>
        </div>
-       <div aria-label="Preset Patch Cepat" class="preset-curation-bar" role="group">
-        <button aria-pressed="false" class="preset-pill-btn" id="btnPresetBalanced" title="Pilihan bawaan sumber, atau fitur inti bila metadata bawaan tidak tersedia." type="button">Rekomendasi</button>
-        <button aria-pressed="false" class="preset-pill-btn" id="btnPresetMinimal" title="Fitur inti untuk iklan, pemutaran latar belakang, dan kompatibilitas." type="button">Minimalis</button>
-        <button aria-pressed="false" class="preset-pill-btn" id="btnPresetPower" title="Lebih banyak fitur; tidak menyertakan patch debug dan perubahan sensitif." type="button">Lengkap</button>
-       </div>
-       <p class="preset-status" id="presetSelectionStatus" role="status">
-        Pilih preset, lalu sesuaikan fitur di bawah.
-       </p>
-       <div aria-label="Daftar patch" class="wizard-patch-list" id="wizardPatchCategoriesContainer" role="group"> </div>
       </div>
+      <button aria-hidden="true" aria-label="Kembali ke atas daftar patch" class="wizard-back-to-top-fab" id="btnWizardPatchesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
       <div class="wizard-nav-dock">
        <p class="wizard-nav-hint" id="wizardStep5Hint" role="status"></p>
@@ -10207,7 +10197,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
    </div>
   </div>
-  <div aria-labelledby="modalWizardSourceTitle" aria-modal="true" class="modal-overlay wizard-full-page-overlay hidden" id="modalWizardSourcePicker" role="dialog"><div class="modal-card wizard-picker-card selection-dialog"><div class="modal-header"><div class="wizard-source-heading"><h3 class="modal-title" id="modalWizardSourceTitle" tabindex="-1">Sumber patch · YouTube</h3></div><button aria-controls="wizardSourceResetConfirm" aria-expanded="false" aria-label="Pulihkan sumber bawaan" class="wizard-source-reset-header" id="btnWizResetSources" title="Pulihkan sumber bawaan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg></button>
+  <div aria-labelledby="modalWizardSourceTitle" aria-modal="true" class="modal-overlay wizard-full-page-overlay hidden" id="modalWizardSourcePicker" role="dialog"><div class="modal-card wizard-picker-card selection-dialog"><div class="modal-header"><div class="wizard-source-heading"><h3 class="modal-title" id="modalWizardSourceTitle" tabindex="-1">Sumber patch · YouTube</h3></div><button aria-controls="wizardSourceResetConfirm" aria-expanded="false" aria-label="Pulihkan sumber bawaan" class="wizard-source-reset-header" id="btnWizResetSources" title="Pulihkan sumber bawaan" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg><span>Reset</span></button>
     </div>
     <div class="tag-picker-search-bar">
      <div class="tag-search-field">
@@ -10266,7 +10256,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     <div class="wizard-source-details-scroll" id="wizardSourceDetailsBody" tabindex="0"><p class="wizard-source-details-status" id="wizardSourceDetailsStatus" role="status" aria-live="polite">Memuat daftar patch…</p><div class="wizard-source-patch-list" id="wizardSourcePatchList"></div></div>
    </section>
   </div>
-  <div aria-labelledby="modalTagPickerTitle" aria-modal="true" class="modal-overlay wizard-release-page-overlay hidden" id="modalPatchTagPicker" role="dialog"><div class="modal-card modal-card-tags wizard-release-page-card"><div class="modal-header"><div class="wizard-release-heading"><button aria-label="Kembali ke sumber patch" class="wizard-release-back" id="btnBackTagPicker" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6M9 12h11"/></svg><span>Sumber</span></button><h3 class="modal-title" id="modalTagPickerTitle" tabindex="-1">Rilis</h3></div>
+  <div aria-labelledby="modalTagPickerTitle" aria-modal="true" class="modal-overlay wizard-release-page-overlay hidden" id="modalPatchTagPicker" role="dialog"><div class="modal-card modal-card-tags wizard-release-page-card"><div class="modal-header"><div class="wizard-release-heading"><h3 class="modal-title" id="modalTagPickerTitle" tabindex="-1">Rilis</h3></div>
     </div>
     <div class="tag-picker-search-bar">
      <div class="tag-search-field">
@@ -10291,7 +10281,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
     <div class="wizard-release-page-footer">
      <p class="wizard-release-pending-status" id="wizardReleasePendingStatus" role="status" aria-live="polite">Belum dipilih</p>
-     <button class="wizard-source-confirm-button wizard-release-confirm-button" id="btnConfirmPatchTag" type="button" disabled><span>Lanjut ke versi APK</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button>
+     <div class="wizard-release-confirm-row"><button aria-label="Kembali ke sumber patch" class="wizard-source-footer-back" id="btnBackTagPicker" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button><button class="wizard-source-confirm-button wizard-release-confirm-button" id="btnConfirmPatchTag" type="button" disabled><span>Lanjut ke versi APK</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
     </div>
    </div>
   </div>
@@ -15276,11 +15266,6 @@ window.addEventListener('rvx:signature_mismatch', () => {
 let wizardAppSearchQuery = '';
 let wizardAppSearchEventsBound = false;
 let wizardAppSearchToggleBound = false;
-let wizardAppBackToTopBound = false;
-let wizardAppBackToTopIdleTimer = null;
-let wizardAppBackToTopPointerActive = false;
-let wizardAppScrollingToTop = false;
-let wizardAppLastScrollTop = 0;
 let wizardAppSearchTimer = null;
 let wizardAppListObserver = null;
 let appIconObserver = null;
@@ -15290,15 +15275,32 @@ const WIZARD_BACK_TO_TOP_IDLE_MS = 1800;
 const WIZARD_BACK_TO_TOP_SHOW_DOWN = 440;
 const WIZARD_BACK_TO_TOP_SHOW_UP = 280;
 const WIZARD_BACK_TO_TOP_HIDE_TOP = 200;
+const wizardBackToTopControllers = new Map();
 
-function clearWizardAppBackToTopTimer() {
-  if (wizardAppBackToTopIdleTimer) {
-    clearTimeout(wizardAppBackToTopIdleTimer);
-    wizardAppBackToTopIdleTimer = null;
+function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '' }) {
+  const searchToggle = document.getElementById('wizardAppSearchToggle');
+  if (!searchToggle) return;
+  const active = STATE.wizardStep === step && scrollable && anchor;
+  if (!active) {
+    searchToggle.hidden = true;
+    searchToggle.classList.remove('has-active-query');
+    return;
   }
+  const threshold = anchor.offsetTop + Math.max(40, Math.round((anchor.offsetHeight || 64) * 0.65));
+  const restoreThreshold = Math.max(12, threshold - 24);
+  const scrollTop = scrollable.scrollTop;
+  const wasVisible = !searchToggle.hidden;
+  const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= threshold;
+  searchToggle.hidden = !shouldShow;
+  searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(String(query || '').trim()));
+  searchToggle.onclick = () => {
+    scrollable.scrollTop = 0;
+    syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query });
+    requestAnimationFrame(() => searchInput?.focus({ preventScroll: true }));
+  };
 }
 
-function setWizardAppBackToTopVisible(fab, visible) {
+function setWizardBackToTopVisible(fab, visible) {
   if (!fab) return;
   fab.classList.toggle('is-visible', visible);
   fab.setAttribute('aria-hidden', String(!visible));
@@ -15306,17 +15308,119 @@ function setWizardAppBackToTopVisible(fab, visible) {
   if (!visible && document.activeElement === fab) fab.blur();
 }
 
-function scheduleWizardAppBackToTopIdleHide(fab) {
-  clearWizardAppBackToTopTimer();
-  if (!fab) return;
-  wizardAppBackToTopIdleTimer = setTimeout(() => {
-    wizardAppBackToTopIdleTimer = null;
-    if (wizardAppBackToTopPointerActive || document.activeElement === fab) {
-      scheduleWizardAppBackToTopIdleHide(fab);
+function clearWizardBackToTopTimer(step) {
+  if (step === undefined) {
+    wizardBackToTopControllers.forEach(ctrl => {
+      if (ctrl.idleTimer) {
+        clearTimeout(ctrl.idleTimer);
+        ctrl.idleTimer = null;
+      }
+      ctrl.scrollingToTop = false;
+      setWizardBackToTopVisible(ctrl.fab, false);
+    });
+    return;
+  }
+  const ctrl = wizardBackToTopControllers.get(step);
+  if (!ctrl) return;
+  if (ctrl.idleTimer) {
+    clearTimeout(ctrl.idleTimer);
+    ctrl.idleTimer = null;
+  }
+  ctrl.scrollingToTop = false;
+  setWizardBackToTopVisible(ctrl.fab, false);
+}
+
+function scheduleWizardBackToTopIdleHide(ctrl) {
+  if (ctrl.idleTimer) {
+    clearTimeout(ctrl.idleTimer);
+    ctrl.idleTimer = null;
+  }
+  if (!ctrl.fab) return;
+  ctrl.idleTimer = setTimeout(() => {
+    ctrl.idleTimer = null;
+    if (ctrl.pointerActive || document.activeElement === ctrl.fab) {
+      scheduleWizardBackToTopIdleHide(ctrl);
       return;
     }
-    setWizardAppBackToTopVisible(fab, false);
+    setWizardBackToTopVisible(ctrl.fab, false);
   }, WIZARD_BACK_TO_TOP_IDLE_MS);
+}
+
+function registerWizardBackToTop({ step, scrollable, fab, onScrollSync = null }) {
+  if (!scrollable || !fab) return null;
+  let ctrl = wizardBackToTopControllers.get(step);
+  if (!ctrl) {
+    ctrl = {
+      step,
+      scrollable,
+      fab,
+      idleTimer: null,
+      pointerActive: false,
+      scrollingToTop: false,
+      lastScrollTop: scrollable.scrollTop || 0,
+      onScrollSync
+    };
+    wizardBackToTopControllers.set(step, ctrl);
+
+    const sync = (fromScroll = false) => {
+      const onTargetStep = STATE.wizardStep === step;
+      if (ctrl.onScrollSync) ctrl.onScrollSync(onTargetStep);
+      if (!onTargetStep) {
+        clearWizardBackToTopTimer(step);
+        ctrl.lastScrollTop = 0;
+        return;
+      }
+      const scrollTop = scrollable.scrollTop;
+      const delta = scrollTop - ctrl.lastScrollTop;
+      ctrl.lastScrollTop = scrollTop;
+      if (scrollTop <= WIZARD_BACK_TO_TOP_HIDE_TOP) {
+        clearWizardBackToTopTimer(step);
+      } else if (fromScroll && !ctrl.scrollingToTop && delta !== 0) {
+        const triggerByUpFlick = delta < -3 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_UP;
+        const triggerByDeepScroll = delta > 0 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_DOWN;
+        if (triggerByUpFlick || triggerByDeepScroll) {
+          setWizardBackToTopVisible(fab, true);
+          scheduleWizardBackToTopIdleHide(ctrl);
+        }
+      }
+    };
+    ctrl.sync = sync;
+
+    scrollable.addEventListener('scroll', () => sync(true), { passive: true });
+    fab.addEventListener('pointerdown', () => {
+      ctrl.pointerActive = true;
+      if (ctrl.idleTimer) { clearTimeout(ctrl.idleTimer); ctrl.idleTimer = null; }
+    });
+    const releasePointer = () => { ctrl.pointerActive = false; };
+    fab.addEventListener('pointerup', releasePointer);
+    fab.addEventListener('pointercancel', releasePointer);
+    fab.addEventListener('focus', () => {
+      if (ctrl.idleTimer) { clearTimeout(ctrl.idleTimer); ctrl.idleTimer = null; }
+    });
+    fab.addEventListener('blur', () => {
+      if (fab.classList.contains('is-visible') && scrollable.scrollTop > WIZARD_BACK_TO_TOP_HIDE_TOP) {
+        scheduleWizardBackToTopIdleHide(ctrl);
+      }
+    });
+    fab.addEventListener('click', () => {
+      ctrl.pointerActive = false;
+      ctrl.scrollingToTop = true;
+      clearWizardBackToTopTimer(step);
+      ctrl.scrollingToTop = true;
+      const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+      if (typeof scrollable.scrollTo === 'function') {
+        scrollable.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      } else {
+        scrollable.scrollTop = 0;
+      }
+      setTimeout(() => { ctrl.scrollingToTop = false; }, 650);
+    });
+  } else {
+    ctrl.scrollable = scrollable;
+    ctrl.fab = fab;
+    if (onScrollSync) ctrl.onScrollSync = onScrollSync;
+  }
+  return ctrl;
 }
 
 function renderAppIcon(app) {
@@ -15473,90 +15577,24 @@ function renderWizardAppStep() {
   const scrollable = document.getElementById('wizardAppsScroll');
   const toolbar = document.getElementById('wizardAppToolbar');
   const searchInput = document.getElementById('wizardAppSearch');
-  const searchToggle = document.getElementById('wizardAppSearchToggle');
   const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
-  const syncHeaderSearchVisibility = (fromScroll = false) => {
-    const onStep1 = STATE.wizardStep === 1 && scrollable && toolbar;
-    if (searchToggle) {
-      if (!onStep1) {
-        searchToggle.hidden = true;
-        searchToggle.classList.remove('has-active-query');
-      } else {
-        const toolbarBottomThreshold = toolbar.offsetTop + Math.max(40, Math.round((toolbar.offsetHeight || 64) * 0.65));
-        const restoreThreshold = Math.max(12, toolbarBottomThreshold - 24);
-        const scrollTop = scrollable.scrollTop;
-        const wasVisible = !searchToggle.hidden;
-        const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= toolbarBottomThreshold;
-        searchToggle.hidden = !shouldShow;
-        searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(wizardAppSearchQuery));
-      }
-    }
-    if (backToTopFab) {
-      if (!onStep1) {
-        clearWizardAppBackToTopTimer();
-        wizardAppScrollingToTop = false;
-        wizardAppLastScrollTop = 0;
-        setWizardAppBackToTopVisible(backToTopFab, false);
-      } else {
-        const scrollTop = scrollable.scrollTop;
-        const delta = scrollTop - wizardAppLastScrollTop;
-        wizardAppLastScrollTop = scrollTop;
-        if (scrollTop <= WIZARD_BACK_TO_TOP_HIDE_TOP) {
-          clearWizardAppBackToTopTimer();
-          wizardAppScrollingToTop = false;
-          setWizardAppBackToTopVisible(backToTopFab, false);
-        } else if (fromScroll && !wizardAppScrollingToTop && delta !== 0) {
-          const triggerByUpFlick = delta < -3 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_UP;
-          const triggerByDeepScroll = delta > 0 && scrollTop >= WIZARD_BACK_TO_TOP_SHOW_DOWN;
-          if (triggerByUpFlick || triggerByDeepScroll) {
-            setWizardAppBackToTopVisible(backToTopFab, true);
-            scheduleWizardAppBackToTopIdleHide(backToTopFab);
-          }
-        }
-      }
-    }
-  };
-  syncHeaderSearchVisibility(false);
-  if (scrollable && toolbar && scrollable.dataset.searchScrollBound !== 'true') {
-    scrollable.addEventListener('scroll', () => syncHeaderSearchVisibility(true), { passive: true });
-    scrollable.dataset.searchScrollBound = 'true';
-  }
-  if (toolbar && searchToggle && searchInput && !wizardAppSearchToggleBound) {
-    searchToggle.addEventListener('click', () => {
-      if (scrollable) scrollable.scrollTop = 0;
-      syncHeaderSearchVisibility(false);
-      requestAnimationFrame(() => searchInput.focus({ preventScroll: true }));
-    });
-    wizardAppSearchToggleBound = true;
-  }
-  if (scrollable && backToTopFab && !wizardAppBackToTopBound) {
-    backToTopFab.addEventListener('pointerdown', () => {
-      wizardAppBackToTopPointerActive = true;
-      clearWizardAppBackToTopTimer();
-    });
-    const releasePointer = () => { wizardAppBackToTopPointerActive = false; };
-    backToTopFab.addEventListener('pointerup', releasePointer);
-    backToTopFab.addEventListener('pointercancel', releasePointer);
-    backToTopFab.addEventListener('focus', () => clearWizardAppBackToTopTimer());
-    backToTopFab.addEventListener('blur', () => {
-      if (backToTopFab.classList.contains('is-visible') && scrollable.scrollTop > WIZARD_BACK_TO_TOP_HIDE_TOP) {
-        scheduleWizardAppBackToTopIdleHide(backToTopFab);
-      }
-    });
-    backToTopFab.addEventListener('click', () => {
-      wizardAppBackToTopPointerActive = false;
-      wizardAppScrollingToTop = true;
-      clearWizardAppBackToTopTimer();
-      setWizardAppBackToTopVisible(backToTopFab, false);
-      const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-      if (typeof scrollable.scrollTo === 'function') {
-        scrollable.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
-      } else {
-        scrollable.scrollTop = 0;
-      }
-      setTimeout(() => { wizardAppScrollingToTop = false; }, 650);
-    });
-    wizardAppBackToTopBound = true;
+  const syncHeaderSearchVisibility = () => syncHeaderSearchToggleForStep({
+    step: 1,
+    scrollable,
+    anchor: toolbar,
+    searchInput,
+    query: wizardAppSearchQuery
+  });
+  const backToTopCtrl = registerWizardBackToTop({
+    step: 1,
+    scrollable,
+    fab: backToTopFab,
+    onScrollSync: syncHeaderSearchVisibility
+  });
+  if (backToTopCtrl) {
+    backToTopCtrl.sync(false);
+  } else {
+    syncHeaderSearchVisibility();
   }
   if (wizardAppListObserver) {
     wizardAppListObserver.disconnect();
@@ -15633,7 +15671,10 @@ function renderWizardAppStep() {
   }
 
   appendWizardAppBatch(container, filteredApps);
-  requestAnimationFrame(() => syncHeaderSearchVisibility(false));
+  requestAnimationFrame(() => {
+    if (backToTopCtrl) backToTopCtrl.sync(false);
+    else syncHeaderSearchVisibility(STATE.wizardStep === 1);
+  });
 }
 
 </script>
@@ -16908,13 +16949,14 @@ function goToWizardStep(step) {
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
-  if (appSearchToggle && step !== 1) appSearchToggle.hidden = true;
-  const backToTopFab = document.getElementById('btnWizardAppsBackToTop');
-  if (backToTopFab && step !== 1) {
-    if (typeof clearWizardAppBackToTopTimer === 'function') clearWizardAppBackToTopTimer();
-    backToTopFab.classList.remove('is-visible');
-    backToTopFab.setAttribute('aria-hidden', 'true');
-    backToTopFab.tabIndex = -1;
+  if (appSearchToggle && ![1, 5].includes(step)) appSearchToggle.hidden = true;
+  if (typeof clearWizardBackToTopTimer === 'function') {
+    if (step !== 1) clearWizardBackToTopTimer(1);
+    if (step !== 5) clearWizardBackToTopTimer(5);
+  }
+  if (typeof setWizardBackToTopVisible === 'function') {
+    if (step !== 1) setWizardBackToTopVisible(document.getElementById('btnWizardAppsBackToTop'), false);
+    if (step !== 5) setWizardBackToTopVisible(document.getElementById('btnWizardPatchesBackToTop'), false);
   }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
   if (refreshButton) {
@@ -17515,6 +17557,24 @@ function renderWizardModeAndPatchesStep() {
   updateWizardPatchStats();
   updateWizardNavigationState();
   updatePresetPresentation();
+  if (typeof registerWizardBackToTop === 'function') {
+    const patchesScroll = document.getElementById('wizardPatchesScroll');
+    const patchesCtrl = registerWizardBackToTop({
+      step: 5,
+      scrollable: patchesScroll,
+      fab: document.getElementById('btnWizardPatchesBackToTop'),
+      onScrollSync: typeof syncHeaderSearchToggleForStep === 'function'
+        ? () => syncHeaderSearchToggleForStep({
+            step: 5,
+            scrollable: patchesScroll,
+            anchor: document.querySelector('#wizardStep5 .patch-search-field'),
+            searchInput: document.getElementById('inputWizPatchSearch'),
+            query: STATE.patchSearchQuery
+          })
+        : null
+    });
+    patchesCtrl?.sync(false);
+  }
 }
 
 function bindModeSwitcherEvents() {
