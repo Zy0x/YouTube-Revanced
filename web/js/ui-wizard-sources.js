@@ -94,14 +94,17 @@ function renderWizardSourcePickerList() {
     if (wizardSourcePickerFilter === 'custom' && !isCustom) return false;
     if (wizardSourceReleaseFilter === 'stable' && !hasStableRelease) return false;
     if (wizardSourceReleaseFilter === 'dev' && !hasDevRelease) return false;
-    if (!normalizedSearch) return true;
-    const haystack = [src.name, src.id, src.repository, src.manifestUrl].filter(Boolean).join(' ').toLowerCase();
-    return haystack.includes(normalizedSearch);
+    return !normalizedSearch || getSourceSearchScore(src, normalizedSearch) > 0;
   });
 
   matchingSources.sort((a, b) => {
-    if (a.id === wizardSourcePendingSelection) return -1;
-    if (b.id === wizardSourcePendingSelection) return 1;
+    if (normalizedSearch) {
+      const scoreDiff = getSourceSearchScore(b, normalizedSearch) - getSourceSearchScore(a, normalizedSearch);
+      if (scoreDiff !== 0) return scoreDiff;
+    } else {
+      if (a.id === wizardSourcePendingSelection) return -1;
+      if (b.id === wizardSourcePendingSelection) return 1;
+    }
     if (wizardSourcePickerSort === 'name') return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
     const releaseA = getKnownLatestSourceRelease(a);
     const releaseB = getKnownLatestSourceRelease(b);
@@ -113,9 +116,7 @@ function renderWizardSourcePickerList() {
     const readyA = a.bundleStatus === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
     const readyB = b.bundleStatus === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
     if (readyA !== readyB) return Number(readyB) - Number(readyA);
-    const compatibleA = STATE.sourceManifestStatus[a.id]?.status === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
-    const compatibleB = STATE.sourceManifestStatus[b.id]?.status === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
-    return Number(compatibleB) - Number(compatibleA);
+    return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
   });
 
   container.innerHTML = '';
@@ -404,6 +405,9 @@ function bindWizardSourceToolbar() {
     document.getElementById('inputSearchWizardSource')?.addEventListener('input', event => {
       wizardSourcePickerSearch = event.target.value.trim();
       renderWizardSourcePickerList();
+      if (wizardSourcePickerSearch && typeof refreshSearchMatchedSources === 'function') {
+        refreshSearchMatchedSources(wizardSourcePickerSearch);
+      }
     });
     document.querySelectorAll('.source-filter-pill').forEach(pill => {
       pill.addEventListener('click', () => {

@@ -375,3 +375,50 @@ async function refreshWizardStep2({ snapshot, contextIsCurrent }) {
   };
 }
 
+let sourceSearchRefreshTimer = null;
+
+function getSourceSearchScore(src, query) {
+  if (!query) return 0;
+  const name = String(src.name || '').toLowerCase();
+  const repo = String(src.repository || '').toLowerCase();
+  const owner = repo.split('/')[0] || '';
+  const id = String(src.id || '').toLowerCase();
+  const url = String(src.manifestUrl || '').toLowerCase();
+  if (name === query || name.startsWith(`${query} `) || name.startsWith(query)) return 4;
+  if (owner.startsWith(query) || name.split(/\s+/).some(word => word.startsWith(query))) return 3;
+  if (name.includes(query)) return 2;
+  if (repo.includes(query) || id.includes(query) || url.includes(query)) return 1;
+  return 0;
+}
+
+function refreshSearchMatchedSources(query) {
+  const normalized = String(query || '').trim().toLowerCase();
+  if (!normalized || STATE.wizardStep !== 2 || STATE.channelLoading || STATE.activeScreen === 'progress') return;
+  clearTimeout(sourceSearchRefreshTimer);
+  sourceSearchRefreshTimer = setTimeout(async () => {
+    const modal = document.getElementById('modalWizardSourcePicker');
+    if (!modal || modal.classList.contains('hidden') || STATE.wizardStep !== 2 || STATE.channelLoading) return;
+    if (typeof wizardSourcePickerSearch === 'string' && wizardSourcePickerSearch.toLowerCase() !== normalized) return;
+    const scoreFn = typeof getSourceSearchScore === 'function'
+      ? getSourceSearchScore
+      : (src, q) => ([src.name, src.id, src.repository].filter(Boolean).join(' ').toLowerCase().includes(q) ? 1 : 0);
+    const targets = (STATE.sources || [])
+      .filter(src => scoreFn(src, normalized) > 0)
+      .filter(src => src.releaseStatus === 'catalog' || Date.now() - (sourceReleaseCheckedAt.get(src.id) || 0) >= RELEASE_PASSIVE_COOLDOWN_MS)
+      .slice(0, 8);
+    if (!targets.length) return;
+    let cursor = 0;
+    const runWorker = async () => {
+      while (cursor < targets.length) {
+        if (STATE.wizardStep !== 2 || STATE.channelLoading || modal.classList.contains('hidden')) return;
+        const src = targets[cursor++];
+        await loadSourceReleaseList(src, false, { summaryOnly: true });
+        refreshSourceBundleAvailability(src);
+        syncSourcePickerRowRelease(src);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, targets.length) }, runWorker));
+  }, 180);
+}
+
+

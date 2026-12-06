@@ -115,7 +115,13 @@
 }
 #wizardAppSearch, .tag-search-input, .patch-search-input { color: var(--m3-on-surface); font-size: 16px; }
 #wizardAppSearch, .tag-search-input, .patch-search-input { min-width: 0; }
-#wizardAppSearch:focus, #wizardAppSearch:focus-visible { outline: none !important; box-shadow: none !important; }
+#wizardAppSearch:focus, #wizardAppSearch:focus-visible,
+.tag-search-input:focus, .tag-search-input:focus-visible,
+.patch-search-input:focus, .patch-search-input:focus-visible,
+.patch-search-field input:focus, .patch-search-field input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
 #wizardAppSearch::placeholder, .tag-search-input::placeholder, .patch-search-input::placeholder { color: var(--m3-on-surface-variant); opacity: .86; }
 .wizard-app-search-wrap svg { width: 20px; height: 20px; }
 .wizard-app-count { width: 100%; padding: 0; color: var(--m3-on-surface-variant); font: 500 13px/1.3 Roboto, "Segoe UI", Arial, sans-serif; }

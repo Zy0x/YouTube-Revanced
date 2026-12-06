@@ -645,7 +645,13 @@ test('release refresh avoids unauthenticated GitHub REST rate limits, handles 42
   assert.equal(renderedSteps.length, 0);
 
   const sourcesJs = read('web/js/ui-wizard-sources.js');
+  const releasesJs = read('web/js/api-releases.js');
   const wizardJs = read('web/js/ui-wizard.js');
+  const styles = read('web/css/material3.css');
   assert.match(sourcesJs, /scheduleWizardSourcePickerAutoRefresh/);
+  assert.match(releasesJs, /getSourceSearchScore/);
+  assert.ok(sandbox.getSourceSearchScore({ name: 'Morphe Official', repository: 'MorpheApp/morphe-patches' }, 'morphe')
+    > sandbox.getSourceSearchScore({ name: 'Sabopura Patches', repository: 'sabopura/sabopura-morphe-patches' }, 'morphe'));
   assert.match(wizardJs, /refreshWizardStep2/);
+  assert.match(styles, /\.tag-search-input:focus-visible/);
 });

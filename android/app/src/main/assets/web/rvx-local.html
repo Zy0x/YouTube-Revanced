@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.56
+   Version: 2.1.57
    ========================================================================== */
 
 /* ==========================================================================
@@ -8702,7 +8702,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 #wizardAppSearch, .tag-search-input, .patch-search-input { color: var(--m3-on-surface); font-size: 16px; }
 #wizardAppSearch, .tag-search-input, .patch-search-input { min-width: 0; }
-#wizardAppSearch:focus, #wizardAppSearch:focus-visible { outline: none !important; box-shadow: none !important; }
+#wizardAppSearch:focus, #wizardAppSearch:focus-visible,
+.tag-search-input:focus, .tag-search-input:focus-visible,
+.patch-search-input:focus, .patch-search-input:focus-visible,
+.patch-search-field input:focus, .patch-search-field input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
 #wizardAppSearch::placeholder, .tag-search-input::placeholder, .patch-search-input::placeholder { color: var(--m3-on-surface-variant); opacity: .86; }
 .wizard-app-search-wrap svg { width: 20px; height: 20px; }
 .wizard-app-count { width: 100%; padding: 0; color: var(--m3-on-surface-variant); font: 500 13px/1.3 Roboto, "Segoe UI", Arial, sans-serif; }
@@ -13090,6 +13096,53 @@ async function refreshWizardStep2({ snapshot, contextIsCurrent }) {
   };
 }
 
+let sourceSearchRefreshTimer = null;
+
+function getSourceSearchScore(src, query) {
+  if (!query) return 0;
+  const name = String(src.name || '').toLowerCase();
+  const repo = String(src.repository || '').toLowerCase();
+  const owner = repo.split('/')[0] || '';
+  const id = String(src.id || '').toLowerCase();
+  const url = String(src.manifestUrl || '').toLowerCase();
+  if (name === query || name.startsWith(`${query} `) || name.startsWith(query)) return 4;
+  if (owner.startsWith(query) || name.split(/\s+/).some(word => word.startsWith(query))) return 3;
+  if (name.includes(query)) return 2;
+  if (repo.includes(query) || id.includes(query) || url.includes(query)) return 1;
+  return 0;
+}
+
+function refreshSearchMatchedSources(query) {
+  const normalized = String(query || '').trim().toLowerCase();
+  if (!normalized || STATE.wizardStep !== 2 || STATE.channelLoading || STATE.activeScreen === 'progress') return;
+  clearTimeout(sourceSearchRefreshTimer);
+  sourceSearchRefreshTimer = setTimeout(async () => {
+    const modal = document.getElementById('modalWizardSourcePicker');
+    if (!modal || modal.classList.contains('hidden') || STATE.wizardStep !== 2 || STATE.channelLoading) return;
+    if (typeof wizardSourcePickerSearch === 'string' && wizardSourcePickerSearch.toLowerCase() !== normalized) return;
+    const scoreFn = typeof getSourceSearchScore === 'function'
+      ? getSourceSearchScore
+      : (src, q) => ([src.name, src.id, src.repository].filter(Boolean).join(' ').toLowerCase().includes(q) ? 1 : 0);
+    const targets = (STATE.sources || [])
+      .filter(src => scoreFn(src, normalized) > 0)
+      .filter(src => src.releaseStatus === 'catalog' || Date.now() - (sourceReleaseCheckedAt.get(src.id) || 0) >= RELEASE_PASSIVE_COOLDOWN_MS)
+      .slice(0, 8);
+    if (!targets.length) return;
+    let cursor = 0;
+    const runWorker = async () => {
+      while (cursor < targets.length) {
+        if (STATE.wizardStep !== 2 || STATE.channelLoading || modal.classList.contains('hidden')) return;
+        const src = targets[cursor++];
+        await loadSourceReleaseList(src, false, { summaryOnly: true });
+        refreshSourceBundleAvailability(src);
+        syncSourcePickerRowRelease(src);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, targets.length) }, runWorker));
+  }, 180);
+}
+
+
 
 </script>
   <script>
@@ -16259,14 +16312,17 @@ function renderWizardSourcePickerList() {
     if (wizardSourcePickerFilter === 'custom' && !isCustom) return false;
     if (wizardSourceReleaseFilter === 'stable' && !hasStableRelease) return false;
     if (wizardSourceReleaseFilter === 'dev' && !hasDevRelease) return false;
-    if (!normalizedSearch) return true;
-    const haystack = [src.name, src.id, src.repository, src.manifestUrl].filter(Boolean).join(' ').toLowerCase();
-    return haystack.includes(normalizedSearch);
+    return !normalizedSearch || getSourceSearchScore(src, normalizedSearch) > 0;
   });
 
   matchingSources.sort((a, b) => {
-    if (a.id === wizardSourcePendingSelection) return -1;
-    if (b.id === wizardSourcePendingSelection) return 1;
+    if (normalizedSearch) {
+      const scoreDiff = getSourceSearchScore(b, normalizedSearch) - getSourceSearchScore(a, normalizedSearch);
+      if (scoreDiff !== 0) return scoreDiff;
+    } else {
+      if (a.id === wizardSourcePendingSelection) return -1;
+      if (b.id === wizardSourcePendingSelection) return 1;
+    }
     if (wizardSourcePickerSort === 'name') return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
     const releaseA = getKnownLatestSourceRelease(a);
     const releaseB = getKnownLatestSourceRelease(b);
@@ -16278,9 +16334,7 @@ function renderWizardSourcePickerList() {
     const readyA = a.bundleStatus === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
     const readyB = b.bundleStatus === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
     if (readyA !== readyB) return Number(readyB) - Number(readyA);
-    const compatibleA = STATE.sourceManifestStatus[a.id]?.status === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
-    const compatibleB = STATE.sourceManifestStatus[b.id]?.status === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
-    return Number(compatibleB) - Number(compatibleA);
+    return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
   });
 
   container.innerHTML = '';
@@ -16569,6 +16623,9 @@ function bindWizardSourceToolbar() {
     document.getElementById('inputSearchWizardSource')?.addEventListener('input', event => {
       wizardSourcePickerSearch = event.target.value.trim();
       renderWizardSourcePickerList();
+      if (wizardSourcePickerSearch && typeof refreshSearchMatchedSources === 'function') {
+        refreshSearchMatchedSources(wizardSourcePickerSearch);
+      }
     });
     document.querySelectorAll('.source-filter-pill').forEach(pill => {
       pill.addEventListener('click', () => {
