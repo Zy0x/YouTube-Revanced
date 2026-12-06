@@ -289,8 +289,8 @@
 }
 @media (max-width: 520px) {
   .wizard-refresh-status.is-visible {
-    width: 46px;
-    max-width: 46px;
+    width: auto;
+    max-width: 72px;
     font-size: 0;
     line-height: 1;
   }
