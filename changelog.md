@@ -1,3 +1,6 @@
+## v2.1.55 (2026-12-06)
+- **Perapian Jarak & Penyelarasan Kontrol Halaman Patch**: Memberi jarak vertikal yang bersih antar bilah kontrol atas (`Cari nama patch`, filter segmen, pengelompokan, dan pil preset) agar tidak saling menempel, menyelaraskan lebar kolom tombol `Pilihan •••` dengan penghitung patch aktif serta membagi rata tiga tombol preset, serta menambah jarak antara daftar gulir dan bilah aksi bawah.
+
 ## v2.1.54 (2026-12-06)
 - **Perombakan Total Tahap 2 Patch (Material 3 Terpadu)**: Menyelaraskan sub-halaman Sumber Patch, Rilis, Versi APK, Cara Pemasangan, dan Fitur Patch dengan kartu tonal Material 3 tanpa bingkai ganda, scrollbar netral, pill filter rilis simetris (`Semua | Stabil | Dev`), perbaikan kartu tanggal rilis agar tidak terpotong, penyatuan tombol `< Kembali` di bilah bawah halaman Rilis, serta pemisahan tombol `Reset` dari ikon Muat ulang di header.
 - **Ruang Pemilihan Patch Jauh Lebih Lega**: Memadatkan kontrol pencarian & filter di Sumber Patch serta menonaktifkan sticky header pada kontrol Fitur Patch agar seluruh area gulir menampilkan jauh lebih banyak daftar patch, dilengkapi tombol FAB `↑` dengan auto-hide pintar.

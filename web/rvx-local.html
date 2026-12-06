@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.54
+   Version: 2.1.55
    ========================================================================== */
 
 /* ==========================================================================
@@ -9377,26 +9377,27 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   color: var(--m3-success) !important;
 }
 #wizardStep5 .wizard-pane-header { max-width: none; margin: 0; }
-#wizardStep5 .patch-curation-tools { position: static !important; isolation: auto !important; gap: 6px; padding: 0 0 6px; border-bottom: 0 !important; background: transparent; backdrop-filter: none; }
+#wizardStep5 .patch-curation-tools { display: flex !important; flex-direction: column !important; position: static !important; isolation: auto !important; gap: 8px !important; padding: 0 0 8px !important; border-bottom: 0 !important; background: transparent; backdrop-filter: none; }
 #wizardStep5 .patch-curation-tools::before { display: none !important; }
-#wizardStep5 .patch-search-field { min-height: 44px; border-radius: 14px; }
-#wizardStep5 .patch-filter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-top: 0; gap: 6px; }
+#wizardStep5 .patch-search-field { min-height: 44px; margin: 0; border-radius: 14px; }
+#wizardStep5 .patch-filter-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: stretch !important; margin-top: 0 !important; gap: 8px !important; }
 #wizardStep5 .patch-view-filters { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 2px; padding: 3px; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; }
 #wizardStep5 .patch-filter-btn { flex: 1 1 0; min-height: 34px; padding: 0 8px; border: 0 !important; border-radius: 11px !important; background: transparent !important; box-shadow: none !important; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
 #wizardStep5 .patch-filter-btn.active { background: var(--m3-secondary-container) !important; color: var(--m3-on-secondary-container) !important; box-shadow: none !important; font-weight: 650; }
-#wizardStep5 .patch-tools-tail { margin-left: 0; }
+#wizardStep5 .patch-tools-tail { grid-column: 2; justify-self: stretch; margin-left: 0 !important; }
+#wizardStep5 .patch-bulk-trigger { width: 100%; justify-content: center; gap: 6px; padding: 0 12px; }
+#wizardStep5 .patch-bulk-menu { border: 1px solid var(--m3-outline-variant); border-radius: 16px; background: var(--m3-surface-container-highest); box-shadow: 0 12px 32px var(--m3-shadow); }
 #wizardStep5 .patch-visible-count { display: none; }
 #wizardStep5 .patch-group-label { grid-column: 1; width: 100%; min-width: 0; margin: 0; }
-#wizardStep5 #wizardPatchGroup { width: 100%; max-width: none; min-height: 40px; }
-#wizardStep5 .patch-selection-count { grid-column: 2; min-height: 40px; display: inline-flex; align-items: center; padding: 0 11px; border-radius: 14px; background: var(--m3-surface-container-high); font-size: 11px; color: var(--m3-on-surface-variant); }
+#wizardStep5 #wizardPatchGroup { width: 100%; max-width: none; min-height: 40px; padding: 0 32px 0 12px; }
+#wizardStep5 .patch-selection-count { grid-column: 2; justify-self: stretch; justify-content: center; min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 14px; background: var(--m3-surface-container-high); font-size: 11px; color: var(--m3-on-surface-variant); }
 #wizardStep5 .patch-selection-count strong { font-size: 12px; color: var(--m3-primary); }
 #wizardStep5 .patch-bulk-trigger,
 #wizardStep5 #wizardPatchGroup,
 #wizardStep5 .preset-pill-btn { min-height: 40px; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant) !important; box-shadow: none !important; font-weight: 550; }
-#wizardStep5 .preset-curation-bar { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 0; gap: 6px; }
-#wizardStep5 .preset-curation-bar::-webkit-scrollbar { display: none; }
-#wizardStep5 .preset-pill-btn { min-height: 36px; flex: 1 0 auto; padding-inline: 10px; font-size: 12px; white-space: nowrap; }
-#wizardStep5 .preset-status { margin: 5px 2px 6px; color: var(--m3-on-surface-variant); font-size: 11px; }
+#wizardStep5 .preset-curation-bar { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 6px !important; padding: 0 !important; gap: 6px !important; }
+#wizardStep5 .preset-pill-btn { min-height: 36px; min-width: 0; justify-content: center; padding: 0 6px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizardStep5 .preset-status { margin: 0 2px 10px; color: var(--m3-on-surface-variant); font-size: 11px; }
 #wizardStep5 .preset-pill-btn.active { background: var(--m3-secondary-container) !important; color: var(--m3-on-secondary-container) !important; font-weight: 650; }
 #wizardStep5 .wizard-patch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; border-bottom: 0; }
 #wizardStep5 .wizard-patch-row {
@@ -9485,7 +9486,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 
 /* Header search button stays hidden whenever Step 1's inline bar is visible or off Step 1. */
 #wizardAppSearchToggle[hidden] { display: none !important; }
-.wizard-apps-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.wizard-apps-stage { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
 #wizardStep1 .wizard-pane-scrollable,
 #wizardStep5 .wizard-pane-scrollable { padding-bottom: 72px; }
 .wizard-back-to-top-fab {

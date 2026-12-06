@@ -547,6 +547,7 @@ test('step 1 search toggle lives in the top header bar and eliminates compact sc
   assert.match(styles, /#wizardStep1 \.wizard-pane-header \{ max-width: none; margin: 0; \}/);
   assert.match(styles, /\.wizard-top-actions \.wizard-app-search-toggle/);
   assert.match(styles, /\.wizard-back-to-top-fab\.is-visible/);
+  assert.match(styles, /#wizardStep5 \.patch-curation-tools[\s\S]*?flex-direction: column !important/);
   assert.match(styles, /#wizardStep5 \.patch-curation-tools[\s\S]*?position: static !important/);
   assert.match(styles, /#wizardStep5 \.patch-curation-tools::before\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(html, /class="sr-only"[^>]*id="patchCurationHeading"|id="patchCurationHeading"[^>]*class="sr-only"/);
