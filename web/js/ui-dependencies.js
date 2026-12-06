@@ -2,7 +2,10 @@
 function renderBuildDependencies() {
   const list = document.getElementById('buildDependencyList');
   if (!list) return;
-  const labels = { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch' };
+  const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
+  const labels = isReseam
+    ? { apk: 'APK asli', cli: 'Mesin Reseam', bundle: 'Bundle patch' }
+    : { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch' };
   const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang unduhan', invalid: 'Perlu diperbaiki', ready: 'Terverifikasi', failed: 'Belum siap' };
   list.innerHTML = Object.entries(labels).map(([key, label]) => {
     const phase = STATE.buildSession?.resources?.[key] || 'waiting';
@@ -14,9 +17,15 @@ function renderBuildDependencies() {
 function resetBuildDependencies() {
   STATE.buildSession.phase = 'preparing';
   STATE.buildSession.resources = {};
+  const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('progressProcessTitle', 'Menyiapkan resource');
   setText('buildDependencyTitle', 'Kesiapan resource');
-  setText('buildDependencyDetail', 'Patch dimulai setelah APK, Java, mesin, dan bundle lolos pemeriksaan.');
+  setText(
+    'buildDependencyDetail',
+    isReseam
+      ? 'Patch dimulai setelah APK, mesin Reseam, dan bundle lolos pemeriksaan.'
+      : 'Patch dimulai setelah APK, Java, mesin, dan bundle lolos pemeriksaan.'
+  );
   renderBuildDependencies();
 }
 

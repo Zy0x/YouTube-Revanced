@@ -276,33 +276,43 @@ pub(crate) async fn get_source_catalog(
         return catalog_response(cached, &headers);
     }
 
-    let collection = match fetch_registry_collection(
-        &state.client,
-        "/bundles",
-        "ecosystem=morphe&channel=latest&metadata_status=verified",
+    let (morphe_res, reseam_res) = futures_util::future::join(
+        fetch_registry_collection(
+            &state.client,
+            "/bundles",
+            "ecosystem=morphe&channel=latest&metadata_status=verified",
+        ),
+        fetch_registry_collection(
+            &state.client,
+            "/bundles",
+            "ecosystem=reseam&channel=latest&metadata_status=verified",
+        ),
     )
-    .await
-    {
-        Ok(collection) => collection,
-        Err(error) => {
+    .await;
+    let (bundles, etag, generation) = match (morphe_res, reseam_res) {
+        (Ok(mut m), Ok(r)) => {
+            m.rows.extend(r.rows);
+            (m.rows, m.etag, m.generation)
+        }
+        (Ok(m), Err(_)) => (m.rows, m.etag, m.generation),
+        (Err(_), Ok(r)) => (r.rows, r.etag, r.generation),
+        (Err(error), Err(_)) => {
             if let Some(cached) = registry_catalog_cache().read().await.as_ref() {
                 return catalog_response(cached.value.clone(), &headers);
             }
             return (StatusCode::BAD_GATEWAY, Json(json!({ "error": error }))).into_response();
         }
     };
-    let RegistryCollection {
-        rows: bundles,
-        etag,
-        generation,
-    } = collection;
     let mut latest_by_source: HashMap<String, Value> = HashMap::new();
     let mut supported_packages: HashSet<String> = HashSet::new();
     for bundle in bundles {
         let Some(download_url) = bundle.get("download_url").and_then(Value::as_str) else {
             continue;
         };
-        if !download_url.to_ascii_lowercase().ends_with(".mpp") {
+        let lower_url = download_url.to_ascii_lowercase();
+        let bundle_path = lower_url.split(['?', '#']).next().unwrap_or_default();
+        let is_reseam = bundle_path.ends_with(".reseam");
+        if !(bundle_path.ends_with(".mpp") || is_reseam) {
             continue;
         }
         if bundle.get("patch_list_available").and_then(Value::as_bool) != Some(true) {
@@ -348,15 +358,22 @@ pub(crate) async fn get_source_catalog(
             } else {
                 String::new()
             };
+        let public_key = bundle
+            .get("reseam_bundle")
+            .and_then(|b| b.get("public_key"))
+            .and_then(Value::as_str);
         let candidate = json!({
             "id": source_id,
             "name": metadata.get("repo_name").and_then(Value::as_str).unwrap_or(repo),
             "repository": repository,
             "sourceUrl": source_url,
-            "description": metadata.get("repo_description").and_then(Value::as_str).unwrap_or("Community Morphe patch source"),
+            "description": metadata.get("repo_description").and_then(Value::as_str).unwrap_or("Community patch source"),
             "stars": metadata.get("repo_stars").and_then(Value::as_u64).unwrap_or(0),
             "bundleId": bundle.get("id").and_then(Value::as_str).unwrap_or_default(),
             "bundleUrl": download_url,
+            "bundleFormat": if is_reseam { "reseam" } else { "morphe" },
+            "publicKey": public_key,
+            "sha256": bundle.get("file_hash").and_then(Value::as_str),
             "version": bundle.get("version").and_then(Value::as_str).unwrap_or_default(),
             "publishedAt": bundle.get("created_at").and_then(Value::as_str).unwrap_or_default(),
             "prerelease": bundle.get("is_prerelease").and_then(Value::as_bool).unwrap_or(false),
@@ -751,11 +768,17 @@ pub(crate) async fn get_source_catalog_patches(
                 }))
             })
             .collect();
+        let default_use = patch
+            .get("use")
+            .and_then(Value::as_bool)
+            .or_else(|| patch.get("enabled_by_default").and_then(Value::as_bool))
+            .unwrap_or(true);
         Some(json!({
+            "id": patch.get("id").and_then(Value::as_str),
             "name": name,
             "description": patch.get("description").and_then(Value::as_str).unwrap_or_default(),
-            "default": patch.get("use").and_then(Value::as_bool).unwrap_or(true),
-            "use": patch.get("use").and_then(Value::as_bool).unwrap_or(true),
+            "default": default_use,
+            "use": default_use,
             "hidden": patch.get("hidden").and_then(Value::as_bool).unwrap_or(false),
             "dependencies": patch.get("dependencies").and_then(Value::as_array).cloned().unwrap_or_default(),
             "options": patch.get("options").and_then(Value::as_array).cloned().unwrap_or_default(),

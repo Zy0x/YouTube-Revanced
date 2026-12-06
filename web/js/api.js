@@ -140,6 +140,7 @@ async function selectPatchChannel(tagValue, preRelease = null) {
   refreshSourceBundleAvailability(sourceConfig, tag);
   syncAllSummaries();
   if (typeof renderWizardSourceStep === 'function') renderWizardSourceStep();
+  if (typeof updatePreflightDoctor === 'function') updatePreflightDoctor();
 
   // The cache key already includes the exact source bundle/tag. Reusing it
   // makes returning to a release instant without mixing data across sources.

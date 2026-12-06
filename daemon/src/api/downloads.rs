@@ -113,25 +113,68 @@ pub(crate) async fn create_download_plan(
                 .into_response()
         }
     };
-    let bundle_path = cache.join("patches.mpp");
-    let bundle_marker = cache.join("patches.mpp.url");
+    let is_reseam = crate::reseam_runner::uses_reseam(&request, bundle_url);
+    let bundle_name = if is_reseam {
+        "patches.reseam"
+    } else {
+        "patches.mpp"
+    };
+    let bundle_path = cache.join(bundle_name);
+    let bundle_marker = cache.join(format!("{}.url", bundle_name));
     let cached_bundle_url = tokio::fs::read_to_string(&bundle_marker)
         .await
         .unwrap_or_default();
-    let bundle_cached = bundle_path.is_file()
-        && cached_bundle_url.trim() == bundle_url
-        && crate::patcher::validate_downloaded_patch_bundle(&bundle_path)
+    let reseam_bin = if is_reseam {
+        crate::reseam_runner::resolve_reseam_binary(&state)
+    } else {
+        None
+    };
+    let bundle_structure_ok = if is_reseam {
+        crate::reseam_runner::validate_reseam_bundle(
+            reseam_bin.as_deref(),
+            &bundle_path,
+            request.reseam_public_key.as_deref(),
+        )
+        .await
+        .is_ok()
+    } else {
+        crate::patcher::validate_downloaded_patch_bundle(&bundle_path)
             .await
             .is_ok()
+    };
+    let bundle_cached = bundle_path.is_file()
+        && cached_bundle_url.trim() == bundle_url
+        && bundle_structure_ok
         && crate::patcher::verify_file_sha256(&bundle_path, request.patch_bundle_sha256.as_deref())
             .await
             .is_ok();
-    let cli_path = cache.join("morphe-cli.jar");
-    let cli_cached = crate::dependencies::cli_valid(&cli_path).await.is_ok();
-    let java = get_java_binary_in(&state.modpath, Some(&workspace));
-    let jre_cached = match java.as_ref() {
-        Some(java) => crate::dependencies::probe_java(java).await.is_ok(),
-        None => false,
+    let cli_path = if is_reseam {
+        reseam_bin
+            .clone()
+            .unwrap_or_else(|| state.modpath.join("bin/reseam"))
+    } else {
+        cache.join("morphe-cli.jar")
+    };
+    let cli_cached = if is_reseam {
+        match reseam_bin.as_deref() {
+            Some(bin) => crate::reseam_runner::probe_reseam(bin).await.is_ok(),
+            None => false,
+        }
+    } else {
+        crate::dependencies::cli_valid(&cli_path).await.is_ok()
+    };
+    let java = if is_reseam {
+        None
+    } else {
+        get_java_binary_in(&state.modpath, Some(&workspace))
+    };
+    let jre_cached = if is_reseam {
+        true
+    } else {
+        match java.as_ref() {
+            Some(java) => crate::dependencies::probe_java(java).await.is_ok(),
+            None => false,
+        }
     };
     let app_alias = request.package_name.as_str();
     let apk_local = crate::patcher::find_local_stock(
@@ -155,14 +198,16 @@ pub(crate) async fn create_download_plan(
             }
         },
         async {
-            if cli_cached {
+            if is_reseam {
+                tokio::fs::metadata(&cli_path).await.ok().map(|m| m.len())
+            } else if cli_cached {
                 tokio::fs::metadata(&cli_path).await.ok().map(|m| m.len())
             } else {
                 remote_content_length(&state.client, crate::patcher::MORPHE_CLI_URL).await
             }
         },
         async {
-            if jre_cached {
+            if is_reseam || jre_cached {
                 None
             } else {
                 remote_content_length(&state.client, crate::jre::JRE_DOWNLOAD_URL).await
@@ -216,21 +261,49 @@ pub(crate) async fn create_download_plan(
         ),
         item(
             "cli",
-            "Mesin Morphe",
-            if cli_cached { "cached" } else { "download" },
-            if cli_cached { Some(0) } else { cli_size },
+            if is_reseam {
+                "Mesin Reseam Native"
+            } else {
+                "Mesin Morphe"
+            },
+            if is_reseam {
+                if cli_cached {
+                    "ready"
+                } else {
+                    "required"
+                }
+            } else if cli_cached {
+                "cached"
+            } else {
+                "download"
+            },
+            if is_reseam || cli_cached {
+                Some(0)
+            } else {
+                cli_size
+            },
             if cli_cached { cli_size } else { None },
             &cli_path,
-            !cli_cached,
+            !is_reseam && !cli_cached,
         ),
         item(
             "jre",
             "Java Runtime",
-            if jre_cached { "ready" } else { "download" },
-            if jre_cached { Some(0) } else { jre_size },
-            jre_stored_size,
+            if is_reseam {
+                "not-needed"
+            } else if jre_cached {
+                "ready"
+            } else {
+                "download"
+            },
+            if is_reseam || jre_cached {
+                Some(0)
+            } else {
+                jre_size
+            },
+            if is_reseam { None } else { jre_stored_size },
             &jre_home,
-            !jre_cached,
+            !is_reseam && !jre_cached,
         ),
         item(
             "apk",

@@ -46,6 +46,10 @@ pub struct PatchRequest {
     pub patch_source: String,
     pub patch_tag: String,
     #[serde(default)]
+    pub bundle_format: Option<String>,
+    #[serde(default)]
+    pub reseam_public_key: Option<String>,
+    #[serde(default)]
     pub patch_bundle_url: Option<String>,
     #[serde(default)]
     pub manifest_url: Option<String>,
@@ -63,6 +67,8 @@ pub struct PatchRequest {
     pub included_patches: Vec<String>,
     #[serde(default)]
     pub options: HashMap<String, serde_json::Value>,
+    #[serde(default)]
+    pub reseam_options: Vec<crate::reseam_runner::ReseamOptionEntry>,
     #[serde(default)]
     pub download_plan_id: Option<String>,
     #[serde(default)]
@@ -93,6 +99,8 @@ impl PatchRequest {
             "targetVersion": self.target_version,
             "patchSource": self.patch_source,
             "patchTag": self.patch_tag,
+            "bundleFormat": self.bundle_format,
+            "reseamPublicKey": self.reseam_public_key,
             "patchBundleUrl": self.patch_bundle_url,
             "patchBundleSha256": self.patch_bundle_sha256,
             "manifestUrl": self.manifest_url,
@@ -102,6 +110,7 @@ impl PatchRequest {
             "includedPatches": self.included_patches,
             "excludedPatches": self.excluded_patches,
             "options": options,
+            "reseamOptions": self.reseam_options,
             "morpheEngineOptions": self.morphe_engine_options,
             "inputApkPath": self.input_apk_path,
         });
@@ -207,41 +216,56 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "ready",
         "APK asli dengan paket dan versi yang dipilih sudah tervalidasi",
     );
-    crate::jre::ensure_jre_installed(state, None, Some(&workspace_root))
-        .await
-        .map_err(|e| crate::dependencies::error("java", "java_unavailable", e))?;
-    let java_bin = get_java_binary_in(&state.modpath, Some(&workspace_root)).ok_or_else(|| {
-        crate::dependencies::error(
-            "java",
-            "java_unavailable",
-            "Runtime tidak ditemukan setelah persiapan",
-        )
-    })?;
-    let cli_jar = build_dir.join("morphe-cli.jar");
-    crate::dependencies::ensure_cli(state, &java_bin, &cli_jar)
-        .await
-        .map_err(|e| crate::dependencies::error("cli", "cli_unavailable", e))?;
 
-    // 3. Download the exact Patch Bundle (.mpp) selected by the UI.
-    // The manifest is catalog metadata and is not consumed by Morphe CLI.
-    let patch_mpp = build_dir.join("patches.mpp");
-    state.log(format!(
-        "📦 Resolving patch bundle for source '{}'...",
-        req.patch_source
-    ));
-    let explicit_bundle = req
+    let bundle_url = req
         .patch_bundle_url
         .as_deref()
         .map(str::trim)
-        .filter(|url| !url.is_empty());
-
-    let mpp_url = explicit_bundle
+        .filter(|url| !url.is_empty())
         .ok_or_else(|| {
-            "The selected release did not provide an explicit .mpp bundle URL".to_string()
+            "The selected release did not provide an explicit .mpp or .reseam bundle URL"
+                .to_string()
         })?
         .to_string();
+    validate_patch_bundle_url(&bundle_url)?;
+    let is_reseam = crate::reseam_runner::uses_reseam(req, &bundle_url);
 
-    validate_patch_bundle_url(&mpp_url)?;
+    let (morphe_runtime, reseam_bin) = if is_reseam {
+        let bin = crate::reseam_runner::ensure_reseam_ready(state)
+            .await
+            .map_err(|e| crate::dependencies::error("cli", "cli_unavailable", e))?;
+        (None, Some(bin))
+    } else {
+        crate::jre::ensure_jre_installed(state, None, Some(&workspace_root))
+            .await
+            .map_err(|e| crate::dependencies::error("java", "java_unavailable", e))?;
+        let java_bin =
+            get_java_binary_in(&state.modpath, Some(&workspace_root)).ok_or_else(|| {
+                crate::dependencies::error(
+                    "java",
+                    "java_unavailable",
+                    "Runtime tidak ditemukan setelah persiapan",
+                )
+            })?;
+        let cli_jar = build_dir.join("morphe-cli.jar");
+        crate::dependencies::ensure_cli(state, &java_bin, &cli_jar)
+            .await
+            .map_err(|e| crate::dependencies::error("cli", "cli_unavailable", e))?;
+        (Some((java_bin, cli_jar)), None)
+    };
+
+    let bundle_filename = if is_reseam {
+        "patches.reseam"
+    } else {
+        "patches.mpp"
+    };
+    let patch_bundle_path = build_dir.join(bundle_filename);
+    state.log(format!(
+        "📦 Resolving {} patch bundle for source '{}'...",
+        if is_reseam { "Reseam" } else { "Morphe" },
+        req.patch_source
+    ));
+
     let bundle_hash_is_pinned = req
         .patch_bundle_sha256
         .as_deref()
@@ -252,17 +276,32 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state.log("⚠️ Selected source did not provide a SHA-256; origin cannot be cryptographically verified.");
     }
 
-    let bundle_marker = build_dir.join("patches.mpp.url");
+    let bundle_marker = build_dir.join(format!("{}.url", bundle_filename));
     let cached_url = tokio::fs::read_to_string(&bundle_marker)
         .await
         .unwrap_or_default();
-    let cached_hash_valid = verify_file_sha256(&patch_mpp, req.patch_bundle_sha256.as_deref())
+    let cached_hash_valid =
+        verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref())
+            .await
+            .is_ok();
+    let structure_valid = if is_reseam {
+        crate::reseam_runner::validate_reseam_bundle(
+            reseam_bin.as_deref(),
+            &patch_bundle_path,
+            req.reseam_public_key.as_deref(),
+        )
         .await
-        .is_ok();
-    let cache_valid = cached_url.trim() == mpp_url
-        && patch_mpp.exists()
-        && validate_downloaded_patch_bundle(&patch_mpp).await.is_ok()
+        .is_ok()
+    } else {
+        validate_downloaded_patch_bundle(&patch_bundle_path)
+            .await
+            .is_ok()
+    };
+    let cache_valid = cached_url.trim() == bundle_url
+        && patch_bundle_path.exists()
+        && structure_valid
         && cached_hash_valid;
+
     if !cache_valid {
         let mut failure = String::new();
         for attempt in 0..2 {
@@ -277,9 +316,25 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
                 "Menyiapkan bundle rilis yang dipilih dan memeriksa integritasnya",
             );
             let result = async {
-                download_file(&state.client, &mpp_url, &patch_mpp, state, "bundle").await?;
-                validate_downloaded_patch_bundle(&patch_mpp).await?;
-                verify_file_sha256(&patch_mpp, req.patch_bundle_sha256.as_deref()).await
+                download_file(
+                    &state.client,
+                    &bundle_url,
+                    &patch_bundle_path,
+                    state,
+                    "bundle",
+                )
+                .await?;
+                if is_reseam {
+                    crate::reseam_runner::validate_reseam_bundle(
+                        reseam_bin.as_deref(),
+                        &patch_bundle_path,
+                        req.reseam_public_key.as_deref(),
+                    )
+                    .await?;
+                } else {
+                    validate_downloaded_patch_bundle(&patch_bundle_path).await?;
+                }
+                verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref()).await
             }
             .await;
             match result {
@@ -297,7 +352,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
                 failure,
             ));
         }
-        tokio::fs::write(&bundle_marker, &mpp_url)
+        tokio::fs::write(&bundle_marker, &bundle_url)
             .await
             .map_err(|e| {
                 crate::dependencies::error("bundle", "bundle_cache_failed", e.to_string())
@@ -309,128 +364,22 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "ready",
         "Bundle diunduh dan strukturnya diperiksa",
     );
-    let actual_bundle_sha256 = sha256_file(&patch_mpp).await?;
+    let actual_bundle_sha256 = sha256_file(&patch_bundle_path).await?;
     state.log(format!(
         "BUNDLE_PROVENANCE|{}|{}",
         actual_bundle_sha256, bundle_hash_is_pinned
     ));
-    state.log("DEPENDENCIES_READY|APK, Java, mesin Morphe, dan struktur bundle telah diperiksa");
-
-    let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
+    state.log(format!(
+        "DEPENDENCIES_READY|APK, {}, dan struktur bundle telah diperiksa",
+        if is_reseam {
+            "mesin native Reseam"
+        } else {
+            "Java, mesin Morphe"
+        }
+    ));
 
     let tmp_dir = state.modpath.join("tmp");
     let _ = tokio::fs::create_dir_all(&tmp_dir).await;
-
-    // 5. Build CLI arguments
-    let mut args: Vec<String> = vec![
-        format!("-Djava.io.tmpdir={}", tmp_dir.display()),
-        "-jar".to_string(),
-        cli_jar.to_string_lossy().to_string(),
-        "patch".to_string(),
-        "-t".to_string(),
-        tmp_dir.to_string_lossy().to_string(),
-    ];
-
-    // Force version compatibility check
-    if engine_opts.force.unwrap_or(false) {
-        args.push("-f".to_string());
-    }
-
-    // Continue patching on individual patch error
-    if engine_opts.continue_on_error.unwrap_or(false) {
-        args.push("--continue-on-error".to_string());
-    }
-
-    // Keep scratch temporary files for debugging
-    if engine_opts.disable_purge.unwrap_or(false) {
-        args.push("--disable-purge".to_string());
-    }
-
-    // Bytecode compilation mode (STRIP_FAST | STRIP_SAFE | FULL)
-    if let Some(mode) = &engine_opts.bytecode_mode {
-        let trimmed = mode.trim();
-        if !trimmed.is_empty() {
-            args.push(format!("--bytecode-mode={}", trimmed));
-        }
-    }
-
-    // Native library CPU architecture stripping (--striplibs)
-    if !engine_opts.strip_libs.is_empty() {
-        let archs = engine_opts
-            .strip_libs
-            .iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(",");
-        if !archs.is_empty() {
-            args.push(format!("--striplibs={}", archs));
-        }
-    }
-
-    // Patch bundle MPP
-    args.push("-p".to_string());
-    args.push(patch_mpp.to_string_lossy().to_string());
-
-    // Optional secondary patch bundle (Experimental multi-bundle)
-    if let Some(sec_path) = &engine_opts.secondary_bundle_path {
-        let trimmed = sec_path.trim();
-        if !trimmed.is_empty() {
-            let sec_file = PathBuf::from(trimmed);
-            if sec_file.exists() {
-                args.push("-p".to_string());
-                args.push(sec_file.to_string_lossy().to_string());
-                state.log(format!(
-                    "📦 Added secondary patch bundle: {}",
-                    sec_file.display()
-                ));
-            } else {
-                state.log(format!("⚠️ Secondary patch bundle not found: {}", trimmed));
-            }
-        }
-    }
-
-    // Keystore & signing options
-    if engine_opts.unsigned {
-        args.push("--unsigned".to_string());
-    } else {
-        let keystore_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
-        if keystore_mode == "custom" {
-            if let Some(custom_path) = &engine_opts.custom_keystore_path {
-                let p = custom_path.trim();
-                if !p.is_empty() {
-                    args.push(format!("--keystore={}", p));
-                    if let Some(pass) = &engine_opts.keystore_password {
-                        if !pass.is_empty() {
-                            args.push(format!("--keystore-password={}", pass));
-                        }
-                    }
-                    if let Some(alias) = &engine_opts.keystore_alias {
-                        if !alias.is_empty() {
-                            args.push(format!("--keystore-entry-alias={}", alias));
-                        }
-                    }
-                    if let Some(epass) = &engine_opts.keystore_entry_password {
-                        if !epass.is_empty() {
-                            args.push(format!("--keystore-entry-password={}", epass));
-                        }
-                    }
-                }
-            }
-        } else {
-            // Persistent keystore in shared public storage with auto-import from Revancify-Xisr
-            let persistent_keystore = resolve_persistent_keystore(&state, &build_dir).await;
-            args.push(format!("--keystore={}", persistent_keystore.display()));
-        }
-
-        if let Some(signer) = &engine_opts.signer_name {
-            let s = signer.trim();
-            if !s.is_empty() {
-                args.push(format!("--signer={}", s));
-            }
-        }
-    }
-
     let app_alias = match req.package_name.as_str() {
         "com.google.android.youtube" => "YouTube",
         "com.google.android.apps.youtube.music" => "YouTubeMusic",
@@ -439,7 +388,6 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "com.zhiliaoapp.musically" => "TikTok",
         _ => req.package_name.split('.').last().unwrap_or("App"),
     };
-
     let final_name = output_file_name(app_alias, &req.target_version, req.is_root);
     let published_output = if req.is_root {
         state
@@ -456,117 +404,35 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
             .map_err(|e| e.to_string())?
             .as_nanos()
     ));
-
     if let Some(parent) = output_apk.parent() {
         let _ = tokio::fs::create_dir_all(parent).await;
     }
 
-    args.push("-o".to_string());
-    args.push(output_apk.to_string_lossy().to_string());
-
-    // Excluded patches
-    for exc in &req.excluded_patches {
-        if !exc.trim().is_empty() {
-            args.push("-d".to_string());
-            args.push(exc.clone());
-        }
-    }
-
-    // Included patches
-    for inc in &req.included_patches {
-        if !inc.trim().is_empty() {
-            args.push("-e".to_string());
-            args.push(inc.clone());
-        }
-    }
-
-    // Patch options are strongly typed by Morphe. Preserve JSON booleans,
-    // numbers and arrays instead of flattening everything into UI strings.
-    let mut option_entries: Vec<_> = req.options.iter().collect();
-    option_entries.sort_by(|(left, _), (right, _)| left.cmp(right));
-    for (key, value) in option_entries {
-        let option_arg = match value {
-            serde_json::Value::Null => format!("-O{}", key),
-            serde_json::Value::String(text) => format!("-O{}={}", key, text),
-            serde_json::Value::Bool(boolean) => format!("-O{}={}", key, boolean),
-            serde_json::Value::Number(number) => format!("-O{}={}", key, number),
-            serde_json::Value::Array(items) => {
-                let values = items
-                    .iter()
-                    .map(|item| match item {
-                        serde_json::Value::String(text) => text.clone(),
-                        other => other.to_string(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",");
-                format!("-O{}=[{}]", key, values)
-            }
-            serde_json::Value::Object(_) => format!("-O{}={}", key, value),
-        };
-        args.push(option_arg);
-    }
-
-    // Root-specific adjustments
-    if req.is_root {
-        for r_name in ["GmsCore support", "MicroG support", "Spoof signature"] {
-            if req
-                .included_patches
-                .iter()
-                .chain(&req.excluded_patches)
-                .any(|name| name == r_name)
-            {
-                args.push("-d".to_string());
-                args.push(r_name.to_string());
-            }
-        }
-    }
-
-    args.push(stock_apk.to_string_lossy().to_string());
-
-    // Probes and builds run with exactly the same Java launcher and environment.
-    state
-        .log("PIPELINE_STAGE|patch|Menerapkan fitur patch dengan resource yang telah diverifikasi");
-    state.log("⚡ Executing Morphe CLI patcher...");
-    let mut child_cmd = crate::dependencies::java_command(&java_bin);
-    child_cmd
-        .args(&args)
-        .current_dir(&state.modpath)
-        .env("TMPDIR", &tmp_dir)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-
-    let mut child = child_cmd
-        .spawn()
-        .map_err(|e| format!("Failed to spawn Morphe CLI: {}", e))?;
-
-    let stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
-    let stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
-
-    let state_out = state.clone();
-    let stdout_task = tokio::spawn(async move {
-        let mut reader = BufReader::new(stdout).lines();
-        while let Ok(Some(line)) = reader.next_line().await {
-            state_out.log(line);
-        }
-    });
-
-    let state_err = state.clone();
-    let stderr_task = tokio::spawn(async move {
-        let mut reader = BufReader::new(stderr).lines();
-        while let Ok(Some(line)) = reader.next_line().await {
-            state_err.log(format!("⚠️ {}", line));
-        }
-    });
-
-    let status = child
-        .wait()
-        .await
-        .map_err(|e| format!("Process error: {}", e))?;
-    let _ = stdout_task.await;
-    let _ = stderr_task.await;
-
-    if !status.success() {
-        return Err(format!("Morphe CLI exited with code: {:?}", status.code()));
+    if let Some(bin) = reseam_bin.as_deref() {
+        crate::reseam_runner::execute_reseam_patch(
+            state,
+            bin,
+            req,
+            &patch_bundle_path,
+            &stock_apk,
+            &output_apk,
+            &build_dir,
+            &tmp_dir,
+        )
+        .await?;
+    } else if let Some((java_bin, cli_jar)) = morphe_runtime {
+        execute_morphe_patch(
+            state,
+            &java_bin,
+            &cli_jar,
+            req,
+            &patch_bundle_path,
+            &stock_apk,
+            &output_apk,
+            &build_dir,
+            &tmp_dir,
+        )
+        .await?;
     }
 
     let candidate = output_apk.clone();
@@ -584,15 +450,17 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     let input_sha256 = sha256_file(&stock_apk).await?;
     let provenance = serde_json::json!({
         "schemaVersion": 1,
+        "engine": if is_reseam { "reseam" } else { "morphe" },
         "packageName": req.package_name,
         "targetVersion": req.target_version,
         "mode": if req.is_root { "root" } else { "non-root" },
         "patchSource": req.patch_source,
         "patchTag": req.patch_tag,
-        "patchBundleUrl": mpp_url,
+        "patchBundleUrl": bundle_url,
         "patchBundleSha256": actual_bundle_sha256,
         "expectedPatchBundleSha256": req.patch_bundle_sha256,
-        "bundleHashPinnedBySource": req.patch_bundle_sha256.as_deref().is_some_and(|value| !value.trim().is_empty()),
+        "bundleHashPinnedBySource": bundle_hash_is_pinned,
+        "reseamPublicKey": req.reseam_public_key,
         "includedPatches": req.included_patches,
         "excludedPatches": req.excluded_patches,
         "inputApkSha256": input_sha256,
@@ -636,7 +504,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         let download_dir = Path::new("/sdcard/Download");
         if download_dir.exists() && download_dir.is_dir() {
             let dest = download_dir.join(&final_name);
-            if let Ok(_) = tokio::fs::copy(&output_apk, &dest).await {
+            if tokio::fs::copy(&output_apk, &dest).await.is_ok() {
                 state.log(format!(
                     "📥 APK disalin ke folder Download: {}",
                     dest.display()
@@ -651,6 +519,217 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
                 .map(|m| m.len())
                 .unwrap_or(0)
         ));
+    }
+    Ok(())
+}
+
+async fn execute_morphe_patch(
+    state: &AppState,
+    java_bin: &Path,
+    cli_jar: &Path,
+    req: &PatchRequest,
+    patch_mpp: &Path,
+    stock_apk: &Path,
+    output_apk: &Path,
+    build_dir: &Path,
+    tmp_dir: &Path,
+) -> Result<(), String> {
+    let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
+    let mut args: Vec<String> = vec![
+        format!("-Djava.io.tmpdir={}", tmp_dir.display()),
+        "-jar".to_string(),
+        cli_jar.to_string_lossy().to_string(),
+        "patch".to_string(),
+        "-t".to_string(),
+        tmp_dir.to_string_lossy().to_string(),
+    ];
+
+    if engine_opts.force.unwrap_or(false) {
+        args.push("-f".to_string());
+    }
+    if engine_opts.continue_on_error.unwrap_or(false) {
+        args.push("--continue-on-error".to_string());
+    }
+    if engine_opts.disable_purge.unwrap_or(false) {
+        args.push("--disable-purge".to_string());
+    }
+    if let Some(mode) = &engine_opts.bytecode_mode {
+        let trimmed = mode.trim();
+        if !trimmed.is_empty() {
+            args.push(format!("--bytecode-mode={}", trimmed));
+        }
+    }
+    if !engine_opts.strip_libs.is_empty() {
+        let archs = engine_opts
+            .strip_libs
+            .iter()
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(",");
+        if !archs.is_empty() {
+            args.push(format!("--striplibs={}", archs));
+        }
+    }
+
+    args.push("-p".to_string());
+    args.push(patch_mpp.to_string_lossy().to_string());
+
+    if let Some(sec_path) = &engine_opts.secondary_bundle_path {
+        let trimmed = sec_path.trim();
+        if !trimmed.is_empty() {
+            let sec_file = PathBuf::from(trimmed);
+            if sec_file.exists() {
+                args.push("-p".to_string());
+                args.push(sec_file.to_string_lossy().to_string());
+                state.log(format!(
+                    "📦 Added secondary patch bundle: {}",
+                    sec_file.display()
+                ));
+            } else {
+                state.log(format!("⚠️ Secondary patch bundle not found: {}", trimmed));
+            }
+        }
+    }
+
+    if engine_opts.unsigned {
+        args.push("--unsigned".to_string());
+    } else {
+        let keystore_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
+        if keystore_mode == "custom" {
+            if let Some(custom_path) = &engine_opts.custom_keystore_path {
+                let p = custom_path.trim();
+                if !p.is_empty() {
+                    args.push(format!("--keystore={}", p));
+                    if let Some(pass) = &engine_opts.keystore_password {
+                        if !pass.is_empty() {
+                            args.push(format!("--keystore-password={}", pass));
+                        }
+                    }
+                    if let Some(alias) = &engine_opts.keystore_alias {
+                        if !alias.is_empty() {
+                            args.push(format!("--keystore-entry-alias={}", alias));
+                        }
+                    }
+                    if let Some(epass) = &engine_opts.keystore_entry_password {
+                        if !epass.is_empty() {
+                            args.push(format!("--keystore-entry-password={}", epass));
+                        }
+                    }
+                }
+            }
+        } else {
+            let persistent_keystore = resolve_persistent_keystore(state, build_dir).await;
+            args.push(format!("--keystore={}", persistent_keystore.display()));
+        }
+
+        if let Some(signer) = &engine_opts.signer_name {
+            let s = signer.trim();
+            if !s.is_empty() {
+                args.push(format!("--signer={}", s));
+            }
+        }
+    }
+
+    args.push("-o".to_string());
+    args.push(output_apk.to_string_lossy().to_string());
+
+    for exc in &req.excluded_patches {
+        if !exc.trim().is_empty() {
+            args.push("-d".to_string());
+            args.push(exc.clone());
+        }
+    }
+    for inc in &req.included_patches {
+        if !inc.trim().is_empty() {
+            args.push("-e".to_string());
+            args.push(inc.clone());
+        }
+    }
+
+    let mut option_entries: Vec<_> = req.options.iter().collect();
+    option_entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+    for (key, value) in option_entries {
+        let option_arg = match value {
+            serde_json::Value::Null => format!("-O{}", key),
+            serde_json::Value::String(text) => format!("-O{}={}", key, text),
+            serde_json::Value::Bool(boolean) => format!("-O{}={}", key, boolean),
+            serde_json::Value::Number(number) => format!("-O{}={}", key, number),
+            serde_json::Value::Array(items) => {
+                let values = items
+                    .iter()
+                    .map(|item| match item {
+                        serde_json::Value::String(text) => text.clone(),
+                        other => other.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                format!("-O{}=[{}]", key, values)
+            }
+            serde_json::Value::Object(_) => format!("-O{}={}", key, value),
+        };
+        args.push(option_arg);
+    }
+
+    if req.is_root {
+        for r_name in ["GmsCore support", "MicroG support", "Spoof signature"] {
+            if req
+                .included_patches
+                .iter()
+                .chain(&req.excluded_patches)
+                .any(|name| name == r_name)
+            {
+                args.push("-d".to_string());
+                args.push(r_name.to_string());
+            }
+        }
+    }
+
+    args.push(stock_apk.to_string_lossy().to_string());
+
+    state
+        .log("PIPELINE_STAGE|patch|Menerapkan fitur patch dengan resource yang telah diverifikasi");
+    state.log("⚡ Executing Morphe CLI patcher...");
+    let mut child_cmd = crate::dependencies::java_command(java_bin);
+    child_cmd
+        .args(&args)
+        .current_dir(&state.modpath)
+        .env("TMPDIR", tmp_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = child_cmd
+        .spawn()
+        .map_err(|e| format!("Failed to spawn Morphe CLI: {}", e))?;
+
+    let stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
+    let stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
+
+    let state_out = state.clone();
+    let stdout_task = tokio::spawn(async move {
+        let mut reader = BufReader::new(stdout).lines();
+        while let Ok(Some(line)) = reader.next_line().await {
+            state_out.log(line);
+        }
+    });
+
+    let state_err = state.clone();
+    let stderr_task = tokio::spawn(async move {
+        let mut reader = BufReader::new(stderr).lines();
+        while let Ok(Some(line)) = reader.next_line().await {
+            state_err.log(format!("⚠️ {}", line));
+        }
+    });
+
+    let status = child
+        .wait()
+        .await
+        .map_err(|e| format!("Process error: {}", e))?;
+    let _ = stdout_task.await;
+    let _ = stderr_task.await;
+
+    if !status.success() {
+        return Err(format!("Morphe CLI exited with code: {:?}", status.code()));
     }
     Ok(())
 }

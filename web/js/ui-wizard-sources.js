@@ -59,7 +59,7 @@ function renderWizardActiveSource() {
   const sourceStatus = STATE.sourceManifestStatus[activeSrc.id]?.status;
   const statusText = isUsable ? 'Kompatibel'
     : manifestCompatible && activeSrc.bundleStatus === 'unverified' ? 'Cocok · rilis belum terverifikasi'
-      : manifestCompatible && activeSrc.bundleStatus === 'missing' ? 'Cocok · bundle .mpp tidak ada'
+      : manifestCompatible && activeSrc.bundleStatus === 'missing' ? 'Cocok · bundle tidak ada'
     : activeSrc.bundleStatus === 'unsupported' ? 'Format patch tidak didukung'
       : activeSrc.bundleStatus === 'unverified' ? 'Rilis belum dapat diverifikasi'
         : activeSrc.bundleStatus === 'missing' ? 'Bundle patch tidak tersedia'
@@ -148,7 +148,7 @@ function renderWizardSourcePickerList() {
     const compatibilityLabel = isCompatible
       ? 'Kompatibel'
       : manifestCompatible && src.bundleStatus === 'unverified' ? 'Cocok · rilis belum terverifikasi'
-        : manifestCompatible && src.bundleStatus === 'missing' ? 'Cocok · bundle .mpp tidak ada'
+        : manifestCompatible && src.bundleStatus === 'missing' ? 'Cocok · bundle tidak ada'
         : src.bundleStatus === 'unsupported' ? 'Format tidak didukung'
         : src.bundleStatus === 'unverified' ? 'Rilis belum terverifikasi'
         : src.bundleStatus === 'missing' ? 'Bundle tidak tersedia'
@@ -661,11 +661,12 @@ function renderStep2ChannelSection() {
       ? 'Pilih saluran rilis'
       : `Rilis · ${selectedTag}`;
   if (subtitle) {
+    const activeEngine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(null, selectedRelease) : 'morphe';
     subtitle.textContent = !hasSource
       ? 'Saluran tersedia setelah sumber dipilih'
       : !currentTag
         ? 'Belum ada saluran yang dipilih'
-        : `${selectedRelease?.prerelease ? 'Pra-rilis' : 'Stabil'}${selectedDate ? ` · ${selectedDate}` : ''}`;
+        : `${selectedRelease?.prerelease ? 'Pra-rilis' : 'Stabil'} · ${activeEngine === 'reseam' ? 'Reseam' : 'Morphe'}${selectedDate ? ` · ${selectedDate}` : ''}`;
   }
   if (badge) badge.classList.toggle('hidden', !isLatest);
   if (loadStatus) {
@@ -831,12 +832,21 @@ function renderFilteredTagsList() {
     const isSelected = tagPickerPendingTag === tagName;
     const isLatestRelease = Boolean(newestTag && tagName === newestTag);
     const dateStr = rel.published_at ? formatCompactReleaseDate(rel.published_at) : '';
+    const releaseEngine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(null, rel) : 'morphe';
 
     const row = document.createElement('div');
     row.className = `tag-picker-item ${isSelected ? 'active' : ''}`;
     row.setAttribute('role', 'radio');
     row.setAttribute('aria-checked', isSelected ? 'true' : 'false');
     row.tabIndex = 0;
+
+    const statusBadge = tagName === stableTag && isLatestRelease
+      ? '<span class="tag-simple-badge badge-latest">Terbaru</span>'
+      : tagName === stableTag
+        ? '<span class="tag-simple-badge badge-stable">Stabil terbaru</span>'
+        : isLatestRelease
+          ? '<span class="tag-simple-badge badge-latest">Terbaru</span>'
+          : `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pra-rilis' : 'Stabil'}</span>`;
 
     row.innerHTML = `
       <div class="tag-item-radio">
@@ -845,9 +855,8 @@ function renderFilteredTagsList() {
       <div class="tag-item-info">
         <div class="tag-item-name-row">
           <span class="tag-item-name">${escapeHtml(tagName)}</span>
-          ${tagName === stableTag ? '<span class="tag-simple-badge badge-stable">Stabil terbaru</span>' : ''}
-          ${isLatestRelease ? '<span class="tag-simple-badge badge-latest">Terbaru</span>' : ''}
-          ${tagName !== stableTag ? `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pra-rilis' : 'Stabil'}</span>` : ''}
+          <span class="tag-simple-badge ${releaseEngine === 'reseam' ? 'badge-latest' : 'badge-stable'}">${releaseEngine === 'reseam' ? 'Reseam' : 'Morphe'}</span>
+          ${statusBadge}
         </div>
         ${dateStr ? `<span class="tag-item-date">${escapeHtml(dateStr)}</span>` : ''}
       </div>

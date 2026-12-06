@@ -479,6 +479,11 @@ function createLocalPatchPayload() {
   const activeRelease = STATE.selectedRelease || getSelectedSourceRelease(activeSourceObj, STATE.patchTag);
   const nativeMpp = activeRelease?.capabilities?.nativeMpp || activeSourceObj?.capabilities?.nativeMpp || {};
   const selectedAsset = getSelectedBundleAsset();
+  const bundleUrl = selectedAsset?.browser_download_url || nativeMpp.url || activeSourceObj?.bundleUrl || null;
+  const bundleFormat = typeof getReleaseEngineFormat === 'function'
+    ? getReleaseEngineFormat(activeSourceObj, activeRelease)
+    : (String(bundleUrl || '').toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe');
+  const reseamPublicKey = activeRelease?.reseamPublicKey || activeSourceObj?.reseamPublicKey || null;
   const packageName = STATE.currentApp?.packageName;
   let installedInput = null;
   try {
@@ -486,23 +491,46 @@ function createLocalPatchPayload() {
     if (info?.available && info.packageName === packageName && info.versionName === STATE.currentVersion && !info.split) installedInput = info.path;
   } catch (_) {}
   const allPatchNames = STATE.patches.map(p => p.name);
+  const includedPatches = bundleFormat === 'reseam'
+    ? Array.from(STATE.selectedPatches).map(name => {
+      const matched = STATE.patches.find(patch => patch.name === name);
+      return matched?.id || name;
+    })
+    : Array.from(STATE.selectedPatches);
+  const reseamOptions = [];
+  if (bundleFormat === 'reseam') {
+    STATE.patches.forEach(patch => {
+      if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
+      patch.options.forEach(opt => {
+        if (!opt?.key || STATE.selectedOptions?.[opt.key] === undefined) return;
+        reseamOptions.push({
+          patch: patch.id || patch.name,
+          key: opt.key,
+          value: STATE.selectedOptions[opt.key]
+        });
+      });
+    });
+  }
   return {
     package_name: packageName,
     input_apk_path: installedInput,
     target_version: STATE.currentVersion,
     patch_source: activeSourceObj?.repository || STATE.currentSource,
     patch_tag: STATE.patchTag,
-    patch_bundle_url: selectedAsset?.browser_download_url || nativeMpp.url || activeSourceObj?.bundleUrl || null,
+    bundle_format: bundleFormat,
+    reseam_public_key: reseamPublicKey,
+    patch_bundle_url: bundleUrl,
     patch_bundle_sha256: nativeMpp.sha256 || null,
     source_commit: activeRelease?.sourceCommit || null,
     manifest_sha256: activeRelease?.manifestSha256 || null,
     // Compatibility metadata was already verified during release selection.
-    // Morphe CLI only consumes the .mpp, so do not download it again as JSON.
+    // Engine only consumes the downloaded bundle, so do not re-fetch manifest.
     manifest_url: null,
     is_root: STATE.targetMode === 'root',
-    included_patches: Array.from(STATE.selectedPatches),
+    included_patches: includedPatches,
     excluded_patches: allPatchNames.filter(name => !STATE.selectedPatches.has(name)),
     options: STATE.selectedOptions,
+    reseam_options: reseamOptions,
     download_plan_id: STATE.pendingDownloadPlan?.planId || null,
     workspace_location_id: STATE.storageSelection?.workspaceId || null,
     output_location_id: STATE.storageSelection?.outputId || null,

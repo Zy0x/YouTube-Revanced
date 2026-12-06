@@ -1,3 +1,9 @@
+## v2.1.50 (2026-12-06)
+- **Dukungan Dual-Engine Dua Arah — Morphe (`.mpp`) + Reseam (`.reseam`)**: Menambahkan integrasi penuh untuk rilis sumber patch terbaru berbasis **Reseam** (seperti `anddea/revanced-patches v5.0.0-dev.1+`) berdampingan dengan sumber **Morphe (`.mpp`)** tanpa menghapus kompatibilitas rilis lama.
+- **Arsitektur 1 Daemon Residen + Eksekusi On-Demand**: Tetap menjalankan hanya satu daemon latar belakang (`rvx-daemon`), sementara engine `morphe-cli` maupun native binary ARM64 `libreseam.so` dijalankan secara *on-demand* (single-shot) hanya ketika build berjalan agar bebas beban RAM/CPU saat idle.
+- **Native Reseam Tanpa Ketergantungan Java Runtime**: Rilis `.reseam` berjalan langsung melalui biner native Rust dengan verifikasi kunci publik (`--trust`), dukungan mode Root (`--mount`), keystore persisten, dan tanpa kewajiban mengunduh OpenJDK 21.
+- **Normalizer Manifest & Katalog Lintas Ekosistem**: Memperbarui parser katalog sumber dan manifest agar mengenali aset rilis `patches.json` maupun `patches-list.json`, menambahkan proxy manifest lokal (`/api/v1/sources/manifest`) untuk aset rilis GitHub tanpa hambatan CORS WebView, lencana engine (`Reseam` / `Morphe`) di pemilih rilis, serta pemeriksaan kesiapan adaptif pada Preflight Doctor dan layar ringkasan.
+
 ## v2.1.49 (2026-12-02)
 - **Identitas & Antarmuka Baru — RVext Patcher (Material 3)**: Memperbarui identitas aplikasi Android (`com.rvext.patcher`), animasi splash wordmark RVext Patcher, serta sistem tema Material 3 terang/gelap yang mengikuti preferensi sistem atau pilihan manual pengguna.
 - **Alur Wizard 4-Tahap & Katalog Sumber Terstruktur**: Menyederhanakan navigasi wizard menjadi 4 tahap utama (Aplikasi & Sumber, Versi & Mode, Kurasi Patch, Tinjau & Build), lengkap dengan laci tambah sumber kustom, konfirmasi dua-ketuk tanpa dialog browser bawaan, filter rilis, dan pratinjau detail patch per sumber.

@@ -787,8 +787,12 @@ pub(crate) async fn clean_storage_cache(
             let name = entry.file_name().to_string_lossy().to_string();
             if name == "patches.mpp"
                 || name == "patches.mpp.url"
+                || name == "patches.reseam"
+                || name == "patches.reseam.url"
                 || name == "morphe-cli.jar"
                 || name == "keystore.jks"
+                || name == "reseam.pk8"
+                || name == "reseam.der"
             {
                 continue;
             }

@@ -432,3 +432,103 @@ test('registry JSON is accepted only when its local SHA-256 sidecar matches', as
   await assert.rejects(sandbox.verifyRegistryDoc('registry/v2/index.json'), /checksum does not match/i);
   await assert.rejects(sandbox.verifyRegistryDoc('https://example.invalid/registry/v2/index.json'), /bundled registry origin/i);
 });
+
+test('dual-engine Reseam manifest normalization, release matching, and diagnostics without Java', async () => {
+  const sandbox = vm.createContext({
+    STATE: {
+      sources: [],
+      sourceReleases: {},
+      patchTag: 'v5.0.0-dev.1',
+      selectedRelease: null
+    }
+  });
+  vm.runInContext(`
+    function fetchJsonSafe() { return null; }
+    ${read('web/js/ui-model.js')}
+    ${read('web/js/api-registry.js')}
+    globalThis.RVX_UI = RVX_UI;
+    globalThis.getManifestPatchList = getManifestPatchList;
+    globalThis.sourceReleaseBundleAsset = sourceReleaseBundleAsset;
+    globalThis.getReleaseEngineFormat = getReleaseEngineFormat;
+    globalThis.sourceReleaseManifestUrl = sourceReleaseManifestUrl;
+    globalThis.fetchManifestWithFallback = fetchManifestWithFallback;
+  `, sandbox);
+
+  const sampleReseamManifest = {
+    bundle: { name: 'rvx-patches', public_key: 'b'.repeat(64) },
+    releases: [{
+      version: '5.0.0-dev.1',
+      download_url: 'https://example.invalid/rvx-patches.reseam',
+      patches: [
+        {
+          id: 'app.morphe.patches.youtube.ads',
+          name: 'Hide Ads',
+          hidden: false,
+          enabled_by_default: true,
+          compatibility: {
+            kind: 'packages',
+            packages: [{ package: 'com.google.android.youtube', versions: ['21.13.164'] }]
+          },
+          options: [{
+            key: 'customColor',
+            title: 'Color',
+            option_type: 'string',
+            default_value: { type: 'string', value: '#ffffff' }
+          }]
+        },
+        {
+          id: 'app.morphe.patches.youtube.internal',
+          name: 'Internal Hook',
+          hidden: true,
+          enabled_by_default: false,
+          compatibility: { kind: 'universal' },
+          options: []
+        }
+      ]
+    }]
+  };
+
+  const patches = sandbox.getManifestPatchList(sampleReseamManifest, 'v5.0.0-dev.1');
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].id, 'app.morphe.patches.youtube.ads');
+  assert.equal(patches[0].compatiblePackages[0].packageName, 'com.google.android.youtube');
+  assert.equal(patches[0].options[0].default, '#ffffff');
+  assert.equal(patches._reseamBundle.publicKey, 'b'.repeat(64));
+
+  const src = { id: 'anddea', bundleAssetPattern: '*.reseam,*.mpp' };
+  const v5 = { tag_name: 'v5.0.0-dev.1', assets: [{ name: 'rvx-patches.reseam', browser_download_url: 'https://example.invalid/rvx-patches.reseam' }] };
+  const v4 = { tag_name: 'v4.4.0-dev.9', assets: [{ name: 'patches-4.4.0-dev.9.mpp', browser_download_url: 'https://example.invalid/patches.mpp' }] };
+  assert.equal(sandbox.sourceReleaseBundleAsset(src, v5).name, 'rvx-patches.reseam');
+  assert.equal(sandbox.getReleaseEngineFormat(src, v5), 'reseam');
+  assert.equal(sandbox.sourceReleaseBundleAsset(src, v4).name, 'patches-4.4.0-dev.9.mpp');
+  assert.equal(sandbox.getReleaseEngineFormat(src, v4), 'morphe');
+
+  const reseamDiag = sandbox.RVX_UI.diagnostics(
+    { jre_ready: false, cli_ready: false, reseam_ready: true, storage_available_bytes: 4 * 1024 ** 3, root_available: false },
+    { mode: 'non-root', packageName: 'com.google.android.apps.youtube.music', engine: 'reseam' }
+  );
+  assert.equal(reseamDiag.state, 'ready');
+  assert.match(reseamDiag.rows.jre.text, /Tidak diperlukan/i);
+  assert.equal(reseamDiag.rows.engine.state, 'ready');
+
+  const releaseUrl = 'https://github.com/anddea/revanced-patches/releases/download/v5.0.0-dev.1/patches.json';
+  const manifestUrl = sandbox.sourceReleaseManifestUrl(
+    { id: 'anddea', repository: 'anddea/revanced-patches', bundleAssetPattern: '*.reseam,*.mpp' },
+    'v5.0.0-dev.1'
+  );
+  // sourceReleaseManifestUrl uses STATE.sourceReleases when loaded; test fetchManifestWithFallback proxy priority
+  sandbox.STATE.daemonOnline = true;
+  sandbox.STATE.daemonUrl = '';
+  const fetchedUrls = [];
+  sandbox.fetch = async (url) => {
+    fetchedUrls.push(String(url));
+    if (String(url).startsWith('/api/v1/sources/manifest?url=')) {
+      return { ok: true, json: async () => sampleReseamManifest };
+    }
+    return { ok: false };
+  };
+  const proxied = await sandbox.fetchManifestWithFallback(releaseUrl);
+  assert.equal(proxied.bundle.public_key, 'b'.repeat(64));
+  assert.match(fetchedUrls[0], /^\/api\/v1\/sources\/manifest\?url=/);
+  assert.equal(typeof manifestUrl, 'string');
+});

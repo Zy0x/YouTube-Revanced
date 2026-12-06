@@ -218,13 +218,16 @@ async function prepareWizardReview() {
   updateWizardBuildValidation();
   try {
     if (!getBuildAvailability().ready) {
+      const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
       const items = [
         { label: 'APK asli', detail: `${STATE.currentApp?.name || 'Aplikasi'} versi ${STATE.currentVersion || 'terpilih'}.` },
         { label: 'Bundle patch', detail: `${getSourceDisplayName(STATE.currentSource)} · ${STATE.patchTag || 'rilis terpilih'}.` },
-        { label: 'Mesin Morphe', detail: 'Mesin untuk menerapkan patch dan membangun APK.' },
-        { label: 'Java Runtime', detail: 'Lingkungan Java untuk menjalankan mesin native.' }
-      ].map(item => ({ ...item, state: 'planned' }));
-      renderWizardResourcePlan({ items, knownDownloadBytes: 0 });
+        { label: isReseam ? 'Mesin Reseam' : 'Mesin Morphe', detail: isReseam ? 'Mesin native Reseam untuk menerapkan patch dan membangun APK.' : 'Mesin untuk menerapkan patch dan membangun APK.' }
+      ];
+      if (!isReseam) {
+        items.push({ label: 'Java Runtime', detail: 'Lingkungan Java untuk menjalankan mesin native.' });
+      }
+      renderWizardResourcePlan({ items: items.map(item => ({ ...item, state: 'planned' })), knownDownloadBytes: 0 });
       setText('downloadPlanTotal', 'Daftar kebutuhan · belum ada unduhan');
       return;
     }

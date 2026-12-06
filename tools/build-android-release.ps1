@@ -4,7 +4,8 @@ param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$GradleExecutable,
     [switch]$SkipNativeBuild,
-    [switch]$IncludeDeviceTestVariant
+    [switch]$IncludeDeviceTestVariant,
+    [switch]$IncludeEmulatorVariant
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,55 +81,92 @@ try {
     Invoke-Checked 'node' @('tools/build-single-html.mjs')
     Invoke-Checked 'node' @('--test', 'tools/test-ui.mjs')
     Invoke-Checked 'node' @('tools/sync-web-assets.mjs')
+    $runtimeNdk = Get-ChildItem (Join-Path $AndroidSdk 'ndk') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    if (-not $runtimeNdk) { throw 'Android NDK was not found.' }
+    $abiTargets = @(
+        @{ Abi = 'arm64-v8a'; Triple = 'aarch64-linux-android'; CxxLib = 'aarch64-linux-android/libc++_shared.so'; AssetsFallback = $true }
+    )
+    if ($IncludeEmulatorVariant) {
+        $abiTargets += @{ Abi = 'x86_64'; Triple = 'x86_64-linux-android'; CxxLib = 'x86_64-linux-android/libc++_shared.so'; AssetsFallback = $false }
+    }
+
     if (-not $SkipNativeBuild) {
-        $ndk = Get-ChildItem (Join-Path $AndroidSdk 'ndk') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-        if (-not $ndk) { throw 'Android NDK was not found.' }
-        $env:ANDROID_NDK_HOME = $ndk.FullName
+        $env:ANDROID_NDK_HOME = $runtimeNdk.FullName
         $cargoTools = Join-Path $toolchains 'cargo-tools/bin'
         if (Test-Path -LiteralPath $cargoTools) { $env:PATH = "$cargoTools;$env:PATH" }
-        $nativeLog = Join-Path $releaseDirectory 'native-build.log'
-        Push-Location (Join-Path $projectRoot 'daemon')
-        $nativeErrorPreference = $ErrorActionPreference
-        try {
-            # Windows PowerShell 5 treats redirected native stderr as errors.
-            # Cargo writes progress there even when the build succeeds.
-            $ErrorActionPreference = 'Continue'
-            & cargo ndk -t arm64-v8a --platform 26 build --release *> $nativeLog
-            $nativeExit = $LASTEXITCODE
-        } finally {
-            $ErrorActionPreference = $nativeErrorPreference
-            Pop-Location
+        foreach ($entry in $abiTargets) {
+            $abi = $entry.Abi
+            $triple = $entry.Triple
+            & rustup target add $triple | Out-Null
+            $nativeLog = Join-Path $releaseDirectory "native-build-$abi.log"
+            Push-Location (Join-Path $projectRoot 'daemon')
+            $nativeErrorPreference = $ErrorActionPreference
+            try {
+                # Windows PowerShell 5 treats redirected native stderr as errors.
+                # Cargo writes progress there even when the build succeeds.
+                $ErrorActionPreference = 'Continue'
+                & cargo ndk -t $abi --platform 26 build --release *> $nativeLog
+                $nativeExit = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $nativeErrorPreference
+                Pop-Location
+            }
+            if ($nativeExit -ne 0) { throw "Native $abi build failed. See $nativeLog" }
+            Write-Output "Native $abi release build completed."
+
+            $reseamLib = Join-Path $projectRoot "android/app/src/main/jniLibs/$abi/libreseam.so"
+            if (-not (Test-Path -LiteralPath $reseamLib)) {
+                & (Join-Path $PSScriptRoot 'build-reseam-cli.ps1') -AndroidSdk $AndroidSdk -JavaHome $JavaHome -Abis @($abi)
+            }
         }
-        if ($nativeExit -ne 0) { throw "Native build failed. See $nativeLog" }
-        Write-Output 'Native ARM64 release build completed.'
     }
-    $native = Join-Path $projectRoot 'daemon/target/aarch64-linux-android/release/rvx-daemon'
-    if (-not (Test-Path -LiteralPath $native)) { throw 'Build the ARM64 native core first.' }
-    $jniDirectory = Join-Path $projectRoot 'android/app/src/main/jniLibs/arm64-v8a'
-    $binDirectory = Join-Path $projectRoot 'android/app/src/main/assets/bin'
-    New-Item -ItemType Directory -Force -Path $jniDirectory, $binDirectory | Out-Null
-    Copy-Item -LiteralPath $native -Destination (Join-Path $jniDirectory 'librvx_daemon.so')
-    $runtimeNdk = Get-ChildItem (Join-Path $AndroidSdk 'ndk') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
-    $cxxRuntime = Join-Path $runtimeNdk.FullName 'toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so'
-    if (-not (Test-Path -LiteralPath $cxxRuntime)) { throw 'Android C++ runtime was not found in the NDK.' }
-    Copy-Item -LiteralPath $cxxRuntime -Destination (Join-Path $jniDirectory 'libc++_shared.so')
-    Copy-Item -LiteralPath $native -Destination (Join-Path $binDirectory 'rvx-daemon')
+
+    foreach ($entry in $abiTargets) {
+        $abi = $entry.Abi
+        $triple = $entry.Triple
+        $native = Join-Path $projectRoot "daemon/target/$triple/release/rvx-daemon"
+        if (-not (Test-Path -LiteralPath $native)) { throw "Build the $abi native core first ($native)." }
+        $jniDirectory = Join-Path $projectRoot "android/app/src/main/jniLibs/$abi"
+        New-Item -ItemType Directory -Force -Path $jniDirectory | Out-Null
+        Copy-Item -LiteralPath $native -Destination (Join-Path $jniDirectory 'librvx_daemon.so') -Force
+        $cxxRuntime = Join-Path $runtimeNdk.FullName "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/$($entry.CxxLib)"
+        if (-not (Test-Path -LiteralPath $cxxRuntime)) { throw "Android C++ runtime was not found for $abi." }
+        Copy-Item -LiteralPath $cxxRuntime -Destination (Join-Path $jniDirectory 'libc++_shared.so') -Force
+        $reseamLib = Join-Path $projectRoot "android/app/src/main/jniLibs/$abi/libreseam.so"
+        if (-not (Test-Path -LiteralPath $reseamLib)) {
+            throw "Missing Reseam native binary for $abi ($reseamLib). Run tools/build-reseam-cli.ps1 -Abis @('$abi')."
+        }
+        if ($entry.AssetsFallback) {
+            $binDirectory = Join-Path $projectRoot 'android/app/src/main/assets/bin'
+            New-Item -ItemType Directory -Force -Path $binDirectory | Out-Null
+            Copy-Item -LiteralPath $native -Destination (Join-Path $binDirectory 'rvx-daemon') -Force
+            Copy-Item -LiteralPath $reseamLib -Destination (Join-Path $binDirectory 'reseam') -Force
+        }
+    }
+
     $buildTools = Get-ChildItem (Join-Path $AndroidSdk 'build-tools') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
     $apkSigner = Join-Path $buildTools.FullName 'apksigner.bat'
     $artifacts = @()
     Push-Location (Join-Path $projectRoot 'android')
     try {
-        Invoke-Checked $GradleExecutable @(':app:assembleRelease', '--no-daemon', '--console=plain')
+        Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=arm64-v8a', '--no-daemon', '--console=plain')
         $releaseApk = Join-Path $releaseDirectory "RVext-Patcher-$version-release.apk"
-        Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $releaseApk
+        Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $releaseApk -Force
         Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $releaseApk)
         $artifacts += $releaseApk
         if ($IncludeDeviceTestVariant) {
-            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxApplicationId=com.rvext.patcher.qa', '-PrvxAppLabel=RVext Patcher Uji', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
+            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=arm64-v8a', '-PrvxApplicationId=com.rvext.patcher.qa', '-PrvxAppLabel=RVext Patcher Uji', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
             $testApk = Join-Path $releaseDirectory "RVext-Patcher-$version-infinix-test-release.apk"
-            Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $testApk
+            Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $testApk -Force
             Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $testApk)
             $artifacts += $testApk
+        }
+        if ($IncludeEmulatorVariant) {
+            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=x86_64', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
+            $emuApk = Join-Path $releaseDirectory "RVext-Patcher-$version-emulator-x86_64-release.apk"
+            Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $emuApk -Force
+            Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $emuApk)
+            $artifacts += $emuApk
         }
     } finally { Pop-Location }
     $hashes = $artifacts | ForEach-Object {

@@ -242,7 +242,9 @@ function updatePreflightDoctor({ force = false } = {}) {
     if (window.RVXNativeBridge?.isRootAvailable) nativeRoot = Boolean(window.RVXNativeBridge.isRootAvailable());
     if (window.RVXNativeBridge?.isPackageInstalled) nativeMicrog = Boolean(window.RVXNativeBridge.isPackageInstalled('app.revanced.android.gms') || window.RVXNativeBridge.isPackageInstalled('com.mgoogle.android.gms'));
   } catch (_) { /* An unavailable bridge is unknown, never ready. */ }
-  const report = RVX_UI.diagnostics(data, { mode: STATE.targetMode, packageName: STATE.currentApp?.packageName, nativeRoot, nativeMicrog });
+  const engine = typeof getActivePatchEngine === 'function' ? getActivePatchEngine() : 'morphe';
+  setText('docEngineLabel', engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe');
+  const report = RVX_UI.diagnostics(data, { mode: STATE.targetMode, packageName: STATE.currentApp?.packageName, nativeRoot, nativeMicrog, engine });
   Object.entries(report.rows).forEach(([key, row]) => applyRow(key, row));
   badge.textContent = report.label;
   badge.className = `doctor-badge doctor-badge-${report.state === 'ready' ? 'ready' : report.state === 'attention' ? 'warning' : 'neutral'}`;

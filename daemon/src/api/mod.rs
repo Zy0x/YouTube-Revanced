@@ -23,7 +23,7 @@ use patch::{
     install_jre, install_root, mount_apps, start_patch, stream_logs, umount_apps,
 };
 use previews::{get_option_previews, upload_option_assets};
-use releases::get_source_releases;
+use releases::{get_source_manifest, get_source_releases};
 use sources::{
     get_app_icon, get_app_versions, get_source_catalog, get_source_catalog_apps,
     get_source_catalog_patches,
@@ -69,6 +69,7 @@ pub fn router(state: AppState) -> Router {
         .route("/sources/catalog", get(get_source_catalog))
         .route("/sources/catalog/apps", get(get_source_catalog_apps))
         .route("/sources/catalog/patches", get(get_source_catalog_patches))
+        .route("/sources/manifest", get(get_source_manifest))
         .route("/sources/releases", get(get_source_releases))
         .route("/sources/option-previews", get(get_option_previews))
         .merge(protected)

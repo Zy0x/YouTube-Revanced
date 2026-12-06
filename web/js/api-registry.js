@@ -67,15 +67,38 @@ async function fetchManifestWithFallback(url) {
   }
 
   for (const targetUrl of urlsToTry) {
+    // GitHub/GitLab release asset downloads lack CORS headers; proxy through local daemon first when online.
+    if (STATE.daemonOnline && /\/releases\/download\//i.test(targetUrl)) {
+      try {
+        const proxyRes = await fetch(`${STATE.daemonUrl}/api/v1/sources/manifest?url=${encodeURIComponent(targetUrl)}`);
+        if (proxyRes.ok) {
+          const json = await proxyRes.json();
+          if (json && (Array.isArray(json) || json.patches || Array.isArray(json.releases))) {
+            return json;
+          }
+        }
+      } catch (_) {}
+    }
     try {
       const res = await fetch(targetUrl);
       if (res.ok) {
         const json = await res.json();
-        if (json && (Array.isArray(json) || json.patches)) {
+        if (json && (Array.isArray(json) || json.patches || Array.isArray(json.releases))) {
           return json;
         }
       }
     } catch (_) {}
+    if (STATE.daemonOnline && !/\/releases\/download\//i.test(targetUrl)) {
+      try {
+        const proxyRes = await fetch(`${STATE.daemonUrl}/api/v1/sources/manifest?url=${encodeURIComponent(targetUrl)}`);
+        if (proxyRes.ok) {
+          const json = await proxyRes.json();
+          if (json && (Array.isArray(json) || json.patches || Array.isArray(json.releases))) {
+            return json;
+          }
+        }
+      } catch (_) {}
+    }
   }
   throw new Error(`Failed to reach patch source (${url})`);
 }
@@ -361,9 +384,75 @@ async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refr
   }
 }
 
-function getManifestPatchList(data) {
-  if (Array.isArray(data)) return data;
-  return Array.isArray(data?.patches) ? data.patches : null;
+function normalizeReseamOption(option) {
+  if (!option || !option.key) return option;
+  if (option.default_value === undefined && option.option_type === undefined) return option;
+  return {
+    key: option.key,
+    title: option.title || option.key,
+    description: option.description || '',
+    type: option.option_type || option.type || option.default_value?.type || 'string',
+    default: option.default_value !== undefined ? option.default_value?.value : option.default,
+    values: option.valid_values ?? option.values ?? null,
+    required: Boolean(option.required)
+  };
+}
+
+function normalizeReseamCompatibility(compat) {
+  if (!compat || compat.kind === 'universal') return null;
+  if (compat.kind === 'packages' && Array.isArray(compat.packages)) {
+    return compat.packages
+      .filter(item => item && (item.package || item.packageName || item.name))
+      .map(item => ({
+        packageName: item.package || item.packageName || item.name,
+        name: item.package || item.packageName || item.name,
+        versions: Array.isArray(item.versions) ? item.versions : []
+      }));
+  }
+  return compat;
+}
+
+function normalizeManifestPatch(patch) {
+  if (!patch || typeof patch !== 'object') return patch;
+  const hasReseamShape = patch.compatibility !== undefined || patch.enabled_by_default !== undefined || patch.id !== undefined;
+  if (!hasReseamShape) return patch;
+  const defaultUse = patch.use !== undefined ? Boolean(patch.use)
+    : patch.enabled_by_default !== undefined ? Boolean(patch.enabled_by_default)
+      : patch.default !== false;
+  return {
+    ...patch,
+    use: defaultUse,
+    default: defaultUse,
+    compatiblePackages: patch.compatiblePackages !== undefined
+      ? patch.compatiblePackages
+      : normalizeReseamCompatibility(patch.compatibility),
+    options: Array.isArray(patch.options) ? patch.options.map(normalizeReseamOption) : []
+  };
+}
+
+function getManifestPatchList(data, requestedTag = '') {
+  if (Array.isArray(data)) return data.map(normalizeManifestPatch);
+  if (Array.isArray(data?.patches)) {
+    return data.patches.filter(patch => patch && patch.hidden !== true).map(normalizeManifestPatch);
+  }
+  if (data && Array.isArray(data.releases)) {
+    const cleanTag = String(requestedTag || '').trim().replace(/^v/i, '');
+    const release = (cleanTag && data.releases.find(item => String(item?.version || '').replace(/^v/i, '') === cleanTag))
+      || data.releases[0];
+    if (!release || !Array.isArray(release.patches)) return null;
+    const normalized = release.patches
+      .filter(patch => patch && patch.hidden !== true)
+      .map(normalizeManifestPatch);
+    Object.defineProperty(normalized, '_reseamBundle', {
+      value: {
+        publicKey: String(data.bundle?.public_key || '').trim(),
+        downloadUrl: release.download_url || ''
+      },
+      enumerable: false
+    });
+    return normalized;
+  }
+  return null;
 }
 
 function resolveSourceReleaseTag(sourceConfig, tag = STATE.patchTag) {
@@ -401,6 +490,13 @@ function resolveSourceRegistryBundleId(sourceConfig, tag = STATE.patchTag) {
 }
 
 function sourceReleaseManifestUrl(sourceConfig, tag = STATE.patchTag) {
+  const release = getSelectedSourceRelease(sourceConfig, tag);
+  const assetManifest = Array.isArray(release?.assets)
+    ? release.assets.find(asset => /^patches(-list)?\.json$/i.test(String(asset?.name || '')))
+    : null;
+  if (assetManifest?.browser_download_url) {
+    return assetManifest.browser_download_url;
+  }
   const repository = String(sourceConfig?.repository || '').trim();
   const resolvedTag = resolveSourceReleaseTag(sourceConfig, tag);
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository) || !resolvedTag) return '';
@@ -436,22 +532,27 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     let dataOrigin = '';
     if (releaseManifestUrl) {
       data = await fetchManifestWithFallback(releaseManifestUrl);
-      if (getManifestPatchList(data)) {
+      if (getManifestPatchList(data, resolvedTag)) {
         dataOrigin = 'release-tag';
       }
     }
-    if (!getManifestPatchList(data) && registryBundleId && STATE.daemonOnline) {
+    if (!getManifestPatchList(data, resolvedTag) && registryBundleId && STATE.daemonOnline) {
       data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(registryBundleId)}`);
-      if (getManifestPatchList(data)) {
+      if (getManifestPatchList(data, resolvedTag)) {
         dataOrigin = 'registry';
       }
     }
-    if (!getManifestPatchList(data) && !releaseManifestUrl && sourceConfig.manifestUrl) {
+    if (!getManifestPatchList(data, resolvedTag) && !releaseManifestUrl && sourceConfig.manifestUrl) {
       data = await fetchManifestWithFallback(sourceConfig.manifestUrl);
-      if (getManifestPatchList(data)) dataOrigin = 'configured-manifest';
+      if (getManifestPatchList(data, resolvedTag)) dataOrigin = 'configured-manifest';
     }
-    const patches = getManifestPatchList(data);
+    const patches = getManifestPatchList(data, resolvedTag);
     if (!patches) throw new Error(`Metadata rilis ${resolvedTag || STATE.patchTag || ''} tidak dapat diverifikasi`);
+    if (patches._reseamBundle?.publicKey) {
+      sourceConfig.reseamPublicKey = patches._reseamBundle.publicKey;
+      const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
+      if (matchedRelease) matchedRelease.reseamPublicKey = patches._reseamBundle.publicKey;
+    }
     const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
     // A slower request for the same source must never overwrite a newer tag.
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
@@ -483,12 +584,17 @@ function registrySourceDisplayName(rawName, repository) {
   return `${title} Patches`;
 }
 
+function isReseamEntry(entry) {
+  return String(entry?.bundleFormat || '').toLowerCase() === 'reseam'
+    || String(entry?.bundleUrl || entry?.capabilities?.nativeMpp?.url || '').toLowerCase().split(/[?#]/, 1)[0].endsWith('.reseam');
+}
+
 function normalizeRegistrySource(entry) {
   if (!entry?.id || !entry?.bundleId || !Array.isArray(entry.packages)) return null;
   const nativeMpp = entry.capabilities?.nativeMpp || {
     available: Boolean(entry.bundleUrl),
     url: entry.bundleUrl || '',
-    sha256: ''
+    sha256: entry.sha256 || ''
   };
   const portable = entry.capabilities?.portable || { available: false };
   if (!nativeMpp.available && !portable.available) {
@@ -496,7 +602,7 @@ function normalizeRegistrySource(entry) {
     entry.metadataOnly = true;
   }
   const name = registrySourceDisplayName(entry.name, entry.repository);
-  const assetName = decodeURIComponent(String(nativeMpp.url || '').split('/').pop() || 'patches.mpp');
+  const assetName = decodeURIComponent(String(nativeMpp.url || '').split('/').pop() || (isReseamEntry(entry) ? 'patches.reseam' : 'patches.mpp'));
   const release = {
     tag_name: entry.version || 'latest',
     name: entry.version || 'Latest',
@@ -504,6 +610,7 @@ function normalizeRegistrySource(entry) {
     prerelease: Boolean(entry.prerelease),
     draft: false,
     body: entry.releaseNotes || '',
+    reseamPublicKey: entry.publicKey || '',
     assets: nativeMpp.available ? [{ name: assetName, browser_download_url: nativeMpp.url }] : [],
     capabilities: { nativeMpp, portable }
   };
@@ -515,8 +622,10 @@ function normalizeRegistrySource(entry) {
     manifestUrl: '',
     registryBundleId: entry.bundleId,
     registryPackages: entry.packages,
-    bundleAssetPattern: '*.mpp',
+    bundleAssetPattern: isReseamEntry(entry) ? '*.reseam,*.mpp' : '*.mpp',
     bundleUrl: nativeMpp.url || null,
+    reseamPublicKey: entry.publicKey || '',
+    bundleFormat: entry.bundleFormat || (String(nativeMpp.url || '').toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe'),
     bundleStatus: nativeMpp.available ? 'ready' : 'missing',
     releaseStatus: 'ready',
     defaultReleaseType: entry.prerelease ? 'dev' : 'latest',
@@ -658,13 +767,51 @@ async function loadSourceReleaseList(sourceConfig, force = false) {
   return STATE.sourceReleases[sourceConfig.id];
 }
 
+function sourceBundlePatterns(sourceConfig) {
+  return String(sourceConfig?.bundleAssetPattern || '*.mpp')
+    .toLowerCase()
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+}
+
 function sourceBundlePattern(sourceConfig) {
-  return String(sourceConfig?.bundleAssetPattern || '*.mpp').toLowerCase();
+  return sourceBundlePatterns(sourceConfig)[0] || '*.mpp';
+}
+
+function isSupportedBundlePattern(pattern) {
+  return pattern === '*.mpp' || pattern === '*.reseam';
+}
+
+function assetMatchesBundlePattern(assetName, pattern) {
+  const name = String(assetName || '').toLowerCase();
+  if (pattern === '*.reseam') return name.endsWith('.reseam');
+  if (pattern === '*.mpp') return name.endsWith('.mpp');
+  return false;
 }
 
 function sourceReleaseBundleAsset(sourceConfig, release) {
-  if (!release || sourceBundlePattern(sourceConfig) !== '*.mpp') return null;
-  return (release.assets || []).find(asset => /\.mpp$/i.test(asset.name || '')) || null;
+  if (!release || !Array.isArray(release.assets)) return null;
+  const patterns = sourceBundlePatterns(sourceConfig).filter(isSupportedBundlePattern);
+  for (const pattern of patterns) {
+    const found = release.assets.find(asset => assetMatchesBundlePattern(asset?.name, pattern));
+    if (found) return found;
+  }
+  return null;
+}
+
+function getReleaseEngineFormat(sourceConfig = null, release = null) {
+  const source = sourceConfig || STATE.sources?.find(item => item.id === STATE.currentSource);
+  const targetRelease = release || STATE.selectedRelease || (typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(source, STATE.patchTag) : null);
+  const asset = sourceReleaseBundleAsset(source, targetRelease);
+  const url = String(asset?.browser_download_url || source?.bundleUrl || '').toLowerCase().split(/[?#]/, 1)[0];
+  if (url.endsWith('.reseam') || targetRelease?.reseamPublicKey) return 'reseam';
+  if (source?.bundleFormat === 'reseam' && !url.endsWith('.mpp')) return 'reseam';
+  return 'morphe';
+}
+
+function getActivePatchEngine() {
+  return getReleaseEngineFormat();
 }
 
 function resolveSourceBundleUrl(sourceConfig, tag = 'latest') {
@@ -680,19 +827,19 @@ function resolveSourceBundleUrl(sourceConfig, tag = 'latest') {
 
 function refreshSourceBundleAvailability(sourceConfig, tag = null) {
   if (!sourceConfig) return null;
-  const pattern = sourceBundlePattern(sourceConfig);
-  if (pattern !== '*.mpp') {
+  const patterns = sourceBundlePatterns(sourceConfig);
+  if (!patterns.some(isSupportedBundlePattern)) {
     sourceConfig.bundleStatus = 'unsupported';
     sourceConfig.bundleUrl = null;
     return null;
   }
 
   const releases = STATE.sourceReleases[sourceConfig.id] || [];
-  const hasMppRelease = releases.some(release => sourceReleaseBundleAsset(sourceConfig, release));
+  const hasBundleRelease = releases.some(release => sourceReleaseBundleAsset(sourceConfig, release));
   const catalogFallbackUrl = sourceConfig.registryFallbackBundleUrl
     || sourceReleaseBundleAsset(sourceConfig, sourceConfig.catalogRelease)?.browser_download_url
     || null;
-  if (!hasMppRelease && sourceConfig.releaseStatus === 'error') {
+  if (!hasBundleRelease && sourceConfig.releaseStatus === 'error') {
     sourceConfig.bundleStatus = 'unverified';
     sourceConfig.bundleUrl = null;
     return null;
@@ -706,6 +853,6 @@ function refreshSourceBundleAvailability(sourceConfig, tag = null) {
     : selectedBundleUrl || resolveSourceBundleUrl(sourceConfig, 'latest') || resolveSourceBundleUrl(sourceConfig, 'dev') || catalogFallbackUrl;
   sourceConfig.bundleStatus = tag
     ? (selectedBundleUrl ? 'ready' : 'missing')
-    : (sourceConfig.bundleUrl && (hasMppRelease || catalogFallbackUrl) ? 'ready' : 'missing');
+    : (sourceConfig.bundleUrl && (hasBundleRelease || catalogFallbackUrl) ? 'ready' : 'missing');
   return sourceConfig.bundleUrl;
 }

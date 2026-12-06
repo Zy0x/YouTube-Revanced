@@ -25,7 +25,7 @@ fn fingerprint(kind: &str, path: &Path) -> Fingerprint {
         })
         .collect()
 }
-fn remember(kind: &str, path: &Path, valid: bool) {
+pub(crate) fn remember(kind: &str, path: &Path, valid: bool) {
     if let Ok(mut cache) = VERIFIED.get_or_init(|| Mutex::new(HashMap::new())).lock() {
         if cache.len() > 128 {
             cache.clear();
@@ -64,43 +64,49 @@ pub fn status(state: &AppState, dependency: &str, phase: &str, message: &str) {
     ));
 }
 
-/// Use the same environment and launcher for probes and the actual patch process.
-pub fn java_command(java: &Path) -> Command {
-    // Android's app linker namespace reports libraries through /data/data even
-    // when the executable was opened through the bind alias /data/user/0.
-    // OpenJDK compares these strings before deciding whether to re-exec.
+/// Build an executable `Command` that resolves `/data/data` bind aliases and
+/// invokes `/system/bin/linker64` on non-root Android when running under `/data`.
+pub fn android_exec_command(binary: &Path) -> Command {
     #[cfg(target_os = "android")]
-    let java_alias = {
+    let alias_path = {
         use std::os::unix::fs::MetadataExt;
-        java.strip_prefix("/data/user/0")
+        binary
+            .strip_prefix("/data/user/0")
             .ok()
             .map(|suffix| Path::new("/data/data").join(suffix))
             .filter(|alias| {
-                std::fs::metadata(java)
+                std::fs::metadata(binary)
                     .ok()
                     .zip(std::fs::metadata(alias).ok())
                     .is_some_and(|(left, right)| {
                         left.dev() == right.dev() && left.ino() == right.ino()
                     })
             })
-            .unwrap_or_else(|| java.to_path_buf())
+            .unwrap_or_else(|| binary.to_path_buf())
     };
     #[cfg(target_os = "android")]
-    let java = java_alias.as_path();
+    let binary = alias_path.as_path();
     #[cfg(target_os = "android")]
-    let mut command = if !crate::utils::is_root_available() && java.starts_with("/data") {
+    let mut command = if !crate::utils::is_root_available() && binary.starts_with("/data") {
         let mut command = Command::new(if cfg!(target_pointer_width = "64") {
             "/system/bin/linker64"
         } else {
             "/system/bin/linker"
         });
-        command.arg(java);
+        command.arg(binary);
         command
     } else {
-        Command::new(java)
+        Command::new(binary)
     };
     #[cfg(not(target_os = "android"))]
-    let mut command = Command::new(java);
+    let mut command = Command::new(binary);
+    command.kill_on_drop(true);
+    command
+}
+
+/// Use the same environment and launcher for probes and the actual patch process.
+pub fn java_command(java: &Path) -> Command {
+    let mut command = android_exec_command(java);
     if let Some(home) = java.parent().and_then(Path::parent) {
         command.env("JAVA_HOME", home);
         #[cfg(unix)]
@@ -123,7 +129,6 @@ pub fn java_command(java: &Path) -> Command {
             }
         }
     }
-    command.kill_on_drop(true);
     command
 }
 

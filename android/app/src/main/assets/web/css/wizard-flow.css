@@ -56,7 +56,7 @@
 .review-selected-patches summary { min-height: 48px; padding: 14px 0; color: var(--rvx-ink-2); cursor: pointer; font-size: 14px; }
 .review-selected-patches ul { margin: 0; padding: 0 0 16px 20px; columns: 2 240px; }
 .review-selected-patches li { break-inside: avoid; padding-block: 5px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-#wizardStep8 .summary-storage-item .summary-item-value { white-space: normal; overflow: visible; overflow-wrap: anywhere; font: 500 13px/1.6 var(--font-mono); }
+#wizardStep8 .summary-storage-item .summary-item-value { white-space: normal; overflow: visible; overflow-wrap: break-word; word-break: normal; font: 500 13px/1.6 var(--font-mono); }
 #wizardStep8 .wizard-summary-card { margin: 0; }
 #wizardStep8 .wizard-nav-actions { flex-wrap: wrap; }
 #wizardStep8 .wizard-nav-actions .btn-next { min-width: 0; white-space: normal; }

@@ -127,15 +127,15 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     let data = null;
     const releaseUrl = tag ? sourceReleaseManifestUrl(source, tag) : '';
     if (releaseUrl) data = await fetchManifestWithFallback(releaseUrl);
-    if (!getManifestPatchList(data) && tag) {
+    if (!getManifestPatchList(data, tag) && tag) {
       const bundleId = resolveSourceRegistryBundleId(source, tag);
       if (bundleId && STATE.daemonOnline) {
         data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(bundleId)}`);
       }
     }
-    if (!getManifestPatchList(data) && source.manifestUrl) data = await fetchManifestWithFallback(source.manifestUrl);
+    if (!getManifestPatchList(data, tag) && source.manifestUrl) data = await fetchManifestWithFallback(source.manifestUrl);
     if (requestId !== wizardSourceDetailsRequestId || modal.classList.contains('hidden')) return;
-    const patches = getManifestPatchList(data);
+    const patches = getManifestPatchList(data, tag);
     if (!patches) throw new Error('Manifest patch tidak dapat dimuat dari sumber ini.');
     const packageName = STATE.currentApp?.packageName || '';
     renderWizardSourcePatchDetails(patches, packageName);

@@ -35,8 +35,11 @@ function getMorpheEngineSummaryText() {
     parts.push('Universal (Semua Arch)');
   }
 
-  // 3. Bytecode Mode
-  parts.push(opts.bytecodeMode || 'STRIP_FAST');
+  // 3. Bytecode Mode (Morphe CLI only)
+  const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
+  if (!isReseam) {
+    parts.push(opts.bytecodeMode || 'STRIP_FAST');
+  }
 
   return parts.join(' • ');
 }

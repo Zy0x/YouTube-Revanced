@@ -889,6 +889,8 @@ function renderWizardBuildStep() {
     ? 'Root · Magisk / KernelSU / APatch'
     : STATE.targetMode === 'non-root' ? 'Non-root · APK mandiri' : '—');
   setText('summaryPatchesCount', `${STATE.selectedPatches.size} aktif`);
+  const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
+  setText('summaryEngineLabel', isReseamEngine ? 'Mesin Reseam' : 'Mesin Morphe');
   if (typeof getMorpheEngineSummaryText === 'function') {
     setText('summaryEngineConfig', getMorpheEngineSummaryText());
   }

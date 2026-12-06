@@ -11,9 +11,9 @@ pub(crate) fn validate_patch_bundle_url(url: &str) -> Result<(), String> {
     if !(normalized.starts_with("https://") || normalized.starts_with("http://")) {
         return Err("Patch bundle URL must use HTTP or HTTPS".to_string());
     }
-    if !path.ends_with(".mpp") {
+    if !(path.ends_with(".mpp") || path.ends_with(".reseam")) {
         return Err(format!(
-            "Selected source did not provide a Morphe .mpp bundle: {}",
+            "Selected source did not provide a supported .mpp or .reseam bundle: {}",
             url
         ));
     }

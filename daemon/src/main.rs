@@ -17,6 +17,7 @@ mod embedded;
 mod jre;
 mod patcher;
 mod patcher_io;
+mod reseam_runner;
 mod root_install;
 mod state;
 mod utils;

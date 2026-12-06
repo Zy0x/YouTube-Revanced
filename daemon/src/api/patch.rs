@@ -63,11 +63,22 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
     } else {
         false
     };
-    let cached_patch_bundle_url = tokio::fs::read_to_string(build_dir.join("patches.mpp.url"))
+    let reseam_bin = crate::reseam_runner::resolve_reseam_binary(&state);
+    let reseam_ready = match &reseam_bin {
+        Some(path) => crate::reseam_runner::probe_reseam(path).await.is_ok(),
+        None => false,
+    };
+    let cached_patch_bundle_url = tokio::fs::read_to_string(build_dir.join("patches.reseam.url"))
         .await
         .ok()
         .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            std::fs::read_to_string(build_dir.join("patches.mpp.url"))
+                .ok()
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+        });
 
     let root_available = runtime_has_root_access();
 
@@ -150,6 +161,8 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
         "jre_present": java.is_some(),
         "cli_ready": cli_ready,
         "cli_present": cli.is_file(),
+        "reseam_ready": reseam_ready,
+        "reseam_present": reseam_bin.is_some(),
         "cached_patch_bundle_url": cached_patch_bundle_url,
         "storage_selection": storage,
         "storage_available_bytes": storage_available_bytes,

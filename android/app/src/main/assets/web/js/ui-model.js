@@ -55,22 +55,33 @@ const RVX_UI = (() => {
     return Boolean(session?.status === 'succeeded' && session.key === key && (session.path || session.blob));
   }
 
-  function diagnostics(data, { mode, packageName, nativeRoot = null, nativeMicrog = null } = {}) {
+  function diagnostics(data, { mode, packageName, nativeRoot = null, nativeMicrog = null, engine = 'morphe' } = {}) {
     const item = (text, state = 'unknown') => ({ text, state });
     const root = typeof data?.root_available === 'boolean' ? data.root_available : nativeRoot;
     const microg = typeof data?.microg_installed === 'boolean' ? data.microg_installed : nativeMicrog;
     const needsMicrog = mode === 'non-root' && packageName === 'com.google.android.youtube';
     const bytes = data?.storage_available_bytes;
+    const useReseam = engine === 'reseam';
     const rows = {
-      jre: data?.jre_ready === true ? item('Terverifikasi', 'ready') : data?.jre_ready === false ? item(data.jre_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi'),
-      engine: data?.cli_ready === true ? item('Terverifikasi', 'ready') : data?.cli_ready === false ? item(data.cli_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi'),
+      jre: useReseam
+        ? item('Tidak diperlukan (Reseam Native)', 'neutral')
+        : data?.jre_ready === true ? item('Terverifikasi', 'ready') : data?.jre_ready === false ? item(data.jre_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi'),
+      engine: useReseam
+        ? (data?.reseam_ready === true ? item('Reseam siap', 'ready') : data?.reseam_ready === false ? item(data.reseam_present ? 'Reseam perlu diperiksa' : 'Reseam tidak tersedia', 'attention') : item('Belum terverifikasi'))
+        : (data?.cli_ready === true ? item('Terverifikasi', 'ready') : data?.cli_ready === false ? item(data.cli_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi')),
       root: root === true ? item('Root terverifikasi', 'ready') : root === false ? item('Tanpa akses root', mode === 'root' ? 'attention' : 'neutral') : item('Belum terverifikasi'),
       storage: typeof bytes === 'number' && bytes > 0
         ? item(data.storage_available_formatted ? `${data.storage_available_formatted} tersedia` : `${(bytes / 1024 ** 3).toFixed(1)} GB tersedia`, bytes >= 1024 ** 3 ? 'ready' : 'attention')
         : item('Belum terverifikasi'),
       microg: !needsMicrog ? item('Tidak diperlukan', 'neutral') : microg === true ? item('Terpasang', 'ready') : microg === false ? item('Belum terpasang', 'attention') : item('Belum terverifikasi')
     };
-    const required = [rows.jre, rows.engine, rows.storage, ...(mode === 'root' ? [rows.root] : []), ...(needsMicrog ? [rows.microg] : [])];
+    const required = [
+      ...(useReseam ? [] : [rows.jre]),
+      rows.engine,
+      rows.storage,
+      ...(mode === 'root' ? [rows.root] : []),
+      ...(needsMicrog ? [rows.microg] : [])
+    ];
     const attention = required.filter(row => row.state === 'attention').length;
     const unknown = required.some(row => row.state === 'unknown');
     return { rows, state: attention ? 'attention' : unknown ? 'unknown' : 'ready', label: attention ? `${attention} hal perlu diperiksa` : unknown ? 'Belum terverifikasi' : 'Siap untuk patch' };

@@ -5,7 +5,7 @@
     "repository": "anddea/revanced-patches",
     "manifestUrl": "https://raw.githubusercontent.com/anddea/revanced-patches/refs/heads/main/patches-list.json",
     "manifestCdnUrl": "https://cdn.jsdelivr.net/gh/anddea/revanced-patches@main/patches-list.json",
-    "bundleAssetPattern": "*.mpp",
+    "bundleAssetPattern": "*.reseam,*.mpp",
     "defaultReleaseType": "dev",
     "isDefault": true,
     "isPreinstalled": true,

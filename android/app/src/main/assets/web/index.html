@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.49" rel="stylesheet"/>
+  <link href="style.css?v=2.1.50" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -237,9 +237,9 @@
          <button aria-label="Ubah jumlah patch terpilih" class="summary-edit" data-edit-step="5" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-engine-detail">
-         <span class="summary-item-label">Mesin Morphe</span>
+         <span class="summary-item-label" id="summaryEngineLabel">Mesin Patch</span>
          <span class="summary-item-value" id="summaryEngineConfig">Keystore Persisten • arm64-v8a</span>
-         <button aria-label="Ubah mesin morphe" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
+         <button aria-label="Ubah pengaturan mesin" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-storage-item">
          <span class="summary-item-label">Workspace</span>
@@ -295,7 +295,7 @@
       <p class="doctor-intro">Pemeriksaan ini memberi gambaran kemampuan build. Hasilnya tidak mengubah konfigurasi Anda.</p>
       <div class="doctor-grid">
        <div class="doctor-item" id="docItemJre"><div class="doc-text"><span class="doc-label">Java Runtime</span><strong class="doc-val" id="docJreText">Memeriksa…</strong></div><span aria-hidden="true" class="doc-dot dot-gray" id="docJreDot"></span></div>
-       <div class="doctor-item" id="docItemEngine"><div class="doc-text"><span class="doc-label">Mesin Morphe</span><strong class="doc-val" id="docEngineText">Memeriksa…</strong></div><span aria-hidden="true" class="doc-dot dot-gray" id="docEngineDot"></span></div>
+       <div class="doctor-item" id="docItemEngine"><div class="doc-text"><span class="doc-label" id="docEngineLabel">Mesin Patch</span><strong class="doc-val" id="docEngineText">Memeriksa…</strong></div><span aria-hidden="true" class="doc-dot dot-gray" id="docEngineDot"></span></div>
        <div class="doctor-item" id="docItemRoot"><div class="doc-text"><span class="doc-label">Akses root</span><strong class="doc-val" id="docRootText">Memeriksa…</strong></div><span aria-hidden="true" class="doc-dot dot-gray" id="docRootDot"></span></div>
        <div class="doctor-item" id="docItemStorage"><div class="doc-text"><span class="doc-label">Penyimpanan tersedia</span><strong class="doc-val" id="docStorageText">Memeriksa…</strong></div><span aria-hidden="true" class="doc-dot dot-gray" id="docStorageDot"></span></div>
        <div class="doctor-item" id="docItemMicrog"><div class="doc-text"><span class="doc-label">GmsCore untuk login</span><strong class="doc-val" id="docMicrogText">Memeriksa…</strong></div><span aria-hidden="true" class="doc-dot dot-gray" id="docMicrogDot"></span></div>
@@ -865,57 +865,57 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.49">
+  <script src="js/runtime.js?v=2.1.50">
   </script>
-  <script src="js/state.js?v=2.1.49">
+  <script src="js/state.js?v=2.1.50">
   </script>
-  <script src="js/ui-model.js?v=2.1.49">
+  <script src="js/ui-model.js?v=2.1.50">
   </script>
-  <script src="js/artifact-store.js?v=2.1.49">
+  <script src="js/artifact-store.js?v=2.1.50">
   </script>
-  <script src="js/local-engine.js?v=2.1.49">
+  <script src="js/local-engine.js?v=2.1.50">
   </script>
-  <script src="js/api-registry.js?v=2.1.49">
+  <script src="js/api-registry.js?v=2.1.50">
   </script>
-  <script src="js/api.js?v=2.1.49">
+  <script src="js/api.js?v=2.1.50">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.49">
+  <script src="js/ui-patch-options.js?v=2.1.50">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.49">
+  <script src="js/ui-storage-consent.js?v=2.1.50">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.49">
+  <script src="js/ui-morphe.js?v=2.1.50">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.49">
+  <script src="js/ui-wizard-apps.js?v=2.1.50">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.49">
+  <script src="js/ui-source-details.js?v=2.1.50">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.49">
+  <script src="js/ui-wizard-sources.js?v=2.1.50">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.49">
+  <script src="js/ui-wizard.js?v=2.1.50">
   </script>
-  <script src="js/ui-microg.js?v=2.1.49">
+  <script src="js/ui-microg.js?v=2.1.50">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.49">
+  <script src="js/ui-morphe-engine.js?v=2.1.50">
   </script>
-  <script src="js/ui-preset.js?v=2.1.49">
+  <script src="js/ui-preset.js?v=2.1.50">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.49">
+  <script src="js/ui-smart-recovery.js?v=2.1.50">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.49">
+  <script src="js/ui-dashboard.js?v=2.1.50">
   </script>
-  <script src="js/ui-tui.js?v=2.1.49">
+  <script src="js/ui-tui.js?v=2.1.50">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.49">
+  <script src="js/ui-navigation.js?v=2.1.50">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.49">
+  <script src="js/ui-workflow.js?v=2.1.50">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.49">
+  <script src="js/ui-dependencies.js?v=2.1.50">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.49">
+  <script src="js/ui-wizard-flow.js?v=2.1.50">
   </script>
-  <script src="js/ui-theme.js?v=2.1.49">
+  <script src="js/ui-theme.js?v=2.1.50">
   </script>
-  <script src="app.js?v=2.1.49">
+  <script src="app.js?v=2.1.50">
   </script>
  </body>
 </html>
