@@ -1,3 +1,8 @@
+use super::release_cache::{
+    age_secs, ensure_loaded, now_epoch_secs, upsert_and_persist, CachedManifest,
+    CachedRepoReleases, CachedTagAssets, DiskCacheMap, MANIFEST_CACHE_FILE, MAX_MANIFEST_ENTRIES,
+    MAX_RELEASE_FEED_ENTRIES, MAX_TAG_ASSET_ENTRIES, RELEASE_ASSETS_FILE, RELEASE_FEED_FILE,
+};
 use crate::state::AppState;
 use axum::{
     extract::{Query, State},
@@ -5,37 +10,19 @@ use axum::{
     response::{IntoResponse, Json, Response},
 };
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::path::Path;
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
-#[derive(Clone)]
-struct CachedRepoReleases {
-    fetched_at: Instant,
-    etag: Option<String>,
-    last_modified: Option<String>,
-    cooldown_until: Option<Instant>,
-    is_summary: bool,
-    has_more: bool,
-    releases: Vec<Value>,
+static REPO_RELEASE_CACHE: OnceLock<RwLock<DiskCacheMap<CachedRepoReleases>>> = OnceLock::new();
+static TAG_ASSET_CACHE: OnceLock<RwLock<DiskCacheMap<CachedTagAssets>>> = OnceLock::new();
+
+fn repo_release_cache() -> &'static RwLock<DiskCacheMap<CachedRepoReleases>> {
+    REPO_RELEASE_CACHE.get_or_init(|| RwLock::new(DiskCacheMap::default()))
 }
 
-#[derive(Clone)]
-struct CachedTagAssets {
-    fetched_at: Instant,
-    assets: Vec<Value>,
-}
-
-static REPO_RELEASE_CACHE: OnceLock<RwLock<HashMap<String, CachedRepoReleases>>> = OnceLock::new();
-static TAG_ASSET_CACHE: OnceLock<RwLock<HashMap<String, CachedTagAssets>>> = OnceLock::new();
-
-fn repo_release_cache() -> &'static RwLock<HashMap<String, CachedRepoReleases>> {
-    REPO_RELEASE_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
-}
-
-fn tag_asset_cache() -> &'static RwLock<HashMap<String, CachedTagAssets>> {
-    TAG_ASSET_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+fn tag_asset_cache() -> &'static RwLock<DiskCacheMap<CachedTagAssets>> {
+    TAG_ASSET_CACHE.get_or_init(|| RwLock::new(DiskCacheMap::default()))
 }
 
 fn parse_retry_after_secs(headers: &reqwest::header::HeaderMap) -> u64 {
@@ -236,17 +223,26 @@ fn parse_atom_entries(feed: &str, repo: &str) -> Vec<AtomEntryMeta> {
 
 async fn resolve_release_assets(
     client: &reqwest::Client,
+    modpath: &Path,
     repo: &str,
     tag: &str,
 ) -> Result<Vec<Value>, StatusCode> {
     let cache_key = format!("{repo}@{tag}");
-    if let Some(cached) = tag_asset_cache().read().await.get(&cache_key) {
-        let ttl = if cached.assets.is_empty() {
-            Duration::from_secs(60)
+    ensure_loaded(
+        tag_asset_cache(),
+        modpath,
+        RELEASE_ASSETS_FILE,
+        MAX_TAG_ASSET_ENTRIES,
+    )
+    .await;
+    let now_secs = now_epoch_secs();
+    if let Some(cached) = tag_asset_cache().read().await.entries.get(&cache_key) {
+        let ttl_secs = if cached.assets.is_empty() {
+            60
         } else {
-            Duration::from_secs(12 * 60 * 60)
+            12 * 60 * 60
         };
-        if cached.fetched_at.elapsed() < ttl {
+        if age_secs(cached.fetched_epoch_secs, now_secs) < ttl_secs {
             return Ok(cached.assets.clone());
         }
     }
@@ -291,18 +287,26 @@ async fn resolve_release_assets(
         }));
     }
     let valid_assets = if has_bundle { assets } else { Vec::new() };
-    {
-        let mut cache = tag_asset_cache().write().await;
-        if cache.len() > 600 {
-            cache.retain(|_, v| v.fetched_at.elapsed() < Duration::from_secs(6 * 60 * 60));
-        }
-        cache.insert(
+    let record = CachedTagAssets {
+        fetched_epoch_secs: now_epoch_secs(),
+        assets: valid_assets.clone(),
+    };
+    if valid_assets.is_empty() {
+        tag_asset_cache()
+            .write()
+            .await
+            .entries
+            .insert(cache_key, record);
+    } else {
+        upsert_and_persist(
+            tag_asset_cache(),
+            modpath,
+            RELEASE_ASSETS_FILE,
+            MAX_TAG_ASSET_ENTRIES,
             cache_key,
-            CachedTagAssets {
-                fetched_at: Instant::now(),
-                assets: valid_assets.clone(),
-            },
-        );
+            record,
+        )
+        .await;
     }
     Ok(valid_assets)
 }
@@ -311,7 +315,7 @@ pub(crate) async fn get_source_releases(
     State(state): State<AppState>,
     Query(query): Query<SourceReleaseQuery>,
 ) -> impl IntoResponse {
-    const FEED_FRESH_TTL: Duration = Duration::from_secs(120);
+    const FEED_FRESH_TTL_SECS: u64 = 120;
     let parts: Vec<&str> = query.repo.split('/').collect();
     let valid_part = |part: &str| {
         !part.is_empty()
@@ -327,6 +331,14 @@ pub(crate) async fn get_source_releases(
             .into_response();
     }
 
+    ensure_loaded(
+        repo_release_cache(),
+        &state.modpath,
+        RELEASE_FEED_FILE,
+        MAX_RELEASE_FEED_ENTRIES,
+    )
+    .await;
+
     let page = query.page.unwrap_or(1).clamp(1, 50);
     let repo_key = if page == 1 {
         query.repo.to_ascii_lowercase()
@@ -335,14 +347,17 @@ pub(crate) async fn get_source_releases(
     };
     let force_refresh = query.fresh.unwrap_or(false);
     let summary_only = page == 1 && query.summary_only.unwrap_or(false);
-    let existing = repo_release_cache().read().await.get(&repo_key).cloned();
+    let now_secs = now_epoch_secs();
+    let existing = repo_release_cache()
+        .read()
+        .await
+        .entries
+        .get(&repo_key)
+        .cloned();
     if let Some(cached) = existing.as_ref() {
-        if let Some(until) = cached.cooldown_until {
-            if Instant::now() < until {
-                let remaining = until
-                    .saturating_duration_since(Instant::now())
-                    .as_secs()
-                    .max(1);
+        if let Some(until_secs) = cached.cooldown_until_epoch_secs {
+            if now_secs < until_secs {
+                let remaining = until_secs.saturating_sub(now_secs).max(1);
                 if !cached.releases.is_empty() {
                     return releases_response(
                         cached.releases.clone(),
@@ -360,7 +375,7 @@ pub(crate) async fn get_source_releases(
         }
         if !force_refresh
             && (summary_only || !cached.is_summary)
-            && cached.fetched_at.elapsed() < FEED_FRESH_TTL
+            && age_secs(cached.fetched_epoch_secs, now_secs) < FEED_FRESH_TTL_SECS
         {
             return releases_response(
                 cached.releases.clone(),
@@ -393,11 +408,19 @@ pub(crate) async fn get_source_releases(
     let feed_response = match request.send().await {
         Ok(res) if res.status() == reqwest::StatusCode::NOT_MODIFIED => {
             if let Some(mut cached) = existing {
-                cached.fetched_at = Instant::now();
-                cached.cooldown_until = None;
+                cached.fetched_epoch_secs = now_epoch_secs();
+                cached.cooldown_until_epoch_secs = None;
                 let releases = cached.releases.clone();
                 let has_more = cached.has_more;
-                repo_release_cache().write().await.insert(repo_key, cached);
+                upsert_and_persist(
+                    repo_release_cache(),
+                    &state.modpath,
+                    RELEASE_FEED_FILE,
+                    MAX_RELEASE_FEED_ENTRIES,
+                    repo_key,
+                    cached,
+                )
+                .await;
                 return releases_response(releases, "not-modified", None, has_more);
             }
             return (
@@ -413,12 +436,20 @@ pub(crate) async fn get_source_releases(
             ) =>
         {
             let secs = parse_retry_after_secs(res.headers());
-            let until = Instant::now() + Duration::from_secs(secs);
+            let until_secs = now_epoch_secs().saturating_add(secs);
             if let Some(mut cached) = existing {
-                cached.cooldown_until = Some(until);
+                cached.cooldown_until_epoch_secs = Some(until_secs);
                 let releases = cached.releases.clone();
                 let has_more = cached.has_more;
-                repo_release_cache().write().await.insert(repo_key, cached);
+                upsert_and_persist(
+                    repo_release_cache(),
+                    &state.modpath,
+                    RELEASE_FEED_FILE,
+                    MAX_RELEASE_FEED_ENTRIES,
+                    repo_key,
+                    cached,
+                )
+                .await;
                 if !releases.is_empty() {
                     return releases_response(releases, "rate-limited", Some(secs), has_more);
                 }
@@ -508,9 +539,15 @@ pub(crate) async fn get_source_releases(
         let chunk_end = (chunk_start + 4).min(entries.len());
         let futures = (chunk_start..chunk_end).map(|idx| {
             let client = state.client.clone();
+            let modpath = state.modpath.clone();
             let repo = query.repo.clone();
             let tag = entries[idx].tag.clone();
-            async move { (idx, resolve_release_assets(&client, &repo, &tag).await) }
+            async move {
+                (
+                    idx,
+                    resolve_release_assets(&client, &modpath, &repo, &tag).await,
+                )
+            }
         });
         for (idx, res) in futures_util::future::join_all(futures).await {
             match res {
@@ -547,15 +584,16 @@ pub(crate) async fn get_source_releases(
         }));
     }
 
+    let cooldown_until_epoch_secs = if hit_rate_limit {
+        Some(now_epoch_secs().saturating_add(60))
+    } else {
+        None
+    };
     let cached_record = CachedRepoReleases {
-        fetched_at: Instant::now(),
+        fetched_epoch_secs: now_epoch_secs(),
         etag,
         last_modified,
-        cooldown_until: if hit_rate_limit {
-            Some(Instant::now() + Duration::from_secs(60))
-        } else {
-            None
-        },
+        cooldown_until_epoch_secs,
         is_summary: summary_only && existing.as_ref().map(|c| c.is_summary).unwrap_or(true),
         has_more,
         releases: if releases.is_empty() {
@@ -568,10 +606,15 @@ pub(crate) async fn get_source_releases(
         },
     };
     let final_releases = cached_record.releases.clone();
-    repo_release_cache()
-        .write()
-        .await
-        .insert(repo_key, cached_record);
+    upsert_and_persist(
+        repo_release_cache(),
+        &state.modpath,
+        RELEASE_FEED_FILE,
+        MAX_RELEASE_FEED_ENTRIES,
+        repo_key,
+        cached_record,
+    )
+    .await;
     if hit_rate_limit && final_releases.is_empty() {
         return (
             StatusCode::TOO_MANY_REQUESTS,
@@ -667,17 +710,21 @@ pub(crate) struct SourceReleaseQuery {
 #[derive(serde::Deserialize)]
 pub(crate) struct ManifestProxyQuery {
     pub(crate) url: String,
+    pub(crate) fresh: Option<bool>,
 }
 
-struct CachedManifest {
-    fetched_at: Instant,
-    value: Value,
+static MANIFEST_PROXY_CACHE: OnceLock<RwLock<DiskCacheMap<CachedManifest>>> = OnceLock::new();
+
+fn manifest_proxy_cache() -> &'static RwLock<DiskCacheMap<CachedManifest>> {
+    MANIFEST_PROXY_CACHE.get_or_init(|| RwLock::new(DiskCacheMap::default()))
 }
 
-static MANIFEST_PROXY_CACHE: OnceLock<RwLock<HashMap<String, CachedManifest>>> = OnceLock::new();
-
-fn manifest_proxy_cache() -> &'static RwLock<HashMap<String, CachedManifest>> {
-    MANIFEST_PROXY_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+fn manifest_response(value: Value, status_label: &str) -> Response {
+    let mut headers = HeaderMap::new();
+    if let Ok(val) = HeaderValue::from_str(status_label) {
+        headers.insert("x-rvx-manifest-status", val);
+    }
+    (StatusCode::OK, headers, Json(value)).into_response()
 }
 
 fn is_allowed_manifest_url(raw: &str) -> Result<reqwest::Url, &'static str> {
@@ -709,7 +756,7 @@ pub(crate) async fn get_source_manifest(
     State(state): State<AppState>,
     Query(query): Query<ManifestProxyQuery>,
 ) -> Response {
-    const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+    const CACHE_TTL_SECS: u64 = 15 * 60;
     const MAX_MANIFEST_BYTES: usize = 16 * 1024 * 1024;
     let parsed = match is_allowed_manifest_url(&query.url) {
         Ok(url) => url,
@@ -718,21 +765,66 @@ pub(crate) async fn get_source_manifest(
         }
     };
     let url = parsed.to_string();
-    if let Some(cached) = manifest_proxy_cache().read().await.get(&url) {
-        if cached.fetched_at.elapsed() < CACHE_TTL {
-            return Json(cached.value.clone()).into_response();
+    ensure_loaded(
+        manifest_proxy_cache(),
+        &state.modpath,
+        MANIFEST_CACHE_FILE,
+        MAX_MANIFEST_ENTRIES,
+    )
+    .await;
+    let force_refresh = query.fresh.unwrap_or(false);
+    let now_secs = now_epoch_secs();
+    let existing = manifest_proxy_cache()
+        .read()
+        .await
+        .entries
+        .get(&url)
+        .cloned();
+    if let Some(cached) = existing.as_ref() {
+        if !force_refresh && age_secs(cached.fetched_epoch_secs, now_secs) < CACHE_TTL_SECS {
+            return manifest_response(cached.value.clone(), "fresh-cache");
         }
     }
-    let response = match state
+    let mut request = state
         .client
         .get(&url)
         .header("User-Agent", "RVX-Setup-Wizard/2.1")
-        .header("Accept", "application/json")
-        .send()
-        .await
-    {
+        .header("Accept", "application/json");
+    if let Some(cached) = existing.as_ref() {
+        if let Some(etag) = cached.etag.as_deref() {
+            request = request.header(header::IF_NONE_MATCH, etag);
+        }
+        if let Some(lm) = cached.last_modified.as_deref() {
+            request = request.header(header::IF_MODIFIED_SINCE, lm);
+        }
+    }
+    let response = match request.send().await {
+        Ok(res) if res.status() == reqwest::StatusCode::NOT_MODIFIED => {
+            if let Some(mut cached) = existing {
+                cached.fetched_epoch_secs = now_epoch_secs();
+                let value = cached.value.clone();
+                upsert_and_persist(
+                    manifest_proxy_cache(),
+                    &state.modpath,
+                    MANIFEST_CACHE_FILE,
+                    MAX_MANIFEST_ENTRIES,
+                    url,
+                    cached,
+                )
+                .await;
+                return manifest_response(value, "not-modified");
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "Manifest host returned 304 without cache" })),
+            )
+                .into_response();
+        }
         Ok(res) if res.status().is_success() => res,
         Ok(res) => {
+            if let Some(cached) = existing {
+                return manifest_response(cached.value, "stale-fallback");
+            }
             return (
                 StatusCode::BAD_GATEWAY,
                 Json(json!({ "error": format!("Manifest host returned {}", res.status()) })),
@@ -740,6 +832,9 @@ pub(crate) async fn get_source_manifest(
                 .into_response();
         }
         Err(error) => {
+            if let Some(cached) = existing {
+                return manifest_response(cached.value, "stale-fallback");
+            }
             return (
                 StatusCode::BAD_GATEWAY,
                 Json(json!({ "error": error.to_string() })),
@@ -747,6 +842,16 @@ pub(crate) async fn get_source_manifest(
                 .into_response();
         }
     };
+    let etag = response
+        .headers()
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let last_modified = response
+        .headers()
+        .get(header::LAST_MODIFIED)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
     if let Some(len) = response.content_length() {
         if len > MAX_MANIFEST_BYTES as u64 {
             return (
@@ -766,6 +871,9 @@ pub(crate) async fn get_source_manifest(
                 .into_response();
         }
         Err(error) => {
+            if let Some(cached) = existing {
+                return manifest_response(cached.value, "stale-fallback");
+            }
             return (
                 StatusCode::BAD_GATEWAY,
                 Json(json!({ "error": error.to_string() })),
@@ -796,14 +904,21 @@ pub(crate) async fn get_source_manifest(
                 .into_response();
         }
     };
-    manifest_proxy_cache().write().await.insert(
+    upsert_and_persist(
+        manifest_proxy_cache(),
+        &state.modpath,
+        MANIFEST_CACHE_FILE,
+        MAX_MANIFEST_ENTRIES,
         url,
         CachedManifest {
-            fetched_at: Instant::now(),
+            fetched_epoch_secs: now_epoch_secs(),
+            etag,
+            last_modified,
             value: parsed_json.clone(),
         },
-    );
-    Json(parsed_json).into_response()
+    )
+    .await;
+    manifest_response(parsed_json, "fresh")
 }
 
 #[cfg(test)]

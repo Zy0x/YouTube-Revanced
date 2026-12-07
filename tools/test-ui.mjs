@@ -963,3 +963,170 @@ test('version catalog search queries full catalog beyond page 1 and normalizes l
   assert.ok(sandbox.STATE.otherVersions.some(item => item.version === '15.14.1'));
   assert.ok(apiQueries.some(u => u.includes('q=15.14')));
 });
+
+test('persisted release cache hydrates across restarts and syncs conditionally with ETag 304', async () => {
+  const store = new Map();
+  const requests = [];
+  const makeSource = () => ({
+    id: 'anddea',
+    name: 'Anddea Patches',
+    repository: 'anddea/revanced-patches',
+    catalogRelease: {
+      tag_name: 'v4.9.0',
+      published_at: '2026-12-01T00:00:00Z',
+      prerelease: false,
+      assets: [{ name: 'patches-4.9.0.mpp', browser_download_url: 'https://github.com/anddea/revanced-patches/releases/download/v4.9.0/patches-4.9.0.mpp' }]
+    },
+    releaseStatus: 'catalog'
+  });
+
+  const makeSandbox = (fetchImpl) => {
+    const sb = {
+      STATE: {
+        daemonOnline: false,
+        daemonUrl: '',
+        authToken: '',
+        wizardStep: 2,
+        activeScreen: 'wizard',
+        channelLoading: false,
+        currentSource: 'anddea',
+        patchTag: 'v5.0.0-dev.2',
+        patchReleases: [],
+        sources: [makeSource()],
+        sourceReleases: {},
+        sourceManifestCache: {},
+        sourceManifestCacheKey: {},
+        sourceManifestStatus: {}
+      },
+      RVX_STORAGE: { local: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) } },
+      rvxTimeoutSignal: () => undefined,
+      extractSupportedApps: () => [{ packageName: 'com.google.android.youtube' }],
+      fetch: fetchImpl
+    };
+    vm.createContext(sb);
+    vm.runInContext(`${read('web/js/api-registry.js')}\n${read('web/js/api-releases.js')}`, sb);
+    return sb;
+  };
+
+  // Session 1: forced refresh via GitHub REST saves releases + ETag.
+  const sb1 = makeSandbox(async (url, opts) => {
+    requests.push({ url: String(url), headers: opts?.headers || {} });
+    return {
+      ok: true,
+      status: 200,
+      headers: new Map([['etag', '"etag-rel-1"'], ['last-modified', 'Mon, 07 Dec 2026 04:00:00 GMT']]),
+      json: async () => [
+        { tag_name: 'v5.0.0-dev.2', published_at: '2026-12-07T04:00:00Z', prerelease: true, draft: false, assets: [{ name: 'patches-5.0.0-dev.2.mpp', browser_download_url: 'https://example.com/dev2.mpp' }] },
+        { tag_name: 'v5.0.0-dev.1', published_at: '2026-12-05T04:00:00Z', prerelease: true, draft: false, assets: [{ name: 'patches-5.0.0-dev.1.mpp', browser_download_url: 'https://example.com/dev1.mpp' }] }
+      ]
+    };
+  });
+  sb1.STATE.sourceReleases.anddea = [sb1.STATE.sources[0].catalogRelease];
+  await sb1.loadSourceReleaseList(sb1.STATE.sources[0], true);
+  assert.equal(sb1.STATE.sourceReleases.anddea.length, 3);
+  assert.ok(store.has('rvx_source_releases_v1'));
+
+  // Session 2 (simulated restart): hydrate restores refreshed releases immediately without hitting network.
+  const sb2 = makeSandbox(async (url, opts) => {
+    requests.push({ url: String(url), headers: opts?.headers || {} });
+    return {
+      ok: false,
+      status: 304,
+      headers: new Map([['etag', '"etag-rel-1"']]),
+      json: async () => ({})
+    };
+  });
+  sb2.STATE.sourceReleases.anddea = [sb2.STATE.sources[0].catalogRelease];
+  sb2.hydratePersistedSourceReleases();
+  assert.equal(sb2.STATE.sourceReleases.anddea.length, 3);
+  assert.equal(sb2.STATE.sourceReleases.anddea[0].tag_name, 'v5.0.0-dev.2');
+  assert.equal(sb2.STATE.sources[0].releaseStatus, 'cached');
+
+  // Conditional refresh sends If-None-Match and keeps all cached releases on 304 Not Modified.
+  const synced = await sb2.loadSourceReleaseList(sb2.STATE.sources[0], true);
+  assert.equal(synced.length, 3);
+  assert.equal(requests[1].headers['If-None-Match'], '"etag-rel-1"');
+  assert.equal(sb2.STATE.sources[0].releaseMeta.syncState, 'not-modified');
+});
+
+test('patch manifests persist locally, rehydrate offline, and revalidate cleanly with ETag on force refresh', async () => {
+  const store = new Map();
+  const networkCalls = [];
+  const sampleManifest = [
+    {
+      name: 'Hide ads',
+      use: true,
+      compatiblePackages: [{ name: 'com.google.android.youtube', versions: ['21.39.525'] }]
+    }
+  ];
+  const makeSandbox = (daemonOnline, fetchImpl) => {
+    const sb = {
+      STATE: {
+        daemonOnline,
+        daemonUrl: '',
+        currentSource: 'anddea',
+        patchTag: 'v5.0.0-dev.2',
+        sourceReleases: {
+          anddea: [{
+            tag_name: 'v5.0.0-dev.2',
+            prerelease: true,
+            assets: [
+              { name: 'patches-5.0.0-dev.2.mpp', browser_download_url: 'https://github.com/anddea/revanced-patches/releases/download/v5.0.0-dev.2/patches.mpp' },
+              { name: 'patches-list.json', browser_download_url: 'https://github.com/anddea/revanced-patches/releases/download/v5.0.0-dev.2/patches-list.json' }
+            ]
+          }]
+        },
+        sourceManifestCache: {},
+        sourceManifestCacheKey: {},
+        sourceManifestLoadToken: {},
+        sourceManifestStatus: {}
+      },
+      RVX_STORAGE: { local: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) } },
+      extractSupportedApps: list => (list?.length ? [{ packageName: 'com.google.android.youtube' }] : []),
+      fetch: fetchImpl
+    };
+    vm.createContext(sb);
+    vm.runInContext(`${read('web/js/api-registry.js')}\n${read('web/js/api-releases.js')}`, sb);
+    return sb;
+  };
+
+  // Session 1: daemon fetch saves manifest + ETag in rvx_manifest_cache_v1.
+  const src1 = { id: 'anddea', repository: 'anddea/revanced-patches' };
+  const sb1 = makeSandbox(true, async (url) => {
+    networkCalls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      headers: new Map([['x-rvx-manifest-status', 'fresh'], ['etag', '"man-1"']]),
+      json: async () => sampleManifest
+    };
+  });
+  const loaded1 = await sb1.loadSourceManifest(src1, false, 'v5.0.0-dev.2');
+  assert.equal(loaded1.length, 1);
+  assert.ok(store.has('rvx_manifest_cache_v1'));
+
+  // Session 2 (restart offline): loads manifest directly from persisted storage with 0 network calls.
+  const sb2 = makeSandbox(false, async () => {
+    throw new Error('Unexpected network call while reading persisted manifest');
+  });
+  sb2.hydratePersistedManifests();
+  assert.equal(sb2.STATE.sourceManifestCache.anddea.length, 1);
+  const offlineLoaded = await sb2.loadSourceManifest({ id: 'anddea', repository: 'anddea/revanced-patches' }, false, 'v5.0.0-dev.2');
+  assert.equal(offlineLoaded.length, 1);
+
+  // Session 3 (daemon forced refresh): passes &fresh=true to backend conditional proxy.
+  const freshUrls = [];
+  const sb3 = makeSandbox(true, async (url) => {
+    freshUrls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      headers: new Map([['x-rvx-manifest-status', 'not-modified']]),
+      json: async () => sampleManifest
+    };
+  });
+  const reloaded = await sb3.loadSourceManifest({ id: 'anddea', repository: 'anddea/revanced-patches' }, true, 'v5.0.0-dev.2');
+  assert.equal(reloaded.length, 1);
+  assert.ok(freshUrls.some(u => u.includes('/api/v1/sources/manifest') && u.includes('&fresh=true')));
+  assert.equal(sb3.STATE.sourceManifestStatus.anddea.syncState, 'not-modified');
+});

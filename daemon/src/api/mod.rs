@@ -1,6 +1,7 @@
 mod downloads;
 mod patch;
 mod previews;
+mod release_cache;
 mod releases;
 mod sources;
 pub(crate) mod storage;

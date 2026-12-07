@@ -51,8 +51,10 @@ async function loadSourcesAndPresets() {
       source.releaseStatus = 'catalog';
     }
   });
-  // Manifests and release histories are loaded only when a source is selected.
-  // The verified registry package index is enough to build the initial catalog.
+  // Manifests and release histories are restored from local persisted cache when available,
+  // and refreshed lazily or via conditional sync without losing previous results.
+  if (typeof hydratePersistedSourceReleases === 'function') hydratePersistedSourceReleases();
+  if (typeof hydratePersistedManifests === 'function') hydratePersistedManifests();
   STATE.sources.forEach(source => refreshSourceBundleAvailability(source));
   if (STATE.currentSource && !STATE.sources.some(source => source.id === STATE.currentSource && source.bundleStatus === 'ready')) {
     STATE.currentSource = null;

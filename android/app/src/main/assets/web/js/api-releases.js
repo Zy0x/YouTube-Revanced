@@ -2,8 +2,142 @@ let githubRestRateLimitedUntil = 0;
 const sourceReleaseCheckedAt = new Map();
 const inFlightReleaseRequests = new Map();
 const sourceReleasePaging = new Map();
+const RELEASE_CACHE_KEY = 'rvx_source_releases_v1';
+const MANIFEST_CACHE_KEY = 'rvx_manifest_cache_v1';
 const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 const RELEASE_PASSIVE_COOLDOWN_MS = 2 * 60 * 1000;
+const MAX_PERSISTED_RELEASE_SOURCES = 32;
+const MAX_PERSISTED_MANIFESTS = 8;
+
+function readPersistedJsonCache(storageKey) {
+  try {
+    const parsed = JSON.parse(RVX_STORAGE.local.getItem(storageKey) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writePersistedJsonCache(storageKey, cacheObj, maxEntries, compactEntries, isValidEntry) {
+  if (!cacheObj || typeof cacheObj !== 'object') return;
+  const entries = Object.entries(cacheObj)
+    .filter(([, entry]) => isValidEntry(entry))
+    .sort((a, b) => Number(b[1].fetchedAt || 0) - Number(a[1].fetchedAt || 0))
+    .slice(0, maxEntries);
+  try {
+    RVX_STORAGE.local.setItem(storageKey, JSON.stringify(Object.fromEntries(entries)));
+  } catch (_) {
+    try {
+      RVX_STORAGE.local.setItem(storageKey, JSON.stringify(Object.fromEntries(entries.slice(0, compactEntries))));
+    } catch (_) {}
+  }
+}
+
+function readPersistedReleaseCache() {
+  return readPersistedJsonCache(RELEASE_CACHE_KEY);
+}
+
+function writePersistedReleaseCache(cacheObj) {
+  writePersistedJsonCache(
+    RELEASE_CACHE_KEY,
+    cacheObj,
+    MAX_PERSISTED_RELEASE_SOURCES,
+    8,
+    entry => entry && typeof entry === 'object' && Array.isArray(entry.releases)
+  );
+}
+
+function manifestStorageKey(sourceId, cacheKey) {
+  return `${sourceId}::${cacheKey}`;
+}
+
+function readPersistedManifestCache() {
+  return readPersistedJsonCache(MANIFEST_CACHE_KEY);
+}
+
+function writePersistedManifestCache(cacheObj) {
+  writePersistedJsonCache(
+    MANIFEST_CACHE_KEY,
+    cacheObj,
+    MAX_PERSISTED_MANIFESTS,
+    3,
+    entry => entry && typeof entry === 'object' && Array.isArray(entry.patches)
+  );
+}
+
+function hydratePersistedManifests() {
+  const persisted = readPersistedManifestCache();
+  const latestBySource = new Map();
+  Object.values(persisted).forEach(entry => {
+    if (!entry?.sourceId || !entry?.cacheKey || !Array.isArray(entry.patches)) return;
+    const prev = latestBySource.get(entry.sourceId);
+    if (!prev || Number(entry.fetchedAt || 0) >= Number(prev.fetchedAt || 0)) {
+      latestBySource.set(entry.sourceId, entry);
+    }
+  });
+  latestBySource.forEach((entry, sourceId) => {
+    const patches = typeof attachReseamMetadata === 'function'
+      ? attachReseamMetadata(entry.patches, entry.reseamPublicKey)
+      : entry.patches;
+    const packageNames = typeof extractSupportedApps === 'function'
+      ? new Set(extractSupportedApps(patches).map(app => app.packageName))
+      : new Set();
+    STATE.sourceManifestCache[sourceId] = patches;
+    STATE.sourceManifestCacheKey[sourceId] = entry.cacheKey;
+    STATE.sourceManifestStatus[sourceId] = {
+      status: 'ready',
+      packageNames,
+      loading: false,
+      sourceTag: entry.sourceTag || '',
+      dataOrigin: entry.dataOrigin || 'local-cache'
+    };
+  });
+}
+
+function hydratePersistedSourceReleases() {
+  const releaseCache = readPersistedReleaseCache();
+  let newestCheckedAt = 0;
+  (STATE.sources || []).forEach(source => {
+    if (!source?.id) return;
+    const entry = releaseCache[source.id];
+    if (!entry || !Array.isArray(entry.releases) || entry.releases.length === 0) return;
+    const sourceRepo = String(source.repository || '').toLowerCase();
+    const cachedRepo = String(entry.repository || '').toLowerCase();
+    if (cachedRepo && sourceRepo && cachedRepo !== sourceRepo) return;
+
+    const merged = mergeSourceReleaseHistory(
+      entry.releases,
+      source.catalogRelease ? [source.catalogRelease] : []
+    );
+    if (!merged.length) return;
+
+    STATE.sourceReleases[source.id] = merged;
+    source.releaseStatus = entry.summaryOnly ? 'summary' : 'cached';
+    mergeCatalogReleaseIntoHistory(source);
+    sourceReleasePaging.set(source.id, {
+      nextPage: entry.nextPage || Math.max(2, Math.floor(merged.length / 10) + 1),
+      hasMore: typeof entry.hasMore === 'boolean' ? entry.hasMore : merged.length >= 10,
+      loading: false,
+      error: ''
+    });
+    const checkedAt = Number(entry.checkedAt || entry.fetchedAt || 0);
+    if (checkedAt > 0) {
+      sourceReleaseCheckedAt.set(source.id, checkedAt);
+      newestCheckedAt = Math.max(newestCheckedAt, checkedAt);
+    }
+    source.releaseMeta = {
+      status: 'cached',
+      syncState: entry.syncState || 'cached',
+      etag: entry.etag || '',
+      error: '',
+      retryAfterSec: 0,
+      checkedAt: checkedAt || Date.now()
+    };
+  });
+  if (newestCheckedAt > lastStep2AutoRefreshAt) {
+    lastStep2AutoRefreshAt = newestCheckedAt;
+  }
+}
 
 function mergeSourceReleaseHistory(primaryReleases, secondaryReleases) {
   const byTag = new Map();
@@ -92,13 +226,15 @@ async function fetchReleasesViaDaemon(repo, force = false, summaryOnly = false, 
   return {
     ok: true,
     releases,
+    notModified: headerStatus === 'not-modified',
+    syncState: headerStatus || 'fresh',
     hasMore: headerHasMore === 'true' ? true : headerHasMore === 'false' ? false : releases.length >= 10,
     status: headerStatus === 'rate-limited' ? 'rate-limited' : headerStatus === 'stale-fallback' ? 'cached' : 'ready',
     retryAfterSec: headerStatus === 'rate-limited' ? retryAfterSec : 0
   };
 }
 
-async function fetchReleasesViaGithubApi(repo, page = 1) {
+async function fetchReleasesViaGithubApi(repo, page = 1, validators = null) {
   if (Date.now() < githubRestRateLimitedUntil) {
     return {
       ok: false,
@@ -109,10 +245,23 @@ async function fetchReleasesViaGithubApi(repo, page = 1) {
   }
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
   if (STATE.authToken) headers['Authorization'] = `Bearer ${STATE.authToken}`;
+  if (validators?.etag) headers['If-None-Match'] = validators.etag;
+  else if (validators?.lastModified) headers['If-Modified-Since'] = validators.lastModified;
   const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10&page=${page}`, {
     headers,
     signal: rvxTimeoutSignal(15000)
   });
+  if (res.status === 304) {
+    return {
+      ok: true,
+      notModified: true,
+      status: 'ready',
+      syncState: 'not-modified',
+      etag: res.headers?.get?.('etag') || validators?.etag || '',
+      lastModified: res.headers?.get?.('last-modified') || validators?.lastModified || '',
+      retryAfterSec: 0
+    };
+  }
   if (res.status === 403 || res.status === 429 || res.headers?.get?.('x-ratelimit-remaining') === '0') {
     const retryAfterSec = parseRetrySeconds(res.headers, 120);
     githubRestRateLimitedUntil = Date.now() + retryAfterSec * 1000;
@@ -127,7 +276,16 @@ async function fetchReleasesViaGithubApi(repo, page = 1) {
     : [];
   const linkHeader = String(res.headers?.get?.('link') || '');
   const hasMore = linkHeader.includes('rel="next"') || (Array.isArray(raw) && raw.length >= 10);
-  return { ok: true, releases, hasMore, status: 'ready', retryAfterSec: 0 };
+  return {
+    ok: true,
+    releases,
+    hasMore,
+    syncState: 'fresh',
+    etag: res.headers?.get?.('etag') || '',
+    lastModified: res.headers?.get?.('last-modified') || '',
+    status: 'ready',
+    retryAfterSec: 0
+  };
 }
 
 async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly = false } = {}) {
@@ -142,11 +300,11 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
   if (inFlightReleaseRequests.has(sourceConfig.id)) {
     return inFlightReleaseRequests.get(sourceConfig.id);
   }
-  let releaseCache = {};
-  try { releaseCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}'); } catch (_) {}
+  const releaseCache = readPersistedReleaseCache();
   const cached = releaseCache[sourceConfig.id];
   if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < RELEASE_CACHE_TTL_MS && Array.isArray(cached.releases) && (summaryOnly || !cached.summaryOnly)) {
     STATE.sourceReleases[sourceConfig.id] = cached.releases;
+    sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
     mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceReleasePaging.set(sourceConfig.id, {
       nextPage: cached.nextPage || Math.max(2, Math.floor(cached.releases.length / 10) + 1),
@@ -154,8 +312,14 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
       loading: false,
       error: ''
     });
-    sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
-    sourceConfig.releaseMeta = { status: 'cached', error: '', retryAfterSec: 0, checkedAt: cached.fetchedAt };
+    sourceConfig.releaseMeta = {
+      status: 'cached',
+      syncState: cached.syncState || 'cached',
+      etag: cached.etag || '',
+      error: '',
+      retryAfterSec: 0,
+      checkedAt: cached.checkedAt || cached.fetchedAt
+    };
     return STATE.sourceReleases[sourceConfig.id];
   }
   const repo = sourceConfig.repository || '';
@@ -177,10 +341,14 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
   }
 
   const work = (async () => {
+    const upgradingSummary = !summaryOnly && (sourceConfig.releaseStatus === 'summary' || Boolean(cached?.summaryOnly));
+    const page1Validators = (!upgradingSummary && cached && Array.isArray(cached.releases) && cached.releases.length > 0)
+      ? { etag: cached.etag || '', lastModified: cached.lastModified || '' }
+      : null;
     const preferGithubRest = Boolean(STATE.authToken) || !STATE.daemonOnline;
     const strategies = preferGithubRest
-      ? [() => fetchReleasesViaGithubApi(repo), () => fetchReleasesViaDaemon(repo, force, summaryOnly)]
-      : [() => fetchReleasesViaDaemon(repo, force, summaryOnly), () => fetchReleasesViaGithubApi(repo)];
+      ? [() => fetchReleasesViaGithubApi(repo, 1, page1Validators), () => fetchReleasesViaDaemon(repo, force, summaryOnly)]
+      : [() => fetchReleasesViaDaemon(repo, force, summaryOnly), () => fetchReleasesViaGithubApi(repo, 1, page1Validators)];
     let bestResult = null;
     for (const runStrategy of strategies) {
       try {
@@ -196,42 +364,54 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
         if (!bestResult) bestResult = { ok: false, status: 'error', error: err.message || 'Fetch failed', retryAfterSec: 0 };
       }
     }
-    sourceReleaseCheckedAt.set(sourceConfig.id, Date.now());
-    if (bestResult?.ok && Array.isArray(bestResult.releases) && (bestResult.releases.length > 0 || bestResult.status === 'ready')) {
+    const checkedNow = Date.now();
+    sourceReleaseCheckedAt.set(sourceConfig.id, checkedNow);
+    const notModifiedWithCache = Boolean(bestResult?.ok && bestResult?.notModified && Array.isArray(cached?.releases) && cached.releases.length > 0);
+    if (notModifiedWithCache || (bestResult?.ok && Array.isArray(bestResult.releases) && (bestResult.releases.length > 0 || bestResult.status === 'ready'))) {
       const priorList = !summaryOnly && Array.isArray(STATE.sourceReleases[sourceConfig.id])
         ? STATE.sourceReleases[sourceConfig.id]
         : (!summaryOnly && Array.isArray(cached?.releases) ? cached.releases : []);
-      STATE.sourceReleases[sourceConfig.id] = summaryOnly
-        ? bestResult.releases
-        : mergeSourceReleaseHistory(bestResult.releases, priorList);
-      mergeCatalogReleaseIntoHistory(sourceConfig);
-      const prevPaging = sourceReleasePaging.get(sourceConfig.id);
-      const nextPage = !summaryOnly && prevPaging?.nextPage > 2 ? prevPaging.nextPage : 2;
-      const hasMore = !summaryOnly && prevPaging?.nextPage > 2
-        ? prevPaging.hasMore
-        : Boolean(bestResult.hasMore ?? bestResult.releases.length >= 10);
-      sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
+      STATE.sourceReleases[sourceConfig.id] = notModifiedWithCache
+        ? mergeSourceReleaseHistory(STATE.sourceReleases[sourceConfig.id], cached.releases)
+        : summaryOnly
+          ? bestResult.releases
+          : mergeSourceReleaseHistory(bestResult.releases, priorList);
+      const resolvedSummary = notModifiedWithCache ? Boolean(cached?.summaryOnly && summaryOnly) : summaryOnly;
       sourceConfig.releaseStatus = bestResult.status === 'rate-limited' ? 'cached'
         : bestResult.status === 'cached' ? 'cached'
-          : summaryOnly ? 'summary' : 'ready';
+          : resolvedSummary ? 'summary' : 'ready';
+      mergeCatalogReleaseIntoHistory(sourceConfig);
+      const prevPaging = sourceReleasePaging.get(sourceConfig.id);
+      const nextPage = !summaryOnly && prevPaging?.nextPage > 2
+        ? prevPaging.nextPage
+        : (cached?.nextPage > 2 && !summaryOnly ? cached.nextPage : 2);
+      const hasMore = !summaryOnly && (prevPaging?.nextPage > 2 || cached?.nextPage > 2)
+        ? Boolean(prevPaging?.hasMore ?? cached?.hasMore)
+        : Boolean(bestResult.hasMore ?? (STATE.sourceReleases[sourceConfig.id]?.length || 0) >= 10);
+      sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
       sourceConfig.releaseMeta = {
         status: bestResult.status === 'rate-limited' ? 'rate-limited' : bestResult.status === 'cached' ? 'cached' : 'live',
+        syncState: bestResult.syncState || (notModifiedWithCache ? 'not-modified' : 'fresh'),
+        etag: bestResult.etag || cached?.etag || '',
         error: bestResult.error || '',
         retryAfterSec: bestResult.retryAfterSec || 0,
-        checkedAt: Date.now()
+        checkedAt: checkedNow
       };
       if (bestResult.status === 'ready') {
-        try {
-          const latestCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}');
-          latestCache[sourceConfig.id] = {
-            fetchedAt: Date.now(),
-            summaryOnly,
-            nextPage,
-            hasMore,
-            releases: STATE.sourceReleases[sourceConfig.id]
-          };
-          RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(latestCache));
-        } catch (_) {}
+        const latestCache = readPersistedReleaseCache();
+        latestCache[sourceConfig.id] = {
+          repository: repo,
+          fetchedAt: checkedNow,
+          checkedAt: checkedNow,
+          summaryOnly: resolvedSummary,
+          syncState: sourceConfig.releaseMeta.syncState,
+          etag: bestResult.etag || cached?.etag || '',
+          lastModified: bestResult.lastModified || cached?.lastModified || '',
+          nextPage,
+          hasMore,
+          releases: STATE.sourceReleases[sourceConfig.id]
+        };
+        writePersistedReleaseCache(latestCache);
       }
       return STATE.sourceReleases[sourceConfig.id];
     }
@@ -239,8 +419,8 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
       ? STATE.sourceReleases[sourceConfig.id]
       : (Array.isArray(cached?.releases) ? cached.releases : []);
     STATE.sourceReleases[sourceConfig.id] = existingList;
-    mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
+    mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceConfig.releaseMeta = {
       status: bestResult?.status === 'rate-limited' ? 'rate-limited' : 'error',
       error: bestResult?.error || 'Gagal memuat daftar rilis terbaru',
@@ -294,11 +474,19 @@ async function loadOlderSourceReleases(sourceConfig) {
       const nextPage = targetPage + 1;
       STATE.sourceReleases[sourceConfig.id] = merged;
       sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
-      try {
-        const latestCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}');
-        latestCache[sourceConfig.id] = { fetchedAt: Date.now(), summaryOnly: false, nextPage, hasMore, releases: merged };
-        RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(latestCache));
-      } catch (_) {}
+      const latestCache = readPersistedReleaseCache();
+      const prevEntry = latestCache[sourceConfig.id] || {};
+      latestCache[sourceConfig.id] = {
+        ...prevEntry,
+        repository: repo,
+        fetchedAt: prevEntry.fetchedAt || Date.now(),
+        checkedAt: Date.now(),
+        summaryOnly: false,
+        nextPage,
+        hasMore,
+        releases: merged
+      };
+      writePersistedReleaseCache(latestCache);
       return { ok: true, added, hasMore, releases: merged };
     }
 

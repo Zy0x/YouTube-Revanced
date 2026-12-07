@@ -34,8 +34,30 @@ async function verifyGithubToken(token) {
   return false;
 }
 
-async function fetchManifestWithFallback(url) {
+function attachManifestSyncMeta(target, meta) {
+  if (!target || typeof target !== 'object') return target;
+  try {
+    Object.defineProperty(target, '_rvxFetchMeta', { value: meta, enumerable: false, configurable: true });
+  } catch (_) {}
+  return target;
+}
+
+function attachReseamMetadata(patches, publicKey) {
+  if (!Array.isArray(patches) || !publicKey) return patches;
+  try {
+    Object.defineProperty(patches, '_reseamBundle', {
+      value: { publicKey: String(publicKey).trim(), downloadUrl: '' },
+      enumerable: false,
+      configurable: true
+    });
+  } catch (_) {}
+  return patches;
+}
+
+async function fetchManifestWithFallback(url, options = {}) {
   if (!url) throw new Error('Manifest URL is missing');
+  const freshParam = options?.force ? '&fresh=true' : '';
+  const validators = options?.validators || null;
   const urlsToTry = [url];
 
   if (url.includes('raw.githubusercontent.com')) {
@@ -70,31 +92,59 @@ async function fetchManifestWithFallback(url) {
     // GitHub/GitLab release asset downloads lack CORS headers; proxy through local daemon first when online.
     if (STATE.daemonOnline && /\/releases\/download\//i.test(targetUrl)) {
       try {
-        const proxyRes = await fetch(`${STATE.daemonUrl}/api/v1/sources/manifest?url=${encodeURIComponent(targetUrl)}`);
+        const proxyRes = await fetch(`${STATE.daemonUrl}/api/v1/sources/manifest?url=${encodeURIComponent(targetUrl)}${freshParam}`);
         if (proxyRes.ok) {
           const json = await proxyRes.json();
           if (json && (Array.isArray(json) || json.patches || Array.isArray(json.releases))) {
-            return json;
+            return attachManifestSyncMeta(json, {
+              sourceUrl: targetUrl,
+              syncState: String(proxyRes.headers?.get?.('x-rvx-manifest-status') || 'fresh').toLowerCase(),
+              etag: proxyRes.headers?.get?.('etag') || '',
+              lastModified: proxyRes.headers?.get?.('last-modified') || ''
+            });
           }
         }
       } catch (_) {}
     }
     try {
-      const res = await fetch(targetUrl);
+      const fetchHeaders = {};
+      if (validators && (!validators.url || validators.url === targetUrl)) {
+        if (validators.etag) fetchHeaders['If-None-Match'] = validators.etag;
+        else if (validators.lastModified) fetchHeaders['If-Modified-Since'] = validators.lastModified;
+      }
+      const res = await fetch(targetUrl, Object.keys(fetchHeaders).length ? { headers: fetchHeaders } : undefined);
+      if (res.status === 304) {
+        return {
+          __rvxNotModified: true,
+          sourceUrl: targetUrl,
+          etag: res.headers?.get?.('etag') || validators?.etag || '',
+          lastModified: res.headers?.get?.('last-modified') || validators?.lastModified || ''
+        };
+      }
       if (res.ok) {
         const json = await res.json();
         if (json && (Array.isArray(json) || json.patches || Array.isArray(json.releases))) {
-          return json;
+          return attachManifestSyncMeta(json, {
+            sourceUrl: targetUrl,
+            syncState: 'fresh',
+            etag: res.headers?.get?.('etag') || '',
+            lastModified: res.headers?.get?.('last-modified') || ''
+          });
         }
       }
     } catch (_) {}
     if (STATE.daemonOnline && !/\/releases\/download\//i.test(targetUrl)) {
       try {
-        const proxyRes = await fetch(`${STATE.daemonUrl}/api/v1/sources/manifest?url=${encodeURIComponent(targetUrl)}`);
+        const proxyRes = await fetch(`${STATE.daemonUrl}/api/v1/sources/manifest?url=${encodeURIComponent(targetUrl)}${freshParam}`);
         if (proxyRes.ok) {
           const json = await proxyRes.json();
           if (json && (Array.isArray(json) || json.patches || Array.isArray(json.releases))) {
-            return json;
+            return attachManifestSyncMeta(json, {
+              sourceUrl: targetUrl,
+              syncState: String(proxyRes.headers?.get?.('x-rvx-manifest-status') || 'fresh').toLowerCase(),
+              etag: proxyRes.headers?.get?.('etag') || '',
+              lastModified: proxyRes.headers?.get?.('last-modified') || ''
+            });
           }
         }
       } catch (_) {}
@@ -560,6 +610,29 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     return STATE.sourceManifestCache[sourceId];
   }
 
+  const manifestCache = typeof readPersistedManifestCache === 'function' ? readPersistedManifestCache() : {};
+  const storageKey = typeof manifestStorageKey === 'function' ? manifestStorageKey(sourceId, cacheKey) : `${sourceId}::${cacheKey}`;
+  const persisted = manifestCache[storageKey];
+  if (!force && persisted && Array.isArray(persisted.patches)) {
+    const patches = attachReseamMetadata(persisted.patches, persisted.reseamPublicKey);
+    if (patches._reseamBundle?.publicKey) {
+      sourceConfig.reseamPublicKey = patches._reseamBundle.publicKey;
+      const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
+      if (matchedRelease) matchedRelease.reseamPublicKey = patches._reseamBundle.publicKey;
+    }
+    const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
+    STATE.sourceManifestCache[sourceId] = patches;
+    STATE.sourceManifestCacheKey[sourceId] = cacheKey;
+    STATE.sourceManifestStatus[sourceId] = {
+      status: 'ready',
+      packageNames,
+      loading: false,
+      sourceTag: persisted.sourceTag || resolvedTag,
+      dataOrigin: persisted.dataOrigin || 'local-cache'
+    };
+    return patches;
+  }
+
   const loadToken = (STATE.sourceManifestLoadToken[sourceId] || 0) + 1;
   STATE.sourceManifestLoadToken[sourceId] = loadToken;
   const previousStatus = STATE.sourceManifestStatus[sourceId];
@@ -569,21 +642,58 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
   try {
     let data = null;
     let dataOrigin = '';
+    const validators = persisted?.sourceUrl
+      ? { url: persisted.sourceUrl, etag: persisted.etag || '', lastModified: persisted.lastModified || '' }
+      : null;
     if (releaseManifestUrl) {
-      data = await fetchManifestWithFallback(releaseManifestUrl);
-      if (getManifestPatchList(data, resolvedTag)) {
+      data = await fetchManifestWithFallback(releaseManifestUrl, { force, validators });
+      if (data?.__rvxNotModified && Array.isArray(persisted?.patches)) {
+        dataOrigin = persisted.dataOrigin || 'release-tag';
+      } else if (getManifestPatchList(data, resolvedTag)) {
         dataOrigin = 'release-tag';
       }
     }
-    if (!getManifestPatchList(data, resolvedTag) && registryBundleId && STATE.daemonOnline) {
-      data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(registryBundleId)}`);
+    if (!data?.__rvxNotModified && !getManifestPatchList(data, resolvedTag) && registryBundleId && STATE.daemonOnline) {
+      data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(registryBundleId)}${force ? '&fresh=true' : ''}`);
       if (getManifestPatchList(data, resolvedTag)) {
         dataOrigin = 'registry';
       }
     }
-    if (!getManifestPatchList(data, resolvedTag) && !releaseManifestUrl && sourceConfig.manifestUrl) {
-      data = await fetchManifestWithFallback(sourceConfig.manifestUrl);
-      if (getManifestPatchList(data, resolvedTag)) dataOrigin = 'configured-manifest';
+    if (!data?.__rvxNotModified && !getManifestPatchList(data, resolvedTag) && !releaseManifestUrl && sourceConfig.manifestUrl) {
+      data = await fetchManifestWithFallback(sourceConfig.manifestUrl, { force, validators });
+      if (data?.__rvxNotModified && Array.isArray(persisted?.patches)) {
+        dataOrigin = persisted.dataOrigin || 'configured-manifest';
+      } else if (getManifestPatchList(data, resolvedTag)) {
+        dataOrigin = 'configured-manifest';
+      }
+    }
+    if (data?.__rvxNotModified && Array.isArray(persisted?.patches)) {
+      if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
+      const patches = attachReseamMetadata(persisted.patches, persisted.reseamPublicKey);
+      if (patches._reseamBundle?.publicKey) {
+        sourceConfig.reseamPublicKey = patches._reseamBundle.publicKey;
+        const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
+        if (matchedRelease) matchedRelease.reseamPublicKey = patches._reseamBundle.publicKey;
+      }
+      const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
+      STATE.sourceManifestCache[sourceId] = patches;
+      STATE.sourceManifestCacheKey[sourceId] = cacheKey;
+      STATE.sourceManifestStatus[sourceId] = {
+        status: 'ready',
+        packageNames,
+        loading: false,
+        sourceTag: persisted.sourceTag || resolvedTag,
+        dataOrigin,
+        syncState: 'not-modified'
+      };
+      manifestCache[storageKey] = {
+        ...persisted,
+        fetchedAt: Date.now(),
+        etag: data.etag || persisted.etag || '',
+        lastModified: data.lastModified || persisted.lastModified || ''
+      };
+      if (typeof writePersistedManifestCache === 'function') writePersistedManifestCache(manifestCache);
+      return patches;
     }
     const patches = getManifestPatchList(data, resolvedTag);
     if (!patches) throw new Error(`Metadata rilis ${resolvedTag || STATE.patchTag || ''} tidak dapat diverifikasi`);
@@ -595,9 +705,30 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
     // A slower request for the same source must never overwrite a newer tag.
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
+    const fetchMeta = data?._rvxFetchMeta || {};
     STATE.sourceManifestCache[sourceId] = patches;
     STATE.sourceManifestCacheKey[sourceId] = cacheKey;
-    STATE.sourceManifestStatus[sourceId] = { status: 'ready', packageNames, loading: false, sourceTag: resolvedTag, dataOrigin };
+    STATE.sourceManifestStatus[sourceId] = {
+      status: 'ready',
+      packageNames,
+      loading: false,
+      sourceTag: resolvedTag,
+      dataOrigin,
+      syncState: fetchMeta.syncState || 'fresh'
+    };
+    manifestCache[storageKey] = {
+      sourceId,
+      cacheKey,
+      sourceTag: resolvedTag,
+      dataOrigin,
+      reseamPublicKey: patches._reseamBundle?.publicKey || '',
+      fetchedAt: Date.now(),
+      etag: fetchMeta.etag || '',
+      lastModified: fetchMeta.lastModified || '',
+      sourceUrl: fetchMeta.sourceUrl || '',
+      patches
+    };
+    if (typeof writePersistedManifestCache === 'function') writePersistedManifestCache(manifestCache);
     return patches;
   } catch (error) {
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;

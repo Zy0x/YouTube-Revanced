@@ -1,3 +1,6 @@
+## v2.1.66 (2026-12-07)
+- **Penyimpanan Cache Permanen & Sinkronisasi ETag untuk Rilis & Patch**: Menyimpan hasil penyegaran daftar rilis, aset tag, dan metadata patch secara permanen di cache lokal maupun penyimpanan perangkat sehingga tidak hilang saat aplikasi dimulai ulang, serta menambahkan sinkronisasi bersyarat `If-None-Match` (`304 Not Modified`) untuk memverifikasi pembaruan tanpa membuang kuota API secara berulang.
+
 ## v2.1.65 (2026-12-07)
 - **Rombak Tata Letak Versi APK & Pencarian Katalog Penuh**: Merampingkan langkah **Versi APK** agar selaras dengan halaman Sumber dan Rilis — header 1 baris dengan meta inline, tab **`Direkomendasikan`** dan **`Katalog APK`** tanpa duplikasi label, filter `Rilis [ Semua | Stabil | Beta ]` satu baris di tab katalog, kartu versi terpisah yang seragam tanpa kotak luar ganda, footer bertumpuk rapi, serta pencarian versi yang langsung menelusuri seluruh katalog (termasuk entri halaman selanjutnya yang belum dimuat dan awalan `v`).
 
