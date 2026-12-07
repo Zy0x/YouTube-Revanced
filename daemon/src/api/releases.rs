@@ -17,6 +17,7 @@ struct CachedRepoReleases {
     last_modified: Option<String>,
     cooldown_until: Option<Instant>,
     is_summary: bool,
+    has_more: bool,
     releases: Vec<Value>,
 }
 
@@ -52,10 +53,14 @@ fn releases_response(
     releases: Vec<Value>,
     status_label: &str,
     retry_after_secs: Option<u64>,
+    has_more: bool,
 ) -> Response {
     let mut headers = HeaderMap::new();
     if let Ok(val) = HeaderValue::from_str(status_label) {
         headers.insert("x-rvx-release-status", val);
+    }
+    if let Ok(val) = HeaderValue::from_str(if has_more { "true" } else { "false" }) {
+        headers.insert("x-rvx-has-more", val);
     }
     if let Some(secs) = retry_after_secs {
         if let Ok(val) = HeaderValue::from_str(&secs.to_string()) {
@@ -64,6 +69,122 @@ fn releases_response(
         }
     }
     (StatusCode::OK, headers, Json(json!(releases))).into_response()
+}
+
+fn is_prerelease_tag(tag: &str) -> bool {
+    let normalized = tag.to_ascii_lowercase();
+    ["dev", "pre", "alpha", "beta", "rc"]
+        .iter()
+        .any(|marker| normalized.contains(marker))
+}
+
+fn extract_balanced_div_inner(html: &str) -> &str {
+    let mut depth: usize = 1;
+    let mut cursor: usize = 0;
+    while cursor < html.len() {
+        let rest = &html[cursor..];
+        let next_open = rest.find("<div").map(|pos| cursor + pos);
+        let next_close = rest.find("</div>").map(|pos| cursor + pos);
+        match (next_open, next_close) {
+            (_, None) => break,
+            (Some(open_pos), Some(close_pos)) if open_pos < close_pos => {
+                let after = html.as_bytes().get(open_pos + 4).copied();
+                if matches!(after, Some(b'>' | b' ' | b'\t' | b'\r' | b'\n')) {
+                    depth += 1;
+                }
+                cursor = open_pos + 4;
+            }
+            (_, Some(close_pos)) => {
+                depth -= 1;
+                if depth == 0 {
+                    return &html[..close_pos];
+                }
+                cursor = close_pos + 6;
+            }
+        }
+    }
+    html
+}
+
+fn parse_html_release_entries(html: &str, repo: &str, page: u32) -> (Vec<AtomEntryMeta>, bool) {
+    let expected_prefix = format!("/{}/releases/tag/", repo.to_ascii_lowercase());
+    let mut out = Vec::new();
+    let mut seen_tags = std::collections::HashSet::new();
+    for section_raw in html.split("<section id=\"release-").skip(1) {
+        let section_end = section_raw.find("</section>").unwrap_or(section_raw.len());
+        let section = &section_raw[..section_end];
+        let mut found_tag = None;
+        let mut found_name = String::new();
+        for part in section.split("<a ").skip(1) {
+            let Some(tag_close) = part.find('>') else {
+                continue;
+            };
+            let attrs = &part[..tag_close];
+            let Some(href) = html_attribute(attrs, "href") else {
+                continue;
+            };
+            let href_lower = href.to_ascii_lowercase();
+            if !href_lower.starts_with(&expected_prefix) {
+                continue;
+            }
+            let raw_tag = &href[expected_prefix.len()..];
+            let clean_tag = raw_tag.split(['?', '#']).next().unwrap_or("").trim();
+            if clean_tag.is_empty() {
+                continue;
+            }
+            let after = &part[tag_close + 1..];
+            let inner_end = after.find("</a>").unwrap_or(0);
+            let label = after[..inner_end].trim();
+            found_tag = Some(clean_tag.to_string());
+            found_name = if label.is_empty() {
+                clean_tag.to_string()
+            } else {
+                decode_xml_entities(label)
+            };
+            break;
+        }
+        let Some(tag) = found_tag else {
+            continue;
+        };
+        if !seen_tags.insert(tag.clone()) {
+            continue;
+        }
+        let updated = section
+            .split("<relative-time ")
+            .nth(1)
+            .and_then(|part| part.split('>').next())
+            .and_then(|attrs| html_attribute(attrs, "datetime"))
+            .unwrap_or_default();
+        let (header_slice, body) = if let Some(mb_pos) = section.find("class=\"markdown-body") {
+            let after_attr = &section[mb_pos..];
+            if let Some(gt_rel) = after_attr.find('>') {
+                (
+                    &section[..mb_pos],
+                    extract_balanced_div_inner(&after_attr[gt_rel + 1..])
+                        .trim()
+                        .to_string(),
+                )
+            } else {
+                (&section[..mb_pos], String::new())
+            }
+        } else {
+            (section, String::new())
+        };
+        let prerelease = header_slice.contains(">Pre-release<")
+            || header_slice.contains("Label: Pre-release")
+            || is_prerelease_tag(&tag);
+        out.push(AtomEntryMeta {
+            tag,
+            name: found_name,
+            updated,
+            body,
+            prerelease,
+        });
+    }
+    let next_page_marker = format!("/{}/releases?page={}", repo.to_ascii_lowercase(), page + 1);
+    let has_more =
+        html.contains("rel=\"next\"") || html.to_ascii_lowercase().contains(&next_page_marker);
+    (out, has_more)
 }
 
 struct AtomEntryMeta {
@@ -101,10 +222,7 @@ fn parse_atom_entries(feed: &str, repo: &str) -> Vec<AtomEntryMeta> {
         if tag.is_empty() {
             continue;
         }
-        let normalized_tag = tag.to_ascii_lowercase();
-        let prerelease = ["dev", "pre", "alpha", "beta", "rc"]
-            .iter()
-            .any(|marker| normalized_tag.contains(marker));
+        let prerelease = is_prerelease_tag(&tag);
         out.push(AtomEntryMeta {
             tag,
             name,
@@ -209,9 +327,14 @@ pub(crate) async fn get_source_releases(
             .into_response();
     }
 
-    let repo_key = query.repo.to_ascii_lowercase();
+    let page = query.page.unwrap_or(1).clamp(1, 50);
+    let repo_key = if page == 1 {
+        query.repo.to_ascii_lowercase()
+    } else {
+        format!("{}#page={page}", query.repo.to_ascii_lowercase())
+    };
     let force_refresh = query.fresh.unwrap_or(false);
-    let summary_only = query.summary_only.unwrap_or(false);
+    let summary_only = page == 1 && query.summary_only.unwrap_or(false);
     let existing = repo_release_cache().read().await.get(&repo_key).cloned();
     if let Some(cached) = existing.as_ref() {
         if let Some(until) = cached.cooldown_until {
@@ -225,6 +348,7 @@ pub(crate) async fn get_source_releases(
                         cached.releases.clone(),
                         "rate-limited",
                         Some(remaining),
+                        cached.has_more,
                     );
                 }
                 return (
@@ -238,11 +362,20 @@ pub(crate) async fn get_source_releases(
             && (summary_only || !cached.is_summary)
             && cached.fetched_at.elapsed() < FEED_FRESH_TTL
         {
-            return releases_response(cached.releases.clone(), "fresh-cache", None);
+            return releases_response(
+                cached.releases.clone(),
+                "fresh-cache",
+                None,
+                cached.has_more,
+            );
         }
     }
 
-    let feed_url = format!("https://github.com/{}/releases.atom", query.repo);
+    let feed_url = if page == 1 {
+        format!("https://github.com/{}/releases.atom", query.repo)
+    } else {
+        format!("https://github.com/{}/releases?page={page}", query.repo)
+    };
     let mut request = state
         .client
         .get(&feed_url)
@@ -263,8 +396,9 @@ pub(crate) async fn get_source_releases(
                 cached.fetched_at = Instant::now();
                 cached.cooldown_until = None;
                 let releases = cached.releases.clone();
+                let has_more = cached.has_more;
                 repo_release_cache().write().await.insert(repo_key, cached);
-                return releases_response(releases, "not-modified", None);
+                return releases_response(releases, "not-modified", None, has_more);
             }
             return (
                 StatusCode::BAD_GATEWAY,
@@ -283,9 +417,10 @@ pub(crate) async fn get_source_releases(
             if let Some(mut cached) = existing {
                 cached.cooldown_until = Some(until);
                 let releases = cached.releases.clone();
+                let has_more = cached.has_more;
                 repo_release_cache().write().await.insert(repo_key, cached);
                 if !releases.is_empty() {
-                    return releases_response(releases, "rate-limited", Some(secs));
+                    return releases_response(releases, "rate-limited", Some(secs), has_more);
                 }
             }
             return (
@@ -297,7 +432,7 @@ pub(crate) async fn get_source_releases(
         Ok(res) if res.status().is_success() => res,
         Ok(res) => {
             if let Some(cached) = existing.filter(|c| !c.releases.is_empty()) {
-                return releases_response(cached.releases, "stale-fallback", None);
+                return releases_response(cached.releases, "stale-fallback", None, cached.has_more);
             }
             return (
                 StatusCode::BAD_GATEWAY,
@@ -307,7 +442,7 @@ pub(crate) async fn get_source_releases(
         }
         Err(error) => {
             if let Some(cached) = existing.filter(|c| !c.releases.is_empty()) {
-                return releases_response(cached.releases, "stale-fallback", None);
+                return releases_response(cached.releases, "stale-fallback", None, cached.has_more);
             }
             return (
                 StatusCode::BAD_GATEWAY,
@@ -331,7 +466,7 @@ pub(crate) async fn get_source_releases(
         Ok(text) => text,
         Err(error) => {
             if let Some(cached) = existing.filter(|c| !c.releases.is_empty()) {
-                return releases_response(cached.releases, "stale-fallback", None);
+                return releases_response(cached.releases, "stale-fallback", None, cached.has_more);
             }
             return (
                 StatusCode::BAD_GATEWAY,
@@ -341,7 +476,13 @@ pub(crate) async fn get_source_releases(
         }
     };
 
-    let mut entries = parse_atom_entries(&feed, &query.repo);
+    let (mut entries, has_more) = if page == 1 {
+        let parsed = parse_atom_entries(&feed, &query.repo);
+        let more = parsed.len() >= 10;
+        (parsed, more)
+    } else {
+        parse_html_release_entries(&feed, &query.repo, page)
+    };
     if summary_only && entries.len() > 2 {
         let first_pre = entries[0].prerelease;
         let opp_idx = entries.iter().position(|e| e.prerelease != first_pre);
@@ -416,6 +557,7 @@ pub(crate) async fn get_source_releases(
             None
         },
         is_summary: summary_only && existing.as_ref().map(|c| c.is_summary).unwrap_or(true),
+        has_more,
         releases: if releases.is_empty() {
             existing
                 .as_ref()
@@ -445,7 +587,20 @@ pub(crate) async fn get_source_releases(
             "fresh"
         },
         if hit_rate_limit { Some(60) } else { None },
+        has_more,
     )
+}
+
+fn decode_xml_entities(value: &str) -> String {
+    value
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#34;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#39;", "'")
+        .replace("&#039;", "'")
+        .replace("&amp;", "&")
 }
 
 fn xml_text(xml: &str, tag: &str) -> Option<String> {
@@ -459,17 +614,7 @@ fn xml_text(xml: &str, tag: &str) -> Option<String> {
         .strip_prefix("<![CDATA[")
         .and_then(|s| s.strip_suffix("]]>"))
         .unwrap_or(value);
-    Some(
-        value
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#34;", "\"")
-            .replace("&apos;", "'")
-            .replace("&#39;", "'")
-            .replace("&#039;", "'")
-            .replace("&amp;", "&"),
-    )
+    Some(decode_xml_entities(value))
 }
 
 fn html_attribute(tag: &str, attribute: &str) -> Option<String> {
@@ -516,6 +661,7 @@ pub(crate) struct SourceReleaseQuery {
     repo: String,
     fresh: Option<bool>,
     summary_only: Option<bool>,
+    page: Option<u32>,
 }
 
 #[derive(serde::Deserialize)]
@@ -699,5 +845,32 @@ mod manifest_proxy_tests {
             .contains("<a href=\"https://github.com/MorpheApp/morphe-patches/compare/v2.6.0-dev.1...v2.6.0-dev.2\">Compare</a>"));
         assert_eq!(entries[1].tag, "v2.5.0");
         assert!(!entries[1].prerelease);
+    }
+
+    #[test]
+    fn parses_paginated_github_html_release_entries() {
+        let html = r#"
+        <section id="release-v4.3.1-dev.1">
+          <a href="/anddea/revanced-patches/releases/tag/v4.3.1-dev.1">v4.3.1-dev.1</a>
+          <span>Pre-release</span>
+          <relative-time datetime="2026-09-28T12:51:41Z"></relative-time>
+          <div class="markdown-body tmp-my-3"><div class="markdown-alert">Note</div><p>Dev change</p></div>
+        </section>
+        <section id="release-v4.3.0">
+          <a href="/anddea/revanced-patches/releases/tag/v4.3.0">v4.3.0</a>
+          <relative-time datetime="2026-09-28T12:26:39Z"></relative-time>
+          <div class="markdown-body tmp-my-3"><p>Stable release notes</p></div>
+        </section>
+        <a rel="next" href="/anddea/revanced-patches/releases?page=3">Next</a>"#;
+        let (entries, has_more) =
+            super::parse_html_release_entries(html, "anddea/revanced-patches", 2);
+        assert!(has_more);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].tag, "v4.3.1-dev.1");
+        assert!(entries[0].prerelease);
+        assert!(entries[0].body.contains("Dev change"));
+        assert_eq!(entries[1].tag, "v4.3.0");
+        assert!(!entries[1].prerelease);
+        assert_eq!(entries[1].updated, "2026-09-28T12:26:39Z");
     }
 }

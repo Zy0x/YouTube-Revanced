@@ -1,3 +1,6 @@
+## v2.1.62 (2026-12-07)
+- **Muat Rilis Lebih Lama di Langkah Pemilihan Rilis**: Menambahkan pagination bertahap (`Muat rilis lebih lama`) di daftar rilis melalui halaman HTML rilis GitHub maupun API tanpa mengorbankan batas rate-limit awal, menghapus batas tampilan 30 entri, mempertahankan riwayat yang sudah dimuat saat penyegaran latar belakang, dan tetap menampilkan tombol muat lanjutan ketika filter `Stabil` belum menemukan kecocokan di 10 entri terbaru.
+
 ## v2.1.61 (2026-12-07)
 - **Dukungan Hyperlink Penuh pada Catatan Rilis**: Mendekode atribut `&quot;` dan `&apos;` pada feed Atom GitHub agar tautan (`Add to Reseam Manager`, tag perbandingan rilis, nomor issue/PR, dan hash commit) serta URL mentah pada catatan rilis tetap aktif sebagai hyperlink yang jelas bergaris bawah dan dapat langsung ditekan ke browser sistem atau aplikasi tujuan tanpa ketergantungan hover.
 

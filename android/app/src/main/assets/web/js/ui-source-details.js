@@ -638,3 +638,63 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     status.textContent = error?.message || 'Informasi patch tidak dapat dimuat.';
   }
 }
+
+function renderEmptyReleasePickerState(listContainer, activeSrc, totalReleases = 0) {
+  if (!listContainer) return;
+  const canLoadMore = Boolean(activeSrc && typeof getSourceReleasePaginationState === 'function' && getSourceReleasePaginationState(activeSrc).hasMore);
+  const message = totalReleases === 0
+    ? 'Sumber ini tidak menyediakan data rilis.'
+    : canLoadMore
+      ? `Belum ada rilis yang cocok di ${totalReleases} entri yang dimuat.`
+      : 'Tidak ada rilis yang cocok dengan filter atau pencarian.';
+  listContainer.innerHTML = `<div class="tag-picker-item" style="justify-content:center;color:#94A3B8;padding:24px 12px;"><span class="morphe-muted-hint">${escapeHtml(message)}</span></div>`;
+  appendReleaseLoadMoreFooter(listContainer, activeSrc, 0);
+}
+
+function appendReleaseLoadMoreFooter(listContainer, activeSrc, filteredCount = 0) {
+  if (!listContainer || !activeSrc || typeof getSourceReleasePaginationState !== 'function' || typeof loadOlderSourceReleases !== 'function') return;
+  const paging = getSourceReleasePaginationState(activeSrc);
+  if (!paging.hasMore && !paging.loading && !paging.error) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'tag-load-more-wrap';
+  const totalLoaded = Array.isArray(STATE.patchReleases) ? STATE.patchReleases.length : 0;
+
+  const hint = document.createElement('p');
+  hint.className = 'tag-load-more-hint';
+  if (paging.error) {
+    hint.textContent = paging.error;
+    hint.classList.add('is-error');
+  } else if (filteredCount === 0 && totalLoaded > 0) {
+    hint.textContent = 'Coba muat halaman rilis sebelumnya untuk mencari versi yang lebih lama.';
+  } else {
+    hint.textContent = `${totalLoaded} rilis dimuat`;
+  }
+  wrap.appendChild(hint);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'btnLoadOlderReleases';
+  btn.className = 'wizard-app-load-more';
+  btn.disabled = Boolean(paging.loading);
+  btn.textContent = paging.loading
+    ? 'Memuat rilis sebelumnya…'
+    : paging.error
+      ? 'Coba muat rilis lebih lama lagi'
+      : 'Muat rilis lebih lama';
+  btn.addEventListener('click', async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Memuat rilis sebelumnya…';
+    const result = await loadOlderSourceReleases(activeSrc);
+    if (STATE.currentSource === activeSrc.id && Array.isArray(result?.releases)) {
+      const bundleReleases = typeof sourceReleaseBundleAsset === 'function'
+        ? result.releases.filter(release => sourceReleaseBundleAsset(activeSrc, release))
+        : result.releases;
+      if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
+    }
+    if (typeof renderFilteredTagsList === 'function') renderFilteredTagsList();
+  });
+  wrap.appendChild(btn);
+  listContainer.appendChild(wrap);
+}

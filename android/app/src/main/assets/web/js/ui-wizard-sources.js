@@ -823,16 +823,15 @@ function renderFilteredTagsList() {
     return true;
   });
 
+  const activeSrc = (STATE.sources || []).find(s => s.id === STATE.currentSource);
   listContainer.innerHTML = '';
   if (filtered.length === 0) {
-    const message = releases.length === 0
-      ? 'Sumber ini tidak menyediakan data rilis.'
-      : 'Tidak ada rilis yang cocok dengan filter atau pencarian.';
-    listContainer.innerHTML = `<div class="tag-picker-item" style="justify-content:center;color:#94A3B8;padding:24px 12px;"><span class="morphe-muted-hint">${message}</span></div>`;
+    if (typeof renderEmptyReleasePickerState === 'function') renderEmptyReleasePickerState(listContainer, activeSrc, releases.length);
+    else listContainer.innerHTML = '<div class="tag-picker-item" style="justify-content:center;color:#94A3B8;padding:24px 12px;"><span class="morphe-muted-hint">Tidak ada rilis yang cocok dengan filter atau pencarian.</span></div>';
     return;
   }
 
-  filtered.slice(0, 30).forEach(rel => {
+  filtered.forEach(rel => {
     const tagName = rel.tag_name || rel.name;
     const isPre = !!rel.prerelease;
     const isSelected = tagPickerPendingTag === tagName;
@@ -890,6 +889,7 @@ function renderFilteredTagsList() {
 
     listContainer.appendChild(row);
   });
+  if (typeof appendReleaseLoadMoreFooter === 'function') appendReleaseLoadMoreFooter(listContainer, activeSrc, filtered.length);
   listContainer.scrollTop = preservedScrollTop;
 }
 

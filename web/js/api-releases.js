@@ -1,8 +1,42 @@
 let githubRestRateLimitedUntil = 0;
 const sourceReleaseCheckedAt = new Map();
 const inFlightReleaseRequests = new Map();
+const sourceReleasePaging = new Map();
 const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 const RELEASE_PASSIVE_COOLDOWN_MS = 2 * 60 * 1000;
+
+function mergeSourceReleaseHistory(primaryReleases, secondaryReleases) {
+  const byTag = new Map();
+  const upsert = (rel) => {
+    if (!rel || rel.draft) return;
+    const key = rel.tag_name || rel.name;
+    if (!key) return;
+    const prev = byTag.get(key);
+    if (!prev || ((!prev.body && rel.body) || ((!prev.assets || !prev.assets.length) && Array.isArray(rel.assets) && rel.assets.length))) {
+      byTag.set(key, rel);
+    }
+  };
+  (Array.isArray(secondaryReleases) ? secondaryReleases : []).forEach(upsert);
+  (Array.isArray(primaryReleases) ? primaryReleases : []).forEach(upsert);
+  return Array.from(byTag.values()).sort(
+    (a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0)
+  );
+}
+
+function getSourceReleasePaginationState(sourceConfig) {
+  if (!sourceConfig?.id || !/^[\w.-]+\/[\w.-]+$/.test(sourceConfig.repository || '')) {
+    return { nextPage: 2, hasMore: false, loading: false, error: '' };
+  }
+  const existing = sourceReleasePaging.get(sourceConfig.id);
+  if (existing) return { ...existing };
+  const loadedCount = Array.isArray(STATE.sourceReleases[sourceConfig.id]) ? STATE.sourceReleases[sourceConfig.id].length : 0;
+  return {
+    nextPage: Math.max(2, Math.floor(loadedCount / 10) + 1),
+    hasMore: loadedCount >= 10,
+    loading: false,
+    error: ''
+  };
+}
 
 function mergeCatalogReleaseIntoHistory(source) {
   const seed = source?.catalogRelease;
@@ -32,13 +66,14 @@ function parseRetrySeconds(headers, fallback = 60) {
   return fallback;
 }
 
-async function fetchReleasesViaDaemon(repo, force = false, summaryOnly = false) {
+async function fetchReleasesViaDaemon(repo, force = false, summaryOnly = false, page = 1) {
   if (!STATE.daemonOnline) return { ok: false, status: 'offline' };
-  const suffix = `${force ? '&fresh=true' : ''}${summaryOnly ? '&summary_only=true' : ''}`;
+  const suffix = `${force ? '&fresh=true' : ''}${summaryOnly ? '&summary_only=true' : ''}${page > 1 ? `&page=${page}` : ''}`;
   const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/releases?repo=${encodeURIComponent(repo)}${suffix}`, {
-    signal: rvxTimeoutSignal(20000)
+    signal: rvxTimeoutSignal(25000)
   });
   const headerStatus = String(response.headers?.get?.('x-rvx-release-status') || '').toLowerCase();
+  const headerHasMore = response.headers?.get?.('x-rvx-has-more');
   const retryAfterSec = parseRetrySeconds(response.headers, 60);
   if (response.status === 429) {
     const body = await response.json().catch(() => ({}));
@@ -57,12 +92,13 @@ async function fetchReleasesViaDaemon(repo, force = false, summaryOnly = false) 
   return {
     ok: true,
     releases,
+    hasMore: headerHasMore === 'true' ? true : headerHasMore === 'false' ? false : releases.length >= 10,
     status: headerStatus === 'rate-limited' ? 'rate-limited' : headerStatus === 'stale-fallback' ? 'cached' : 'ready',
     retryAfterSec: headerStatus === 'rate-limited' ? retryAfterSec : 0
   };
 }
 
-async function fetchReleasesViaGithubApi(repo) {
+async function fetchReleasesViaGithubApi(repo, page = 1) {
   if (Date.now() < githubRestRateLimitedUntil) {
     return {
       ok: false,
@@ -73,7 +109,7 @@ async function fetchReleasesViaGithubApi(repo) {
   }
   const headers = { 'Accept': 'application/vnd.github.v3+json' };
   if (STATE.authToken) headers['Authorization'] = `Bearer ${STATE.authToken}`;
-  const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
+  const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10&page=${page}`, {
     headers,
     signal: rvxTimeoutSignal(15000)
   });
@@ -89,7 +125,9 @@ async function fetchReleasesViaGithubApi(repo) {
   const releases = Array.isArray(raw)
     ? raw.filter(r => !r.draft).sort((a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0))
     : [];
-  return { ok: true, releases, status: 'ready', retryAfterSec: 0 };
+  const linkHeader = String(res.headers?.get?.('link') || '');
+  const hasMore = linkHeader.includes('rel="next"') || (Array.isArray(raw) && raw.length >= 10);
+  return { ok: true, releases, hasMore, status: 'ready', retryAfterSec: 0 };
 }
 
 async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly = false } = {}) {
@@ -110,6 +148,12 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
   if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < RELEASE_CACHE_TTL_MS && Array.isArray(cached.releases) && (summaryOnly || !cached.summaryOnly)) {
     STATE.sourceReleases[sourceConfig.id] = cached.releases;
     mergeCatalogReleaseIntoHistory(sourceConfig);
+    sourceReleasePaging.set(sourceConfig.id, {
+      nextPage: cached.nextPage || Math.max(2, Math.floor(cached.releases.length / 10) + 1),
+      hasMore: typeof cached.hasMore === 'boolean' ? cached.hasMore : cached.releases.length >= 10,
+      loading: false,
+      error: ''
+    });
     sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
     sourceConfig.releaseMeta = { status: 'cached', error: '', retryAfterSec: 0, checkedAt: cached.fetchedAt };
     return STATE.sourceReleases[sourceConfig.id];
@@ -154,8 +198,19 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
     }
     sourceReleaseCheckedAt.set(sourceConfig.id, Date.now());
     if (bestResult?.ok && Array.isArray(bestResult.releases) && (bestResult.releases.length > 0 || bestResult.status === 'ready')) {
-      STATE.sourceReleases[sourceConfig.id] = bestResult.releases;
+      const priorList = !summaryOnly && Array.isArray(STATE.sourceReleases[sourceConfig.id])
+        ? STATE.sourceReleases[sourceConfig.id]
+        : (!summaryOnly && Array.isArray(cached?.releases) ? cached.releases : []);
+      STATE.sourceReleases[sourceConfig.id] = summaryOnly
+        ? bestResult.releases
+        : mergeSourceReleaseHistory(bestResult.releases, priorList);
       mergeCatalogReleaseIntoHistory(sourceConfig);
+      const prevPaging = sourceReleasePaging.get(sourceConfig.id);
+      const nextPage = !summaryOnly && prevPaging?.nextPage > 2 ? prevPaging.nextPage : 2;
+      const hasMore = !summaryOnly && prevPaging?.nextPage > 2
+        ? prevPaging.hasMore
+        : Boolean(bestResult.hasMore ?? bestResult.releases.length >= 10);
+      sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
       sourceConfig.releaseStatus = bestResult.status === 'rate-limited' ? 'cached'
         : bestResult.status === 'cached' ? 'cached'
           : summaryOnly ? 'summary' : 'ready';
@@ -168,7 +223,13 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
       if (bestResult.status === 'ready') {
         try {
           const latestCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}');
-          latestCache[sourceConfig.id] = { fetchedAt: Date.now(), summaryOnly, releases: STATE.sourceReleases[sourceConfig.id] };
+          latestCache[sourceConfig.id] = {
+            fetchedAt: Date.now(),
+            summaryOnly,
+            nextPage,
+            hasMore,
+            releases: STATE.sourceReleases[sourceConfig.id]
+          };
           RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(latestCache));
         } catch (_) {}
       }
@@ -191,6 +252,65 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
 
   inFlightReleaseRequests.set(sourceConfig.id, work);
   try { return await work; } finally { inFlightReleaseRequests.delete(sourceConfig.id); }
+}
+
+async function loadOlderSourceReleases(sourceConfig) {
+  const repo = sourceConfig?.repository || '';
+  if (!sourceConfig?.id || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+    return { ok: false, added: 0, hasMore: false, error: 'Repositori tidak mendukung halaman lanjutan.' };
+  }
+  const paging = getSourceReleasePaginationState(sourceConfig);
+  const targetPage = Math.max(2, paging.nextPage || 2);
+  const flightKey = `${sourceConfig.id}:page:${targetPage}`;
+  if (inFlightReleaseRequests.has(flightKey)) return inFlightReleaseRequests.get(flightKey);
+
+  sourceReleasePaging.set(sourceConfig.id, { ...paging, loading: true, error: '' });
+  const work = (async () => {
+    const preferGithubRest = Boolean(STATE.authToken) || !STATE.daemonOnline;
+    const strategies = preferGithubRest
+      ? [() => fetchReleasesViaGithubApi(repo, targetPage), () => fetchReleasesViaDaemon(repo, false, false, targetPage)]
+      : [() => fetchReleasesViaDaemon(repo, false, false, targetPage), () => fetchReleasesViaGithubApi(repo, targetPage)];
+    let bestResult = null;
+    for (const runStrategy of strategies) {
+      try {
+        const result = await runStrategy();
+        if (result.ok && result.status === 'ready') {
+          bestResult = result;
+          break;
+        }
+        if (!bestResult || (result.ok && !bestResult.ok) || result.status === 'rate-limited') {
+          bestResult = result;
+        }
+      } catch (err) {
+        if (!bestResult) bestResult = { ok: false, status: 'error', error: err.message || 'Gagal memuat rilis lama' };
+      }
+    }
+
+    if (bestResult?.ok && Array.isArray(bestResult.releases)) {
+      const before = Array.isArray(STATE.sourceReleases[sourceConfig.id]) ? STATE.sourceReleases[sourceConfig.id] : [];
+      const merged = mergeSourceReleaseHistory(before, bestResult.releases);
+      const added = Math.max(0, merged.length - before.length);
+      const hasMore = Boolean(bestResult.hasMore) && bestResult.releases.length > 0 && added > 0;
+      const nextPage = targetPage + 1;
+      STATE.sourceReleases[sourceConfig.id] = merged;
+      sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
+      try {
+        const latestCache = JSON.parse(RVX_STORAGE.local.getItem('rvx_source_releases_v1') || '{}');
+        latestCache[sourceConfig.id] = { fetchedAt: Date.now(), summaryOnly: false, nextPage, hasMore, releases: merged };
+        RVX_STORAGE.local.setItem('rvx_source_releases_v1', JSON.stringify(latestCache));
+      } catch (_) {}
+      return { ok: true, added, hasMore, releases: merged };
+    }
+
+    const errMsg = bestResult?.status === 'rate-limited'
+      ? `GitHub membatasi permintaan sementara (${bestResult.retryAfterSec || 60} dtk).`
+      : (bestResult?.error || 'Gagal memuat rilis sebelumnya.');
+    sourceReleasePaging.set(sourceConfig.id, { nextPage: targetPage, hasMore: paging.hasMore, loading: false, error: errMsg });
+    return { ok: false, added: 0, hasMore: paging.hasMore, error: errMsg, rateLimited: bestResult?.status === 'rate-limited' };
+  })();
+
+  inFlightReleaseRequests.set(flightKey, work);
+  try { return await work; } finally { inFlightReleaseRequests.delete(flightKey); }
 }
 
 async function refreshPatchSourcesCatalogAndReleases({ force = false, compatibleOnly = true, shouldAbort = null, onSourceUpdated = null } = {}) {

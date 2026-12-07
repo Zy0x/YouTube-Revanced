@@ -909,5 +909,9 @@
 .source-details-option-desc,
 .source-details-option-choices { margin: 3px 0 0; color: var(--m3-on-surface-variant); font-size: 11.5px; line-height: 1.45; }
 
+.tag-load-more-wrap { display: grid; gap: 6px; padding: 8px 0 6px; }
+.tag-load-more-hint { margin: 0; text-align: center; color: var(--m3-on-surface-variant); font-size: 12px; }
+.tag-load-more-hint.is-error { color: var(--m3-error, var(--rvx-danger)); }
+
 
 

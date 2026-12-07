@@ -816,3 +816,92 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
   assert.match(renderedText, /Bawaan: YouTube RVX/);
   assert.match(renderedText, /Launcher name/);
 });
+
+test('older source releases paginate seamlessly without losing prior pages or active selection', async () => {
+  const store = new Map();
+  const page1 = Array.from({ length: 10 }, (_, idx) => ({
+    tag_name: `v4.4.0-dev.${10 - idx}`,
+    prerelease: true,
+    published_at: `2026-11-${String(20 - idx).padStart(2, '0')}T00:00:00Z`,
+    assets: [{ name: 'patches.mpp', browser_download_url: `https://example/dev-${10 - idx}.mpp` }]
+  }));
+  const page2 = [
+    {
+      tag_name: 'v4.3.0',
+      prerelease: false,
+      published_at: '2026-09-28T12:26:39Z',
+      body: 'Stable release',
+      assets: [{ name: 'patches-4.3.0.mpp', browser_download_url: 'https://example/4.3.0.mpp' }]
+    }
+  ];
+  const calls = [];
+  const src = { id: 'anddea', repository: 'anddea/revanced-patches', releaseStatus: 'catalog', registryPackages: ['com.google.android.youtube'] };
+  const makeEl = () => ({
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    id: '',
+    type: '',
+    disabled: false,
+    children: [],
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    appendChild(c) { this.children.push(c); return c; },
+    addEventListener(evt, fn) { if (evt === 'click') this.onclick = fn; }
+  });
+  const sandbox = {
+    STATE: {
+      daemonOnline: true,
+      daemonUrl: '',
+      authToken: '',
+      wizardStep: 2,
+      activeScreen: 'wizard',
+      channelLoading: false,
+      currentSource: 'anddea',
+      patchTag: 'v4.4.0-dev.10',
+      patchReleases: [],
+      sources: [src],
+      sourceReleases: {},
+      sourceManifestStatus: {}
+    },
+    RVX_STORAGE: { local: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) } },
+    rvxTimeoutSignal: () => undefined,
+    escapeHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+    formatCompactReleaseDate: iso => (iso ? iso.slice(0, 10) : ''),
+    document: { createElement: () => makeEl() },
+    CSS: { escape: s => s },
+    fetch: async url => {
+      const target = String(url);
+      calls.push(target);
+      if (target.includes('page=2')) {
+        return { ok: true, status: 200, headers: new Map([['x-rvx-release-status', 'fresh'], ['x-rvx-has-more', 'true']]), json: async () => page2 };
+      }
+      return { ok: true, status: 200, headers: new Map([['x-rvx-release-status', 'fresh'], ['x-rvx-has-more', 'true']]), json: async () => page1 };
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${read('web/js/api-registry.js')}\n${read('web/js/api-releases.js')}\n${read('web/js/ui-source-details.js')}`, sandbox);
+
+  const initial = await sandbox.loadSourceReleaseList(src, true);
+  assert.equal(initial.length, 10);
+  sandbox.STATE.patchReleases = initial;
+  assert.equal(sandbox.getSourceReleasePaginationState(src).hasMore, true);
+
+  // When filtering Stable returns 0 hits in first 10 dev items, load-more button still renders.
+  const container = makeEl();
+  sandbox.renderEmptyReleasePickerState(container, src, initial.length);
+  const footer = container.children.find(c => c.className === 'tag-load-more-wrap');
+  assert.ok(footer);
+  assert.equal(footer.children.find(c => c.id === 'btnLoadOlderReleases')?.textContent, 'Muat rilis lebih lama');
+
+  const older = await sandbox.loadOlderSourceReleases(src);
+  assert.equal(older.ok, true);
+  assert.equal(older.added, 1);
+  assert.equal(sandbox.STATE.sourceReleases.anddea.length, 11);
+  assert.equal(sandbox.STATE.sourceReleases.anddea[10].tag_name, 'v4.3.0');
+  assert.equal(sandbox.getSourceReleasePaginationState(src).nextPage, 3);
+
+  // Forced page-1 refresh preserves previously loaded older history.
+  const refreshed = await sandbox.loadSourceReleaseList(src, true);
+  assert.equal(refreshed.length, 11);
+  assert.ok(calls.some(u => u.includes('page=2')));
+});
