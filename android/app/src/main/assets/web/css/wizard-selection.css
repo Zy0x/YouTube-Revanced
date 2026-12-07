@@ -913,5 +913,18 @@
 .tag-load-more-hint { margin: 0; text-align: center; color: var(--m3-on-surface-variant); font-size: 12px; }
 .tag-load-more-hint.is-error { color: var(--m3-error, var(--rvx-danger)); }
 
+#wizardStep3 .version-choice-row { display: flex; min-height: 70px; align-items: center; padding: 13px 14px; }
+#wizardStep3 .version-choice-main { width: 100%; align-items: center; gap: 12px; }
+#wizardStep3 .version-choice-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 4px; }
+#wizardStep3 .version-choice-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#wizardStep3 .version-support-badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; }
+#wizardStep3 .version-choice-number { font-size: 14px; font-weight: 700; }
+#wizardStep3 .version-support-count { color: var(--m3-on-surface-variant); font-size: 12px; }
+#wizardStep3 .other-version-row { min-height: 70px; grid-template-columns: auto minmax(0, 1fr) auto 12px; gap: 12px; padding: 13px 14px; }
+#wizardStep3 .other-version-row.active .version-choice-radio { border-color: var(--rvx-accent); background: var(--rvx-accent); }
+#wizardStep3 .other-version-main { gap: 4px; }
+#wizardStep3 .other-version-main strong { font-size: 14px; }
+#wizardStep3 .external-version-badge { border-radius: 999px; padding: 3px 8px; font-size: 10px; }
+
 
 

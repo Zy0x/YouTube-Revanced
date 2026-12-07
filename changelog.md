@@ -1,3 +1,9 @@
+## v2.1.65 (2026-12-07)
+- **Rombak Tata Letak Versi APK & Pencarian Katalog Penuh**: Merampingkan langkah **Versi APK** agar selaras dengan halaman Sumber dan Rilis — header 1 baris dengan meta inline, tab **`Direkomendasikan`** dan **`Katalog APK`** tanpa duplikasi label, filter `Rilis [ Semua | Stabil | Beta ]` satu baris di tab katalog, kartu versi terpisah yang seragam tanpa kotak luar ganda, footer bertumpuk rapi, serta pencarian versi yang langsung menelusuri seluruh katalog (termasuk entri halaman selanjutnya yang belum dimuat dan awalan `v`).
+
+## v2.1.64 (2026-12-07)
+- **Tab `Direkomendasikan` & `Semua` pada Langkah Pilih Versi APK**: Mengganti overlay terpisah *Lihat versi lainnya* dengan tab langsung `Direkomendasikan` dan `Semua` yang seragam dengan halaman Sumber/Rilis, lengkap dengan sub-filter `Semua / Stabil / Beta`, kotak pencarian dengan tombol hapus `×` + ikon pencarian header tersemat, akordeon input versi manual, dan konfirmasi risiko kompatibilitas sebelum memilih versi di luar rekomendasi sumber.
+
 ## v2.1.63 (2026-12-07)
 - **Pencarian Rilis Seragam dengan Halaman Sumber**: Menyamakan tata letak bilah pencarian di langkah **Rilis** dengan langkah **Sumber** — filter `Semua / Stabil / Pra-rilis` tetap tersemat di atas, kotak pencarian versi beserta tombol hapus `×` berada di bagian atas daftar gulir, ikon pencarian header `🔍` muncul saat daftar digulir, dan menekan ikon tersebut menyematkan kotak pencarian secara terus-menerus hingga tombol `×` ditekan.
 

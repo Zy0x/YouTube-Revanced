@@ -557,7 +557,7 @@ test('step 1 search toggle lives in the top header bar and eliminates compact sc
   assert.match(appsJs, /scheduleWizardBackToTopIdleHide/);
   assert.match(appsJs, /clearWizardBackToTopTimer/);
   assert.match(appsJs, /syncHeaderSearchToggleForStep/);
-  assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?!\[1,\s*2,\s*5\]\.includes\(step\)[\s\S]*?\.hidden = true/);
+  assert.match(wizardJs, /getElementById\('wizardAppSearchToggle'\)[\s\S]*?!\[1,\s*2,\s*3,\s*5\]\.includes\(step\)[\s\S]*?\.hidden = true/);
   assert.match(appsJs, /getElementById\('btnWizardAppsBackToTop'\)/);
   assert.match(wizardJs, /getElementById\(`btnWizardStep\$\{step\}BackToTop`\)/);
   assert.match(wizardJs, /getElementById\('btnWizardPatchesBackToTop'\)/);
@@ -722,6 +722,8 @@ test('header search toggle pins search bar continuously until clear button is cl
 
   // Release picker markup aligns with Step 2 (scrollable anchor + explicit clear button inside modalTagsScrollBody)
   assert.match(html, /id="modalTagsScrollBody"[\s\S]*id="wizardReleaseSearchAnchor"[\s\S]*id="inputSearchPatchTag"[\s\S]*id="btnClearPatchTagSearch"[\s\S]*id="modalTagsList"/);
+  assert.doesNotMatch(html, /id="modalOtherVersions"/);
+  assert.match(html, /id="wizardStep3"[\s\S]*id="btnVersionTabRecommended"[\s\S]*id="btnVersionTabAll"[\s\S]*id="versionChannelFilterBar"[\s\S]*id="wizardVersionSearchAnchor"[\s\S]*id="btnClearWizardVersionSearch"[\s\S]*id="wizardManualVersionAccordion"/);
 });
 
 test('source details dialog separates Stable/Dev release notes and exposes patch options transparently', () => {
@@ -907,4 +909,57 @@ test('older source releases paginate seamlessly without losing prior pages or ac
   const refreshed = await sandbox.loadSourceReleaseList(src, true);
   assert.equal(refreshed.length, 11);
   assert.ok(calls.some(u => u.includes('page=2')));
+});
+
+test('version catalog search queries full catalog beyond page 1 and normalizes leading v', async () => {
+  const catalogVersions = Array.from({ length: 65 }, (_, i) => `${20 - Math.floor(i / 10)}.${10 + (i % 10)}.1`);
+  const apiQueries = [];
+  const sandbox = {
+    STATE: {
+      daemonOnline: true,
+      daemonUrl: '',
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      sourceVersions: [{ version: '21.39.525', supportedPatchCount: 99 }],
+      registryApps: [{ packageName: 'com.google.android.youtube', versions: catalogVersions }],
+      otherVersions: [],
+      otherVersionsTotal: 0,
+      otherVersionsNextOffset: 0,
+      otherVersionsQuery: '',
+      otherVersionsChannel: 'all',
+      otherVersionsLoading: false,
+      otherVersionsRefreshedAt: 0,
+      selectedExternalVersion: null,
+      wizardStep: 3
+    },
+    URLSearchParams,
+    RVX_STORAGE: { local: { getItem: () => null, setItem() {} } },
+    fetch: async url => {
+      const target = String(url);
+      apiQueries.push(target);
+      const q = new URL(target, 'http://localhost').searchParams.get('q') || '';
+      const matched = catalogVersions
+        .filter(v => !q || v.includes(q))
+        .map(version => ({ version, isBeta: false, origin: 'patch-registry' }));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: matched.slice(0, 30), total: matched.length, nextOffset: null, refreshedAt: Date.now() })
+      };
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/api-registry.js'), sandbox);
+
+  // Page 1 loads first 30 only; searching "v15.14" still finds version 15.14.1 without loading page 2 first.
+  await sandbox.fetchKnownAppVersions({ offset: 0, q: '' });
+  assert.equal(sandbox.STATE.otherVersions.length, 30);
+
+  // Rapid searches: even while in-flight, latest search is not dropped and leading "v" works.
+  const first = sandbox.fetchKnownAppVersions({ offset: 0, q: 'v19' });
+  const latest = sandbox.fetchKnownAppVersions({ offset: 0, q: 'v15.14' });
+  const [r1, r2] = await Promise.all([first, latest]);
+  assert.equal(r1.stale, true);
+  assert.equal(r2.ok, true);
+  assert.ok(sandbox.STATE.otherVersions.some(item => item.version === '15.14.1'));
+  assert.ok(apiQueries.some(u => u.includes('q=15.14')));
 });

@@ -6,6 +6,7 @@
 let silentDevClicks = 0;
 let silentDevTimer = null;
 let wizardOverlayReturnFocus = null;
+let wizardVersionTab = 'recommended';
 let otherVersionsSearchTimer = null;
 let pendingExternalVersion = '';
 let wizardRefreshInFlight = false;
@@ -22,6 +23,7 @@ function resetWizardSelections() {
   resetBrowserPatchState();
   STATE.showAllVersions = false;
   STATE.sourceVersions = [];
+  wizardVersionTab = 'recommended';
   resetOtherVersionCatalog();
   STATE.targetMode = null;
   STATE.modeEditorExpanded = true;
@@ -142,7 +144,7 @@ function goToWizardStep(step) {
   const refreshButton = document.getElementById('btnWizardStepRefresh');
   refreshButton?.classList.toggle('hidden', ![1, 2, 3, 5].includes(step));
   const appSearchToggle = document.getElementById('wizardAppSearchToggle');
-  if (appSearchToggle && ![1, 2, 5].includes(step)) appSearchToggle.hidden = true;
+  if (appSearchToggle && ![1, 2, 3, 5].includes(step)) appSearchToggle.hidden = true;
   if (typeof clearWizardBackToTopTimer === 'function') {
     [1, 3, 4, 5, 6, 7, 8, 'sources', 'releases'].forEach(key => { if (key !== step) clearWizardBackToTopTimer(key); });
   }
@@ -151,7 +153,10 @@ function goToWizardStep(step) {
     registerWizardBackToTop({
       step,
       scrollable: pane?.querySelector('.wizard-pane-scrollable'),
-      fab: document.getElementById(`btnWizardStep${step}BackToTop`)
+      fab: document.getElementById(`btnWizardStep${step}BackToTop`),
+      onScrollSync: step === 3 && typeof syncWizardVersionSearchToggle === 'function'
+        ? () => syncWizardVersionSearchToggle()
+        : null
     })?.sync(false);
   }
   const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
@@ -430,11 +435,35 @@ async function refreshWizardStep() {
 
 
 
+function selectWizardVersionTab(tab) {
+  wizardVersionTab = tab === 'all' ? 'all' : 'recommended';
+  if (wizardVersionTab !== 'all') resetHeaderSearchPin?.(3);
+  const scrollEl = document.getElementById('wizardStep3Scroll');
+  if (scrollEl) scrollEl.scrollTop = 0;
+  document.getElementById('externalVersionWarning')?.classList.add('hidden');
+  if (wizardVersionTab === 'all' && STATE.otherVersions.length === 0 && !STATE.otherVersionsLoading && !STATE.otherVersionsRefreshedAt) {
+    loadOtherVersions({ reset: true });
+  } else {
+    renderWizardVersionStep();
+  }
+}
+
 function renderWizardVersionStep() {
   const appNameEl = document.getElementById('wizardVersionAppName');
   if (appNameEl && STATE.currentApp) {
     appNameEl.textContent = STATE.currentApp.name || 'YouTube';
   }
+
+  const isAllTab = wizardVersionTab === 'all';
+  document.getElementById('btnVersionTabRecommended')?.classList.toggle('active', !isAllTab);
+  document.getElementById('btnVersionTabRecommended')?.setAttribute('aria-selected', String(!isAllTab));
+  document.getElementById('btnVersionTabAll')?.classList.toggle('active', isAllTab);
+  document.getElementById('btnVersionTabAll')?.setAttribute('aria-selected', String(isAllTab));
+  document.getElementById('versionChannelFilterBar')?.classList.toggle('hidden', !isAllTab);
+  document.getElementById('wizardVersionSearchAnchor')?.classList.toggle('hidden', !isAllTab);
+  document.getElementById('otherVersionsCatalogSection')?.classList.toggle('hidden', !isAllTab);
+  document.getElementById('wizardManualVersionAccordion')?.classList.toggle('hidden', !isAllTab);
+  document.getElementById('btnOpenOtherVersions')?.classList.toggle('hidden', isAllTab);
 
   const container = document.getElementById('wizardVersionList');
   if (!container) return;
@@ -444,20 +473,6 @@ function renderWizardVersionStep() {
     .filter(item => Number(item.supportedPatchCount || 0) > 0);
   const totalVersions = sourceVersions.length;
   const totalPatches = STATE.patches.length;
-  const summary = document.getElementById('wizardVersionCatalogSummary');
-  const count = document.getElementById('wizardVersionCatalogCount');
-  if (summary) {
-    const sourceName = getSourceDisplayName(STATE.currentSource);
-    const releases = STATE.patchReleases || [];
-    const selectedRelease = STATE.patchTag === 'latest'
-      ? releases.find(release => !release.prerelease && !release.draft)
-      : STATE.patchTag === 'dev' || STATE.patchTag === 'prerelease'
-        ? releases.find(release => release.prerelease && !release.draft)
-        : releases.find(release => (release.tag_name || release.name) === STATE.patchTag);
-    const releaseLabel = selectedRelease?.tag_name || selectedRelease?.name || STATE.patchTag;
-    summary.textContent = `Metadata ${sourceName}${releaseLabel ? ` • ${releaseLabel}` : ''}`;
-  }
-  if (count) count.textContent = `${totalPatches} patch diperiksa`;
 
   const installedVer = STATE.installedVersion ? String(STATE.installedVersion).trim() : null;
   let versions = [...sourceVersions];
@@ -468,17 +483,44 @@ function renderWizardVersionStep() {
       item.isInstalled = true;
       versions.unshift(item);
     }
-
+  }
+  const activeQuery = typeof normalizeVersionSearchQuery === 'function'
+    ? normalizeVersionSearchQuery(STATE.otherVersionsQuery)
+    : String(STATE.otherVersionsQuery || '').trim().replace(/^v(?=\d)/i, '').toLowerCase();
+  if (isAllTab) {
+    const channel = STATE.otherVersionsChannel || 'all';
+    versions = versions.filter(item => {
+      const isBeta = Boolean(item.isBeta);
+      const channelOk = channel === 'all' || (channel === 'beta' ? isBeta : !isBeta);
+      return channelOk && (!activeQuery || String(item.version || '').toLowerCase().includes(activeQuery));
+    });
   }
 
-  if (versions.length === 0) {
+  const inlineMeta = document.getElementById('wizardVersionInlineMeta');
+  if (inlineMeta) {
+    const sourceName = getSourceDisplayName(STATE.currentSource);
+    const releases = STATE.patchReleases || [];
+    const selectedRelease = STATE.patchTag === 'latest'
+      ? releases.find(release => !release.prerelease && !release.draft)
+      : STATE.patchTag === 'dev' || STATE.patchTag === 'prerelease'
+        ? releases.find(release => release.prerelease && !release.draft)
+        : releases.find(release => (release.tag_name || release.name) === STATE.patchTag);
+    const releaseLabel = selectedRelease?.tag_name || selectedRelease?.name || STATE.patchTag;
+    const extraCount = Number(STATE.otherVersionsTotal || STATE.otherVersions.length || 0);
+    const allCount = versions.length + extraCount;
+    inlineMeta.textContent = isAllTab && (activeQuery || allCount > versions.length)
+      ? `${allCount} versi ${activeQuery ? 'cocok' : 'diketahui'} · ${totalPatches} patch`
+      : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} patch`;
+  }
+
+  if (versions.length === 0 && !isAllTab) {
     container.innerHTML = `<div class="version-empty-state">${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan versi APK yang dapat diverifikasi untuk aplikasi ini.</div>`;
   }
 
   versions.forEach(item => {
     const ver = item.version;
     const displayVersion = /^v/i.test(ver) ? ver : `v${ver}`;
-    const isSelected = ver === STATE.currentVersion;
+    const isSelected = ver === STATE.currentVersion && !STATE.selectedExternalVersion;
     const isInstalled = Boolean(item.isInstalled) || (installedVer && ver === installedVer);
     const supported = Number(item.supportedPatchCount || 0);
     const total = Number(item.totalPatchCount || totalPatches);
@@ -486,6 +528,7 @@ function renderWizardVersionStep() {
     const unsupported = supported === 0;
     const supportClass = fullySupported ? 'full' : unsupported ? 'none' : 'partial';
     const supportLabel = fullySupported ? 'Didukung penuh' : unsupported ? 'Tidak didukung' : 'Didukung sebagian';
+    const releaseKind = item.isBeta ? 'Pra-rilis' : 'Stabil';
 
     const row = document.createElement('div');
     row.className = `version-choice-row ${isSelected ? 'active' : ''} ${unsupported ? 'unsupported' : ''}`;
@@ -499,13 +542,13 @@ function renderWizardVersionStep() {
       <div class="version-choice-main">
         <span class="version-choice-radio" aria-hidden="true">${isSelected ? SVG_CHECK : ''}</span>
         <div class="version-choice-copy">
-          <span class="version-choice-number">${escapeHtml(displayVersion)}</span>
-          ${isInstalled ? '<span class="version-best-label" style="background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3)">Terpasang di HP</span>' : item.isRecommended ? '<span class="version-best-label">Direkomendasikan</span>' : ''}
+          <div class="version-choice-top">
+            <span class="version-choice-number">${escapeHtml(displayVersion)}</span>
+            ${isInstalled ? '<span class="version-best-label" style="background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3)">Terpasang di HP</span>' : item.isRecommended ? '<span class="version-best-label">Direkomendasikan</span>' : ''}
+            <span class="version-support-badge ${supportClass}">${supportLabel}</span>
+          </div>
+          <span class="version-support-count">${supported} dari ${total} patch terverifikasi · ${releaseKind}</span>
         </div>
-      </div>
-      <div class="version-support-copy">
-        <span class="version-support-badge ${supportClass}">${supportLabel}</span>
-        <span class="version-support-count">${supported} dari ${total} patch</span>
       </div>
     `;
 
@@ -544,162 +587,36 @@ function renderWizardVersionStep() {
   }
 
   const visibleCount = document.getElementById('wizardVersionVisibleCount');
-  if (visibleCount) visibleCount.textContent = `${totalVersions} versi direkomendasikan sumber`;
+  if (visibleCount) {
+    visibleCount.textContent = isAllTab
+      ? `${versions.length + STATE.otherVersions.length} versi ditampilkan`
+      : `${totalVersions} versi direkomendasikan sumber`;
+  }
+  if (isAllTab) renderOtherVersionsList();
+  syncWizardVersionSearchToggle();
   updateWizardNavigationState();
 }
 
-function renderOtherVersionsList() {
-  const list = document.getElementById('otherVersionsList');
-  const supportedList = document.getElementById('otherVersionsSupportedList');
-  const supportedSection = document.getElementById('otherVersionsSupportedSection');
-  const supportedCount = document.getElementById('otherVersionsSupportedCount');
-  const status = document.getElementById('otherVersionsStatus');
-  const loadMore = document.getElementById('btnLoadMoreVersions');
-  if (!list || !supportedList || !status || !loadMore) return;
-  list.innerHTML = '';
-  supportedList.innerHTML = '';
-
-  const query = String(STATE.otherVersionsQuery || '').toLowerCase();
-  const channel = STATE.otherVersionsChannel || 'all';
-  const sourceVersions = (STATE.sourceVersions || []).filter(item => {
-    const isBeta = Boolean(item.isBeta);
-    const channelMatches = channel === 'all' || (channel === 'beta' ? isBeta : !isBeta);
-    return channelMatches && (!query || String(item.version || '').toLowerCase().includes(query));
-  });
-  supportedSection?.classList.toggle('hidden', sourceVersions.length === 0);
-  if (supportedCount) supportedCount.textContent = `${sourceVersions.length} versi`;
-  sourceVersions.forEach(item => {
-    const version = String(item.version);
-    const display = /^v/i.test(version) ? version : `v${version}`;
-    const supported = Number(item.supportedPatchCount || 0);
-    const total = Number(item.totalPatchCount || STATE.patches.length || 0);
-    const full = total > 0 && supported === total;
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = `other-version-row verified-version-row ${STATE.currentVersion === version && !STATE.selectedExternalVersion ? 'active' : ''}`;
-    row.setAttribute('role', 'radio');
-    row.setAttribute('aria-checked', String(STATE.currentVersion === version && !STATE.selectedExternalVersion));
-    row.innerHTML = `
-      <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${supported} dari ${total} patch · ${item.isBeta ? 'Beta / pra-rilis' : 'Stabil'}</small></span>
-      <span class="verified-version-badges">${item.isRecommended ? '<span class="version-best-label">Direkomendasikan</span>' : ''}<span class="version-support-badge ${full ? 'full' : 'partial'}">${full ? 'Didukung penuh' : 'Didukung sebagian'}</span></span>
-      <span aria-hidden="true">›</span>`;
-    row.addEventListener('click', () => {
-      STATE.currentVersion = version;
-      STATE.selectedExternalVersion = null;
-      closeOtherVersionsModal();
-      renderWizardVersionStep();
-      syncAllSummaries();
-    });
-    supportedList.appendChild(row);
-  });
-
-  if (STATE.otherVersionsLoading && STATE.otherVersions.length === 0) {
-    status.textContent = 'Memuat versi yang diketahui…';
-  } else if (STATE.otherVersions.length === 0) {
-    status.textContent = STATE.otherVersionsQuery
-      ? 'Tidak ada versi yang cocok.'
-      : 'Belum ada versi tambahan yang dapat dimuat.';
-  } else {
-    status.textContent = `${STATE.otherVersions.length} versi ditampilkan`;
-  }
-
-  STATE.otherVersions.forEach(item => {
-    const version = String(item.version);
-    const display = /^v/i.test(version) ? version : `v${version}`;
-    const row = document.createElement('button');
-    row.type = 'button';
-    row.className = 'other-version-row';
-    row.setAttribute('role', 'radio');
-    row.setAttribute('aria-checked', String(STATE.selectedExternalVersion?.version === version));
-    const originLabel = item.origin === 'patch-registry' ? 'Registry patch' : item.origin === 'local-youtube-catalog' ? 'Katalog lokal' : 'Katalog versi';
-    row.innerHTML = `
-      <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${item.isBeta ? 'Beta / pra-rilis' : 'Stabil'} · ${originLabel}</small></span>
-      <span class="external-version-badge">Di luar rekomendasi source</span>
-      <span aria-hidden="true">›</span>
-    `;
-    row.addEventListener('click', () => showExternalVersionWarning(version));
-    list.appendChild(row);
-  });
-
-  loadMore.classList.toggle('hidden', STATE.otherVersionsNextOffset === null || STATE.otherVersions.length === 0);
-  loadMore.disabled = STATE.otherVersionsLoading;
-  loadMore.textContent = STATE.otherVersionsLoading ? 'Memuat…' : 'Muat berikutnya';
-}
-
-async function loadOtherVersions({ reset = false, refresh = false } = {}) {
-  if (reset) {
-    STATE.otherVersions = [];
-    STATE.otherVersionsNextOffset = 0;
-  }
-  renderOtherVersionsList();
-  const result = await fetchKnownAppVersions({
-    offset: reset ? 0 : Number(STATE.otherVersionsNextOffset || 0),
-    q: STATE.otherVersionsQuery,
-    channel: STATE.otherVersionsChannel,
-    refresh,
-    append: !reset
-  });
-  renderOtherVersionsList();
-  if (!result.ok) {
-    const status = document.getElementById('otherVersionsStatus');
-    if (status) status.textContent = `Katalog tidak dapat diperbarui. ${STATE.otherVersions.length ? 'Data terakhir tetap ditampilkan.' : result.error}`;
-  }
-}
-
-function openOtherVersionsModal() {
-  const modal = document.getElementById('modalOtherVersions');
-  if (!modal || !STATE.currentApp) return;
-  wizardOverlayReturnFocus = document.getElementById('btnOpenOtherVersions');
-  const subtitle = document.getElementById('otherVersionsSubtitle');
-  if (subtitle) subtitle.textContent = `${STATE.currentApp.name} · ${getSourceDisplayName(STATE.currentSource)} · dukungan source dipisahkan dari katalog tambahan.`;
-  document.getElementById('externalVersionWarning')?.classList.add('hidden');
-  modal.classList.remove('hidden');
-  requestAnimationFrame(() => document.getElementById('otherVersionsTitle')?.focus());
-  if (STATE.otherVersions.length === 0) loadOtherVersions({ reset: true });
-  else renderOtherVersionsList();
-}
-
-function closeOtherVersionsModal() {
-  document.getElementById('modalOtherVersions')?.classList.add('hidden');
-  pendingExternalVersion = '';
-  requestAnimationFrame(() => wizardOverlayReturnFocus?.focus());
-}
-
-function showExternalVersionWarning(version) {
-  pendingExternalVersion = String(version || '').trim().replace(/^v/i, '');
-  if (!pendingExternalVersion || !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(pendingExternalVersion)) return;
-  const warning = document.getElementById('externalVersionWarning');
-  const title = document.getElementById('externalVersionWarningTitle');
-  if (title) title.textContent = `v${pendingExternalVersion} berada di luar rekomendasi source`;
-  warning?.classList.remove('hidden');
-  requestAnimationFrame(() => document.getElementById('btnConfirmExternalVersion')?.focus());
-}
-
-function confirmExternalVersionSelection() {
-  if (!pendingExternalVersion) return;
-  const known = STATE.otherVersions.find(item => String(item.version) === pendingExternalVersion);
-  STATE.selectedExternalVersion = {
-    version: pendingExternalVersion,
-    origin: known?.origin || 'manual',
-    isBeta: Boolean(known?.isBeta)
-  };
-  STATE.currentVersion = pendingExternalVersion;
-  closeOtherVersionsModal();
-  renderWizardVersionStep();
-  syncAllSummaries();
-}
-
 function bindOtherVersionsEvents() {
-  const modal = document.getElementById('modalOtherVersions');
-  document.getElementById('btnOpenOtherVersions')?.addEventListener('click', openOtherVersionsModal);
-  document.getElementById('btnCloseOtherVersions')?.addEventListener('click', closeOtherVersionsModal);
-  modal?.addEventListener('click', event => {
-    if (event.target === modal) closeOtherVersionsModal();
+  document.getElementById('btnOpenOtherVersions')?.addEventListener('click', () => selectWizardVersionTab('all'));
+  document.querySelectorAll('[data-version-tab]').forEach(button => {
+    button.addEventListener('click', () => selectWizardVersionTab(button.dataset.versionTab));
+  });
+  const toggleManualBtn = document.getElementById('btnToggleManualVersion');
+  const drawerManual = document.getElementById('drawerManualVersion');
+  const manualIcon = document.getElementById('manualVersionToggleIcon');
+  toggleManualBtn?.addEventListener('click', () => {
+    const isHidden = drawerManual?.classList.toggle('hidden');
+    if (manualIcon) manualIcon.textContent = isHidden ? '▾' : '▴';
   });
   document.getElementById('inputOtherVersionSearch')?.addEventListener('input', event => {
     STATE.otherVersionsQuery = event.target.value.trim();
+    const scrollEl = document.getElementById('wizardStep3Scroll');
+    if (scrollEl) scrollEl.scrollTop = 0;
+    syncWizardVersionSearchToggle(event.target.value);
+    if (wizardVersionTab === 'all') renderWizardVersionStep();
     clearTimeout(otherVersionsSearchTimer);
-    otherVersionsSearchTimer = setTimeout(() => loadOtherVersions({ reset: true }), 250);
+    otherVersionsSearchTimer = setTimeout(() => loadOtherVersions({ reset: true }), 120);
   });
   document.querySelectorAll('[data-other-version-filter]').forEach(button => {
     button.addEventListener('click', () => {
@@ -709,6 +626,8 @@ function bindOtherVersionsEvents() {
         other.classList.toggle('active', active);
         other.setAttribute('aria-pressed', String(active));
       });
+      const scrollEl = document.getElementById('wizardStep3Scroll');
+      if (scrollEl) scrollEl.scrollTop = 0;
       loadOtherVersions({ reset: true });
     });
   });

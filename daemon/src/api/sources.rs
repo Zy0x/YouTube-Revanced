@@ -681,7 +681,13 @@ pub(crate) async fn get_app_versions(
         }
     }
 
-    let query_text = query.q.unwrap_or_default().trim().to_ascii_lowercase();
+    let raw_q = query.q.unwrap_or_default();
+    let trimmed_q = raw_q.trim();
+    let query_text = trimmed_q
+        .strip_prefix(['v', 'V'])
+        .filter(|rest| rest.chars().next().is_some_and(|ch| ch.is_ascii_digit()))
+        .unwrap_or(trimmed_q)
+        .to_ascii_lowercase();
     let channel = query
         .channel
         .unwrap_or_else(|| "all".to_string())

@@ -61,7 +61,6 @@ function rvxHasBackNavTarget() {
   const modalIds = [
     'storageBrowserModal',
     'patchOptionsModal',
-    'modalOtherVersions',
     'modalPatchTagPicker',
     'modalWizardSourcePicker',
     'patchNotesModal',
@@ -182,10 +181,9 @@ window.RVXHandleBackGesture = function() {
     return true;
   }
 
-  const otherVersionsModal = document.getElementById('modalOtherVersions');
-  if (otherVersionsModal && !otherVersionsModal.classList.contains('hidden')) {
-    if (typeof closeOtherVersionsModal === 'function') closeOtherVersionsModal();
-    else otherVersionsModal.classList.add('hidden');
+  const extVersionWarning = document.getElementById('externalVersionWarning');
+  if (extVersionWarning && !extVersionWarning.classList.contains('hidden')) {
+    extVersionWarning.classList.add('hidden');
     syncPwaHistory();
     return true;
   }

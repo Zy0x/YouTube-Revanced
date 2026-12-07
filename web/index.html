@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.63" rel="stylesheet"/>
+  <link href="style.css?v=2.1.65" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -85,17 +85,51 @@
      </div>
     </div>
     <!-- PANE 3: APP TARGET VERSION -->
-    <div class="wizard-step-pane" id="wizardStep3"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Pilih versi APK</h2> <p class="wizard-pane-desc">Pilih versi APK asli untuk <strong id="wizardVersionAppName">YouTube</strong> .</p></div>
+    <div class="wizard-step-pane" id="wizardStep3"><div class="wizard-pane-header wizard-version-compact-header"><div class="wizard-version-title-row"><h2 class="wizard-pane-title" tabindex="-1">Versi APK · <span id="wizardVersionAppName">YouTube</span></h2><span class="version-inline-meta" id="wizardVersionInlineMeta">Memeriksa kompatibilitas…</span></div></div>
+     <div class="version-mode-toolbar">
+      <div aria-label="Kategori versi APK" class="tag-filter-pills" role="tablist">
+       <button aria-selected="true" class="tag-filter-pill version-tab-pill active" data-version-tab="recommended" id="btnVersionTabRecommended" role="tab" type="button">Direkomendasikan</button>
+       <button aria-selected="false" class="tag-filter-pill version-tab-pill" data-version-tab="all" id="btnVersionTabAll" role="tab" type="button">Katalog APK</button>
+      </div>
+      <div class="wizard-source-release-controls version-channel-controls hidden" id="versionChannelFilterBar">
+       <span class="wizard-source-release-label">Rilis</span>
+       <div aria-label="Filter rilis versi" class="wizard-source-release-pills" role="tablist">
+        <button aria-pressed="true" class="tag-filter-pill other-version-filter active" data-other-version-filter="all" type="button">Semua</button>
+        <button aria-pressed="false" class="tag-filter-pill other-version-filter" data-other-version-filter="stable" type="button">Stabil</button>
+        <button aria-pressed="false" class="tag-filter-pill other-version-filter" data-other-version-filter="beta" type="button">Beta</button>
+       </div>
+      </div>
+     </div>
      <div class="wizard-apps-stage">
-      <div class="wizard-pane-scrollable"><div class="version-catalog-meta"><span id="wizardVersionCatalogSummary">Memeriksa kompatibilitas patch…</span> <span id="wizardVersionCatalogCount"></span></div>
-       <div aria-hidden="true" class="version-list-labels"><span>Versi tersedia</span> <span>Cakupan patch</span></div>
-       <div aria-label="Pilih versi APK" class="version-choice-list" id="wizardVersionList" role="radiogroup"> </div>
+      <div class="wizard-pane-scrollable" id="wizardStep3Scroll">
+       <div class="tag-search-field hidden" id="wizardVersionSearchAnchor">
+        <svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+        <input autocomplete="off" class="tag-search-input" id="inputOtherVersionSearch" placeholder="Cari versi APK…" type="search"/>
+        <button aria-label="Hapus pencarian versi" class="wizard-search-clear-btn" hidden="" id="btnClearWizardVersionSearch" title="Hapus pencarian" type="button">×</button>
+       </div>
        <div class="external-version-card hidden" id="wizardExternalVersionCard"> </div>
-       <div class="version-more-row"><span class="version-visible-count" id="wizardVersionVisibleCount"></span> <button aria-controls="modalOtherVersions" aria-haspopup="dialog" class="morphe-subtle-link" id="btnOpenOtherVersions" type="button">Lihat versi lainnya</button></div>
+       <div aria-label="Pilih versi APK" class="version-choice-list" id="wizardVersionList" role="radiogroup"> </div>
+       <div class="version-all-catalog-section hidden" id="otherVersionsCatalogSection">
+        <div aria-live="polite" class="other-versions-status" id="otherVersionsStatus" role="status"> </div>
+        <div aria-label="Versi aplikasi yang diketahui" class="other-versions-list" id="otherVersionsList" role="radiogroup"> </div>
+        <button class="wizard-app-load-more hidden" id="btnLoadMoreVersions" type="button">Muat berikutnya</button>
+       </div>
       </div>
       <button aria-hidden="true" aria-label="Kembali ke atas daftar versi" class="wizard-back-to-top-fab" id="btnWizardStep3BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
-      <div class="wizard-nav-dock">
+     <div class="tag-manual-accordion version-manual-accordion hidden" id="wizardManualVersionAccordion">
+      <button class="tag-manual-toggle-btn" id="btnToggleManualVersion" type="button"><span>Punya versi APK manual? Masukkan di sini</span> <span class="manual-toggle-arrow" id="manualVersionToggleIcon">▾</span></button>
+      <div class="tag-manual-drawer hidden" id="drawerManualVersion">
+       <input autocomplete="off" class="morphe-input" id="inputManualVersion" inputmode="text" placeholder="Contoh: 20.14.43" type="text"/>
+       <button class="btn-clean-primary btn-sm" id="btnUseManualVersion" type="button">Terapkan</button>
+      </div>
+     </div>
+     <div class="external-version-warning hidden" id="externalVersionWarning" role="alertdialog" aria-labelledby="externalVersionWarningTitle">
+      <strong id="externalVersionWarningTitle">Versi ini berada di luar rekomendasi sumber.</strong>
+      <p>Kompatibilitas patch belum dapat dipastikan. Anda tetap dapat memilihnya dan meninjau konfigurasi sebelum build.</p>
+      <div class="external-version-warning-actions"><button class="btn-clean-ghost" id="btnCancelExternalVersion" type="button">Batal</button> <button class="btn-clean-primary" id="btnConfirmExternalVersion" type="button">Tetap pilih</button></div>
+     </div>
+      <div class="wizard-nav-dock wizard-nav-dock-stacked">
        <p class="wizard-nav-hint" id="wizardStep3Hint" role="status"></p>
        <div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep3Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button aria-describedby="wizardStep3Hint" class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep3Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Cara pemasangan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
       </div>
@@ -531,52 +565,6 @@
     <div class="modal-footer"><button class="morphe-pill-btn morphe-pill-sky btn-block" id="btnDoneInfoModal" type="button">Tutup</button></div>
    </div>
   </div>
-  <div aria-labelledby="otherVersionsTitle" aria-modal="true" class="modal-overlay other-versions-overlay hidden" id="modalOtherVersions" role="dialog">
-   <div class="modal-card other-versions-card selection-dialog">
-    <div class="modal-header">
-     <div>
-      <p class="other-versions-kicker">VERSI YANG DIKETAHUI</p>
-      <h3 class="modal-title" id="otherVersionsTitle" tabindex="-1">Pilih versi lain</h3>
-      <p class="modal-subtitle" id="otherVersionsSubtitle">Versi di luar rekomendasi source belum terverifikasi.</p>
-     </div>
-     <button aria-label="Tutup" class="btn-close" id="btnCloseOtherVersions" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24" width="18"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg></button>
-    </div>
-    <div class="other-versions-toolbar">
-     <label class="tag-search-field" for="inputOtherVersionSearch"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg> <input autocomplete="off" class="tag-search-input" id="inputOtherVersionSearch" placeholder="Cari versi…" type="search"/></label>
-     <div aria-label="Filter versi" class="tag-filter-pills" role="group">
-      <button aria-pressed="true" class="tag-filter-pill other-version-filter active" data-other-version-filter="all" type="button">Semua</button>
-      <button aria-pressed="false" class="tag-filter-pill other-version-filter" data-other-version-filter="stable" type="button">Stabil</button>
-      <button aria-pressed="false" class="tag-filter-pill other-version-filter" data-other-version-filter="beta" type="button">Beta</button>
-     </div>
-    </div>
-    <div class="modal-body other-versions-body">
-     <section class="version-overlay-section" id="otherVersionsSupportedSection">
-      <div class="version-overlay-section-heading"><div><strong>Didukung source</strong> <small>Terverifikasi dari manifest rilis aktif</small></div>
-       <span id="otherVersionsSupportedCount"></span>
-      </div>
-      <div aria-label="Versi yang didukung source" class="other-versions-list supported-version-list" id="otherVersionsSupportedList" role="radiogroup"> </div>
-     </section>
-     <section class="version-overlay-section version-overlay-catalog-section">
-      <div class="version-overlay-section-heading"><div><strong>Versi lain yang diketahui</strong> <small>Kompatibilitas belum dinyatakan source</small></div>
-      </div>
-      <div aria-live="polite" class="other-versions-status" id="otherVersionsStatus" role="status"> </div>
-      <div aria-label="Versi aplikasi yang diketahui" class="other-versions-list" id="otherVersionsList" role="radiogroup"> </div>
-      <button class="btn-clean-ghost btn-block hidden" id="btnLoadMoreVersions" type="button">Muat berikutnya</button>
-     </section>
-     <div class="manual-version-entry"><div><strong>Versi belum ditemukan?</strong> <small>Masukkan nomor versi APK yang Anda miliki.</small></div>
-      <div class="manual-version-row">
-       <input autocomplete="off" class="morphe-input" id="inputManualVersion" inputmode="text" placeholder="Contoh: 20.14.43" type="text"/>
-       <button class="btn-clean-ghost" id="btnUseManualVersion" type="button">Gunakan</button>
-      </div>
-     </div>
-     <div class="external-version-warning hidden" id="externalVersionWarning" role="alert">
-      <strong id="externalVersionWarningTitle">Versi ini berada di luar rekomendasi source.</strong>
-      <p>Kompatibilitas patch belum dapat dipastikan. Anda tetap dapat memilihnya dan meninjau konfigurasi sebelum build.</p>
-      <div class="external-version-warning-actions"><button class="btn-clean-ghost" id="btnCancelExternalVersion" type="button">Batal</button> <button class="btn-clean-primary" id="btnConfirmExternalVersion" type="button">Tetap pilih</button></div>
-     </div>
-    </div>
-   </div>
-  </div>
   <div aria-labelledby="modalSourcesTitle" aria-modal="true" class="modal-overlay hidden" id="sourcesModal" role="dialog">
    <div class="modal-card morphe-sheet-card">
     <div aria-hidden="true" class="sheet-grab-handle"> </div>
@@ -882,59 +870,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.63">
+  <script src="js/runtime.js?v=2.1.65">
   </script>
-  <script src="js/state.js?v=2.1.63">
+  <script src="js/state.js?v=2.1.65">
   </script>
-  <script src="js/ui-model.js?v=2.1.63">
+  <script src="js/ui-model.js?v=2.1.65">
   </script>
-  <script src="js/artifact-store.js?v=2.1.63">
+  <script src="js/artifact-store.js?v=2.1.65">
   </script>
-  <script src="js/local-engine.js?v=2.1.63">
+  <script src="js/local-engine.js?v=2.1.65">
   </script>
-  <script src="js/api-registry.js?v=2.1.63">
+  <script src="js/api-registry.js?v=2.1.65">
   </script>
-  <script src="js/api-releases.js?v=2.1.63">
+  <script src="js/api-releases.js?v=2.1.65">
   </script>
-  <script src="js/api.js?v=2.1.63">
+  <script src="js/api.js?v=2.1.65">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.63">
+  <script src="js/ui-patch-options.js?v=2.1.65">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.63">
+  <script src="js/ui-storage-consent.js?v=2.1.65">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.63">
+  <script src="js/ui-morphe.js?v=2.1.65">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.63">
+  <script src="js/ui-wizard-apps.js?v=2.1.65">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.63">
+  <script src="js/ui-source-details.js?v=2.1.65">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.63">
+  <script src="js/ui-wizard-sources.js?v=2.1.65">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.63">
+  <script src="js/ui-wizard.js?v=2.1.65">
   </script>
-  <script src="js/ui-microg.js?v=2.1.63">
+  <script src="js/ui-microg.js?v=2.1.65">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.63">
+  <script src="js/ui-morphe-engine.js?v=2.1.65">
   </script>
-  <script src="js/ui-preset.js?v=2.1.63">
+  <script src="js/ui-preset.js?v=2.1.65">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.63">
+  <script src="js/ui-smart-recovery.js?v=2.1.65">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.63">
+  <script src="js/ui-dashboard.js?v=2.1.65">
   </script>
-  <script src="js/ui-tui.js?v=2.1.63">
+  <script src="js/ui-tui.js?v=2.1.65">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.63">
+  <script src="js/ui-navigation.js?v=2.1.65">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.63">
+  <script src="js/ui-workflow.js?v=2.1.65">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.63">
+  <script src="js/ui-dependencies.js?v=2.1.65">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.63">
+  <script src="js/ui-wizard-flow.js?v=2.1.65">
   </script>
-  <script src="js/ui-theme.js?v=2.1.63">
+  <script src="js/ui-theme.js?v=2.1.65">
   </script>
-  <script src="app.js?v=2.1.63">
+  <script src="app.js?v=2.1.65">
   </script>
  </body>
 </html>

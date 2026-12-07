@@ -160,6 +160,7 @@
 #wizardAppToolbar.is-search-pinned,
 #wizardSourceSearchAnchor.is-search-pinned,
 #wizardReleaseSearchAnchor.is-search-pinned,
+#wizardVersionSearchAnchor.is-search-pinned,
 #wizardStep5 .patch-search-field.is-search-pinned {
   position: sticky;
   top: 0;
@@ -769,7 +770,30 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
 
 /* Stage 2 downstream steps: Versi APK (#3), Cara pemasangan (#4), and Fitur patch (#5). */
+#wizardStep3 .wizard-version-compact-header { max-width: none; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--m3-outline-variant); }
+#wizardStep3 .wizard-version-title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+#wizardStep3 .wizard-version-compact-header .wizard-pane-title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
+#wizardStep3 .version-inline-meta { color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 500; }
+#wizardStep3 .version-mode-toolbar { flex: 0 0 auto; display: grid; gap: 6px; padding: 0 0 8px; }
+#wizardStep3 .tag-filter-pills { display: flex; min-height: 44px; align-items: center; gap: 2px; padding: 3px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); }
+#wizardStep3 .tag-filter-pill { min-width: 0; min-height: 38px; flex: 1 1 0; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
+#wizardStep3 .tag-filter-pill.active,
+#wizardStep3 .tag-filter-pill[aria-selected="true"] { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); font-weight: 650; }
+#wizardStep3 .tag-search-field { min-height: 44px; margin-bottom: 8px; border: 1px solid transparent; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface-variant); }
+#wizardStep3 .tag-search-field:focus-within { border-color: var(--m3-primary); box-shadow: none; }
+#wizardStep3 .tag-search-field svg { width: 18px; height: 18px; color: var(--m3-on-surface-variant); }
+#wizardStep3 .tag-search-input { min-height: 42px; color: var(--m3-on-surface); font-size: 14px; }
+#wizardStep3 .version-choice-list,
+#wizardStep3 .other-versions-list { display: flex; flex-direction: column; gap: 8px; overflow: visible; border: 0; border-radius: 0; background: transparent; }
+#wizardStep3 .version-all-catalog-section { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 0; border-top: 0; }
+#wizardStep3 .version-manual-accordion { flex: 0 0 auto; margin: 4px 0 6px; padding: 8px 0 0; border-top: 1px solid var(--m3-outline-variant); background: transparent; }
+#wizardStep3 .external-version-warning { z-index: 20; }
+#wizardStep3 .wizard-nav-dock-stacked { flex-direction: column; align-items: stretch; gap: 6px; }
+#wizardStep3 .wizard-nav-dock-stacked .wizard-nav-hint { flex: 0 0 auto; }
+#wizardStep3 .wizard-nav-dock-stacked .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; margin-left: 0; gap: 8px; }
+#wizardStep3 .wizard-nav-dock-stacked .btn-next { width: 100%; }
 #wizardStep3 .version-choice-row,
+#wizardStep3 .other-version-row,
 #wizardStep4 .install-mode-card {
   border: 1px solid transparent !important;
   border-radius: 20px !important;
@@ -777,6 +801,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   box-shadow: none !important;
 }
 #wizardStep3 .version-choice-row.active,
+#wizardStep3 .other-version-row.active,
 #wizardStep4 .install-mode-card.active {
   border-color: var(--m3-primary-outline) !important;
   background: var(--m3-selected-container) !important;

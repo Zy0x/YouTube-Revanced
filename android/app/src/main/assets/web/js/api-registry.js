@@ -300,7 +300,7 @@ async function refreshRegistryAppMetadata(force = false, { render = true } = {})
     }));
   } catch (_) {}
 
-  if (force) {
+  if (force || !Array.isArray(STATE.registryApps) || STATE.registryApps.length === 0) {
     STATE.registryApps = data.apps;
     STATE.availableApps = getAllSupportedApps();
     if (render && STATE.wizardStep === 1 && typeof renderWizardAppStep === 'function') {
@@ -335,7 +335,10 @@ async function refreshRegistryCatalogNow({ render = true, refreshAppMetadata = t
   }
 }
 
+let otherVersionsRequestSeq = 0;
+
 function resetOtherVersionCatalog({ preserveSelection = false } = {}) {
+  otherVersionsRequestSeq += 1;
   STATE.otherVersions = [];
   STATE.otherVersionsTotal = 0;
   STATE.otherVersionsNextOffset = 0;
@@ -346,33 +349,39 @@ function resetOtherVersionCatalog({ preserveSelection = false } = {}) {
   if (!preserveSelection) STATE.selectedExternalVersion = null;
 }
 
+function normalizeVersionSearchQuery(raw) {
+  const trimmed = String(raw || '').trim();
+  return trimmed.replace(/^v(?=\d)/i, '').toLowerCase();
+}
+
 async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refresh = false, append = false } = {}) {
   const packageName = STATE.currentApp?.packageName;
-  if (!packageName || STATE.otherVersionsLoading) return { ok: false, error: 'Aplikasi belum dipilih' };
+  if (!packageName) return { ok: false, error: 'Aplikasi belum dipilih' };
+  const reqId = ++otherVersionsRequestSeq;
   STATE.otherVersionsLoading = true;
+  const normalizedQuery = normalizeVersionSearchQuery(q);
   const params = new URLSearchParams({
     package: packageName,
     offset: String(Math.max(0, offset)),
     limit: '30',
-    q: String(q || ''),
+    q: normalizedQuery,
     channel: String(channel || 'all'),
     refresh: String(Boolean(refresh))
   });
   try {
     let data = null;
-    if (window.RVX_RUNTIME?.isRootWebUI && STATE.daemonOnline) {
+    if (STATE.daemonOnline) {
       const response = await fetch(`${STATE.daemonUrl}/api/v1/apps/versions?${params}`);
       if (response.ok) data = await response.json();
     }
     if (!data) {
       if (refresh || !Array.isArray(STATE.registryApps) || STATE.registryApps.length === 0) {
-        await refreshRegistryAppMetadata(refresh);
+        await refreshRegistryAppMetadata(refresh, { render: false });
       }
       const record = (STATE.registryApps || []).find(app => app.packageName === packageName);
-      const query = String(q || '').trim().toLowerCase();
       const known = (record?.versions || [])
         .map(version => ({ version: String(version), isBeta: /alpha|beta|rc|dev|pre/i.test(String(version)), origin: 'registry-v2' }))
-        .filter(item => !query || item.version.toLowerCase().includes(query))
+        .filter(item => !normalizedQuery || item.version.toLowerCase().includes(normalizedQuery))
         .filter(item => channel === 'all' || (channel === 'beta' ? item.isBeta : !item.isBeta))
         .sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true, sensitivity: 'base' }));
       const start = Math.max(0, Number(offset || 0));
@@ -384,13 +393,21 @@ async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refr
         refreshedAt: Date.now()
       };
     }
-    if (STATE.currentApp?.packageName !== packageName) return { ok: false, error: 'Aplikasi berubah' };
+    if (reqId !== otherVersionsRequestSeq || STATE.currentApp?.packageName !== packageName) {
+      return { ok: true, stale: true };
+    }
+    const matchingSourceCount = (STATE.sourceVersions || []).filter(item => {
+      const ver = String(item?.version || '');
+      const isBeta = Boolean(item?.isBeta);
+      return (!normalizedQuery || ver.toLowerCase().includes(normalizedQuery))
+        && (channel === 'all' || (channel === 'beta' ? isBeta : !isBeta));
+    }).length;
     const sourceVersions = new Set((STATE.sourceVersions || []).map(item => String(item.version)));
     const incoming = (Array.isArray(data.items) ? data.items : [])
       .filter(item => item?.version && !sourceVersions.has(String(item.version)));
     const merged = append ? [...STATE.otherVersions, ...incoming] : incoming;
     STATE.otherVersions = Array.from(new Map(merged.map(item => [String(item.version), item])).values());
-    STATE.otherVersionsTotal = Math.max(0, Number(data.total || 0) - sourceVersions.size);
+    STATE.otherVersionsTotal = Math.max(STATE.otherVersions.length, Number(data.total || 0) - matchingSourceCount);
     STATE.otherVersionsNextOffset = data.nextOffset === null || data.nextOffset === undefined
       ? null
       : Number(data.nextOffset);
@@ -399,9 +416,10 @@ async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refr
     STATE.otherVersionsRefreshedAt = Number(data.refreshedAt || Date.now());
     return { ok: true, data };
   } catch (error) {
+    if (reqId !== otherVersionsRequestSeq) return { ok: true, stale: true };
     return { ok: false, error: error.message || 'Katalog versi tidak dapat dimuat' };
   } finally {
-    STATE.otherVersionsLoading = false;
+    if (reqId === otherVersionsRequestSeq) STATE.otherVersionsLoading = false;
   }
 }
 
