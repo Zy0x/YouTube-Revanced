@@ -177,7 +177,7 @@ test('patch source picker stages selection and exposes release filters plus the 
   assert.doesNotMatch(html, /wizardSourceConfirmRow[\s\S]*?btnWizToggleAddSource/);
   assert.match(html, /class="wizard-pane-title sr-only"[^>]*>Pilih aplikasi/);
   assert.doesNotMatch(html, /Cari aplikasi yang ingin Anda patch/);
-  assert.match(html, /Sumber patch · YouTube/);
+  assert.match(html, /Sumber · YouTube/);
   assert.doesNotMatch(html, /id="btnBackWizardSource"/);
   assert.doesNotMatch(html, /id="btnCloseWizardSourcePicker"|id="btnCloseTagPicker"/);
   assert.match(html, /Lanjut ke rilis/);
@@ -654,4 +654,69 @@ test('release refresh avoids unauthenticated GitHub REST rate limits, handles 42
     > sandbox.getSourceSearchScore({ name: 'Sabopura Patches', repository: 'sabopura/sabopura-morphe-patches' }, 'morphe'));
   assert.match(wizardJs, /refreshWizardStep2/);
   assert.match(styles, /\.tag-search-input:focus-visible/);
+});
+
+test('header search toggle pins search bar continuously until clear button is clicked', () => {
+  const html = read('web/index.html');
+  const styles = read('web/css/material3.css');
+  const appsJs = read('web/js/ui-wizard-apps.js');
+
+  assert.match(html, /id="btnClearWizardAppSearch"/);
+  assert.match(html, /id="btnClearWizardSourceSearch"/);
+  assert.match(html, /id="btnClearWizPatchSearch"/);
+  assert.match(styles, /\.wizard-search-clear-btn/);
+  assert.match(styles, /#wizardSourceSearchAnchor\.is-search-pinned/);
+
+  const classes = () => {
+    const set = new Set();
+    return {
+      add: c => set.add(c),
+      remove: (...cs) => cs.forEach(c => set.delete(c)),
+      toggle: (c, force) => (force === undefined ? (set.has(c) ? set.delete(c) : set.add(c)) : (force ? set.add(c) : set.delete(c))),
+      contains: c => set.has(c)
+    };
+  };
+  const toggleEl = { hidden: true, classList: classes(), attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const clearEl = { hidden: true, onclick: null };
+  const anchorEl = { offsetTop: 10, offsetHeight: 52, dataset: {}, classList: classes(), querySelector: sel => (sel === '.wizard-search-clear-btn' ? clearEl : null) };
+  const inputEl = { value: '', dataset: {}, listeners: {}, focused: false, addEventListener(t, fn) { this.listeners[t] = fn; }, dispatchEvent(e) { this.listeners[e.type]?.(e); }, focus() { this.focused = true; } };
+  const scrollable = { scrollTop: 0 };
+
+  const sandbox = {
+    STATE: { wizardStep: 2 },
+    requestAnimationFrame: fn => fn(),
+    Event: class { constructor(type) { this.type = type; } },
+    document: { getElementById: id => (id === 'wizardAppSearchToggle' ? toggleEl : null) }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(appsJs, sandbox);
+
+  const opts = { step: 2, scrollable, anchor: anchorEl, searchInput: inputEl, clearButton: clearEl };
+  sandbox.syncHeaderSearchToggleForStep(opts);
+  assert.equal(toggleEl.hidden, true);
+
+  // Scrolling down reveals header search icon
+  scrollable.scrollTop = 180;
+  sandbox.syncHeaderSearchToggleForStep(opts);
+  assert.equal(toggleEl.hidden, false);
+
+  // Pressing header search icon pins BOTH toggle and search bar continuously even if scrollTop resets
+  toggleEl.onclick();
+  assert.equal(toggleEl.hidden, false);
+  assert.equal(toggleEl.classList.contains('is-pinned'), true);
+  assert.equal(anchorEl.classList.contains('is-search-pinned'), true);
+  assert.equal(clearEl.hidden, false);
+
+  scrollable.scrollTop = 0;
+  sandbox.syncHeaderSearchToggleForStep(opts);
+  assert.equal(toggleEl.hidden, false);
+  assert.equal(anchorEl.classList.contains('is-search-pinned'), true);
+
+  // Clicking clear (x) clears query, unpins, and hides toggle when back at top
+  inputEl.value = 'morphe';
+  clearEl.onclick({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(inputEl.value, '');
+  assert.equal(anchorEl.classList.contains('is-search-pinned'), false);
+  assert.equal(clearEl.hidden, true);
+  assert.equal(toggleEl.hidden, true);
 });

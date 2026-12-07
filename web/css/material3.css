@@ -113,8 +113,8 @@
   border-color: var(--m3-primary);
   box-shadow: none;
 }
-#wizardAppSearch, .tag-search-input, .patch-search-input { color: var(--m3-on-surface); font-size: 16px; }
-#wizardAppSearch, .tag-search-input, .patch-search-input { min-width: 0; }
+#wizardAppSearch, .tag-search-input, .patch-search-input { color: var(--m3-on-surface); font-size: 16px; min-width: 0; -webkit-appearance: none; appearance: none; }
+#wizardAppSearch::-webkit-search-cancel-button, .tag-search-input::-webkit-search-cancel-button, .patch-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 #wizardAppSearch:focus, #wizardAppSearch:focus-visible,
 .tag-search-input:focus, .tag-search-input:focus-visible,
 .patch-search-input:focus, .patch-search-input:focus-visible,
@@ -123,6 +123,26 @@
   box-shadow: none !important;
 }
 #wizardAppSearch::placeholder, .tag-search-input::placeholder, .patch-search-input::placeholder { color: var(--m3-on-surface-variant); opacity: .86; }
+.wizard-search-clear-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wizard-search-clear-btn[hidden] { display: none !important; }
+.wizard-search-clear-btn:hover, .wizard-search-clear-btn:focus-visible { background: color-mix(in srgb, var(--m3-on-surface) 10%, transparent); color: var(--m3-on-surface); }
 .wizard-app-search-wrap svg { width: 20px; height: 20px; }
 .wizard-app-count { width: 100%; padding: 0; color: var(--m3-on-surface-variant); font: 500 13px/1.3 Roboto, "Segoe UI", Arial, sans-serif; }
 .wizard-top-actions .wizard-app-search-toggle {
@@ -132,9 +152,21 @@
   transition: background-color .18s var(--m3-motion-standard), color .18s var(--m3-motion-standard);
 }
 .wizard-top-actions .wizard-app-search-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
-.wizard-top-actions .wizard-app-search-toggle.has-active-query {
+.wizard-top-actions .wizard-app-search-toggle.has-active-query,
+.wizard-top-actions .wizard-app-search-toggle.is-pinned {
   background: var(--m3-secondary-container);
   color: var(--m3-on-secondary-container);
+}
+#wizardAppToolbar.is-search-pinned,
+#wizardSourceSearchAnchor.is-search-pinned,
+#wizardStep5 .patch-search-field.is-search-pinned {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  box-shadow: 0 -14px 0 6px var(--m3-surface), 0 8px 18px var(--m3-shadow);
+}
+#wizardSourceSearchAnchor.is-search-pinned {
+  box-shadow: 0 -14px 0 6px var(--m3-surface-container-low), 0 8px 18px var(--m3-shadow);
 }
 .morphe-apps-grid {
   width: 100%;
@@ -430,11 +462,11 @@
   font-size: 12px;
   font-weight: 550;
 }
-.wizard-picker-card > .wizard-picker-body {
+.wizard-picker-card .wizard-picker-body {
   min-height: 0;
   flex: 1 1 0%;
   margin: 0;
-  padding: 6px 4px 12px 0;
+  padding: 0 4px 12px 0 !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
   overscroll-behavior-y: contain;

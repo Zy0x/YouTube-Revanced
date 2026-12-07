@@ -1,3 +1,6 @@
+## v2.1.58 (2026-12-07)
+- **Label Sumber & Pencarian Header Tersemat**: Menyederhanakan label `Sumber patch` menjadi `Sumber` pada tahap pemilihan sumber dan ringkasan, serta menjaga ikon pencarian di header beserta bilah pencarian tetap tersemat di layar setelah ditekan hingga pengguna menekan tombol hapus `×`.
+
 ## v2.1.57 (2026-12-07)
 - **Perbaikan Fokus Kotak Pencarian & Pengindeksan Pencarian Sumber Patch**: Menghapus garis fokus persegi di dalam input `.tag-search-input` / `.patch-search-input` sehingga hanya bingkai pil luar yang menyorot rapi, serta menambahkan pemeringkatan relevansi pencarian sumber (`getSourceSearchScore`) dan penyegaran rilis otomatis bagi hasil pencarian agar nama sumber yang cocok persis (seperti `Morphe Official`) selalu berada di urutan teratas dengan tanggal rilis terbaru.
 

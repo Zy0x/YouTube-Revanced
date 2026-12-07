@@ -33,7 +33,7 @@ function renderWizardActiveSource() {
       avatar.textContent = '—';
       avatar.style.background = '#2b2824';
     }
-    if (name) name.textContent = 'Pilih sumber patch';
+    if (name) name.textContent = 'Pilih sumber';
     if (repo) repo.textContent = 'Belum ada sumber yang dipilih';
     if (status) status.textContent = '';
     const compatibleCount = STATE.sources.filter(source => isSourceCompatibleWithApp(source.id, targetPkg)).length;
@@ -275,7 +275,7 @@ function resetWizardSourcePickerView() {
   drawer?.classList.add('hidden');
   const title = document.getElementById('modalWizardSourceTitle');
   const subtitle = document.getElementById('modalWizardSourceSub');
-  if (title) title.textContent = `Sumber patch · ${STATE.currentApp?.name || 'Aplikasi'}`;
+  if (title) title.textContent = `Sumber · ${STATE.currentApp?.name || 'Aplikasi'}`;
   const status = document.getElementById('wizardAddSourceStatus');
   if (status) status.textContent = '';
 }
@@ -335,6 +335,7 @@ function bindWizardSourceToolbar() {
         wizardSourcePickerSort = 'latest';
         wizardSourcePickerSearch = '';
         wizardSourcePickerScrollTop = 0;
+        if (typeof resetHeaderSearchPin === 'function') resetHeaderSearchPin(2);
       }
       wizardSourcePendingSelection = STATE.currentSource || null;
       resetWizardSourcePickerView();
@@ -456,7 +457,7 @@ function bindWizardSourceToolbar() {
     drawer?.classList.remove('hidden');
     const title = document.getElementById('modalWizardSourceTitle');
     const subtitle = document.getElementById('modalWizardSourceSub');
-    if (title) title.textContent = 'Tambah sumber patch';
+    if (title) title.textContent = 'Tambah sumber';
     if (subtitle) subtitle.textContent = 'Isi repositori patch yang ingin ditambahkan.';
     const status = document.getElementById('wizardAddSourceStatus');
     if (status) status.textContent = '';

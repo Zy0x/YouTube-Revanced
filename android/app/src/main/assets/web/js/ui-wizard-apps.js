@@ -11,27 +11,69 @@ const WIZARD_BACK_TO_TOP_SHOW_DOWN = 440;
 const WIZARD_BACK_TO_TOP_SHOW_UP = 280;
 const WIZARD_BACK_TO_TOP_HIDE_TOP = 200;
 const wizardBackToTopControllers = new Map();
+const headerSearchPinnedSteps = new Set();
+const headerSearchStepConfigs = new Map();
 
-function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '', isActive = null }) {
+function resetHeaderSearchPin(step) {
+  if (step === undefined) headerSearchPinnedSteps.clear();
+  else headerSearchPinnedSteps.delete(step);
+}
+
+function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query = '', clearButton = null, onClear = null, isActive = null }) {
   const searchToggle = document.getElementById('wizardAppSearchToggle');
   if (!searchToggle) return;
   const activeStep = typeof isActive === 'function' ? isActive() : STATE.wizardStep === step;
   const active = Boolean(activeStep && scrollable && anchor);
+  const resolvedClear = clearButton || anchor?.querySelector('.wizard-search-clear-btn');
   if (!active) {
     searchToggle.hidden = true;
-    searchToggle.classList.remove('has-active-query');
+    searchToggle.classList.remove('has-active-query', 'is-pinned');
+    searchToggle.setAttribute('aria-pressed', 'false');
+    anchor?.classList.remove('is-search-pinned');
     return;
   }
-  const threshold = anchor.offsetTop + Math.max(40, Math.round((anchor.offsetHeight || 64) * 0.65));
+  const config = { step, scrollable, anchor, searchInput, query, clearButton: resolvedClear, onClear, isActive };
+  headerSearchStepConfigs.set(step, config);
+  if (searchInput && !searchInput.dataset.headerSearchBound) {
+    searchInput.dataset.headerSearchBound = '1';
+    searchInput.addEventListener('input', () => {
+      const latest = headerSearchStepConfigs.get(step);
+      if (latest) syncHeaderSearchToggleForStep({ ...latest, query: searchInput.value });
+    });
+  }
+  if (!anchor.classList.contains('is-search-pinned')) {
+    anchor.dataset.staticOffsetTop = String(anchor.offsetTop || 0);
+  }
+  const baseOffset = Number(anchor.dataset.staticOffsetTop ?? anchor.offsetTop ?? 0);
+  const threshold = baseOffset + Math.max(40, Math.round((anchor.offsetHeight || 64) * 0.65));
   const restoreThreshold = Math.max(12, threshold - 24);
   const scrollTop = scrollable.scrollTop;
+  const pinned = headerSearchPinnedSteps.has(step);
+  const hasQuery = Boolean(String(query || searchInput?.value || '').trim());
   const wasVisible = !searchToggle.hidden;
-  const shouldShow = wasVisible ? scrollTop > restoreThreshold : scrollTop >= threshold;
+  const shouldShow = pinned || (wasVisible ? scrollTop > restoreThreshold : scrollTop >= threshold);
+  anchor.classList.toggle('is-search-pinned', pinned);
   searchToggle.hidden = !shouldShow;
-  searchToggle.classList.toggle('has-active-query', shouldShow && Boolean(String(query || '').trim()));
+  searchToggle.classList.toggle('is-pinned', pinned);
+  searchToggle.classList.toggle('has-active-query', shouldShow && (pinned || hasQuery));
+  searchToggle.setAttribute('aria-pressed', String(pinned));
+  if (resolvedClear) {
+    resolvedClear.hidden = !(pinned || hasQuery);
+    resolvedClear.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      headerSearchPinnedSteps.delete(step);
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (typeof onClear === 'function') onClear();
+      syncHeaderSearchToggleForStep({ ...config, query: '' });
+    };
+  }
   searchToggle.onclick = () => {
-    scrollable.scrollTop = 0;
-    syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, query });
+    headerSearchPinnedSteps.add(step);
+    syncHeaderSearchToggleForStep(config);
     requestAnimationFrame(() => searchInput?.focus({ preventScroll: true }));
   };
 }
