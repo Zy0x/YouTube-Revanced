@@ -762,6 +762,7 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
     KNOWN_APP_METADATA: { 'com.google.android.youtube': { name: 'YouTube' } },
     formatCompactReleaseDate: iso => (iso ? iso.slice(0, 10) : ''),
     escapeHtml: s => String(s),
+    window: { addEventListener() {} },
     document: {
       getElementById: id => getEl(id),
       createElement: () => makeEl(),
@@ -769,10 +770,12 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
     }
   };
   vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-morphe.js'), sandbox);
   vm.runInContext(detailsJs, sandbox);
 
   assert.equal(sandbox.patchMatchesPackage({ compatiblePackages: [{ name: 'YouTube' }] }, 'com.google.android.youtube'), true);
   assert.match(sandbox.normalizeReleaseBodyToMarkdown('<h2><a href="https://example.com">2.6.0-dev.2</a></h2><ul><li>Item 1</li></ul>'), /Item 1/);
+  assert.doesNotMatch(sandbox.renderReleaseNotesMarkdown('<p><strong>Voice-over</strong> Fix</p>'), /&lt;p&gt;|&lt;strong&gt;/);
 
   const split = sandbox.splitLatestSourceChannelReleases({}, [
     { tag_name: 'v1.47.0', prerelease: false, published_at: '2026-10-12T00:00:00Z', body: 'Stable notes' },

@@ -62,35 +62,6 @@ function patchMatchesPackage(patch, packageName) {
   return compat.length === 0 || compat.some(entry => entry === packageName || (knownName && entry.toLowerCase() === knownName));
 }
 
-function normalizeReleaseBodyToMarkdown(rawBody) {
-  const text = String(rawBody || '').trim();
-  if (!text || !/<(?:h[1-6]|p|ul|ol|li|a|br|strong|b|em|i|code|pre|div)\b/i.test(text)) return text;
-  if (typeof DOMParser === 'undefined') {
-    return text.replace(/<[^>]+>/g, ' ').replace(/\s{2,}/g, ' ').trim();
-  }
-  const doc = new DOMParser().parseFromString(text, 'text/html');
-  const walk = node => {
-    if (!node) return '';
-    if (node.nodeType === 3) return node.nodeValue || '';
-    if (node.nodeType !== 1) return '';
-    const tag = node.tagName.toLowerCase();
-    const inner = Array.from(node.childNodes).map(walk).join('');
-    if (tag === 'br') return '\n';
-    if (/^h[1-4]$/.test(tag)) return `\n${'#'.repeat(Number(tag[1]))} ${inner.trim()}\n`;
-    if (tag === 'li') return `\n- ${inner.trim()}`;
-    if (tag === 'ul' || tag === 'ol' || tag === 'p' || tag === 'div') return `\n${inner.trim()}\n`;
-    if (tag === 'strong' || tag === 'b') return `**${inner}**`;
-    if (tag === 'em' || tag === 'i') return `*${inner}*`;
-    if (tag === 'code') return `\`${inner}\``;
-    if (tag === 'a') {
-      const href = node.getAttribute('href') || '';
-      return /^https?:\/\//i.test(href) ? `[${inner.trim() || href}](${href})` : inner;
-    }
-    return inner;
-  };
-  return walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
-}
-
 function formatSourceOptionDefault(value) {
   if (value === undefined || value === null || value === '') return '';
   if (typeof value === 'boolean') return value ? 'Aktif (true)' : 'Nonaktif (false)';
@@ -302,7 +273,9 @@ function renderSourceDetailsChannelNotes(channel, stableRelease, devRelease) {
   if (meta) {
     meta.textContent = `Versi ${tag} (${isDev ? 'Pra-rilis / Dev' : 'Rilis Stabil'} · ${dateText})`;
   }
-  const rawBody = normalizeReleaseBodyToMarkdown(chosen.body || '');
+  const rawBody = typeof normalizeReleaseBodyToMarkdown === 'function'
+    ? normalizeReleaseBodyToMarkdown(chosen.body || '')
+    : String(chosen.body || '').trim();
   if (body) {
     if (rawBody) {
       body.innerHTML = typeof renderReleaseNotesMarkdown === 'function' ? renderReleaseNotesMarkdown(rawBody) : escapeHtml(rawBody);

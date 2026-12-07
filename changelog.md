@@ -1,3 +1,6 @@
+## v2.1.60 (2026-12-07)
+- **Format Catatan Rilis Konsisten di Semua Dialog**: Memindahkan konversi HTML feed Atom GitHub (`normalizeReleaseBodyToMarkdown`) ke helper bersama `renderReleaseNotesMarkdown` sehingga modal catatan rilis di langkah **Rilis** (`Release Notes`) juga tampil rapi tanpa tag HTML mentah, dilengkapi penanda kanal `Stabil` / `Dev` pada lencana versinya.
+
 ## v2.1.59 (2026-12-07)
 - **Informasi Sumber (`ⓘ`) Lengkap & Transparan**: Merombak modal informasi sumber dengan dua tab (`Rilis & Ringkasan` serta `Daftar Patch`), menampilkan kartu rilis **Stabil terbaru** vs **Pra-rilis / Dev** beserta catatan rilis berlabel versi dan kanal agar tidak tertukar, kecocokan serta versi APK rekomendasi untuk aplikasi terpilih, dan daftar patch yang dapat difilter/dicari dengan rincian opsi (judul, nilai bawaan, pilihan, dan deskripsi) ditampilkan secara terbuka di setiap kartu.
 

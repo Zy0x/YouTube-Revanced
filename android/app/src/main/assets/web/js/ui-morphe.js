@@ -863,7 +863,37 @@ function appendTerminalLog(line, type = 'I') {
   }
 }
 
+function normalizeReleaseBodyToMarkdown(rawBody) {
+  const text = String(rawBody || '').trim();
+  if (!text || !/<(?:h[1-6]|p|ul|ol|li|a|br|strong|b|em|i|code|pre|div)\b/i.test(text)) return text;
+  if (typeof DOMParser === 'undefined') {
+    return text.replace(/<[^>]+>/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  }
+  const doc = new DOMParser().parseFromString(text, 'text/html');
+  const walk = node => {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.nodeValue || '';
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName.toLowerCase();
+    const inner = Array.from(node.childNodes).map(walk).join('');
+    if (tag === 'br') return '\n';
+    if (/^h[1-4]$/.test(tag)) return `\n${'#'.repeat(Number(tag[1]))} ${inner.replace(/\s*\n+\s*/g, ' ').trim()}\n`;
+    if (tag === 'li') return `\n- ${inner.replace(/\s*\n+\s*/g, ' ').trim()}`;
+    if (tag === 'ul' || tag === 'ol' || tag === 'p' || tag === 'div') return inner.trim() ? `\n${inner.trim()}\n` : '';
+    if (tag === 'strong' || tag === 'b') return `**${inner}**`;
+    if (tag === 'em' || tag === 'i') return `*${inner}*`;
+    if (tag === 'code') return `\`${inner}\``;
+    if (tag === 'a') {
+      const href = node.getAttribute('href') || '';
+      return /^https?:\/\//i.test(href) ? `[${inner.trim() || href}](${href})` : inner;
+    }
+    return inner;
+  };
+  return walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
+}
+
 function renderReleaseNotesMarkdown(markdown) {
+  const normalizedMarkdown = normalizeReleaseBodyToMarkdown(markdown);
   const renderInline = (value) => {
     const tokens = [];
     let text = escapeHtml(value);
@@ -882,7 +912,7 @@ function renderReleaseNotesMarkdown(markdown) {
     return text;
   };
 
-  const lines = String(markdown || '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = normalizedMarkdown.replace(/\r\n?/g, '\n').split('\n');
   const blocks = [];
   let paragraph = [];
   let list = [];
@@ -939,8 +969,9 @@ function showPatchNotesModal(specificTag) {
   }
 
   if (foundRelease) {
-    if (title) title.textContent = `Release Notes: ${foundRelease.name || foundRelease.tag_name}`;
-    content.innerHTML = `<div class="notes-release-tag">${escapeHtml(foundRelease.tag_name)}</div>${renderReleaseNotesMarkdown(foundRelease.body)}`;
+    const channelTag = foundRelease.prerelease ? 'Dev' : 'Stabil';
+    if (title) title.textContent = `Catatan Rilis · ${foundRelease.name || foundRelease.tag_name}`;
+    content.innerHTML = `<div class="notes-release-tag">${escapeHtml(foundRelease.tag_name)} · ${channelTag}</div>${renderReleaseNotesMarkdown(foundRelease.body)}`;
   } else {
     if (title) title.textContent = `Release Notes (${currentTag.toUpperCase()})`;
     content.innerHTML = `<p><strong>Active channel:</strong> ${escapeHtml(currentTag.toUpperCase())}<br><strong>Source:</strong> ${escapeHtml(getSourceDisplayName(STATE.currentSource))}</p>`;
