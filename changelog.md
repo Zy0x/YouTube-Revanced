@@ -1,3 +1,6 @@
+## v2.1.59 (2026-12-07)
+- **Informasi Sumber (`ⓘ`) Lengkap & Transparan**: Merombak modal informasi sumber dengan dua tab (`Rilis & Ringkasan` serta `Daftar Patch`), menampilkan kartu rilis **Stabil terbaru** vs **Pra-rilis / Dev** beserta catatan rilis berlabel versi dan kanal agar tidak tertukar, kecocokan serta versi APK rekomendasi untuk aplikasi terpilih, dan daftar patch yang dapat difilter/dicari dengan rincian opsi (judul, nilai bawaan, pilihan, dan deskripsi) ditampilkan secara terbuka di setiap kartu.
+
 ## v2.1.58 (2026-12-07)
 - **Label Sumber & Pencarian Header Tersemat**: Menyederhanakan label `Sumber patch` menjadi `Sumber` pada tahap pemilihan sumber dan ringkasan, serta menjaga ikon pencarian di header beserta bilah pencarian tetap tersemat di layar setelah ditekan hingga pengguna menekan tombol hapus `×`.
 

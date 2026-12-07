@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.58" rel="stylesheet"/>
+  <link href="style.css?v=2.1.59" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -735,13 +735,24 @@
     </div>
    </div>
   </div>
-  <div aria-labelledby="wizardSourceDetailsTitle" aria-modal="true" class="modal-overlay wizard-source-details-overlay hidden" id="modalWizardSourceDetails" role="dialog">
-   <section class="modal-card wizard-source-details-card">
-    <header class="modal-header"><div><h3 class="modal-title" id="wizardSourceDetailsTitle" tabindex="-1">Informasi sumber</h3><p class="modal-subtitle" id="wizardSourceDetailsSub">Memuat informasi patch…</p></div><button aria-label="Tutup informasi sumber" class="btn-close" id="btnCloseWizardSourceDetails" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
-    <div class="wizard-source-details-meta" id="wizardSourceDetailsMeta"></div>
-    <div class="wizard-source-details-scroll" id="wizardSourceDetailsBody" tabindex="0"><p class="wizard-source-details-status" id="wizardSourceDetailsStatus" role="status" aria-live="polite">Memuat daftar patch…</p><div class="wizard-source-patch-list" id="wizardSourcePatchList"></div></div>
-   </section>
-  </div>
+  <div aria-labelledby="wizardSourceDetailsTitle" aria-modal="true" class="modal-overlay wizard-source-details-overlay hidden" id="modalWizardSourceDetails" role="dialog"><section class="modal-card wizard-source-details-card">
+    <header class="modal-header wizard-source-details-header"><div class="wizard-source-details-heading"><div class="wizard-source-details-title-row"><h3 class="modal-title" id="wizardSourceDetailsTitle" tabindex="-1">Informasi sumber</h3><span class="source-details-engine-pill hidden" id="wizardSourceDetailsEngineBadge">Morphe</span></div><p class="modal-subtitle" id="wizardSourceDetailsSub">Memuat informasi patch…</p></div><button aria-label="Tutup informasi sumber" class="btn-close" id="btnCloseWizardSourceDetails" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div aria-label="Bagian informasi sumber" class="source-details-tabs" role="tablist"><button aria-controls="wizardSourceDetailsSummaryPanel" aria-selected="true" class="source-details-tab active" id="btnSourceDetailsTabSummary" role="tab" type="button">Rilis &amp; Ringkasan</button><button aria-controls="wizardSourceDetailsPatchesPanel" aria-selected="false" class="source-details-tab" id="btnSourceDetailsTabPatches" role="tab" type="button">Daftar Patch <span id="wizardSourceDetailsPatchCountBadge"></span></button></div>
+    <div class="wizard-source-details-scroll" id="wizardSourceDetailsBody" tabindex="0">
+     <div class="source-details-panel" id="wizardSourceDetailsSummaryPanel" role="tabpanel" aria-labelledby="btnSourceDetailsTabSummary">
+      <div class="source-details-section hidden" id="wizardSourceDetailsDescWrap"><p class="source-details-desc" id="wizardSourceDetailsDesc"></p></div>
+      <div class="source-details-compat-card" id="wizardSourceDetailsCompatCard"><div class="source-details-card-head"><strong id="wizardSourceDetailsCompatTitle">Kecocokan aplikasi</strong><span class="source-details-compat-pill" id="wizardSourceDetailsCompatPill">Memeriksa…</span></div><p class="source-details-compat-note" id="wizardSourceDetailsCompatNote">Memuat jumlah patch dan versi APK rekomendasi…</p></div>
+      <div class="source-details-section"><div class="source-details-section-head"><span>Status Perilisan</span><small>Ketuk kartu untuk lihat catatan versinya</small></div><div class="source-details-release-grid" id="wizardSourceDetailsReleaseGrid"><button class="source-details-release-card" data-channel="stable" id="btnDetailsChannelStable" type="button"><div class="source-details-release-top"><span>Stabil terbaru</span><span class="source-details-ch-badge is-stable">Stabil</span></div><strong id="wizardSourceDetailsStableTag">—</strong><small id="wizardSourceDetailsStableDate">Memuat…</small></button><button class="source-details-release-card" data-channel="dev" id="btnDetailsChannelDev" type="button"><div class="source-details-release-top"><span>Pra-rilis / Dev</span><span class="source-details-ch-badge is-dev">Dev</span></div><strong id="wizardSourceDetailsDevTag">—</strong><small id="wizardSourceDetailsDevDate">Memuat…</small></button></div></div>
+      <div class="source-details-section"><div class="source-details-section-head"><div class="source-details-notes-title"><span>Catatan Rilis</span><span class="source-details-notes-badge" id="wizardSourceDetailsNotesBadge">—</span></div><div class="source-details-notes-switch" role="group" aria-label="Pilih kanal catatan rilis"><button class="source-details-notes-btn active" data-channel="stable" id="btnDetailsNotesStable" type="button">Stabil</button><button class="source-details-notes-btn" data-channel="dev" id="btnDetailsNotesDev" type="button">Dev</button></div></div><div class="source-details-notes-card"><div class="source-details-notes-meta" id="wizardSourceDetailsNotesMeta">Memuat catatan rilis…</div><div class="source-details-notes-body" id="wizardSourceDetailsNotesBody"></div><button class="source-details-notes-expand hidden" id="btnToggleDetailsNotes" type="button">Lihat lengkap</button></div></div>
+      <div class="source-details-quick-actions"><button class="source-details-action-btn" id="btnCopyWizardSourceUrl" type="button">Salin slug / URL</button><a class="source-details-action-btn is-primary hidden" id="linkWizardSourceReleases" rel="noopener noreferrer" target="_blank">Buka GitHub Releases ↗</a></div>
+     </div>
+     <div class="source-details-panel hidden" id="wizardSourceDetailsPatchesPanel" role="tabpanel" aria-labelledby="btnSourceDetailsTabPatches">
+      <div class="tag-search-field source-details-patch-search"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg><input autocomplete="off" class="tag-search-input" id="inputSearchSourceDetailsPatch" placeholder="Cari nama, fungsi, atau opsi patch…" type="search"/><button aria-label="Hapus pencarian patch" class="wizard-search-clear-btn" hidden="" id="btnClearSourceDetailsPatchSearch" title="Hapus pencarian" type="button">×</button></div>
+      <div class="source-details-patch-controls"><div class="source-details-scope-pills" role="group" aria-label="Filter aplikasi patch"><button aria-pressed="true" class="source-details-scope-btn active" data-scope="app" id="btnDetailsScopeApp" type="button">Khusus aplikasi</button><button aria-pressed="false" class="source-details-scope-btn" data-scope="all" id="btnDetailsScopeAll" type="button">Semua Aplikasi</button></div><p class="wizard-source-details-status" id="wizardSourceDetailsStatus" role="status" aria-live="polite">Memuat daftar patch…</p></div>
+      <div class="wizard-source-patch-list" id="wizardSourcePatchList"></div>
+     </div>
+    </div>
+   </section></div>
   <div aria-labelledby="modalTagPickerTitle" aria-modal="true" class="modal-overlay wizard-release-page-overlay hidden" id="modalPatchTagPicker" role="dialog"><div class="modal-card modal-card-tags wizard-release-page-card"><div class="modal-header"><div class="wizard-release-heading"><h3 class="modal-title" id="modalTagPickerTitle" tabindex="-1">Rilis</h3></div>
     </div>
     <div class="tag-picker-search-bar">
@@ -875,59 +886,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.58">
+  <script src="js/runtime.js?v=2.1.59">
   </script>
-  <script src="js/state.js?v=2.1.58">
+  <script src="js/state.js?v=2.1.59">
   </script>
-  <script src="js/ui-model.js?v=2.1.58">
+  <script src="js/ui-model.js?v=2.1.59">
   </script>
-  <script src="js/artifact-store.js?v=2.1.58">
+  <script src="js/artifact-store.js?v=2.1.59">
   </script>
-  <script src="js/local-engine.js?v=2.1.58">
+  <script src="js/local-engine.js?v=2.1.59">
   </script>
-  <script src="js/api-registry.js?v=2.1.58">
+  <script src="js/api-registry.js?v=2.1.59">
   </script>
-  <script src="js/api-releases.js?v=2.1.58">
+  <script src="js/api-releases.js?v=2.1.59">
   </script>
-  <script src="js/api.js?v=2.1.58">
+  <script src="js/api.js?v=2.1.59">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.58">
+  <script src="js/ui-patch-options.js?v=2.1.59">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.58">
+  <script src="js/ui-storage-consent.js?v=2.1.59">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.58">
+  <script src="js/ui-morphe.js?v=2.1.59">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.58">
+  <script src="js/ui-wizard-apps.js?v=2.1.59">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.58">
+  <script src="js/ui-source-details.js?v=2.1.59">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.58">
+  <script src="js/ui-wizard-sources.js?v=2.1.59">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.58">
+  <script src="js/ui-wizard.js?v=2.1.59">
   </script>
-  <script src="js/ui-microg.js?v=2.1.58">
+  <script src="js/ui-microg.js?v=2.1.59">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.58">
+  <script src="js/ui-morphe-engine.js?v=2.1.59">
   </script>
-  <script src="js/ui-preset.js?v=2.1.58">
+  <script src="js/ui-preset.js?v=2.1.59">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.58">
+  <script src="js/ui-smart-recovery.js?v=2.1.59">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.58">
+  <script src="js/ui-dashboard.js?v=2.1.59">
   </script>
-  <script src="js/ui-tui.js?v=2.1.58">
+  <script src="js/ui-tui.js?v=2.1.59">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.58">
+  <script src="js/ui-navigation.js?v=2.1.59">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.58">
+  <script src="js/ui-workflow.js?v=2.1.59">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.58">
+  <script src="js/ui-dependencies.js?v=2.1.59">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.58">
+  <script src="js/ui-wizard-flow.js?v=2.1.59">
   </script>
-  <script src="js/ui-theme.js?v=2.1.58">
+  <script src="js/ui-theme.js?v=2.1.59">
   </script>
-  <script src="app.js?v=2.1.58">
+  <script src="app.js?v=2.1.59">
   </script>
  </body>
 </html>

@@ -720,3 +720,90 @@ test('header search toggle pins search bar continuously until clear button is cl
   assert.equal(clearEl.hidden, true);
   assert.equal(toggleEl.hidden, true);
 });
+
+test('source details dialog separates Stable/Dev release notes and exposes patch options transparently', () => {
+  const html = read('web/index.html');
+  const detailsJs = read('web/js/ui-source-details.js');
+
+  assert.match(html, /id="btnSourceDetailsTabSummary"[\s\S]*?id="btnSourceDetailsTabPatches"/);
+  assert.match(html, /id="wizardSourceDetailsStableTag"[\s\S]*?id="wizardSourceDetailsDevTag"/);
+  assert.match(html, /id="wizardSourceDetailsNotesBadge"[\s\S]*?id="btnDetailsNotesStable"[\s\S]*?id="btnDetailsNotesDev"/);
+  assert.match(html, /id="inputSearchSourceDetailsPatch"[\s\S]*?id="btnDetailsScopeApp"[\s\S]*?id="btnDetailsScopeAll"/);
+
+  const makeEl = () => {
+    const cls = new Set();
+    return {
+      textContent: '',
+      innerHTML: '',
+      children: [],
+      className: '',
+      hidden: false,
+      disabled: false,
+      attributes: {},
+      classList: {
+        add: c => cls.add(c),
+        remove: (...cs) => cs.forEach(c => cls.delete(c)),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+        contains: c => cls.has(c)
+      },
+      setAttribute(k, v) { this.attributes[k] = v; },
+      appendChild(c) { this.children.push(c); return c; },
+      append(...cs) { cs.forEach(c => this.children.push(c)); },
+      replaceChildren() { this.children = []; },
+      get childElementCount() { return this.children.length; }
+    };
+  };
+  const nodes = new Map();
+  const getEl = id => { if (!nodes.has(id)) nodes.set(id, makeEl()); return nodes.get(id); };
+  const flattenText = el => [el.textContent || '', ...(el.children || []).map(flattenText)].join(' ');
+
+  const sandbox = {
+    STATE: { sourceReleases: {} },
+    KNOWN_APP_METADATA: { 'com.google.android.youtube': { name: 'YouTube' } },
+    formatCompactReleaseDate: iso => (iso ? iso.slice(0, 10) : ''),
+    escapeHtml: s => String(s),
+    document: {
+      getElementById: id => getEl(id),
+      createElement: () => makeEl(),
+      createDocumentFragment: () => makeEl()
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(detailsJs, sandbox);
+
+  assert.equal(sandbox.patchMatchesPackage({ compatiblePackages: [{ name: 'YouTube' }] }, 'com.google.android.youtube'), true);
+  assert.match(sandbox.normalizeReleaseBodyToMarkdown('<h2><a href="https://example.com">2.6.0-dev.2</a></h2><ul><li>Item 1</li></ul>'), /Item 1/);
+
+  const split = sandbox.splitLatestSourceChannelReleases({}, [
+    { tag_name: 'v1.47.0', prerelease: false, published_at: '2026-10-12T00:00:00Z', body: 'Stable notes' },
+    { tag_name: 'v2.6.0-dev.2', prerelease: true, published_at: '2026-12-06T00:00:00Z', body: 'Dev notes' }
+  ]);
+  assert.equal(split.stable.tag_name, 'v1.47.0');
+  assert.equal(split.dev.tag_name, 'v2.6.0-dev.2');
+
+  sandbox.renderSourceDetailsChannelNotes('stable', split.stable, split.dev);
+  assert.equal(getEl('wizardSourceDetailsNotesBadge').textContent, 'v1.47.0 · Stabil');
+  sandbox.renderSourceDetailsChannelNotes('dev', split.stable, split.dev);
+  assert.equal(getEl('wizardSourceDetailsNotesBadge').textContent, 'v2.6.0-dev.2 · Dev');
+
+  const count = sandbox.renderWizardSourcePatchDetails([
+    {
+      name: 'Custom branding',
+      description: 'Change app name',
+      compatiblePackages: [{ name: 'com.google.android.youtube' }],
+      options: [{ key: 'appName', title: 'App Name', default: 'YouTube RVX', values: ['YouTube RVX', 'RVX'], description: 'Launcher name' }]
+    },
+    {
+      name: 'Music only patch',
+      description: 'Only YT Music',
+      compatiblePackages: [{ name: 'com.google.android.apps.youtube.music' }],
+      options: []
+    }
+  ], 'com.google.android.youtube', 'YouTube', 'app', 'App Name');
+  assert.equal(count, 1);
+  const renderedText = flattenText(getEl('wizardSourcePatchList'));
+  assert.match(renderedText, /Opsi \(1\)/);
+  assert.match(renderedText, /App Name/);
+  assert.match(renderedText, /Bawaan: YouTube RVX/);
+  assert.match(renderedText, /Launcher name/);
+});
