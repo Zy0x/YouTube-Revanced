@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.62
+   Version: 2.1.63
    ========================================================================== */
 
 /* ==========================================================================
@@ -8898,13 +8898,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 #wizardAppToolbar.is-search-pinned,
 #wizardSourceSearchAnchor.is-search-pinned,
+#wizardReleaseSearchAnchor.is-search-pinned,
 #wizardStep5 .patch-search-field.is-search-pinned {
   position: sticky;
   top: 0;
   z-index: 7;
   box-shadow: 0 -14px 0 6px var(--m3-surface), 0 8px 18px var(--m3-shadow);
 }
-#wizardSourceSearchAnchor.is-search-pinned {
+#wizardSourceSearchAnchor.is-search-pinned,
+#wizardReleaseSearchAnchor.is-search-pinned {
   box-shadow: 0 -14px 0 6px var(--m3-surface-container-low), 0 8px 18px var(--m3-shadow);
 }
 .morphe-apps-grid {
@@ -9433,9 +9435,12 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 
 .wizard-release-page-card .modal-header { flex: 0 0 auto; padding: 0 0 12px !important; border-bottom: 1px solid var(--m3-outline-variant); }
 .wizard-release-heading { min-width: 0; display: flex; align-items: center; gap: 12px; }
-.wizard-release-page-card .tag-picker-search-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(220px, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0 !important; border: 0 !important; background: transparent !important; }
-.wizard-release-page-card .tags-overlay-body { min-height: 0; flex: 1 1 0%; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 0; overflow: hidden; }
-.wizard-release-page-card .modal-tags-scroll-list { min-height: 0; max-height: none; flex: 1 1 0%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; padding: 2px 4px 12px 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--m3-outline-variant) transparent; }
+.wizard-release-page-card .tag-picker-search-bar { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 6px; padding: 8px 0 !important; border: 0 !important; background: transparent !important; }
+.wizard-release-page-card .tags-overlay-body { min-height: 0; flex: 1 1 0%; display: flex; flex-direction: column; gap: 12px; padding: 0; overflow: hidden; }
+.wizard-release-page-card .modal-tags-scroll-list { min-height: 0; max-height: none; flex: 1 1 0%; display: flex; flex-direction: column; gap: 0; padding: 0 4px 12px 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--m3-outline-variant) transparent; }
+.wizard-release-page-card .wizard-release-scroll-body .tag-search-field { flex: 0 0 auto; margin-bottom: 8px; }
+.wizard-releases-list-grid { display: grid; flex: 0 0 auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; }
+.wizard-releases-list-grid > .tag-load-more-wrap { grid-column: 1 / -1; }
 .wizard-release-page-card .tag-picker-item { flex: 0 0 auto; height: auto !important; min-height: 76px; gap: 12px; padding: 14px !important; border: 1px solid transparent !important; border-radius: 18px !important; background: var(--m3-surface-container) !important; box-shadow: none !important; overflow: visible; }
 @media (hover: hover) and (pointer: fine) {
   .wizard-release-page-card .tag-picker-item:hover { background: var(--m3-surface-container-high) !important; border-color: transparent !important; }
@@ -9610,8 +9615,9 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   .wizard-picker-card.is-adding-source > .wizard-picker-footer { min-height: 70px; padding: 8px 0 max(4px, env(safe-area-inset-bottom)); }
   .wizard-picker-card.is-adding-source .wizard-add-source-footer { width: 100%; }
   .wizard-picker-card.is-adding-source .wizard-add-source-footer #btnWizSaveCustomSource { flex: 1 1 auto; }
-  .wizard-release-page-card .tag-picker-search-bar { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 0 8px !important; }
-  .wizard-release-page-card .modal-tags-scroll-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
+  .wizard-release-page-card .tag-picker-search-bar { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 0 8px !important; }
+  .wizard-release-page-card .modal-tags-scroll-list { padding: 0 0 10px; }
+  .wizard-releases-list-grid { display: flex; flex-direction: column; gap: 8px; }
   .wizard-release-page-card .tag-picker-item { min-height: 72px; padding: 13px 12px !important; }
   .wizard-release-page-footer { margin-top: 6px; padding: 8px 0 max(6px, env(safe-area-inset-bottom)); }
   .wizard-journey { min-height: 52px; gap: 4px; padding: 2px; border-radius: 16px; }
@@ -10455,10 +10461,6 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
   <div aria-labelledby="modalTagPickerTitle" aria-modal="true" class="modal-overlay wizard-release-page-overlay hidden" id="modalPatchTagPicker" role="dialog"><div class="modal-card modal-card-tags wizard-release-page-card"><div class="modal-header"><div class="wizard-release-heading"><h3 class="modal-title" id="modalTagPickerTitle" tabindex="-1">Rilis</h3></div>
     </div>
     <div class="tag-picker-search-bar">
-     <div class="tag-search-field">
-      <svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
-      <input class="tag-search-input" id="inputSearchPatchTag" placeholder="Cari versi (contoh: 5.14)…" type="search"/>
-     </div>
      <div aria-label="Filter Rilis" class="tag-filter-pills" role="tablist">
       <button class="tag-filter-pill active" data-filter="all" type="button">Semua</button>
       <button class="tag-filter-pill" data-filter="stable" type="button">Stabil</button>
@@ -10466,7 +10468,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      </div>
     </div>
     <div class="modal-body tags-overlay-body">
-     <div class="wizard-apps-stage"><div aria-label="Daftar Versi Rilis" class="modal-tags-scroll-list" id="modalTagsList" role="radiogroup"> </div><button aria-hidden="true" aria-label="Kembali ke atas daftar rilis" class="wizard-back-to-top-fab" id="btnWizardReleasesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
+     <div class="wizard-apps-stage"><div class="modal-tags-scroll-list wizard-release-scroll-body" id="modalTagsScrollBody"><div class="tag-search-field" id="wizardReleaseSearchAnchor"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg><input autocomplete="off" class="tag-search-input" id="inputSearchPatchTag" placeholder="Cari versi (contoh: 5.14)…" type="search"/><button aria-label="Hapus pencarian" class="wizard-search-clear-btn" hidden="" id="btnClearPatchTagSearch" title="Hapus pencarian" type="button">×</button></div><div aria-label="Daftar Versi Rilis" class="wizard-releases-list-grid" id="modalTagsList" role="radiogroup"> </div></div><button aria-hidden="true" aria-label="Kembali ke atas daftar rilis" class="wizard-back-to-top-fab" id="btnWizardReleasesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="tag-manual-accordion">
       <button class="tag-manual-toggle-btn" id="btnToggleManualTag" type="button"><span>Punya commit/tag manual? Masukkan di sini</span> <span class="manual-toggle-arrow" id="manualToggleIcon">▾</span></button>
       <div class="tag-manual-drawer hidden" id="drawerManualTag">
@@ -17009,6 +17011,39 @@ async function openWizardSourceDetails(source, returnFocus = null) {
   }
 }
 
+function updatePendingReleaseAction(tag) {
+  const button = document.getElementById('btnConfirmPatchTag');
+  const status = document.getElementById('wizardReleasePendingStatus');
+  if (!button) return;
+  const selected = String(tag || '').trim();
+  button.disabled = !selected || Boolean(STATE.channelLoading);
+  const label = button.querySelector('span');
+  if (label) label.textContent = 'Lanjut ke versi APK';
+  if (status) status.textContent = selected ? `Rilis dipilih: ${selected}` : 'Belum dipilih';
+}
+
+function syncReleasePickerSearchToggle(queryText = null) {
+  if (typeof syncHeaderSearchToggleForStep !== 'function') return;
+  const modal = document.getElementById('modalPatchTagPicker');
+  const scrollable = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+  const anchor = document.getElementById('wizardReleaseSearchAnchor');
+  const searchInput = document.getElementById('inputSearchPatchTag');
+  const active = Boolean(STATE.wizardStep === 2 && modal && !modal.classList.contains('hidden') && scrollable && anchor);
+  syncHeaderSearchToggleForStep({
+    step: 'releases',
+    scrollable,
+    anchor,
+    searchInput,
+    query: queryText ?? searchInput?.value ?? '',
+    clearButton: document.getElementById('btnClearPatchTagSearch'),
+    onClear: () => {
+      if (typeof tagPickerSearch !== 'undefined') tagPickerSearch = '';
+      if (typeof renderFilteredTagsList === 'function') renderFilteredTagsList();
+    },
+    isActive: () => active
+  });
+}
+
 function renderEmptyReleasePickerState(listContainer, activeSrc, totalReleases = 0) {
   if (!listContainer) return;
   const canLoadMore = Boolean(activeSrc && typeof getSourceReleasePaginationState === 'function' && getSourceReleasePaginationState(activeSrc).hasMore);
@@ -17799,7 +17834,9 @@ function bindPatchTagPickerModalEvents() {
 
   const returnToSource = () => {
     modal?.classList.add('hidden');
+    resetHeaderSearchPin?.('releases');
     clearWizardBackToTopTimer?.('releases');
+    syncReleasePickerSearchToggle?.();
     if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) {
       wizardSourcePickerPreserveNextOpen = true;
       requestAnimationFrame(() => document.getElementById('btnOpenWizardSourcePicker')?.click());
@@ -17850,6 +17887,9 @@ function bindPatchTagPickerModalEvents() {
       }
       if (modal) modal.classList.add('hidden');
       if (inputManual) inputManual.value = '';
+      resetHeaderSearchPin?.('releases');
+      clearWizardBackToTopTimer?.('releases');
+      syncReleasePickerSearchToggle?.();
       goToWizardStep(3);
     };
   }
@@ -17857,9 +17897,10 @@ function bindPatchTagPickerModalEvents() {
   if (searchInput) {
     searchInput.oninput = (e) => {
       tagPickerSearch = e.target.value.toLowerCase().trim();
-      const list = document.getElementById('modalTagsList');
-      if (list) list.scrollTop = 0;
+      const scrollBody = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+      if (scrollBody) scrollBody.scrollTop = 0;
       renderFilteredTagsList();
+      syncReleasePickerSearchToggle?.(e.target.value);
     };
   }
 
@@ -17868,9 +17909,10 @@ function bindPatchTagPickerModalEvents() {
       filterPills.forEach(p => p.classList.remove('active'));
       pill.classList.add('active');
       tagPickerFilter = pill.dataset.filter || 'all';
-      const list = document.getElementById('modalTagsList');
-      if (list) list.scrollTop = 0;
+      const scrollBody = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+      if (scrollBody) scrollBody.scrollTop = 0;
       renderFilteredTagsList();
+      syncReleasePickerSearchToggle?.(tagPickerSearch);
     };
   });
 }
@@ -17878,7 +17920,8 @@ function bindPatchTagPickerModalEvents() {
 function renderFilteredTagsList() {
   const listContainer = document.getElementById('modalTagsList');
   if (!listContainer) return;
-  const preservedScrollTop = listContainer.scrollTop;
+  const scrollBody = document.getElementById('modalTagsScrollBody') || listContainer;
+  const preservedScrollTop = scrollBody.scrollTop;
   const modal = document.getElementById('modalPatchTagPicker');
 
   const releases = STATE.patchReleases || [];
@@ -17963,20 +18006,7 @@ function renderFilteredTagsList() {
     listContainer.appendChild(row);
   });
   if (typeof appendReleaseLoadMoreFooter === 'function') appendReleaseLoadMoreFooter(listContainer, activeSrc, filtered.length);
-  listContainer.scrollTop = preservedScrollTop;
-}
-
-function updatePendingReleaseAction(tag) {
-  const button = document.getElementById('btnConfirmPatchTag');
-  const status = document.getElementById('wizardReleasePendingStatus');
-  if (!button) return;
-  const selected = String(tag || '').trim();
-  button.disabled = !selected || Boolean(STATE.channelLoading);
-  const label = button.querySelector('span');
-  if (label) label.textContent = 'Lanjut ke versi APK';
-  if (status) status.textContent = selected
-    ? `Rilis dipilih: ${selected}`
-    : 'Belum dipilih';
+  scrollBody.scrollTop = preservedScrollTop;
 }
 
 function openPatchTagPickerModal() {
@@ -17994,28 +18024,30 @@ function openPatchTagPickerModal() {
 
   tagPickerFilter = 'all';
   tagPickerSearch = '';
+  resetHeaderSearchPin?.('releases');
   if (searchInput) searchInput.value = '';
 
   const filterPills = modal?.querySelectorAll('.tag-filter-pill') || [];
   filterPills.forEach(p => p.classList.toggle('active', p.dataset.filter === 'all'));
 
   bindPatchTagPickerModalEvents();
+  const scrollBody = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+  if (scrollBody) scrollBody.scrollTop = 0;
   renderFilteredTagsList();
   updatePendingReleaseAction(tagPickerPendingTag);
 
   if (modal) {
     modal.classList.remove('hidden');
     clearWizardBackToTopTimer?.('sources');
-    const searchToggle = document.getElementById('wizardAppSearchToggle');
-    if (searchToggle) searchToggle.hidden = true;
     const relCtrl = typeof registerWizardBackToTop === 'function' ? registerWizardBackToTop({
       step: 'releases',
-      scrollable: document.getElementById('modalTagsList'),
+      scrollable: scrollBody,
       fab: document.getElementById('btnWizardReleasesBackToTop'),
-      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden'),
+      onScrollSync: () => syncReleasePickerSearchToggle?.(tagPickerSearch)
     }) : null;
     relCtrl?.sync(false);
-    requestAnimationFrame(() => titleEl?.focus());
+    requestAnimationFrame(() => { titleEl?.focus(); syncReleasePickerSearchToggle?.(tagPickerSearch); });
   }
 
   // Show cached releases immediately, then refresh in background without disrupting selection.

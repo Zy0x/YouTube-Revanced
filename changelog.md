@@ -1,3 +1,6 @@
+## v2.1.63 (2026-12-07)
+- **Pencarian Rilis Seragam dengan Halaman Sumber**: Menyamakan tata letak bilah pencarian di langkah **Rilis** dengan langkah **Sumber** — filter `Semua / Stabil / Pra-rilis` tetap tersemat di atas, kotak pencarian versi beserta tombol hapus `×` berada di bagian atas daftar gulir, ikon pencarian header `🔍` muncul saat daftar digulir, dan menekan ikon tersebut menyematkan kotak pencarian secara terus-menerus hingga tombol `×` ditekan.
+
 ## v2.1.62 (2026-12-07)
 - **Muat Rilis Lebih Lama di Langkah Pemilihan Rilis**: Menambahkan pagination bertahap (`Muat rilis lebih lama`) di daftar rilis melalui halaman HTML rilis GitHub maupun API tanpa mengorbankan batas rate-limit awal, menghapus batas tampilan 30 entri, mempertahankan riwayat yang sudah dimuat saat penyegaran latar belakang, dan tetap menampilkan tombol muat lanjutan ketika filter `Stabil` belum menemukan kecocokan di 10 entri terbaru.
 

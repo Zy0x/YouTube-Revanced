@@ -639,6 +639,39 @@ async function openWizardSourceDetails(source, returnFocus = null) {
   }
 }
 
+function updatePendingReleaseAction(tag) {
+  const button = document.getElementById('btnConfirmPatchTag');
+  const status = document.getElementById('wizardReleasePendingStatus');
+  if (!button) return;
+  const selected = String(tag || '').trim();
+  button.disabled = !selected || Boolean(STATE.channelLoading);
+  const label = button.querySelector('span');
+  if (label) label.textContent = 'Lanjut ke versi APK';
+  if (status) status.textContent = selected ? `Rilis dipilih: ${selected}` : 'Belum dipilih';
+}
+
+function syncReleasePickerSearchToggle(queryText = null) {
+  if (typeof syncHeaderSearchToggleForStep !== 'function') return;
+  const modal = document.getElementById('modalPatchTagPicker');
+  const scrollable = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+  const anchor = document.getElementById('wizardReleaseSearchAnchor');
+  const searchInput = document.getElementById('inputSearchPatchTag');
+  const active = Boolean(STATE.wizardStep === 2 && modal && !modal.classList.contains('hidden') && scrollable && anchor);
+  syncHeaderSearchToggleForStep({
+    step: 'releases',
+    scrollable,
+    anchor,
+    searchInput,
+    query: queryText ?? searchInput?.value ?? '',
+    clearButton: document.getElementById('btnClearPatchTagSearch'),
+    onClear: () => {
+      if (typeof tagPickerSearch !== 'undefined') tagPickerSearch = '';
+      if (typeof renderFilteredTagsList === 'function') renderFilteredTagsList();
+    },
+    isActive: () => active
+  });
+}
+
 function renderEmptyReleasePickerState(listContainer, activeSrc, totalReleases = 0) {
   if (!listContainer) return;
   const canLoadMore = Boolean(activeSrc && typeof getSourceReleasePaginationState === 'function' && getSourceReleasePaginationState(activeSrc).hasMore);

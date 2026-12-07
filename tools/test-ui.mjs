@@ -719,6 +719,9 @@ test('header search toggle pins search bar continuously until clear button is cl
   assert.equal(anchorEl.classList.contains('is-search-pinned'), false);
   assert.equal(clearEl.hidden, true);
   assert.equal(toggleEl.hidden, true);
+
+  // Release picker markup aligns with Step 2 (scrollable anchor + explicit clear button inside modalTagsScrollBody)
+  assert.match(html, /id="modalTagsScrollBody"[\s\S]*id="wizardReleaseSearchAnchor"[\s\S]*id="inputSearchPatchTag"[\s\S]*id="btnClearPatchTagSearch"[\s\S]*id="modalTagsList"/);
 });
 
 test('source details dialog separates Stable/Dev release notes and exposes patch options transparently', () => {

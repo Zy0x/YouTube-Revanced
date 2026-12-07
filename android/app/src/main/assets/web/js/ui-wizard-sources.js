@@ -726,7 +726,9 @@ function bindPatchTagPickerModalEvents() {
 
   const returnToSource = () => {
     modal?.classList.add('hidden');
+    resetHeaderSearchPin?.('releases');
     clearWizardBackToTopTimer?.('releases');
+    syncReleasePickerSearchToggle?.();
     if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2) {
       wizardSourcePickerPreserveNextOpen = true;
       requestAnimationFrame(() => document.getElementById('btnOpenWizardSourcePicker')?.click());
@@ -777,6 +779,9 @@ function bindPatchTagPickerModalEvents() {
       }
       if (modal) modal.classList.add('hidden');
       if (inputManual) inputManual.value = '';
+      resetHeaderSearchPin?.('releases');
+      clearWizardBackToTopTimer?.('releases');
+      syncReleasePickerSearchToggle?.();
       goToWizardStep(3);
     };
   }
@@ -784,9 +789,10 @@ function bindPatchTagPickerModalEvents() {
   if (searchInput) {
     searchInput.oninput = (e) => {
       tagPickerSearch = e.target.value.toLowerCase().trim();
-      const list = document.getElementById('modalTagsList');
-      if (list) list.scrollTop = 0;
+      const scrollBody = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+      if (scrollBody) scrollBody.scrollTop = 0;
       renderFilteredTagsList();
+      syncReleasePickerSearchToggle?.(e.target.value);
     };
   }
 
@@ -795,9 +801,10 @@ function bindPatchTagPickerModalEvents() {
       filterPills.forEach(p => p.classList.remove('active'));
       pill.classList.add('active');
       tagPickerFilter = pill.dataset.filter || 'all';
-      const list = document.getElementById('modalTagsList');
-      if (list) list.scrollTop = 0;
+      const scrollBody = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+      if (scrollBody) scrollBody.scrollTop = 0;
       renderFilteredTagsList();
+      syncReleasePickerSearchToggle?.(tagPickerSearch);
     };
   });
 }
@@ -805,7 +812,8 @@ function bindPatchTagPickerModalEvents() {
 function renderFilteredTagsList() {
   const listContainer = document.getElementById('modalTagsList');
   if (!listContainer) return;
-  const preservedScrollTop = listContainer.scrollTop;
+  const scrollBody = document.getElementById('modalTagsScrollBody') || listContainer;
+  const preservedScrollTop = scrollBody.scrollTop;
   const modal = document.getElementById('modalPatchTagPicker');
 
   const releases = STATE.patchReleases || [];
@@ -890,20 +898,7 @@ function renderFilteredTagsList() {
     listContainer.appendChild(row);
   });
   if (typeof appendReleaseLoadMoreFooter === 'function') appendReleaseLoadMoreFooter(listContainer, activeSrc, filtered.length);
-  listContainer.scrollTop = preservedScrollTop;
-}
-
-function updatePendingReleaseAction(tag) {
-  const button = document.getElementById('btnConfirmPatchTag');
-  const status = document.getElementById('wizardReleasePendingStatus');
-  if (!button) return;
-  const selected = String(tag || '').trim();
-  button.disabled = !selected || Boolean(STATE.channelLoading);
-  const label = button.querySelector('span');
-  if (label) label.textContent = 'Lanjut ke versi APK';
-  if (status) status.textContent = selected
-    ? `Rilis dipilih: ${selected}`
-    : 'Belum dipilih';
+  scrollBody.scrollTop = preservedScrollTop;
 }
 
 function openPatchTagPickerModal() {
@@ -921,28 +916,30 @@ function openPatchTagPickerModal() {
 
   tagPickerFilter = 'all';
   tagPickerSearch = '';
+  resetHeaderSearchPin?.('releases');
   if (searchInput) searchInput.value = '';
 
   const filterPills = modal?.querySelectorAll('.tag-filter-pill') || [];
   filterPills.forEach(p => p.classList.toggle('active', p.dataset.filter === 'all'));
 
   bindPatchTagPickerModalEvents();
+  const scrollBody = document.getElementById('modalTagsScrollBody') || document.getElementById('modalTagsList');
+  if (scrollBody) scrollBody.scrollTop = 0;
   renderFilteredTagsList();
   updatePendingReleaseAction(tagPickerPendingTag);
 
   if (modal) {
     modal.classList.remove('hidden');
     clearWizardBackToTopTimer?.('sources');
-    const searchToggle = document.getElementById('wizardAppSearchToggle');
-    if (searchToggle) searchToggle.hidden = true;
     const relCtrl = typeof registerWizardBackToTop === 'function' ? registerWizardBackToTop({
       step: 'releases',
-      scrollable: document.getElementById('modalTagsList'),
+      scrollable: scrollBody,
       fab: document.getElementById('btnWizardReleasesBackToTop'),
-      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden')
+      isActive: () => STATE.wizardStep === 2 && !modal.classList.contains('hidden'),
+      onScrollSync: () => syncReleasePickerSearchToggle?.(tagPickerSearch)
     }) : null;
     relCtrl?.sync(false);
-    requestAnimationFrame(() => titleEl?.focus());
+    requestAnimationFrame(() => { titleEl?.focus(); syncReleasePickerSearchToggle?.(tagPickerSearch); });
   }
 
   // Show cached releases immediately, then refresh in background without disrupting selection.
