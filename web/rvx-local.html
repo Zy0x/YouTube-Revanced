@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.60
+   Version: 2.1.61
    ========================================================================== */
 
 /* ==========================================================================
@@ -5020,11 +5020,15 @@ body.mode-tui .morphe-bokeh-bg {
 
 .notes-content-box a {
   color: var(--rvx-accent);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  font-weight: 500;
 }
 
-.notes-content-box a:hover {
-  text-decoration: underline;
+.notes-content-box a:hover,
+.notes-content-box a:focus-visible {
+  color: var(--rvx-accent-hover, var(--rvx-accent));
 }
 
 .notes-content-box code {
@@ -15739,93 +15743,6 @@ function appendTerminalLog(line, type = 'I') {
   }
 }
 
-function normalizeReleaseBodyToMarkdown(rawBody) {
-  const text = String(rawBody || '').trim();
-  if (!text || !/<(?:h[1-6]|p|ul|ol|li|a|br|strong|b|em|i|code|pre|div)\b/i.test(text)) return text;
-  if (typeof DOMParser === 'undefined') {
-    return text.replace(/<[^>]+>/g, ' ').replace(/\s{2,}/g, ' ').trim();
-  }
-  const doc = new DOMParser().parseFromString(text, 'text/html');
-  const walk = node => {
-    if (!node) return '';
-    if (node.nodeType === 3) return node.nodeValue || '';
-    if (node.nodeType !== 1) return '';
-    const tag = node.tagName.toLowerCase();
-    const inner = Array.from(node.childNodes).map(walk).join('');
-    if (tag === 'br') return '\n';
-    if (/^h[1-4]$/.test(tag)) return `\n${'#'.repeat(Number(tag[1]))} ${inner.replace(/\s*\n+\s*/g, ' ').trim()}\n`;
-    if (tag === 'li') return `\n- ${inner.replace(/\s*\n+\s*/g, ' ').trim()}`;
-    if (tag === 'ul' || tag === 'ol' || tag === 'p' || tag === 'div') return inner.trim() ? `\n${inner.trim()}\n` : '';
-    if (tag === 'strong' || tag === 'b') return `**${inner}**`;
-    if (tag === 'em' || tag === 'i') return `*${inner}*`;
-    if (tag === 'code') return `\`${inner}\``;
-    if (tag === 'a') {
-      const href = node.getAttribute('href') || '';
-      return /^https?:\/\//i.test(href) ? `[${inner.trim() || href}](${href})` : inner;
-    }
-    return inner;
-  };
-  return walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
-}
-
-function renderReleaseNotesMarkdown(markdown) {
-  const normalizedMarkdown = normalizeReleaseBodyToMarkdown(markdown);
-  const renderInline = (value) => {
-    const tokens = [];
-    let text = escapeHtml(value);
-
-    // Keep links limited to absolute HTTP(S) URLs and escape their attributes.
-    text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (match, label, url) => {
-      const token = `\u0000${tokens.length}\u0000`;
-      tokens.push(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
-      return token;
-    });
-    text = text
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
-      .replace(/\u0000(\d+)\u0000/g, (match, index) => tokens[Number(index)] || '');
-    return text;
-  };
-
-  const lines = normalizedMarkdown.replace(/\r\n?/g, '\n').split('\n');
-  const blocks = [];
-  let paragraph = [];
-  let list = [];
-  const flushParagraph = () => {
-    if (paragraph.length) blocks.push(`<p>${paragraph.map(renderInline).join('<br>')}</p>`);
-    paragraph = [];
-  };
-  const flushList = () => {
-    if (list.length) blocks.push(`<ul>${list.map(item => `<li>${renderInline(item)}</li>`).join('')}</ul>`);
-    list = [];
-  };
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
-    const bullet = trimmed.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
-    if (!trimmed) {
-      flushParagraph();
-      flushList();
-    } else if (heading) {
-      flushParagraph();
-      flushList();
-      const level = Math.min(heading[1].length + 1, 5);
-      blocks.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
-    } else if (bullet) {
-      flushParagraph();
-      list.push(bullet[1]);
-    } else {
-      flushList();
-      paragraph.push(trimmed);
-    }
-  }
-  flushParagraph();
-  flushList();
-  return blocks.join('') || '<p class="notes-empty">Rilis ini tidak menyertakan catatan changelog.</p>';
-}
-
 function showPatchNotesModal(specificTag) {
   const modal = document.getElementById('patchNotesModal');
   const content = document.getElementById('patchNotesContent');
@@ -16344,6 +16261,157 @@ function getSourceBadgeClass(badge) {
 
 let wizardSourceDetailsRequestId = 0;
 
+function decodeHtmlEntityText(raw) {
+  return String(raw || '')
+    .replace(/&quot;|&#34;/gi, '"')
+    .replace(/&apos;|&#0?39;/gi, "'")
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function normalizeReleaseBodyToMarkdown(rawBody) {
+  const text = String(rawBody || '').trim();
+  if (!text || !/<(?:h[1-6]|p|ul|ol|li|a|br|strong|b|em|i|code|pre|div)\b/i.test(text)) return text;
+
+  // Normalize quoted HTML attributes when Atom bodies arrive from older cached entries.
+  const htmlInput = text
+    .replace(/(\b(?:href|title|rel|data-[a-z0-9-]+))=&quot;([^"]*)&quot;/gi, '$1="$2"')
+    .replace(/(\b(?:href|title|rel|data-[a-z0-9-]+))=(?:&apos;|&#0?39;)([^']*)(?:&apos;|&#0?39;)/gi, "$1='$2'");
+
+  if (typeof DOMParser === 'undefined') {
+    return htmlInput
+      .replace(/<a\b[^>]*href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi, (match, qHref, aHref, labelHtml) => {
+        const href = decodeHtmlEntityText(qHref || aHref || '').trim().replace(/\s+/g, '');
+        const label = decodeHtmlEntityText(labelHtml.replace(/<[^>]+>/g, '')).trim() || href;
+        return /^https?:\/\//i.test(href) ? `[${label.replace(/([[\]])/g, '\\$1')}](${href})` : label;
+      })
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|ul|ol|h[1-6])>/gi, '\n')
+      .replace(/<li\b[^>]*>/gi, '\n- ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  const doc = new DOMParser().parseFromString(htmlInput, 'text/html');
+  const walk = node => {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.nodeValue || '';
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName.toLowerCase();
+    const inner = Array.from(node.childNodes).map(walk).join('');
+    if (tag === 'br') return '\n';
+    if (/^h[1-4]$/.test(tag)) return `\n${'#'.repeat(Number(tag[1]))} ${inner.replace(/\s*\n+\s*/g, ' ').trim()}\n`;
+    if (tag === 'li') return `\n- ${inner.replace(/\s*\n+\s*/g, ' ').trim()}`;
+    if (tag === 'ul' || tag === 'ol' || tag === 'p' || tag === 'div') return inner.trim() ? `\n${inner.trim()}\n` : '';
+    if (tag === 'strong' || tag === 'b') return `**${inner}**`;
+    if (tag === 'em' || tag === 'i') return `*${inner}*`;
+    if (tag === 'code') return `\`${inner}\``;
+    if (tag === 'a') {
+      const href = String(node.getAttribute('href') || '').trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
+      const label = inner.trim().replace(/([[\]])/g, '\\$1') || href;
+      return /^https?:\/\//i.test(href) ? `[${label}](${href})` : inner;
+    }
+    return inner;
+  };
+  return walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function renderReleaseNotesMarkdown(markdown) {
+  const normalizedMarkdown = normalizeReleaseBodyToMarkdown(markdown);
+  const renderInline = (value) => {
+    const tokens = [];
+    const stash = (html) => {
+      const token = `\u0000${tokens.length}\u0000`;
+      tokens.push(html);
+      return token;
+    };
+    const expandTokens = (str) => {
+      let out = str;
+      while (/\u0000\d+\u0000/.test(out)) {
+        out = out.replace(/\u0000(\d+)\u0000/g, (match, index) => tokens[Number(index)] || '');
+      }
+      return out;
+    };
+    let text = escapeHtml(value);
+
+    // Protect inline code spans before linkifying URLs or formatting emphasis.
+    text = text.replace(/`([^`]+)`/g, (match, code) => stash(`<code>${code}</code>`));
+
+    // Render explicit [label](https://...) hyperlinks; url is already HTML-escaped by escapeHtml(value).
+    text = text.replace(/\[((?:\\\]|[^\]])+)\]\((https?:\/\/[^\s<>()]+(?:\([^\s<>()]*\)[^\s<>()]*)*)\)/g, (match, rawLabel, url) => {
+      const cleanLabel = rawLabel.replace(/\\([[\]])/g, '$1');
+      const formattedLabel = expandTokens(
+        cleanLabel
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
+      );
+      return stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${formattedLabel}</a>`);
+    });
+
+    // Auto-link bare HTTP(S) URLs while keeping trailing sentence punctuation outside the anchor.
+    text = text.replace(/(https?:\/\/[^\s<>\u0000]+)/g, (match) => {
+      let url = match;
+      let suffix = '';
+      while (/[.,!?:)]$/.test(url)) {
+        if (url.endsWith(')')) {
+          const opens = (url.match(/\(/g) || []).length;
+          const closes = (url.match(/\)/g) || []).length;
+          if (closes <= opens) break;
+        }
+        if (url.endsWith(':') && /:\d+$/.test(url.slice(0, -1))) break;
+        suffix = url.slice(-1) + suffix;
+        url = url.slice(0, -1);
+      }
+      if (!/^https?:\/\/[^\s<>]+$/i.test(url)) return match;
+      return `${stash(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`)}${suffix}`;
+    });
+
+    text = text
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+    return expandTokens(text);
+  };
+
+  const lines = normalizedMarkdown.replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let paragraph = [];
+  let list = [];
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push(`<p>${paragraph.map(renderInline).join('<br>')}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list.length) blocks.push(`<ul>${list.map(item => `<li>${renderInline(item)}</li>`).join('')}</ul>`);
+    list = [];
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    const bullet = trimmed.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
+    if (!trimmed) {
+      flushParagraph();
+      flushList();
+    } else if (heading) {
+      flushParagraph();
+      flushList();
+      const level = Math.min(heading[1].length + 1, 5);
+      blocks.push(`<h${level}>${renderInline(heading[2])}</h${level}>`);
+    } else if (bullet) {
+      flushParagraph();
+      list.push(bullet[1]);
+    } else {
+      flushList();
+      paragraph.push(trimmed);
+    }
+  }
+  flushParagraph();
+  flushList();
+  return blocks.join('') || '<p class="notes-empty">Rilis ini tidak menyertakan catatan changelog.</p>';
+}
+
 function getKnownSourceReleases(source) {
   const releases = STATE.sourceReleases[source?.id];
   if (Array.isArray(releases) && releases.length) return releases.filter(release => !release.draft);
@@ -16602,12 +16670,10 @@ function renderSourceDetailsChannelNotes(channel, stableRelease, devRelease) {
   if (meta) {
     meta.textContent = `Versi ${tag} (${isDev ? 'Pra-rilis / Dev' : 'Rilis Stabil'} · ${dateText})`;
   }
-  const rawBody = typeof normalizeReleaseBodyToMarkdown === 'function'
-    ? normalizeReleaseBodyToMarkdown(chosen.body || '')
-    : String(chosen.body || '').trim();
+  const rawBody = normalizeReleaseBodyToMarkdown(chosen.body || '');
   if (body) {
     if (rawBody) {
-      body.innerHTML = typeof renderReleaseNotesMarkdown === 'function' ? renderReleaseNotesMarkdown(rawBody) : escapeHtml(rawBody);
+      body.innerHTML = renderReleaseNotesMarkdown(rawBody);
     } else {
       body.textContent = 'Ringkasan rilis ini belum menyertakan catatan perubahan lengkap. Gunakan tombol Buka GitHub Releases di bawah untuk melihat changelog lengkap.';
     }

@@ -633,11 +633,15 @@
 
 .notes-content-box a {
   color: var(--rvx-accent);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  font-weight: 500;
 }
 
-.notes-content-box a:hover {
-  text-decoration: underline;
+.notes-content-box a:hover,
+.notes-content-box a:focus-visible {
+  color: var(--rvx-accent-hover, var(--rvx-accent));
 }
 
 .notes-content-box code {

@@ -761,7 +761,7 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
     STATE: { sourceReleases: {} },
     KNOWN_APP_METADATA: { 'com.google.android.youtube': { name: 'YouTube' } },
     formatCompactReleaseDate: iso => (iso ? iso.slice(0, 10) : ''),
-    escapeHtml: s => String(s),
+    escapeHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'),
     window: { addEventListener() {} },
     document: {
       getElementById: id => getEl(id),
@@ -776,6 +776,12 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
   assert.equal(sandbox.patchMatchesPackage({ compatiblePackages: [{ name: 'YouTube' }] }, 'com.google.android.youtube'), true);
   assert.match(sandbox.normalizeReleaseBodyToMarkdown('<h2><a href="https://example.com">2.6.0-dev.2</a></h2><ul><li>Item 1</li></ul>'), /Item 1/);
   assert.doesNotMatch(sandbox.renderReleaseNotesMarkdown('<p><strong>Voice-over</strong> Fix</p>'), /&lt;p&gt;|&lt;strong&gt;/);
+  const atomLinkHtml = sandbox.renderReleaseNotesMarkdown('<p><a href=&quot;https://reseam.app/add/?url=https%3A%2F%2Fgithub.com%2Fanddea%2Frevanced-patches&amp;channel=dev&quot;>Add to Reseam Manager</a></p>');
+  assert.match(atomLinkHtml, /<a href="https:\/\/reseam\.app\/add\/\?url=https%3A%2F%2Fgithub\.com%2Fanddea%2Frevanced-patches&amp;channel=dev" target="_blank" rel="noopener noreferrer">Add to Reseam Manager<\/a>/);
+  assert.doesNotMatch(atomLinkHtml, /&amp;amp;/);
+  const bareUrlHtml = sandbox.renderReleaseNotesMarkdown('Changelog: https://github.com/anddea/revanced-patches/compare/v1...v2. Ignore `https://code.example.com`.');
+  assert.match(bareUrlHtml, /<a href="https:\/\/github\.com\/anddea\/revanced-patches\/compare\/v1\.\.\.v2" target="_blank" rel="noopener noreferrer">https:\/\/github\.com\/anddea\/revanced-patches\/compare\/v1\.\.\.v2<\/a>\./);
+  assert.match(bareUrlHtml, /<code>https:\/\/code\.example\.com<\/code>/);
 
   const split = sandbox.splitLatestSourceChannelReleases({}, [
     { tag_name: 'v1.47.0', prerelease: false, published_at: '2026-10-12T00:00:00Z', body: 'Stable notes' },

@@ -1,3 +1,6 @@
+## v2.1.61 (2026-12-07)
+- **Dukungan Hyperlink Penuh pada Catatan Rilis**: Mendekode atribut `&quot;` dan `&apos;` pada feed Atom GitHub agar tautan (`Add to Reseam Manager`, tag perbandingan rilis, nomor issue/PR, dan hash commit) serta URL mentah pada catatan rilis tetap aktif sebagai hyperlink yang jelas bergaris bawah dan dapat langsung ditekan ke browser sistem atau aplikasi tujuan tanpa ketergantungan hover.
+
 ## v2.1.60 (2026-12-07)
 - **Format Catatan Rilis Konsisten di Semua Dialog**: Memindahkan konversi HTML feed Atom GitHub (`normalizeReleaseBodyToMarkdown`) ke helper bersama `renderReleaseNotesMarkdown` sehingga modal catatan rilis di langkah **Rilis** (`Release Notes`) juga tampil rapi tanpa tag HTML mentah, dilengkapi penanda kanal `Stabil` / `Dev` pada lencana versinya.
 

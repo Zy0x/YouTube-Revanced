@@ -461,9 +461,14 @@ fn xml_text(xml: &str, tag: &str) -> Option<String> {
         .unwrap_or(value);
     Some(
         value
-            .replace("&amp;", "&")
             .replace("&lt;", "<")
-            .replace("&gt;", ">"),
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#34;", "\"")
+            .replace("&apos;", "'")
+            .replace("&#39;", "'")
+            .replace("&#039;", "'")
+            .replace("&amp;", "&"),
     )
 }
 
@@ -677,7 +682,7 @@ mod manifest_proxy_tests {
             <title>v2.6.0-dev.2</title>
             <updated>2026-12-06T12:00:00Z</updated>
             <link rel="alternate" type="text/html" href="https://github.com/MorpheApp/morphe-patches/releases/tag/v2.6.0-dev.2"/>
-            <content>Dev release</content>
+            <content type="html">&lt;p&gt;&lt;a href=&quot;https://github.com/MorpheApp/morphe-patches/compare/v2.6.0-dev.1...v2.6.0-dev.2&quot;&gt;Compare&lt;/a&gt;&lt;/p&gt;</content>
           </entry>
           <entry>
             <title>v2.5.0</title>
@@ -689,6 +694,9 @@ mod manifest_proxy_tests {
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].tag, "v2.6.0-dev.2");
         assert!(entries[0].prerelease);
+        assert!(entries[0]
+            .body
+            .contains("<a href=\"https://github.com/MorpheApp/morphe-patches/compare/v2.6.0-dev.1...v2.6.0-dev.2\">Compare</a>"));
         assert_eq!(entries[1].tag, "v2.5.0");
         assert!(!entries[1].prerelease);
     }
