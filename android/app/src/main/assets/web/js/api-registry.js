@@ -593,7 +593,9 @@ function sourceReleaseManifestUrl(sourceConfig, tag = STATE.patchTag) {
   return `https://raw.githubusercontent.com/${repository}/refs/tags/${encodedTag}/patches-list.json`;
 }
 
-async function loadSourceManifest(sourceConfig, force = false, requestedTag = STATE.patchTag) {
+const inFlightManifestRequests = new Map();
+
+function resolveSourceManifestDescriptor(sourceConfig, requestedTag = STATE.patchTag) {
   const registryBundleId = resolveSourceRegistryBundleId(sourceConfig, requestedTag);
   const resolvedTag = resolveSourceReleaseTag(sourceConfig, requestedTag);
   const releaseManifestUrl = sourceReleaseManifestUrl(sourceConfig, requestedTag);
@@ -604,6 +606,53 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     : releaseManifestUrl
       ? `release:${sourceConfig.repository}@${resolvedTag}`
       : `manifest:${sourceConfig.manifestUrl}`;
+  const storageKey = typeof manifestStorageKey === 'function' ? manifestStorageKey(sourceId, cacheKey) : `${sourceId}::${cacheKey}`;
+  return { sourceId, registryBundleId, resolvedTag, releaseManifestUrl, cacheKey, storageKey };
+}
+
+function hasCachedSourceManifest(sourceConfig, requestedTag = STATE.patchTag) {
+  const desc = resolveSourceManifestDescriptor(sourceConfig, requestedTag);
+  if (!desc) return false;
+  if (STATE.sourceManifestCacheKey[desc.sourceId] === desc.cacheKey
+    && Object.prototype.hasOwnProperty.call(STATE.sourceManifestCache, desc.sourceId)) {
+    return true;
+  }
+  const manifestCache = typeof readPersistedManifestCache === 'function' ? readPersistedManifestCache() : {};
+  return Array.isArray(manifestCache[desc.storageKey]?.patches);
+}
+
+function prefetchSourceManifest(sourceConfig, requestedTag = STATE.patchTag) {
+  if (!sourceConfig?.id || !requestedTag) return;
+  if (hasCachedSourceManifest(sourceConfig, requestedTag)) return;
+  loadSourceManifest(sourceConfig, false, requestedTag).catch(() => null);
+}
+
+function commitResolvedManifest(sourceConfig, desc, patches, requestedTag, sourceTag, dataOrigin, syncState) {
+  const { sourceId, cacheKey } = desc;
+  const normalized = attachReseamMetadata(patches, patches._reseamBundle?.publicKey || '');
+  if (normalized._reseamBundle?.publicKey) {
+    sourceConfig.reseamPublicKey = normalized._reseamBundle.publicKey;
+    const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
+    if (matchedRelease) matchedRelease.reseamPublicKey = normalized._reseamBundle.publicKey;
+  }
+  const packageNames = new Set(extractSupportedApps(normalized).map(app => app.packageName));
+  STATE.sourceManifestCache[sourceId] = normalized;
+  STATE.sourceManifestCacheKey[sourceId] = cacheKey;
+  STATE.sourceManifestStatus[sourceId] = {
+    status: 'ready',
+    packageNames,
+    loading: false,
+    sourceTag: sourceTag || desc.resolvedTag,
+    dataOrigin,
+    syncState
+  };
+  return normalized;
+}
+
+async function loadSourceManifest(sourceConfig, force = false, requestedTag = STATE.patchTag) {
+  const desc = resolveSourceManifestDescriptor(sourceConfig, requestedTag);
+  if (!desc) return null;
+  const { sourceId, registryBundleId, resolvedTag, releaseManifestUrl, cacheKey, storageKey } = desc;
   if (!force
     && STATE.sourceManifestCacheKey[sourceId] === cacheKey
     && Object.prototype.hasOwnProperty.call(STATE.sourceManifestCache, sourceId)) {
@@ -611,27 +660,22 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
   }
 
   const manifestCache = typeof readPersistedManifestCache === 'function' ? readPersistedManifestCache() : {};
-  const storageKey = typeof manifestStorageKey === 'function' ? manifestStorageKey(sourceId, cacheKey) : `${sourceId}::${cacheKey}`;
   const persisted = manifestCache[storageKey];
   if (!force && persisted && Array.isArray(persisted.patches)) {
     const patches = attachReseamMetadata(persisted.patches, persisted.reseamPublicKey);
-    if (patches._reseamBundle?.publicKey) {
-      sourceConfig.reseamPublicKey = patches._reseamBundle.publicKey;
-      const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
-      if (matchedRelease) matchedRelease.reseamPublicKey = patches._reseamBundle.publicKey;
-    }
-    const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
-    STATE.sourceManifestCache[sourceId] = patches;
-    STATE.sourceManifestCacheKey[sourceId] = cacheKey;
-    STATE.sourceManifestStatus[sourceId] = {
-      status: 'ready',
-      packageNames,
-      loading: false,
-      sourceTag: persisted.sourceTag || resolvedTag,
-      dataOrigin: persisted.dataOrigin || 'local-cache'
-    };
-    return patches;
+    return commitResolvedManifest(
+      sourceConfig,
+      desc,
+      patches,
+      requestedTag,
+      persisted.sourceTag || resolvedTag,
+      persisted.dataOrigin || 'local-cache',
+      'cached'
+    );
   }
+
+  const flightKey = `${storageKey}:${force ? 'force' : 'passive'}`;
+  if (inFlightManifestRequests.has(flightKey)) return inFlightManifestRequests.get(flightKey);
 
   const loadToken = (STATE.sourceManifestLoadToken[sourceId] || 0) + 1;
   STATE.sourceManifestLoadToken[sourceId] = loadToken;
@@ -639,6 +683,7 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
   STATE.sourceManifestStatus[sourceId] = previousStatus?.status === 'ready'
     ? { ...previousStatus, loading: true, metadataError: '' }
     : { status: 'loading', packageNames: new Set(), loading: true };
+  const work = (async () => {
   try {
     let data = null;
     let dataOrigin = '';
@@ -670,22 +715,7 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     if (data?.__rvxNotModified && Array.isArray(persisted?.patches)) {
       if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
       const patches = attachReseamMetadata(persisted.patches, persisted.reseamPublicKey);
-      if (patches._reseamBundle?.publicKey) {
-        sourceConfig.reseamPublicKey = patches._reseamBundle.publicKey;
-        const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
-        if (matchedRelease) matchedRelease.reseamPublicKey = patches._reseamBundle.publicKey;
-      }
-      const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
-      STATE.sourceManifestCache[sourceId] = patches;
-      STATE.sourceManifestCacheKey[sourceId] = cacheKey;
-      STATE.sourceManifestStatus[sourceId] = {
-        status: 'ready',
-        packageNames,
-        loading: false,
-        sourceTag: persisted.sourceTag || resolvedTag,
-        dataOrigin,
-        syncState: 'not-modified'
-      };
+      commitResolvedManifest(sourceConfig, desc, patches, requestedTag, persisted.sourceTag || resolvedTag, dataOrigin, 'not-modified');
       manifestCache[storageKey] = {
         ...persisted,
         fetchedAt: Date.now(),
@@ -697,25 +727,10 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     }
     const patches = getManifestPatchList(data, resolvedTag);
     if (!patches) throw new Error(`Metadata rilis ${resolvedTag || STATE.patchTag || ''} tidak dapat diverifikasi`);
-    if (patches._reseamBundle?.publicKey) {
-      sourceConfig.reseamPublicKey = patches._reseamBundle.publicKey;
-      const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
-      if (matchedRelease) matchedRelease.reseamPublicKey = patches._reseamBundle.publicKey;
-    }
-    const packageNames = new Set(extractSupportedApps(patches).map(app => app.packageName));
     // A slower request for the same source must never overwrite a newer tag.
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
     const fetchMeta = data?._rvxFetchMeta || {};
-    STATE.sourceManifestCache[sourceId] = patches;
-    STATE.sourceManifestCacheKey[sourceId] = cacheKey;
-    STATE.sourceManifestStatus[sourceId] = {
-      status: 'ready',
-      packageNames,
-      loading: false,
-      sourceTag: resolvedTag,
-      dataOrigin,
-      syncState: fetchMeta.syncState || 'fresh'
-    };
+    commitResolvedManifest(sourceConfig, desc, patches, requestedTag, resolvedTag, dataOrigin, fetchMeta.syncState || 'fresh');
     manifestCache[storageKey] = {
       sourceId,
       cacheKey,
@@ -739,6 +754,9 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
       : { status: 'error', packageNames: new Set(), loading: false, error: error.message };
     return null;
   }
+  })();
+  inFlightManifestRequests.set(flightKey, work);
+  try { return await work; } finally { inFlightManifestRequests.delete(flightKey); }
 }
 
 function registrySourceDisplayName(rawName, repository) {

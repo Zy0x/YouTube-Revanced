@@ -78,12 +78,56 @@ function getSourceDisplayName(srcId) {
     .trim();
 }
 
-async function selectPatchSource(sourceId) {
+function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = false) {
+  const select = document.getElementById('selectPatchRelease');
+  const hint = document.getElementById('patchReleaseHint');
+  const versionEl = document.getElementById('sourceSheetVersion');
+  const repo = sourceConfig?.repository || '';
+  STATE.patchReleases = bundleReleases;
+  if (select) {
+    const latestPre = bundleReleases.find(r => r.prerelease && !r.draft);
+    const latestStable = bundleReleases.find(r => !r.prerelease && !r.draft);
+    select.innerHTML = '<option value="" selected disabled>Pilih saluran atau tag rilis</option>';
+    if (latestPre) {
+      const optDev = document.createElement('option');
+      optDev.value = 'dev';
+      optDev.textContent = `Prarilis / Pengembangan (${latestPre.tag_name})`;
+      select.appendChild(optDev);
+    }
+    if (latestStable) {
+      const optStable = document.createElement('option');
+      optStable.value = 'latest';
+      optStable.textContent = `Stabil / Resmi (${latestStable.tag_name})`;
+      select.appendChild(optStable);
+    }
+    bundleReleases.slice(0, 10).forEach(rel => {
+      const opt = document.createElement('option');
+      opt.value = rel.tag_name;
+      opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Prarilis' : 'Stabil'})`;
+      select.appendChild(opt);
+    });
+    select.value = '';
+    const wizSelect = document.getElementById('wizardPatchReleaseSelect');
+    if (wizSelect) {
+      wizSelect.innerHTML = select.innerHTML;
+      wizSelect.value = '';
+    }
+  }
+  STATE.patchTag = '';
+  STATE.preReleasePatches = false;
+  if (hint) hint.textContent = `${repo} • ${bundleReleases.length} rilis tersedia`;
+  if (versionEl) versionEl.textContent = 'Pilih rilis';
+  refreshSourceBundleAvailability(sourceConfig);
+  STATE.availableApps = getAllSupportedApps();
+  if (refreshAppUi && typeof renderWizardAppStep === 'function') renderWizardAppStep();
+  if (typeof renderWizardReleaseStudio === 'function') renderWizardReleaseStudio();
+}
+
+async function selectPatchSource(sourceId, { awaitFullReleases = true, skipSourceListRender = false } = {}) {
   const srcObj = STATE.sources.find(source => source.id === sourceId);
   if (!srcObj) return false;
 
   const token = ++STATE.channelLoadToken;
-  STATE.channelLoading = true;
   STATE.currentSource = sourceId;
   STATE.patchTag = '';
   STATE.selectedRelease = null;
@@ -99,8 +143,31 @@ async function selectPatchSource(sourceId) {
   resetOtherVersionCatalog();
   STATE.selectedPatches.clear();
   RVX_STORAGE.local.setItem('rvx_active_source', sourceId);
+
+  const existingBundleReleases = (STATE.sourceReleases[sourceId] || [])
+    .filter(release => sourceReleaseBundleAsset(srcObj, release));
+  const useInstantCached = !awaitFullReleases && existingBundleReleases.length > 0;
+  STATE.channelLoading = !useInstantCached;
   renderSourceCards();
-  if (typeof renderWizardSourceStep === 'function') renderWizardSourceStep();
+  if (skipSourceListRender) {
+    if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+    if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+  } else if (typeof renderWizardSourceStep === 'function') {
+    renderWizardSourceStep();
+  }
+
+  if (useInstantCached) {
+    applySourceReleaseOptions(srcObj, existingBundleReleases, false);
+    syncAllSummaries();
+    if (skipSourceListRender) {
+      if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+      if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+    } else if (typeof renderWizardSourceStep === 'function') {
+      renderWizardSourceStep();
+    }
+    if (STATE.uiMode === 'tui') renderTuiView();
+    return true;
+  }
 
   // Source selection loads only its release list. Exact patch metadata is
   // requested after the user chooses a channel, matching the wizard data flow.
@@ -111,7 +178,12 @@ async function selectPatchSource(sourceId) {
   STATE.channelLoading = false;
   refreshSourceBundleAvailability(srcObj);
   syncAllSummaries();
-  if (typeof renderWizardSourceStep === 'function') renderWizardSourceStep();
+  if (skipSourceListRender) {
+    if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+    if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+  } else if (typeof renderWizardSourceStep === 'function') {
+    renderWizardSourceStep();
+  }
   if (STATE.uiMode === 'tui') renderTuiView();
   return true;
 }
@@ -157,8 +229,33 @@ async function selectPatchChannel(tagValue, preRelease = null) {
       STATE.channelLoading = false;
       syncAllSummaries();
       if (typeof renderWizardSourceStep === 'function') renderWizardSourceStep();
+      if (STATE.wizardStep === 3 && typeof renderWizardVersionStep === 'function') {
+        renderWizardVersionStep({ preserveScroll: true });
+      }
+      if ([4, 5].includes(STATE.wizardStep) && typeof renderWizardModeAndPatchesStep === 'function') {
+        renderWizardModeAndPatchesStep();
+      }
     }
   }
+}
+
+async function syncReleaseChannelSelection(tagVal, preRelease = null) {
+  const wizSelect = document.getElementById('wizardPatchReleaseSelect');
+  const mainSelect = document.getElementById('selectPatchRelease');
+  if (wizSelect) wizSelect.value = tagVal;
+  if (mainSelect) mainSelect.value = tagVal;
+  const versionEl = document.getElementById('sourceSheetVersion');
+  if (versionEl) versionEl.textContent = tagVal;
+  const loadPromise = selectPatchChannel(tagVal, preRelease);
+  if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+  if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+  if (typeof updateWizardNavigationState === 'function') updateWizardNavigationState();
+  const ready = await loadPromise;
+  if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+  if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+  if (typeof updateWizardNavigationState === 'function') updateWizardNavigationState();
+  syncAllSummaries();
+  return ready;
 }
 
 async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionToken = null) {
@@ -167,7 +264,6 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
   const select = document.getElementById('selectPatchRelease');
   const hint = document.getElementById('patchReleaseHint');
   const versionEl = document.getElementById('sourceSheetVersion');
-  if (!select) return;
 
   if ((repo && repo.includes('/')) || sourceConfig.registryBundleId) {
     try {
@@ -176,50 +272,7 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
         && (selectionToken !== STATE.channelLoadToken || STATE.currentSource !== sourceConfig.id)) return false;
       const bundleReleases = releases.filter(release => sourceReleaseBundleAsset(sourceConfig, release));
       if (bundleReleases.length > 0) {
-        STATE.patchReleases = bundleReleases;
-        const latestPre = bundleReleases.find(r => r.prerelease && !r.draft);
-        const latestStable = bundleReleases.find(r => !r.prerelease && !r.draft);
-
-        select.innerHTML = '<option value="" selected disabled>Pilih saluran atau tag rilis</option>';
-        if (latestPre) {
-          const optDev = document.createElement('option');
-          optDev.value = 'dev';
-          optDev.textContent = `Prarilis / Pengembangan (${latestPre.tag_name})`;
-          select.appendChild(optDev);
-        }
-
-        if (latestStable) {
-          const optStable = document.createElement('option');
-          optStable.value = 'latest';
-          optStable.textContent = `Stabil / Resmi (${latestStable.tag_name})`;
-          select.appendChild(optStable);
-        }
-
-        // Populate individual releases as well
-        bundleReleases.slice(0, 10).forEach(rel => {
-          const opt = document.createElement('option');
-          opt.value = rel.tag_name;
-          opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Prarilis' : 'Stabil'})`;
-          select.appendChild(opt);
-        });
-
-        select.value = '';
-        STATE.patchTag = '';
-        STATE.preReleasePatches = false;
-
-        // Mirror to wizard select if exists
-        const wizSelect = document.getElementById('wizardPatchReleaseSelect');
-        if (wizSelect) {
-          wizSelect.innerHTML = select.innerHTML;
-          wizSelect.value = '';
-        }
-
-        if (hint) hint.textContent = `${repo} • ${bundleReleases.length} rilis tersedia`;
-        if (versionEl) versionEl.textContent = 'Pilih rilis';
-        refreshSourceBundleAvailability(sourceConfig);
-        STATE.availableApps = getAllSupportedApps();
-        if (refreshAppUi && typeof renderWizardAppStep === 'function') renderWizardAppStep();
-        if (typeof renderWizardReleaseStudio === 'function') renderWizardReleaseStudio();
+        applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi);
         return true;
       }
     } catch (_) {}
@@ -229,10 +282,12 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
     && (selectionToken !== STATE.channelLoadToken || STATE.currentSource !== sourceConfig.id)) return false;
   STATE.patchReleases = [];
 
-  select.innerHTML = '<option value="">Tidak ada rilis yang tersedia</option>';
-  const wizSelect = document.getElementById('wizardPatchReleaseSelect');
-  if (wizSelect) {
-    wizSelect.innerHTML = select.innerHTML;
+  if (select) {
+    select.innerHTML = '<option value="">Tidak ada rilis yang tersedia</option>';
+    const wizSelect = document.getElementById('wizardPatchReleaseSelect');
+    if (wizSelect) {
+      wizSelect.innerHTML = select.innerHTML;
+    }
   }
   if (hint) hint.textContent = 'Tidak ada data rilis dari sumber ini';
   if (versionEl) versionEl.textContent = '—';

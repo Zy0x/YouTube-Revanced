@@ -1130,3 +1130,119 @@ test('patch manifests persist locally, rehydrate offline, and revalidate cleanly
   assert.ok(freshUrls.some(u => u.includes('/api/v1/sources/manifest') && u.includes('&fresh=true')));
   assert.equal(sb3.STATE.sourceManifestStatus.anddea.syncState, 'not-modified');
 });
+
+test('wizard source list preserves natural order without jumping selected items to top and transitions instantaneously', async () => {
+  const makeItem = () => ({
+    className: '',
+    dataset: {},
+    style: {},
+    innerHTML: '',
+    textContent: '',
+    disabled: false,
+    children: [],
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    setAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    addEventListener() {},
+    querySelector() { return null; }
+  });
+  const grid = { innerHTML: '', children: [], appendChild(c) { this.children.push(c); return c; } };
+  const pickerBody = { scrollTop: 340 };
+  const newerSrc = {
+    id: 'newer',
+    name: 'Newer Source',
+    repository: 'owner/newer',
+    bundleStatus: 'ready',
+    releaseStatus: 'summary',
+    catalogRelease: { tag_name: 'v2.0', published_at: '2026-12-06T00:00:00Z', assets: [{ name: 'p.mpp', browser_download_url: 'https://example.com/a.mpp' }] }
+  };
+  const olderSrc = {
+    id: 'older',
+    name: 'Older Source',
+    repository: 'owner/older',
+    bundleStatus: 'ready',
+    releaseStatus: 'summary',
+    catalogRelease: { tag_name: 'v1.0', published_at: '2026-12-01T00:00:00Z', assets: [{ name: 'p.mpp', browser_download_url: 'https://example.com/b.mpp' }] }
+  };
+  let fetchCount = 0;
+  const sandbox = {
+    STATE: {
+      daemonOnline: false,
+      daemonUrl: '',
+      wizardStep: 2,
+      channelLoading: false,
+      channelLoadToken: 0,
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      currentSource: 'older',
+      patchTag: '',
+      patchReleases: [],
+      sources: [olderSrc, newerSrc],
+      sourceReleases: {
+        newer: [newerSrc.catalogRelease],
+        older: [olderSrc.catalogRelease]
+      },
+      sourceManifestCache: {},
+      sourceManifestCacheKey: {},
+      sourceManifestLoadToken: {},
+      sourceManifestStatus: {
+        newer: { status: 'ready', packageNames: new Set(['com.google.android.youtube']) },
+        older: { status: 'ready', packageNames: new Set(['com.google.android.youtube']) }
+      },
+      selectedPatches: new Set(),
+      selectedOptions: {},
+      availableApps: []
+    },
+    RVX_STORAGE: { local: { getItem: () => null, setItem() {} } },
+    document: {
+      getElementById: id => (id === 'wizardSourcesGrid' ? grid : null),
+      querySelector: sel => (sel === '#modalWizardSourcePicker .wizard-picker-body' ? pickerBody : null),
+      querySelectorAll: () => [],
+      createElement: () => makeItem()
+    },
+    isSourceCompatibleWithApp: () => true,
+    renderSourceLatestRelease: () => '<span></span>',
+    escapeHtml: s => String(s ?? ''),
+    getSourceSearchScore: () => 1,
+    filterPatchesForApp: () => [],
+    refreshSourceBundleAvailability: () => {},
+    getAllSupportedApps: () => [],
+    resetBrowserPatchState: () => {},
+    resetOtherVersionCatalog: () => {},
+    updateWizardNavigationState: () => {},
+    compareAppsByPriority: () => 0,
+    renderSourceCards: () => {},
+    syncAllSummaries: () => {},
+    fetch: async () => {
+      fetchCount += 1;
+      await new Promise(resolve => setTimeout(resolve, 15));
+      return {
+        ok: true,
+        status: 200,
+        headers: new Map(),
+        json: async () => [{ name: 'Hide ads', use: true, compatiblePackages: [] }]
+      };
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${read('web/js/api-registry.js')}\n${read('web/js/api-releases.js')}\n${read('web/js/api.js')}\n${read('web/js/ui-source-details.js')}\n${read('web/js/ui-wizard-sources.js')}`, sandbox);
+
+  sandbox.wizardSourcePendingSelection = 'older';
+  sandbox.renderWizardSourcePickerList();
+  assert.deepEqual(grid.children.map(c => c.dataset.sourceId), ['newer', 'older']);
+  assert.equal(pickerBody.scrollTop, 340);
+
+  // Instant source confirmation with known bundle releases avoids blocking on network fetch.
+  const okInstant = await sandbox.selectPatchSource('older', { awaitFullReleases: false, skipSourceListRender: true });
+  assert.equal(okInstant, true);
+  assert.equal(fetchCount, 0);
+  assert.equal(sandbox.STATE.patchReleases.length, 1);
+
+  // Concurrent prefetch + loadSourceManifest deduplicates in-flight request into 1 HTTP call.
+  const tag = 'v1.0';
+  sandbox.STATE.patchReleases = [olderSrc.catalogRelease];
+  sandbox.STATE.sourceReleases.older = [{ ...olderSrc.catalogRelease, assets: [{ name: 'p.mpp' }, { name: 'patches-list.json', browser_download_url: 'https://cdn.jsdelivr.net/gh/owner/older@v1.0/patches-list.json' }] }];
+  sandbox.prefetchSourceManifest(olderSrc, tag);
+  const loaded = await sandbox.loadSourceManifest(olderSrc, false, tag);
+  assert.equal(loaded.length, 1);
+  assert.equal(fetchCount, 1);
+});

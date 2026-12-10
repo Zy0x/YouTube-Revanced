@@ -97,13 +97,13 @@ function renderWizardSourcePickerList() {
     return !normalizedSearch || getSourceSearchScore(src, normalizedSearch) > 0;
   });
 
+  const pickerBody = document.querySelector('#modalWizardSourcePicker .wizard-picker-body');
+  const preservedScrollTop = pickerBody?.scrollTop || 0;
+
   matchingSources.sort((a, b) => {
     if (normalizedSearch) {
       const scoreDiff = getSourceSearchScore(b, normalizedSearch) - getSourceSearchScore(a, normalizedSearch);
       if (scoreDiff !== 0) return scoreDiff;
-    } else {
-      if (a.id === wizardSourcePendingSelection) return -1;
-      if (b.id === wizardSourcePendingSelection) return 1;
     }
     if (wizardSourcePickerSort === 'name') return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
     const releaseA = getKnownLatestSourceRelease(a);
@@ -111,8 +111,6 @@ function renderWizardSourcePickerList() {
     const dateA = new Date(releaseA?.published_at || releaseA?.created_at || 0).getTime() || 0;
     const dateB = new Date(releaseB?.published_at || releaseB?.created_at || 0).getTime() || 0;
     if (dateA !== dateB) return dateB - dateA;
-    if (a.id === STATE.currentSource) return -1;
-    if (b.id === STATE.currentSource) return 1;
     const readyA = a.bundleStatus === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
     const readyB = b.bundleStatus === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
     if (readyA !== readyB) return Number(readyB) - Number(readyA);
@@ -129,6 +127,7 @@ function renderWizardSourcePickerList() {
           ? 'Tidak ada sumber yang terverifikasi kompatibel untuk aplikasi ini.'
           : 'Tidak ada sumber yang cocok dengan pencarian.';
     container.innerHTML = `<div class="wizard-source-empty">${emptyMessage}</div>`;
+    if (pickerBody) pickerBody.scrollTop = 0;
     return;
   }
 
@@ -227,7 +226,7 @@ function renderWizardSourcePickerList() {
 
     container.appendChild(item);
   });
-
+  if (pickerBody) pickerBody.scrollTop = preservedScrollTop;
 }
 
 function setWizardSourcePendingSelection(sourceId) {
@@ -562,11 +561,17 @@ function bindWizardSourceToolbar() {
       const previousSourceId = STATE.currentSource;
       const keepCurrentRelease = sourceId === STATE.currentSource && Boolean(STATE.patchTag);
       const pendingStatus = document.getElementById('wizardSourcePendingStatus');
-      confirmSelection.disabled = true;
-      confirmSelection.querySelector('span').textContent = 'Memeriksa sumber…';
-      if (pendingStatus) pendingStatus.textContent = 'Memeriksa rilis sumber yang dipilih…';
+      const selectedSrc = STATE.sources.find(entry => entry.id === sourceId);
+      const hasKnownBundleReleases = Boolean(selectedSrc && getKnownSourceReleases(selectedSrc).some(rel => sourceReleaseBundleAsset(selectedSrc, rel)));
       const sourceScrollTop = document.querySelector('.wizard-picker-body')?.scrollTop || 0;
-      const ready = keepCurrentRelease ? true : await selectPatchSource(sourceId);
+      if (!keepCurrentRelease && !hasKnownBundleReleases) {
+        confirmSelection.disabled = true;
+        confirmSelection.querySelector('span').textContent = 'Memeriksa sumber…';
+        if (pendingStatus) pendingStatus.textContent = 'Memeriksa rilis sumber yang dipilih…';
+      }
+      const ready = keepCurrentRelease
+        ? true
+        : await selectPatchSource(sourceId, { awaitFullReleases: !hasKnownBundleReleases, skipSourceListRender: true });
       if (ready) {
         wizardSourcePickerScrollTop = sourceScrollTop;
         modal?.classList.add('hidden');
@@ -575,10 +580,9 @@ function bindWizardSourceToolbar() {
         syncSourcesUi();
         const confirmLabel = confirmSelection.querySelector('span');
         if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
-        renderWizardSourceStep();
         requestAnimationFrame(() => openPatchTagPickerModal());
       } else {
-        if (previousSourceId && previousSourceId !== sourceId) await selectPatchSource(previousSourceId);
+        if (previousSourceId && previousSourceId !== sourceId) await selectPatchSource(previousSourceId, { awaitFullReleases: false, skipSourceListRender: true });
         confirmSelection.querySelector('span').textContent = 'Lanjut ke rilis';
         if (pendingStatus) pendingStatus.textContent = 'Sumber belum siap digunakan. Periksa rilis dan bundle patch, lalu coba lagi.';
         setWizardSourcePendingSelection(sourceId);
@@ -765,17 +769,13 @@ function bindPatchTagPickerModalEvents() {
     btnConfirmTag.onclick = async () => {
       const tag = tagPickerPendingTag;
       if (!tag || btnConfirmTag.disabled) return;
+      const activeSrc = STATE.sources.find(s => s.id === STATE.currentSource);
       const release = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === tag);
-      const status = document.getElementById('wizardReleasePendingStatus');
-      btnConfirmTag.disabled = true;
-      btnConfirmTag.querySelector('span').textContent = 'Memeriksa saluran…';
-      if (status) status.textContent = `Memeriksa ${tag} dan menyiapkan metadata patch…`;
-      const ready = await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
-      if (!ready) {
-        btnConfirmTag.querySelector('span').textContent = 'Coba lagi';
-        if (status) status.textContent = 'Saluran belum siap. Periksa koneksi atau pilih rilis lain.';
-        updatePendingReleaseAction(tag);
-        return;
+      const isCached = typeof hasCachedSourceManifest === 'function' && hasCachedSourceManifest(activeSrc, tag);
+      if (isCached) {
+        await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+      } else {
+        syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
       }
       if (modal) modal.classList.add('hidden');
       if (inputManual) inputManual.value = '';
@@ -849,6 +849,7 @@ function renderFilteredTagsList() {
 
     const row = document.createElement('div');
     row.className = `tag-picker-item ${isSelected ? 'active' : ''}`;
+    row.dataset.tagName = tagName;
     row.setAttribute('role', 'radio');
     row.setAttribute('aria-checked', isSelected ? 'true' : 'false');
     row.tabIndex = 0;
@@ -891,8 +892,15 @@ function renderFilteredTagsList() {
         return;
       }
       tagPickerPendingTag = tagName;
-      renderFilteredTagsList();
+      document.querySelectorAll('#modalTagsList .tag-picker-item').forEach(item => {
+        const selected = item.dataset.tagName === tagName;
+        item.classList.toggle('active', selected);
+        item.setAttribute('aria-checked', String(selected));
+        const radio = item.querySelector('.tag-item-radio');
+        if (radio) radio.innerHTML = selected ? '<span class="source-radio-dot"></span>' : '';
+      });
       updatePendingReleaseAction(tagName);
+      if (typeof prefetchSourceManifest === 'function') prefetchSourceManifest(activeSrc, tagName);
     });
 
     listContainer.appendChild(row);
@@ -942,14 +950,20 @@ function openPatchTagPickerModal() {
     requestAnimationFrame(() => { titleEl?.focus(); syncReleasePickerSearchToggle?.(tagPickerSearch); });
   }
 
-  // Show cached releases immediately, then refresh in background without disrupting selection.
+  const newestTag = (STATE.patchReleases || []).find(rel => !rel.draft)?.tag_name || '';
+  if (typeof prefetchSourceManifest === 'function' && (tagPickerPendingTag || newestTag)) {
+    prefetchSourceManifest(activeSrc, tagPickerPendingTag || newestTag);
+  }
+
+  // Show cached releases immediately, then upgrade/sync in background without disrupting selection or scroll.
+  const needsUpgrade = activeSrc.releaseStatus === 'catalog' || activeSrc.releaseStatus === 'summary';
+  const stale = Date.now() - (activeSrc.releaseMeta?.checkedAt || 0) > 120000;
   const shouldRefreshTags = Boolean(activeSrc?.repository)
-    && !STATE.channelLoading
     && STATE.activeScreen !== 'progress'
-    && (activeSrc.releaseStatus === 'catalog' || activeSrc.releaseStatus === 'summary' || Date.now() - (activeSrc.releaseMeta?.checkedAt || 0) > 120000);
+    && (needsUpgrade || stale);
   if (shouldRefreshTags) {
-    if (subEl) subEl.textContent = `Memeriksa pembaruan ${sourceName}…`;
-    loadSourceReleaseList(activeSrc, true).then(fullReleases => {
+    if (subEl) subEl.textContent = needsUpgrade ? `Memuat riwayat rilis ${sourceName}…` : `Memeriksa pembaruan ${sourceName}…`;
+    loadSourceReleaseList(activeSrc, false).then(fullReleases => {
       if (STATE.currentSource !== activeSrc.id || STATE.wizardStep !== 2 || modal?.classList.contains('hidden')) return;
       const bundleReleases = fullReleases.filter(release => sourceReleaseBundleAsset(activeSrc, release));
       if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
@@ -958,28 +972,13 @@ function openPatchTagPickerModal() {
           ? `${sourceName} · Cache dipakai (limit API sementara)`
           : sourceName;
       }
-      if (!STATE.channelLoading) renderFilteredTagsList();
+      renderFilteredTagsList();
+      const topTag = (STATE.patchReleases || []).find(rel => !rel.draft)?.tag_name || '';
+      if (typeof prefetchSourceManifest === 'function' && (tagPickerPendingTag || topTag)) {
+        prefetchSourceManifest(activeSrc, tagPickerPendingTag || topTag);
+      }
     });
   }
-}
-
-async function syncReleaseChannelSelection(tagVal, preRelease = null) {
-  const wizSelect = document.getElementById('wizardPatchReleaseSelect');
-  const mainSelect = document.getElementById('selectPatchRelease');
-  if (wizSelect) wizSelect.value = tagVal;
-  if (mainSelect) mainSelect.value = tagVal;
-  const versionEl = document.getElementById('sourceSheetVersion');
-  if (versionEl) versionEl.textContent = tagVal;
-  const loadPromise = selectPatchChannel(tagVal, preRelease);
-  renderStep2ChannelSection();
-  renderWizardActiveSource();
-  updateWizardNavigationState();
-  const ready = await loadPromise;
-  renderStep2ChannelSection();
-  renderWizardSourcePickerList();
-  renderWizardActiveSource();
-  syncAllSummaries();
-  return ready;
 }
 
 function formatCompactReleaseDate(isoStr) {

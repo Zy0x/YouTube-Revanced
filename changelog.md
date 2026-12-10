@@ -1,3 +1,6 @@
+## v2.1.67 (2026-12-07)
+- **Navigasi & Pemilihan Instan tanpa Lompatan Urutan Lintas Halaman**: Menghapus pengurutan ulang item terpilih ke baris teratas dan menjaga posisi gulir di halaman **Sumber**, memperbarui status pilihan radio secara langsung di tempat (*in-place*) pada langkah **Rilis** dan **Versi APK** tanpa merombak DOM, mengaktifkan transisi instan **Sumber → Rilis** dan **Rilis → Versi APK** menggunakan data cache lokal serta prefetch latar belakang manifest patch terdeduplikasi.
+
 ## v2.1.66 (2026-12-07)
 - **Penyimpanan Cache Permanen & Sinkronisasi ETag untuk Rilis & Patch**: Menyimpan hasil penyegaran daftar rilis, aset tag, dan metadata patch secara permanen di cache lokal maupun penyimpanan perangkat sehingga tidak hilang saat aplikasi dimulai ulang, serta menambahkan sinkronisasi bersyarat `If-None-Match` (`304 Not Modified`) untuk memverifikasi pembaruan tanpa membuang kuota API secara berulang.
 

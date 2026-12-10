@@ -448,7 +448,19 @@ function selectWizardVersionTab(tab) {
   }
 }
 
-function renderWizardVersionStep() {
+function setVersionSelectionInPlace(selectedVersion) {
+  document.querySelectorAll('#wizardVersionList .version-choice-row').forEach(row => {
+    const selected = row.dataset.version === selectedVersion;
+    row.classList.toggle('active', selected);
+    row.setAttribute('aria-checked', selected ? 'true' : 'false');
+    const radio = row.querySelector('.version-choice-radio');
+    if (radio) radio.innerHTML = selected ? SVG_CHECK : '';
+  });
+}
+
+function renderWizardVersionStep({ preserveScroll = false } = {}) {
+  const scrollEl = document.getElementById('wizardStep3Scroll');
+  const preservedScrollTop = preserveScroll && scrollEl ? scrollEl.scrollTop : 0;
   const appNameEl = document.getElementById('wizardVersionAppName');
   if (appNameEl && STATE.currentApp) {
     appNameEl.textContent = STATE.currentApp.name || 'YouTube';
@@ -514,7 +526,14 @@ function renderWizardVersionStep() {
   }
 
   if (versions.length === 0 && !isAllTab) {
-    container.innerHTML = `<div class="version-empty-state">${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan versi APK yang dapat diverifikasi untuk aplikasi ini.</div>`;
+    const manifestState = STATE.sourceManifestStatus[STATE.currentSource] || {};
+    if (STATE.channelLoading) {
+      container.innerHTML = '<div class="version-empty-state">Memuat metadata patch dan daftar versi APK yang didukung…</div>';
+    } else if (manifestState.status === 'error') {
+      container.innerHTML = `<div class="version-empty-state">${escapeHtml(manifestState.error || 'Metadata sumber gagal dimuat.')} Tekan muat ulang di pojok kanan atas untuk mencoba lagi.</div>`;
+    } else {
+      container.innerHTML = `<div class="version-empty-state">${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan versi APK yang dapat diverifikasi untuk aplikasi ini.</div>`;
+    }
   }
 
   versions.forEach(item => {
@@ -532,6 +551,7 @@ function renderWizardVersionStep() {
 
     const row = document.createElement('div');
     row.className = `version-choice-row ${isSelected ? 'active' : ''} ${unsupported ? 'unsupported' : ''}`;
+    row.dataset.version = ver;
     row.setAttribute('role', 'radio');
     row.setAttribute('aria-checked', isSelected ? 'true' : 'false');
     row.setAttribute('aria-disabled', unsupported ? 'true' : 'false');
@@ -554,12 +574,14 @@ function renderWizardVersionStep() {
 
     const selectVersion = () => {
       if (unsupported) return;
+      const hadExternal = Boolean(STATE.selectedExternalVersion);
       STATE.currentVersion = ver;
       STATE.selectedExternalVersion = null;
-      renderWizardVersionStep();
+      setVersionSelectionInPlace(ver);
+      if (hadExternal) document.getElementById('wizardExternalVersionCard')?.classList.add('hidden');
       syncAllSummaries();
       updateWizardNavigationState();
-      document.querySelector('#wizardVersionList [aria-checked="true"]')?.focus({ preventScroll: true });
+      row.focus({ preventScroll: true });
     };
     row.addEventListener('click', selectVersion);
     row.addEventListener('keydown', event => {
@@ -593,6 +615,7 @@ function renderWizardVersionStep() {
       : `${totalVersions} versi direkomendasikan sumber`;
   }
   if (isAllTab) renderOtherVersionsList();
+  if (preserveScroll && scrollEl) scrollEl.scrollTop = preservedScrollTop;
   syncWizardVersionSearchToggle();
   updateWizardNavigationState();
 }
