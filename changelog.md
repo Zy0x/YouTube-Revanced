@@ -1,3 +1,6 @@
+## v2.1.74 (2026-12-11)
+- **Audit & Perapian Halaman Fitur Patch (Step 5)**: Menyematkan (*sticky*) baris filter `Semua / Aktif / Beropsi`, `Pilihan •••`, kelompok fitur, serta penghitung patch aktif saat daftar digulir, menambah ruang aman bawah (`84px`) serta memperkecil tombol `↑` (`44×44 px`) agar tidak menutupi tombol `⚙ Atur`, meredupkan tombol `⚙ Atur` pada patch yang nonaktif, dan menerapkan `.wizard-nav-dock-stacked` pada footer `#wizardStep5`.
+
 ## v2.1.73 (2026-12-11)
 - **Perapian Tata Letak Modal GmsCore & Detail Rilis**: Menata ulang kartu varian GmsCore dengan grid 3 kolom (`radio | info | tombol ⓘ tanpa bingkai`), meringkas teks agar seragam 2 baris tanpa sesak, memperluas ruang daftar agar tidak terpotong di bawah, mengubah metadata detail rilis menjadi grid 2×2 yang rapi, serta memformat catatan rilis GitHub agar bersih tanpa sintaks markdown mentah.
 

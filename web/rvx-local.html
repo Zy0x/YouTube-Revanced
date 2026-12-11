@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.73
+   Version: 2.1.74
    ========================================================================== */
 
 /* ==========================================================================
@@ -9788,10 +9788,10 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   color: var(--m3-success) !important;
 }
 #wizardStep5 .wizard-pane-header { max-width: none; margin: 0; }
-#wizardStep5 .patch-curation-tools { display: flex !important; flex-direction: column !important; position: static !important; isolation: auto !important; gap: 8px !important; padding: 0 0 8px !important; border-bottom: 0 !important; background: transparent; backdrop-filter: none; }
+#wizardStep5 .patch-curation-tools { display: flex !important; flex-direction: column !important; position: static !important; isolation: auto !important; gap: 8px !important; padding: 0 0 6px !important; border-bottom: 0 !important; background: transparent; backdrop-filter: none; }
 #wizardStep5 .patch-curation-tools::before { display: none !important; }
 #wizardStep5 .patch-search-field { min-height: 44px; margin: 0; border-radius: 14px; }
-#wizardStep5 .patch-filter-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: stretch !important; margin-top: 0 !important; gap: 8px !important; }
+#wizardStep5 .patch-filter-row { position: sticky !important; top: 0; z-index: 6; display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; align-items: stretch !important; margin: 0 0 8px !important; padding: 4px 0 8px; gap: 8px !important; background: var(--rvx-canvas, var(--m3-surface)); border-bottom: 1px solid var(--m3-outline-variant); }
 #wizardStep5 .patch-view-filters { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 2px; padding: 3px; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; }
 #wizardStep5 .patch-filter-btn { flex: 1 1 0; min-height: 34px; padding: 0 8px; border: 0 !important; border-radius: 11px !important; background: transparent !important; box-shadow: none !important; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
 #wizardStep5 .patch-filter-btn.active { background: var(--m3-secondary-container) !important; color: var(--m3-on-secondary-container) !important; box-shadow: none !important; font-weight: 650; }
@@ -9830,6 +9830,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep5 .wizard-patch-row.selected .patch-toggle { border-color: var(--m3-primary); background: var(--m3-primary); }
 #wizardStep5 .wizard-patch-row.selected .patch-toggle span { background: var(--m3-on-primary); transform: translateX(14px); }
 #wizardStep5 .wizard-patch-options { height: auto !important; min-height: 44px !important; padding: 0 12px !important; border: 0 !important; border-radius: 14px !important; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant); }
+#wizardStep5 .wizard-patch-row:not(.selected) .wizard-patch-options { opacity: 0.65; }
 
 @media (max-width: 700px) {
   .modal-overlay.wizard-full-page-overlay,
@@ -9908,21 +9909,21 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-release-page-card .wizard-apps-stage { margin-bottom: 0; }
 .wizard-apps-stage .wizard-pane-scrollable,
 .wizard-apps-stage .wizard-picker-body,
-.wizard-apps-stage .modal-tags-scroll-list { padding-bottom: 72px; }
+.wizard-apps-stage .modal-tags-scroll-list { padding-bottom: 84px; }
 .wizard-back-to-top-fab {
   position: absolute;
-  right: 8px;
-  bottom: 12px;
+  right: 6px;
+  bottom: 10px;
   z-index: 8;
   display: grid;
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   place-items: center;
   padding: 0;
   border: 1px solid var(--m3-outline-variant);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--m3-surface-container-highest);
   color: var(--m3-on-surface);
   box-shadow: 0 4px 14px var(--m3-shadow);
@@ -10114,26 +10115,26 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <div class="wizard-pane-scrollable" id="wizardPatchesScroll"><div class="curation-tab-view" id="viewCuratePatches"><h3 class="sr-only" id="patchCurationHeading">Tentukan fitur</h3>
         <div class="patch-curation-tools">
          <label class="patch-search-field" for="inputWizPatchSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Cari fitur atau nama patch" autocomplete="off" id="inputWizPatchSearch" placeholder="Cari nama atau fungsi patch…" type="search"/><button aria-label="Hapus pencarian" class="wizard-search-clear-btn" hidden="" id="btnClearWizPatchSearch" title="Hapus pencarian" type="button">×</button></label>
-         <div class="patch-filter-row">
-          <div aria-label="Filter patch" class="patch-view-filters" role="group">
-           <button aria-pressed="true" class="patch-filter-btn active" data-patch-filter="all" type="button">Semua</button>
-           <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="selected" type="button">Aktif</button>
-           <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="options" type="button">Beropsi</button>
-          </div>
-          <div class="patch-tools-tail">
-           <span class="patch-visible-count" id="wizardVisiblePatchCount"></span>
-           <button aria-controls="patchBulkMenu" aria-expanded="false" class="patch-bulk-trigger" id="btnPatchBulkMenu" type="button">Pilihan <span aria-hidden="true">•••</span></button>
-           <div class="patch-bulk-menu hidden" id="patchBulkMenu" role="menu">
-            <button id="btnWizPatchesDefault" role="menuitem" type="button"><strong>Gunakan rekomendasi</strong> <small>Pilihan aman dari sumber patch</small></button>
-            <button id="btnWizPatchesAll" role="menuitem" type="button"><strong>Pilih semua</strong> <small>Aktifkan seluruh patch yang tersedia</small></button>
-            <button id="btnWizPatchesClear" role="menuitem" type="button"><strong>Kosongkan</strong> <small>Nonaktifkan seluruh pilihan</small></button>
-            <button id="btnWizExportPreset" role="menuitem" type="button"><strong>Simpan Preset (.json)</strong> <small>Ekspor racikan patch (kompatibel Xisr)</small></button>
-            <button id="btnWizImportPreset" role="menuitem" type="button"><strong>Muat Preset (.json)</strong> <small>Impor racikan patch dari berkas JSON</small></button>
-           </div>
-          </div>
-          <label class="patch-group-label" for="wizardPatchGroup"><span class="sr-only">Kelompok fitur</span> <select id="wizardPatchGroup"> <option value="">Semua kelompok</option> <option>Iklan &amp; privasi</option> <option>Pemutaran</option> <option>Tampilan</option> <option>Lainnya</option> </select></label>
-          <div aria-live="polite" class="patch-selection-count"><strong id="wizardSelectedPatchCount">0</strong><span>dari <span id="wizardTotalPatchCount">0</span> aktif</span></div>
+        </div>
+        <div class="patch-filter-row patch-sticky-bar">
+         <div aria-label="Filter patch" class="patch-view-filters" role="group">
+          <button aria-pressed="true" class="patch-filter-btn active" data-patch-filter="all" type="button">Semua</button>
+          <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="selected" type="button">Aktif</button>
+          <button aria-pressed="false" class="patch-filter-btn" data-patch-filter="options" type="button">Beropsi</button>
          </div>
+         <div class="patch-tools-tail">
+          <span class="patch-visible-count" id="wizardVisiblePatchCount"></span>
+          <button aria-controls="patchBulkMenu" aria-expanded="false" class="patch-bulk-trigger" id="btnPatchBulkMenu" type="button">Pilihan <span aria-hidden="true">•••</span></button>
+          <div class="patch-bulk-menu hidden" id="patchBulkMenu" role="menu">
+           <button id="btnWizPatchesDefault" role="menuitem" type="button"><strong>Gunakan rekomendasi</strong> <small>Pilihan aman dari sumber patch</small></button>
+           <button id="btnWizPatchesAll" role="menuitem" type="button"><strong>Pilih semua</strong> <small>Aktifkan seluruh patch yang tersedia</small></button>
+           <button id="btnWizPatchesClear" role="menuitem" type="button"><strong>Kosongkan</strong> <small>Nonaktifkan seluruh pilihan</small></button>
+           <button id="btnWizExportPreset" role="menuitem" type="button"><strong>Simpan Preset (.json)</strong> <small>Ekspor racikan patch (kompatibel Xisr)</small></button>
+           <button id="btnWizImportPreset" role="menuitem" type="button"><strong>Muat Preset (.json)</strong> <small>Impor racikan patch dari berkas JSON</small></button>
+          </div>
+         </div>
+         <label class="patch-group-label" for="wizardPatchGroup"><span class="sr-only">Kelompok fitur</span> <select id="wizardPatchGroup"> <option value="">Semua kelompok</option> <option>Iklan &amp; privasi</option> <option>Pemutaran</option> <option>Tampilan</option> <option>Lainnya</option> </select></label>
+         <div aria-live="polite" class="patch-selection-count"><strong id="wizardSelectedPatchCount">0</strong><span>dari <span id="wizardTotalPatchCount">0</span> aktif</span></div>
         </div>
         <div aria-label="Preset Patch Cepat" class="preset-curation-bar" role="group">
          <button aria-pressed="false" class="preset-pill-btn" id="btnPresetBalanced" title="Pilihan bawaan sumber, atau fitur inti bila metadata bawaan tidak tersedia." type="button">Rekomendasi</button>
@@ -10148,7 +10149,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </div>
       <button aria-hidden="true" aria-label="Kembali ke atas daftar patch" class="wizard-back-to-top-fab" id="btnWizardPatchesBackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
-      <div class="wizard-nav-dock">
+      <div class="wizard-nav-dock wizard-nav-dock-stacked">
        <p class="wizard-nav-hint" id="wizardStep5Hint" role="status"></p>
        <div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep5Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep5Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Pengaturan lanjutan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
       </div>

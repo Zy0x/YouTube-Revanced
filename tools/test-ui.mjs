@@ -1482,3 +1482,13 @@ test('GmsCore manager includes Morphe MicroG RE and Reseam and resolves GitHub r
   assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(46258163), '44.1 MB');
   assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(0), 'Ukuran tidak diketahui');
 });
+
+test('Step 5 patch curation pins filter bar on scroll, stacks nav dock, and clears back-to-top FAB', () => {
+  const html = read('web/index.html');
+  const css = read('web/css/material3.css');
+  assert.match(html, /class="patch-filter-row patch-sticky-bar"/);
+  assert.match(html, /id="wizardStep5"[\s\S]*?class="wizard-nav-dock wizard-nav-dock-stacked"/);
+  assert.match(css, /#wizardStep5 \.patch-filter-row\s*\{[^}]*position:\s*sticky\s*!important/);
+  assert.match(css, /#wizardStep5 \.wizard-patch-row:not\(\.selected\) \.wizard-patch-options\s*\{\s*opacity:\s*0\.65;\s*\}/);
+  assert.match(css, /\.wizard-apps-stage \.wizard-pane-scrollable[\s\S]*?padding-bottom:\s*84px/);
+});
