@@ -1492,3 +1492,14 @@ test('Step 5 patch curation pins filter bar on scroll, stacks nav dock, and clea
   assert.match(css, /#wizardStep5 \.wizard-patch-row:not\(\.selected\) \.wizard-patch-options\s*\{\s*opacity:\s*0\.65;\s*\}/);
   assert.match(css, /\.wizard-apps-stage \.wizard-pane-scrollable[\s\S]*?padding-bottom:\s*84px/);
 });
+
+test('Patch Options modal hugs content height, formats inline bullet lists, and aligns upload controls', () => {
+  const curationCss = read('web/css/editorial-curation.css');
+  const workbenchCss = read('web/css/editorial-workbench.css');
+  const optionsJs = read('web/js/ui-patch-options.js');
+  assert.match(workbenchCss, /#patchOptionsModal \.patch-options-card\s*\{[^}]*height:\s*auto;/);
+  assert.match(workbenchCss, /\.option-upload-control\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto;/);
+  assert.match(curationCss, /\.patch-options-eyebrow\s*\{[^}]*--font-sans/);
+  assert.match(curationCss, /\.patch-options-card \.morphe-muted-hint\s*\{[^}]*white-space:\s*pre-line;/);
+  assert.match(optionsJs, /function formatPatchOptionDescription\(/);
+});

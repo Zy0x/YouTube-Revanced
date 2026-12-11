@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.74
+   Version: 2.1.76
    ========================================================================== */
 
 /* ==========================================================================
@@ -7163,10 +7163,10 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 
 .patch-options-eyebrow {
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   color: var(--rvx-accent);
-  font: 650 12px/1 var(--font-mono);
-  letter-spacing: .08em;
+  font: 650 12px/1.2 var(--font-sans, inherit);
+  letter-spacing: .02em;
   text-transform: none;
 }
 
@@ -7179,10 +7179,10 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 }
 
 .patch-options-meta {
-  margin: 7px 0 0;
+  margin: 6px 0 0;
   color: var(--rvx-ink-3);
-  font: 600 12px/1.3 var(--font-mono);
-  letter-spacing: .035em;
+  font: 550 12px/1.3 var(--font-sans, inherit);
+  letter-spacing: 0;
   text-transform: none;
 }
 
@@ -7243,22 +7243,23 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 }
 
 .patch-options-card .morphe-muted-hint {
-  margin: 0 0 4px;
+  margin: 0 0 8px;
   color: var(--rvx-ink-3);
   font-size: 12px;
   line-height: 1.45;
+  white-space: pre-line;
 }
 
 .patch-options-card .morphe-input,
 .patch-options-card .morphe-select {
-  min-height: 38px;
-  font-size: 12px;
+  min-height: 44px;
+  font-size: 12.5px;
 }
 
 .patch-options-card .modal-footer {
-  padding-top: 11px;
+  padding-top: 12px;
   border-color: var(--rvx-line-soft);
-  background: #191816;
+  background: transparent;
 }
 
 .patch-options-footer {
@@ -7273,7 +7274,7 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 
 .option-smart-switch {
   width: fit-content;
-  min-height: 34px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -7379,12 +7380,12 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 }
 
 .option-color-control { display: grid; gap: 7px; }
-.option-color-value-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) 22px; align-items: center; gap: 7px; }
-.option-color-picker { width: 38px; height: 38px; padding: 3px; border: 1px solid var(--rvx-line); border-radius: 7px; background: var(--rvx-canvas-raised); }
+.option-color-value-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 22px; align-items: center; gap: 8px; }
+.option-color-picker { width: 44px; height: 44px; padding: 4px; border: 1px solid var(--rvx-line); border-radius: 10px; background: var(--rvx-canvas-raised); }
 .option-color-preview { width: 18px; height: 18px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; background: var(--option-color); }
 
-.option-upload-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
-.option-upload-button { min-height: 38px; display: grid; place-items: center; padding: 0 11px; border: 1px solid var(--rvx-line); border-radius: 7px; color: var(--rvx-ink-2); font-size: 12px; cursor: pointer; }
+.option-upload-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.option-upload-button { min-height: 44px; display: grid; place-items: center; padding: 0 14px; border: 1px solid var(--rvx-line); border-radius: 12px; color: var(--rvx-ink-2); font-size: 12px; cursor: pointer; }
 .option-upload-button:hover { border-color: #5a524a; background: var(--rvx-panel); color: var(--rvx-ink); }
 .option-upload-button input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .option-upload-summary { grid-column: 1 / -1; color: var(--rvx-ink-3); font-size: 12px; }
@@ -7522,18 +7523,19 @@ button:focus-visible,
 
   #patchOptionsModal .patch-options-card {
     width: 100%;
-    height: min(94dvh, 820px);
-    max-height: 94dvh;
+    height: auto;
+    max-height: min(90dvh, 760px);
     padding: 16px;
-    border-radius: 13px;
+    border-radius: 18px;
     animation-name: rvx-pane-in;
   }
 
   .patch-options-footer { align-items: stretch; flex-direction: column; }
   .patch-options-footer-actions { display: grid; grid-template-columns: auto auto minmax(92px, 1fr); }
   .patch-options-save-status:empty { display: none; }
-  .option-upload-control { grid-template-columns: 1fr; }
-  .option-upload-summary { grid-column: 1; }
+  .option-upload-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .option-upload-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; border-radius: 12px; white-space: nowrap; }
+  .option-upload-summary { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -15274,6 +15276,16 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
   return `<input type="${inputType}" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="${control}" value="${escapeHtml(optionValueForInput(currentValue))}" ${step ? `step="${step}"` : ''}>`;
 }
 
+function formatPatchOptionDescription(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  return text
+    .replace(/:\s+-\s+/g, ':\n• ')
+    .replace(/\s+-\s+(?=[A-Za-z0-9_./])/g, '\n• ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function renderPatchOptionsForm(patch) {
   const modal = document.getElementById('patchOptionsModal');
   const titleEl = document.getElementById('modalPatchOptsTitle');
@@ -15303,7 +15315,7 @@ function renderPatchOptionsForm(patch) {
         <span class="morphe-opt-title">${escapeHtml(title)}${opt.required ? '<em>Wajib</em>' : ''}</span>
         <span class="morphe-opt-kind">${patchOptionTypeLabel(control)}</span>
       </div>
-      ${opt.description ? `<p class="morphe-muted-hint">${escapeHtml(opt.description)}</p>` : ''}
+      ${opt.description ? `<p class="morphe-muted-hint">${escapeHtml(formatPatchOptionDescription(opt.description))}</p>` : ''}
       ${renderPatchOptionControl(patch, opt, currentVal, control)}
       <p class="option-validation-message hidden" role="alert"></p>
     `;
@@ -15331,20 +15343,21 @@ async function openPatchOptionsModal(patch) {
         : option.default
     );
   });
-  const body = document.getElementById('modalPatchOptsBody');
-  const title = document.getElementById('modalPatchOptsTitle');
-  const desc = document.getElementById('modalPatchOptsDesc');
-  if (title) title.textContent = patch.name;
-  if (desc) desc.textContent = patch.description || '';
-  if (body) body.innerHTML = '<div class="option-preview-loading">Memeriksa aset pada source dan tag terpilih…</div>';
   const status = document.getElementById('patchOptionsSaveStatus');
   if (status) status.textContent = '';
 
-  modal.classList.remove('hidden');
-  await ensureVerifiedOptionPreviews(patch);
-  if (STATE.editingPatchName !== patch.name || modal.classList.contains('hidden')) return;
   renderPatchOptionsForm(patch);
-  requestAnimationFrame(() => modal.querySelector('.modal-opt-input, .option-smart-switch')?.focus({ preventScroll: true }));
+  modal.classList.remove('hidden');
+  requestAnimationFrame(() => document.getElementById('btnClosePatchOpts')?.focus({ preventScroll: true }));
+
+  const key = optionPreviewCacheKey(patch);
+  if (!Array.isArray(STATE.optionPreviewCache[key])) {
+    const prevCount = 0;
+    const previews = await ensureVerifiedOptionPreviews(patch);
+    if (STATE.editingPatchName === patch.name && !modal.classList.contains('hidden') && Array.isArray(previews) && previews.length > prevCount) {
+      renderPatchOptionsForm(patch);
+    }
+  }
 }
 
 function readPatchOptionInput(input, patch) {
@@ -15512,7 +15525,7 @@ async function savePatchOptionsModal() {
     (patch.options || []).forEach(option => {
       STATE.selectedOptions[option.key] = cloneOptionValue(STATE.patchOptionsDraft[option.key]);
     });
-    const scrollRoot = document.querySelector('.mode-curation-scroll');
+    const scrollRoot = document.getElementById('wizardPatchesScroll') || document.querySelector('.mode-curation-scroll');
     const scrollTop = scrollRoot?.scrollTop || 0;
     const returnFocusId = STATE.patchOptionsReturnFocusId;
     closePatchOptionsModal();

@@ -1,3 +1,9 @@
+## v2.1.76 (2026-12-11)
+- **Pembukaan Modal Opsi Patch Instan & Tanpa Keyboard Otomatis**: Merender seluruh opsi patch secara langsung saat modal `⚙ Atur` dibuka sambil memuat preview aset di latar belakang (menghilangkan jeda *Memeriksa aset...*), mengarahkan fokus awal ke tombol tutup agar keyboard Android tidak langsung muncul menutupi layar, dan mempertahankan posisi gulir `#wizardPatchesScroll` saat menyimpan.
+
+## v2.1.75 (2026-12-11)
+- **Perapian Modal Opsi Patch (`⚙ Atur`)**: Mengubah tinggi modal `#patchOptionsModal` menjadi `height: auto` (`max-height: 90dvh`) agar tidak menyisakan ruang kosong besar saat opsi sedikit, menyamakan font header `Opsi patch` & metadata ke sans-serif, memformat daftar poin `- item` di deskripsi opsi menjadi baris terstruktur (`• item`), menyusun input & tombol `Pilih folder / gambar / berkas` dalam satu baris 2 kolom (`minmax(0, 1fr) auto`), serta memastikan tinggi target sentuh kontrol minimal `44 px`.
+
 ## v2.1.74 (2026-12-11)
 - **Audit & Perapian Halaman Fitur Patch (Step 5)**: Menyematkan (*sticky*) baris filter `Semua / Aktif / Beropsi`, `Pilihan •••`, kelompok fitur, serta penghitung patch aktif saat daftar digulir, menambah ruang aman bawah (`84px`) serta memperkecil tombol `↑` (`44×44 px`) agar tidak menutupi tombol `⚙ Atur`, meredupkan tombol `⚙ Atur` pada patch yang nonaktif, dan menerapkan `.wizard-nav-dock-stacked` pada footer `#wizardStep5`.
 

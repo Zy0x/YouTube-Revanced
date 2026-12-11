@@ -87,18 +87,19 @@ button:focus-visible,
 
   #patchOptionsModal .patch-options-card {
     width: 100%;
-    height: min(94dvh, 820px);
-    max-height: 94dvh;
+    height: auto;
+    max-height: min(90dvh, 760px);
     padding: 16px;
-    border-radius: 13px;
+    border-radius: 18px;
     animation-name: rvx-pane-in;
   }
 
   .patch-options-footer { align-items: stretch; flex-direction: column; }
   .patch-options-footer-actions { display: grid; grid-template-columns: auto auto minmax(92px, 1fr); }
   .patch-options-save-status:empty { display: none; }
-  .option-upload-control { grid-template-columns: 1fr; }
-  .option-upload-summary { grid-column: 1; }
+  .option-upload-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .option-upload-button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; border-radius: 12px; white-space: nowrap; }
+  .option-upload-summary { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

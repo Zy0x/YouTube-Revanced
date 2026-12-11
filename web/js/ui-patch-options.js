@@ -281,6 +281,16 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
   return `<input type="${inputType}" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="${control}" value="${escapeHtml(optionValueForInput(currentValue))}" ${step ? `step="${step}"` : ''}>`;
 }
 
+function formatPatchOptionDescription(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  return text
+    .replace(/:\s+-\s+/g, ':\n• ')
+    .replace(/\s+-\s+(?=[A-Za-z0-9_./])/g, '\n• ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function renderPatchOptionsForm(patch) {
   const modal = document.getElementById('patchOptionsModal');
   const titleEl = document.getElementById('modalPatchOptsTitle');
@@ -310,7 +320,7 @@ function renderPatchOptionsForm(patch) {
         <span class="morphe-opt-title">${escapeHtml(title)}${opt.required ? '<em>Wajib</em>' : ''}</span>
         <span class="morphe-opt-kind">${patchOptionTypeLabel(control)}</span>
       </div>
-      ${opt.description ? `<p class="morphe-muted-hint">${escapeHtml(opt.description)}</p>` : ''}
+      ${opt.description ? `<p class="morphe-muted-hint">${escapeHtml(formatPatchOptionDescription(opt.description))}</p>` : ''}
       ${renderPatchOptionControl(patch, opt, currentVal, control)}
       <p class="option-validation-message hidden" role="alert"></p>
     `;
@@ -338,20 +348,21 @@ async function openPatchOptionsModal(patch) {
         : option.default
     );
   });
-  const body = document.getElementById('modalPatchOptsBody');
-  const title = document.getElementById('modalPatchOptsTitle');
-  const desc = document.getElementById('modalPatchOptsDesc');
-  if (title) title.textContent = patch.name;
-  if (desc) desc.textContent = patch.description || '';
-  if (body) body.innerHTML = '<div class="option-preview-loading">Memeriksa aset pada source dan tag terpilih…</div>';
   const status = document.getElementById('patchOptionsSaveStatus');
   if (status) status.textContent = '';
 
-  modal.classList.remove('hidden');
-  await ensureVerifiedOptionPreviews(patch);
-  if (STATE.editingPatchName !== patch.name || modal.classList.contains('hidden')) return;
   renderPatchOptionsForm(patch);
-  requestAnimationFrame(() => modal.querySelector('.modal-opt-input, .option-smart-switch')?.focus({ preventScroll: true }));
+  modal.classList.remove('hidden');
+  requestAnimationFrame(() => document.getElementById('btnClosePatchOpts')?.focus({ preventScroll: true }));
+
+  const key = optionPreviewCacheKey(patch);
+  if (!Array.isArray(STATE.optionPreviewCache[key])) {
+    const prevCount = 0;
+    const previews = await ensureVerifiedOptionPreviews(patch);
+    if (STATE.editingPatchName === patch.name && !modal.classList.contains('hidden') && Array.isArray(previews) && previews.length > prevCount) {
+      renderPatchOptionsForm(patch);
+    }
+  }
 }
 
 function readPatchOptionInput(input, patch) {
@@ -519,7 +530,7 @@ async function savePatchOptionsModal() {
     (patch.options || []).forEach(option => {
       STATE.selectedOptions[option.key] = cloneOptionValue(STATE.patchOptionsDraft[option.key]);
     });
-    const scrollRoot = document.querySelector('.mode-curation-scroll');
+    const scrollRoot = document.getElementById('wizardPatchesScroll') || document.querySelector('.mode-curation-scroll');
     const scrollTop = scrollRoot?.scrollTop || 0;
     const returnFocusId = STATE.patchOptionsReturnFocusId;
     closePatchOptionsModal();
