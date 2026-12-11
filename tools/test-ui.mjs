@@ -1349,3 +1349,69 @@ test('version picker validates manual input, syncs tab/search state, and preserv
   assert.equal(elements.get('btnLoadMoreVersions').classList.contains('hidden'), false);
   assert.match(elements.get('otherVersionsStatus').textContent, /rekomendasi/i);
 });
+
+test('install mode page aligns radio in-flow, stacks nav dock, and detects GmsCore before Step 5', async () => {
+  const html = read('web/index.html');
+  const m3 = read('web/css/material3.css');
+  assert.match(html, /id="wizardStep4"[\s\S]*?class="wizard-nav-dock wizard-nav-dock-stacked"/);
+  assert.match(m3, /#wizardStep4 \.install-mode-radio \{[^}]*position:\s*static;/);
+
+  let focusedId = '';
+  let renderedPatchList = 0;
+  const makeEl = (id = '') => {
+    const classes = new Set();
+    return {
+      id,
+      textContent: '',
+      classList: {
+        add: (...names) => names.forEach(n => classes.add(n)),
+        remove: (...names) => names.forEach(n => classes.delete(n)),
+        toggle: (n, force) => (force === undefined ? (classes.has(n) ? classes.delete(n) : classes.add(n)) : (force ? classes.add(n) : classes.delete(n))),
+        contains: n => classes.has(n)
+      },
+      setAttribute() {},
+      querySelector() { return null; },
+      focus() { focusedId = id; }
+    };
+  };
+  const elements = new Map([
+    ['modeCardRoot', makeEl('modeCardRoot')],
+    ['modeCardNonRoot', makeEl('modeCardNonRoot')],
+    ['wizardModeStatus', makeEl('wizardModeStatus')],
+    ['wizardModeHelp', makeEl('wizardModeHelp')],
+    ['wizardModeHelpText', makeEl('wizardModeHelpText')],
+    ['btnCheckModeMicrog', makeEl('btnCheckModeMicrog')]
+  ]);
+  const sandbox = {
+    STATE: {
+      wizardStep: 4,
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      currentSource: 'anddea',
+      sources: [{ id: 'anddea', name: 'Anddea' }],
+      patches: [{ name: 'GmsCore support', use: true }],
+      selectedPatches: new Set(),
+      targetMode: null,
+      activePreset: '',
+      daemonStatus: { is_android: true, root_available: false }
+    },
+    RVX_UI: { isGms: name => /gmscore/i.test(name) },
+    RVX_STORAGE: { local: { getItem: () => null, setItem() {} } },
+    setText: (id, text) => { const el = elements.get(id); if (el) el.textContent = text; },
+    isSourceCompatibleWithApp: () => true,
+    getSelectedBundleAsset: () => null,
+    adjustMicrogForMode: () => {},
+    renderMorphePatchList: () => { renderedPatchList += 1; },
+    updateWizardPatchStats: () => {},
+    syncAllSummaries: () => {},
+    updateWizardNavigationState: () => {},
+    document: { getElementById: id => elements.get(id) || null }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-wizard.js'), sandbox);
+
+  sandbox.setTargetMode('non-root');
+  assert.equal(elements.get('btnCheckModeMicrog').classList.contains('hidden'), false);
+  assert.match(elements.get('wizardModeHelpText').textContent, /GmsCore diperlukan/);
+  assert.equal(renderedPatchList, 0);
+  assert.equal(focusedId, 'modeCardNonRoot');
+});

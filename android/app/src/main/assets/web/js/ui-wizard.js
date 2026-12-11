@@ -749,7 +749,7 @@ function bindModeSwitcherEvents() {
         event.preventDefault();
         const mode = card.id === 'modeCardRoot' ? 'non-root' : 'root';
         setTargetMode(mode);
-        (mode === 'root' ? cardRoot : cardNonRoot)?.focus();
+        (mode === 'root' ? cardRoot : cardNonRoot)?.focus({ preventScroll: true });
         return;
       }
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -757,42 +757,27 @@ function bindModeSwitcherEvents() {
       setTargetMode(card.id === 'modeCardRoot' ? 'root' : 'non-root');
     };
   });
-  const compactSummary = document.getElementById('btnModeCompactSummary');
-  if (compactSummary) compactSummary.onclick = () => {
-    STATE.modeEditorExpanded = true;
-    renderModeWorkspaceState();
-    requestAnimationFrame(() => document.getElementById(STATE.targetMode === 'non-root' ? 'modeCardNonRoot' : 'modeCardRoot')?.focus());
-  };
 }
 
 function renderModeWorkspaceState() {
-  const step = document.getElementById('wizardStep4');
   const hasMode = STATE.targetMode === 'root' || STATE.targetMode === 'non-root';
-  const collapsed = false;
   const isRoot = STATE.targetMode === 'root';
-  step?.classList.toggle('mode-workspace-active', collapsed);
-
-  const compact = document.getElementById('btnModeCompactSummary');
-  compact?.classList.toggle('hidden', !collapsed);
-  compact?.setAttribute('aria-expanded', String(!collapsed));
-
-  const title = isRoot ? 'Root' : hasMode ? 'Non-root' : 'Belum dipilih';
   const isYoutube = STATE.currentApp?.packageName === 'com.google.android.youtube';
-  const subtitle = isRoot ? 'Magisk, KernelSU, APatch' : hasMode ? (isYoutube ? 'APK terpisah · GmsCore untuk login Google' : 'APK terpisah · dipasang lewat Android') : 'Pilih lingkungan perangkat';
-  setText('modeCompactTitle', title);
-  setText('modeCompactSubtitle', subtitle);
-  const needsGms = STATE.targetMode === 'non-root' && isYoutube && STATE.patches.some(patch => RVX_UI.isGms(patch.name) && STATE.selectedPatches.has(patch.name));
+  const hasSelectedGms = STATE.selectedPatches.size > 0
+    ? STATE.patches.some(patch => RVX_UI.isGms(patch.name) && STATE.selectedPatches.has(patch.name))
+    : STATE.patches.some(patch => RVX_UI.isGms(patch.name));
+  const needsGms = STATE.targetMode === 'non-root' && isYoutube && hasSelectedGms;
   document.getElementById('wizardModeHelp')?.classList.toggle('hidden', !hasMode);
   document.getElementById('btnCheckModeMicrog')?.classList.toggle('hidden', !needsGms);
   setText('wizardModeHelpText', needsGms
     ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
     : isRoot
-      ? 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.'
+      ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+          ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
+          : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
       : isYoutube
         ? 'Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root.'
         : 'APK dipasang sebagai aplikasi terpisah melalui pemasang Android; akses root tidak diperlukan.');
-  const icon = compact?.querySelector('.mode-compact-icon');
-  if (icon) icon.textContent = isRoot ? 'R' : hasMode ? 'N' : '·';
 }
 
 function updateModeSwitcherUI() {
@@ -800,7 +785,13 @@ function updateModeSwitcherUI() {
   const isNonRoot = STATE.targetMode === 'non-root';
   const cardRoot = document.getElementById('modeCardRoot');
   const cardNonRoot = document.getElementById('modeCardNonRoot');
+  const rootDescription = cardRoot?.querySelector('small');
   const nonRootDescription = cardNonRoot?.querySelector('small');
+  if (rootDescription) {
+    rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+      ? 'Akses root belum terdeteksi; tetap bisa ekspor modul ZIP.'
+      : 'Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.';
+  }
   if (nonRootDescription) {
     nonRootDescription.textContent = STATE.currentApp?.packageName === 'com.google.android.youtube'
       ? 'APK terpisah. GmsCore diperlukan agar bisa login Google.'
@@ -830,13 +821,16 @@ function setTargetMode(mode) {
   if (STATE.activePreset) STATE.selectedPatches = RVX_UI.preset(STATE.patches, STATE.activePreset, STATE.targetMode);
   renderModeWorkspaceState();
 
-  renderMorphePatchList('wizardPatchCategoriesContainer');
+  if (STATE.wizardStep === 5) {
+    renderMorphePatchList('wizardPatchCategoriesContainer');
+    updateWizardPatchStats();
+  }
   syncAllSummaries();
-  updateWizardPatchStats();
   updateWizardNavigationState();
   if (typeof updatePreflightDoctor === 'function') updatePreflightDoctor();
 
-  document.getElementById('btnModeCompactSummary')?.focus({ preventScroll: true });
+  const activeCardId = STATE.targetMode === 'non-root' ? 'modeCardNonRoot' : 'modeCardRoot';
+  document.getElementById(activeCardId)?.focus({ preventScroll: true });
 }
 
 function updateWizardPatchStats(visibleCount = null) {

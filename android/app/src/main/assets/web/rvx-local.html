@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.68
+   Version: 2.1.69
    ========================================================================== */
 
 /* ==========================================================================
@@ -9527,9 +9527,9 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
 
 /* Stage 2 downstream steps: Versi APK (#3), Cara pemasangan (#4), and Fitur patch (#5). */
-#wizardStep3 .wizard-version-compact-header { max-width: none; margin: 0 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--m3-outline-variant); }
-#wizardStep3 .wizard-version-title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
-#wizardStep3 .wizard-version-compact-header .wizard-pane-title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
+#wizardStep3 .wizard-version-compact-header, #wizardStep4 .wizard-mode-compact-header { max-width: none; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--m3-outline-variant); }
+#wizardStep3 .wizard-version-title-row, #wizardStep4 .wizard-version-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+#wizardStep3 .wizard-version-compact-header .wizard-pane-title, #wizardStep4 .wizard-mode-compact-header .wizard-pane-title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
 #wizardStep3 .version-inline-meta { color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 500; }
 #wizardStep3 .version-mode-toolbar { flex: 0 0 auto; display: grid; gap: 6px; padding: 0 0 8px; }
 #wizardStep3 .tag-filter-pills { display: flex; min-height: 50px; align-items: center; gap: 2px; padding: 3px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); }
@@ -9545,10 +9545,10 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep3 .version-all-catalog-section { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 0; border-top: 0; }
 #wizardStep3 .version-manual-accordion { flex: 0 0 auto; margin: 4px 0 6px; padding: 8px 0 0; border-top: 1px solid var(--m3-outline-variant); background: transparent; }
 #wizardStep3 .external-version-warning { z-index: 20; }
-#wizardStep3 .wizard-nav-dock-stacked { flex-direction: column; align-items: stretch; gap: 6px; }
-#wizardStep3 .wizard-nav-dock-stacked .wizard-nav-hint { flex: 0 0 auto; }
-#wizardStep3 .wizard-nav-dock-stacked .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; margin-left: 0; gap: 8px; }
-#wizardStep3 .wizard-nav-dock-stacked .btn-next { width: 100%; }
+#wizardStep3 .wizard-nav-dock-stacked, #wizardStep4 .wizard-nav-dock-stacked { flex-direction: column; align-items: stretch; gap: 6px; }
+#wizardStep3 .wizard-nav-dock-stacked .wizard-nav-hint, #wizardStep4 .wizard-nav-dock-stacked .wizard-nav-hint { flex: 0 0 auto; }
+#wizardStep3 .wizard-nav-dock-stacked .wizard-nav-actions, #wizardStep4 .wizard-nav-dock-stacked .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; margin-left: 0; gap: 8px; }
+#wizardStep3 .wizard-nav-dock-stacked .btn-next, #wizardStep4 .wizard-nav-dock-stacked .btn-next { width: 100%; }
 #wizardStep3 .version-choice-row,
 #wizardStep3 .other-version-row,
 #wizardStep4 .install-mode-card {
@@ -9564,19 +9564,15 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
   background: var(--m3-selected-container) !important;
   box-shadow: none !important;
 }
-#wizardStep4 .install-mode-icon {
-  border: 0 !important;
-  border-radius: 14px;
-  background: var(--m3-surface-container-high) !important;
-  color: var(--m3-on-surface-variant) !important;
-}
-#wizardStep4 .install-mode-card.active .install-mode-icon {
-  background: var(--m3-primary) !important;
-  color: var(--m3-on-primary) !important;
-}
-#wizardStep4 .install-mode-radio { border-width: 2px; border-color: var(--m3-outline); }
+#wizardStep4 .install-mode-card { grid-template-columns: 40px minmax(0, 1fr) 20px; gap: 14px; padding: 16px; min-height: 88px; align-items: center; }
+#wizardStep4 .install-mode-icon { width: 40px; height: 40px; border: 0 !important; border-radius: 14px; background: var(--m3-surface-container-high) !important; color: var(--m3-on-surface-variant) !important; }
+#wizardStep4 .install-mode-card.active .install-mode-icon { background: var(--m3-primary) !important; color: var(--m3-on-primary) !important; }
+#wizardStep4 .install-mode-radio { position: static; width: 20px; height: 20px; border-width: 2px; border-color: var(--m3-outline); justify-self: end; }
 #wizardStep4 .install-mode-card.active .install-mode-radio { border-color: var(--m3-primary) !important; }
-#wizardStep4 .install-mode-card.active .install-mode-radio span { background: var(--m3-primary) !important; }
+#wizardStep4 .install-mode-card.active .install-mode-radio span { width: 10px; height: 10px; background: var(--m3-primary) !important; }
+#wizardStep4 .mode-help { display: grid; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--m3-surface-container); color: var(--m3-on-surface-variant); font-size: 13px; line-height: 1.45; }
+#wizardStep4 .mode-help p { margin: 0; }
+#wizardStep4 .mode-microg-btn { min-height: 44px; justify-self: start; padding: 0 16px; }
 #wizardStep4 .curation-status-badge {
   border: 0 !important;
   border-radius: 999px;
@@ -9884,31 +9880,30 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </div>
     </div>
     <!-- PANE 4: TARGET MODE & PATCHES -->
-    <div class="wizard-step-pane" id="wizardStep4"><div class="wizard-pane-header mode-curation-header"><h2 class="wizard-pane-title" tabindex="-1">Cara pemasangan</h2> <p class="wizard-pane-desc">Pilih cara Anda akan memasang aplikasi hasil patch.</p></div>
+    <div class="wizard-step-pane" id="wizardStep4"><div class="wizard-pane-header wizard-mode-compact-header"><div class="wizard-version-title-row"><h2 class="wizard-pane-title" tabindex="-1">Cara pemasangan</h2><span class="curation-status-badge" id="wizardModeStatus">Belum dipilih</span></div></div>
      <div class="wizard-apps-stage">
       <div class="wizard-pane-scrollable mode-curation-scroll">
-       <section aria-labelledby="installModeHeading" class="curation-section install-mode-section">
-        <div class="curation-section-heading"><div><h3 id="installModeHeading">Pilih lingkungan perangkat</h3></div> <span class="curation-status-badge" id="wizardModeStatus">Belum dipilih</span></div>
+       <section aria-label="Pilih lingkungan perangkat" class="curation-section install-mode-section">
         <div aria-label="Mode pemasangan" class="install-mode-grid" role="radiogroup">
          <div aria-checked="false" class="install-mode-card" id="modeCardRoot" role="radio" tabindex="0">
           <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span> <span class="install-mode-copy"><strong>Root</strong> <small>Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.</small></span>
           <span aria-hidden="true" class="install-mode-radio"><span></span></span>
          </div>
          <div aria-checked="false" class="install-mode-card" id="modeCardNonRoot" role="radio" tabindex="0">
-          <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><rect height="19" rx="2" width="10" x="7" y="2.5"/><path d="M10 18h4"/><path d="M9.5 6.5h5"/></svg></span> <span class="install-mode-copy"><strong>Non-root</strong> <small>APK terpisah. Untuk YouTube, GmsCore diperlukan agar bisa login.</small></span>
+          <span aria-hidden="true" class="install-mode-icon"><svg viewbox="0 0 24 24"><rect height="19" rx="2" width="10" x="7" y="2.5"/><path d="M10 18h4"/><path d="M9.5 6.5h5"/></svg></span> <span class="install-mode-copy"><strong>Non-root</strong> <small>APK terpisah. GmsCore diperlukan agar bisa login Google.</small></span>
           <span aria-hidden="true" class="install-mode-radio"><span></span></span>
          </div>
         </div>
         <div class="mode-help hidden" id="wizardModeHelp">
          <p id="wizardModeHelpText">
          </p>
-         <button class="morphe-subtle-link hidden" id="btnCheckModeMicrog" type="button">Periksa GmsCore</button>
+         <button class="morphe-pill-btn morphe-pill-outline btn-sm mode-microg-btn hidden" id="btnCheckModeMicrog" type="button">Periksa GmsCore</button>
         </div>
        </section>
       </div>
       <button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep4BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
      </div>
-      <div class="wizard-nav-dock">
+      <div class="wizard-nav-dock wizard-nav-dock-stacked">
        <p class="wizard-nav-hint" id="wizardStep4Hint" role="status"></p>
        <div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep4Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button aria-describedby="wizardStep4Hint" class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep4Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Fitur patch</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div>
       </div>
@@ -19454,7 +19449,7 @@ function bindModeSwitcherEvents() {
         event.preventDefault();
         const mode = card.id === 'modeCardRoot' ? 'non-root' : 'root';
         setTargetMode(mode);
-        (mode === 'root' ? cardRoot : cardNonRoot)?.focus();
+        (mode === 'root' ? cardRoot : cardNonRoot)?.focus({ preventScroll: true });
         return;
       }
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -19462,42 +19457,27 @@ function bindModeSwitcherEvents() {
       setTargetMode(card.id === 'modeCardRoot' ? 'root' : 'non-root');
     };
   });
-  const compactSummary = document.getElementById('btnModeCompactSummary');
-  if (compactSummary) compactSummary.onclick = () => {
-    STATE.modeEditorExpanded = true;
-    renderModeWorkspaceState();
-    requestAnimationFrame(() => document.getElementById(STATE.targetMode === 'non-root' ? 'modeCardNonRoot' : 'modeCardRoot')?.focus());
-  };
 }
 
 function renderModeWorkspaceState() {
-  const step = document.getElementById('wizardStep4');
   const hasMode = STATE.targetMode === 'root' || STATE.targetMode === 'non-root';
-  const collapsed = false;
   const isRoot = STATE.targetMode === 'root';
-  step?.classList.toggle('mode-workspace-active', collapsed);
-
-  const compact = document.getElementById('btnModeCompactSummary');
-  compact?.classList.toggle('hidden', !collapsed);
-  compact?.setAttribute('aria-expanded', String(!collapsed));
-
-  const title = isRoot ? 'Root' : hasMode ? 'Non-root' : 'Belum dipilih';
   const isYoutube = STATE.currentApp?.packageName === 'com.google.android.youtube';
-  const subtitle = isRoot ? 'Magisk, KernelSU, APatch' : hasMode ? (isYoutube ? 'APK terpisah · GmsCore untuk login Google' : 'APK terpisah · dipasang lewat Android') : 'Pilih lingkungan perangkat';
-  setText('modeCompactTitle', title);
-  setText('modeCompactSubtitle', subtitle);
-  const needsGms = STATE.targetMode === 'non-root' && isYoutube && STATE.patches.some(patch => RVX_UI.isGms(patch.name) && STATE.selectedPatches.has(patch.name));
+  const hasSelectedGms = STATE.selectedPatches.size > 0
+    ? STATE.patches.some(patch => RVX_UI.isGms(patch.name) && STATE.selectedPatches.has(patch.name))
+    : STATE.patches.some(patch => RVX_UI.isGms(patch.name));
+  const needsGms = STATE.targetMode === 'non-root' && isYoutube && hasSelectedGms;
   document.getElementById('wizardModeHelp')?.classList.toggle('hidden', !hasMode);
   document.getElementById('btnCheckModeMicrog')?.classList.toggle('hidden', !needsGms);
   setText('wizardModeHelpText', needsGms
     ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
     : isRoot
-      ? 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.'
+      ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+          ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
+          : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
       : isYoutube
         ? 'Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root.'
         : 'APK dipasang sebagai aplikasi terpisah melalui pemasang Android; akses root tidak diperlukan.');
-  const icon = compact?.querySelector('.mode-compact-icon');
-  if (icon) icon.textContent = isRoot ? 'R' : hasMode ? 'N' : '·';
 }
 
 function updateModeSwitcherUI() {
@@ -19505,7 +19485,13 @@ function updateModeSwitcherUI() {
   const isNonRoot = STATE.targetMode === 'non-root';
   const cardRoot = document.getElementById('modeCardRoot');
   const cardNonRoot = document.getElementById('modeCardNonRoot');
+  const rootDescription = cardRoot?.querySelector('small');
   const nonRootDescription = cardNonRoot?.querySelector('small');
+  if (rootDescription) {
+    rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+      ? 'Akses root belum terdeteksi; tetap bisa ekspor modul ZIP.'
+      : 'Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.';
+  }
   if (nonRootDescription) {
     nonRootDescription.textContent = STATE.currentApp?.packageName === 'com.google.android.youtube'
       ? 'APK terpisah. GmsCore diperlukan agar bisa login Google.'
@@ -19535,13 +19521,16 @@ function setTargetMode(mode) {
   if (STATE.activePreset) STATE.selectedPatches = RVX_UI.preset(STATE.patches, STATE.activePreset, STATE.targetMode);
   renderModeWorkspaceState();
 
-  renderMorphePatchList('wizardPatchCategoriesContainer');
+  if (STATE.wizardStep === 5) {
+    renderMorphePatchList('wizardPatchCategoriesContainer');
+    updateWizardPatchStats();
+  }
   syncAllSummaries();
-  updateWizardPatchStats();
   updateWizardNavigationState();
   if (typeof updatePreflightDoctor === 'function') updatePreflightDoctor();
 
-  document.getElementById('btnModeCompactSummary')?.focus({ preventScroll: true });
+  const activeCardId = STATE.targetMode === 'non-root' ? 'modeCardNonRoot' : 'modeCardRoot';
+  document.getElementById(activeCardId)?.focus({ preventScroll: true });
 }
 
 function updateWizardPatchStats(visibleCount = null) {

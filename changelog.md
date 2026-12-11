@@ -1,3 +1,6 @@
+## v2.1.69 (2026-12-11)
+- **Audit & Perbaikan Halaman Cara Pemasangan**: Menyelaraskan lingkaran radio `.install-mode-radio` agar sejajar vertikal di tengah kartu (bukan melayang di pojok), menerapkan footer `.wizard-nav-dock-stacked` agar teks petunjuk tidak terpotong, menyeragamkan header kompak satu baris, memperbaiki deteksi dan tombol `Periksa GmsCore` (min. `44 px`) saat memilih mode **Non-root** sebelum masuk ke langkah **Fitur patch**, menjaga fokus tetap pada kartu terpilih, serta menghilangkan render daftar patch prematur.
+
 ## v2.1.68 (2026-12-11)
 - **Audit & Penyempurnaan Halaman Versi APK**: Menambahkan umpan balik error validasi untuk input versi manual, menyinkronkan ulang tab ke `Direkomendasikan` saat ganti aplikasi/sumber serta menjaga isi kotak pencarian tetap sinkron saat kembali, memperbaiki visibilitas tombol `Muat berikutnya` pada katalog besar, menyatukan gaya kartu radio tanpa panah palsu `›`, memindahkan akordeon versi manual ke dalam area gulir, menambah pintasan ke `Katalog APK` / versi terpasang bagi sumber universal, serta menaikkan target sentuh tab filter minimal `44 px`.
 
