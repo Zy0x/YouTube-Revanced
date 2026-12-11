@@ -336,9 +336,15 @@
 
 .patch-options-card .morphe-input:focus,
 .patch-options-card .morphe-select:focus,
+.patch-options-card .option-smart-switch:focus {
+  border-color: var(--m3-primary, var(--rvx-accent));
+  box-shadow: 0 0 0 1px var(--m3-primary, var(--rvx-accent));
+}
+
+.patch-options-card .morphe-input:focus-visible,
+.patch-options-card .morphe-select:focus-visible,
 .patch-options-card .option-smart-switch:focus-visible {
-  outline: 2px solid var(--m3-primary, var(--rvx-accent));
-  outline-offset: 0;
+  outline: none !important;
 }
 
 .patch-options-card .modal-footer {

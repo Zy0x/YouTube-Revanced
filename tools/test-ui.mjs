@@ -1502,7 +1502,7 @@ test('Patch Options modal hugs content height, formats inline bullet lists, and 
   assert.match(curationCss, /\.patch-options-eyebrow\s*\{[^}]*--font-sans/);
   assert.match(curationCss, /\.patch-options-card \.morphe-muted-hint\s*\{[^}]*white-space:\s*pre-line;/);
   assert.match(curationCss, /\.patch-options-card \.modal-body\s*\{[^}]*padding:\s*4px 6px;/);
-  assert.match(curationCss, /\.patch-options-card \.morphe-select:focus[\s\S]*?outline-offset:\s*0;/);
+  assert.match(curationCss, /\.patch-options-card \.morphe-select:focus-visible[\s\S]*?outline:\s*none\s*!important;/);
   assert.match(optionsJs, /function formatPatchOptionDescription\(/);
   assert.match(optionsJs, /isKnownChoice/);
 });

@@ -1,3 +1,6 @@
+## v2.1.78 (2026-12-11)
+- **Perbaikan Border Fokus Mengikuti Sudut Membulat pada Modal Opsi**: Mengganti `outline: 3px solid ... !important` dari `material3-tokens.css` pada kontrol di dalam `#patchOptionsModal` dengan `outline: none !important` + `border-color` & `box-shadow` membulat agar tidak pernah terpotong siku di tepi kiri/kanan.
+
 ## v2.1.77 (2026-12-11)
 - **Perbaikan Border Fokus Modal Opsi & Validasi `Default` Clone App**: Menambahkan ruang padding horizontal pada `.patch-options-card .modal-body` dan mengatur `outline-offset: 0` agar garis fokus input/dropdown tidak terpotong di tepi kiri/kanan, serta mengizinkan pilihan bawaan sumber (`Default`) pada opsi `Package name` di **Clone app** tanpa memicu error format package.
 
