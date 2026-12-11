@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'rvx-shell-v2.1.70';
+const SHELL_CACHE = 'rvx-shell-v2.1.71';
 const METADATA_CACHE = 'rvx-metadata-v2';
 const ARTIFACT_CACHE = 'rvx-immutable-v1';
 

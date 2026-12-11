@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.70
+   Version: 2.1.71
    ========================================================================== */
 
 /* ==========================================================================
@@ -1450,10 +1450,27 @@ select option {
 .microg-variants-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: min(46vh, 380px);
+  gap: 10px;
+  max-height: min(46vh, 390px);
   overflow-y: auto;
   padding-right: 2px;
+}
+
+#smartMicrogModal .microg-variant-card {
+  flex: 0 0 auto;
+  padding: 12px 14px;
+}
+
+#smartMicrogModal .choice-badge-rec {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(52, 168, 83, 0.2);
+  color: #81C995;
+  border: 1px solid rgba(52, 168, 83, 0.35);
 }
 
 .microg-ver-tag {

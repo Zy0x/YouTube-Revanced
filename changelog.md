@@ -1,3 +1,6 @@
+## v2.1.71 (2026-12-11)
+- **Perbaikan Tampilan Kartu & Badge Modal GmsCore**: Memastikan badge rekomendasi `Morphe & RVX` pada kartu **Morphe MicroG RE** tampil penuh di layar mobile dan mencegah kartu varian di dalam daftar modal tertekan/terpotong saat digulir (`flex: 0 0 auto`).
+
 ## v2.1.70 (2026-12-11)
 - **Pembaruan Pengelola GmsCore & Resolusi Rilis GitHub Dinamis**: Menambahkan varian resmi **Morphe MicroG RE** (`MorpheApp/MicroG-RE`) dan **Reseam GmsCore** (`Reseam/gmscore`) ke pengelola GmsCore mode **Non-root**, mengganti seluruh tautan unduhan statis yang kedaluwarsa/404 dengan resolver rilis terbaru GitHub API + cache lokal & fallback aman ke `/releases/latest`, memilih rekomendasi GmsCore otomatis sesuai engine aktif, serta memperluas `<queries>` paket GmsCore di Android manifest.
 
