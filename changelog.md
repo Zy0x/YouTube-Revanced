@@ -1,3 +1,9 @@
+## v2.1.81 (2026-12-12)
+- **Segarkan Cache Manifest v2 untuk Preset Opsi Reseam**: Menaikkan kunci cache manifest ke `rvx_manifest_cache_v2` agar perangkat yang sebelumnya sudah menyimpan manifest Anddea/Reseam otomatis memuat ulang seluruh daftar `option.presets` sebagai dropdown pilihan / preview visual asli.
+
+## v2.1.80 (2026-12-12)
+- **Normalisasi Preset Opsi Reseam, Dropdown Cerdas & Penghapusan `alert()` Bawaan**: Membaca seluruh daftar `option.presets` dan `allows_custom` dari manifest Reseam (Anddea/Morphe) sehingga opsi seperti **Custom Shorts action buttons**, **Overlay buttons**, **Settings for YouTube**, **Theme**, dan **SponsorBlock** langsung tampil sebagai dropdown pilihan / preview visual asli dari sumber (serta opsi *Kustom (ketik manual)…* bila diizinkan), mengganti popup `alert()` (`http://127.0.0.1 menyatakan`) dengan toast mengambang aplikasi (`showRvxToast` / `showToast`), serta langsung menyinkronkan jumlah patch aktif dan daftar kartu setelah memuat preset JSON.
+
 ## v2.1.79 (2026-12-12)
 - **Perbaikan Cache CSS `editorial.css` & Input Kustom `Clone app`**: Menyelaraskan parameter versi `?v=` di `web/css/editorial.css` (yang sebelumnya tertahan di `2.1.44` sehingga di-cache *immutable* oleh WebView), menonaktifkan `outline` siku pada `:focus` maupun `:focus-visible`, serta mengganti dropdown tunggal `Default` pada **Clone app → Package name** menjadi kontrol kombinasi chip preset `Default` + kolom teks agar pengguna bisa langsung memasukkan nama paket kustom.
 

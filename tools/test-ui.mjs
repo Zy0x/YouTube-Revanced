@@ -1090,7 +1090,7 @@ test('patch manifests persist locally, rehydrate offline, and revalidate cleanly
     return sb;
   };
 
-  // Session 1: daemon fetch saves manifest + ETag in rvx_manifest_cache_v1.
+  // Session 1: daemon fetch saves manifest + ETag in rvx_manifest_cache_v2.
   const src1 = { id: 'anddea', repository: 'anddea/revanced-patches' };
   const sb1 = makeSandbox(true, async (url) => {
     networkCalls.push(String(url));
@@ -1103,7 +1103,7 @@ test('patch manifests persist locally, rehydrate offline, and revalidate cleanly
   });
   const loaded1 = await sb1.loadSourceManifest(src1, false, 'v5.0.0-dev.2');
   assert.equal(loaded1.length, 1);
-  assert.ok(store.has('rvx_manifest_cache_v1'));
+  assert.ok(store.has('rvx_manifest_cache_v2'));
 
   // Session 2 (restart offline): loads manifest directly from persisted storage with 0 network calls.
   const sb2 = makeSandbox(false, async () => {
@@ -1531,9 +1531,11 @@ test('GitHub patch_log preset JSON loads all patches and options via applyPatchP
       selectedOptions: {}
     },
     renderMorphePatchList: () => {},
+    updateWizardPatchStats: () => {},
     syncAllSummaries: () => {},
     updateWizardNavigationState: () => {},
-    document: { addEventListener: () => {} },
+    setText: () => {},
+    document: { addEventListener: () => {}, getElementById: () => null },
     showToast: msg => { toastMsg = msg; },
     alert: msg => { throw new Error(`Unexpected alert: ${msg}`); }
   };
@@ -1545,4 +1547,10 @@ test('GitHub patch_log preset JSON loads all patches and options via applyPatchP
   assert.equal(sandbox.STATE.selectedOptions.darkThemeColor, '#FF000000');
   assert.equal(sandbox.STATE.selectedOptions.packageNameYouTube, 'anddea.youtube');
   assert.match(toastMsg, /95 patch aktif diterapkan/);
+
+  const presetSrc = read('web/js/ui-preset.js');
+  assert.doesNotMatch(presetSrc, /\balert\(/);
+  assert.match(read('web/js/ui-navigation.js'), /function showToast\(/);
+  assert.match(read('web/js/api-registry.js'), /Array\.isArray\(option\.presets\)/);
+  assert.match(read('web/js/ui-patch-options.js'), /option-combo-select/);
 });

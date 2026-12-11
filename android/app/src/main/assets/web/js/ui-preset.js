@@ -18,11 +18,7 @@ function exportCurrentPatchPreset() {
 
   const patches = Array.from(STATE.selectedPatches || []);
   if (patches.length === 0) {
-    if (typeof showToast === 'function') {
-      showToast('Belum ada patch yang dipilih untuk diekspor.', 'warning');
-    } else {
-      alert('Belum ada patch yang dipilih untuk diekspor.');
-    }
+    if (typeof showRvxToast === 'function') showRvxToast('Belum ada patch yang dipilih untuk diekspor.');
     return;
   }
 
@@ -63,8 +59,8 @@ function exportCurrentPatchPreset() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 
-  if (typeof showToast === 'function') {
-    showToast(`Preset ${patches.length} patch berhasil diekspor (${sourceName}-${appName}-patches.json)`);
+  if (typeof showRvxToast === 'function') {
+    showRvxToast(`Preset ${patches.length} patch diekspor (${sourceName}-${appName}-patches.json)`);
   }
 }
 
@@ -92,7 +88,7 @@ function handlePresetFileSelected(event) {
       const data = JSON.parse(e.target.result);
       applyPatchPresetData(data);
     } catch (err) {
-      alert(`Gagal membaca berkas preset JSON: ${err.message}`);
+      if (typeof showRvxToast === 'function') showRvxToast(`Gagal membaca berkas preset JSON: ${err.message}`);
     }
   };
   reader.readAsText(file);
@@ -101,7 +97,7 @@ function handlePresetFileSelected(event) {
 
 function applyPatchPresetData(presetArray) {
   if (!Array.isArray(presetArray) || presetArray.length === 0) {
-    alert('Format preset tidak valid (harus array JSON standar Revancify).');
+    if (typeof showRvxToast === 'function') showRvxToast('Format preset tidak valid (harus array JSON standar Revancify).');
     return;
   }
 
@@ -109,12 +105,11 @@ function applyPatchPresetData(presetArray) {
   const entry = presetArray.find(item => item.pkgName === pkgName);
 
   if (!entry || !Array.isArray(entry.patches)) {
-    alert('Tidak ditemukan data patch yang sesuai dalam file preset JSON ini.');
+    if (typeof showRvxToast === 'function') showRvxToast('Tidak ditemukan data patch yang sesuai untuk aplikasi ini.');
     return;
   }
 
   STATE.activePreset = '';
-  // Apply patches
   if (!STATE.selectedPatches) STATE.selectedPatches = new Set();
   STATE.selectedPatches.clear();
 
@@ -128,7 +123,6 @@ function applyPatchPresetData(presetArray) {
     }
   });
 
-  // Apply options if present
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
     entry.options.forEach(opt => {
@@ -138,9 +132,18 @@ function applyPatchPresetData(presetArray) {
     });
   }
 
-  // Re-render patch list and summaries
+  document.getElementById('patchBulkMenu')?.classList.add('hidden');
+  document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
+
+  const isWizard = STATE.activeScreen === 'wizard' || Boolean(document.getElementById('screenWizard')?.classList.contains('active'));
   if (typeof renderMorphePatchList === 'function') {
-    renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+    renderMorphePatchList(isWizard ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+  }
+  if (isWizard && typeof updateWizardPatchStats === 'function') {
+    updateWizardPatchStats();
+  }
+  if (typeof setText === 'function') {
+    setText('presetSelectionStatus', `Preset dimuat · ${matched} patch aktif`);
   }
   if (typeof syncAllSummaries === 'function') {
     syncAllSummaries();
@@ -149,10 +152,9 @@ function applyPatchPresetData(presetArray) {
     updateWizardNavigationState();
   }
 
-  if (typeof showToast === 'function') {
-    showToast(`Preset berhasil dimuat: ${matched} patch aktif diterapkan!`);
-  } else {
-    alert(`Preset berhasil dimuat: ${matched} patch aktif diterapkan!`);
+  const notify = typeof showRvxToast === 'function' ? showRvxToast : (typeof showToast === 'function' ? showToast : null);
+  if (notify) {
+    notify(`Preset dimuat: ${matched} patch aktif diterapkan.`);
   }
 }
 

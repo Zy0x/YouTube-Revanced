@@ -11,7 +11,17 @@ function normalizePatchOptionType(option) {
 }
 
 function getPatchOptionChoices(option) {
-  const raw = option?.values ?? option?.possibleValues;
+  if (Array.isArray(option?.presets) && option.presets.length > 0) {
+    return option.presets
+      .filter(item => item && typeof item === 'object')
+      .map(item => {
+        const val = item.value && typeof item.value === 'object' && Object.prototype.hasOwnProperty.call(item.value, 'value')
+          ? item.value.value
+          : item.value;
+        return { label: item.label || String(val ?? ''), value: val };
+      });
+  }
+  const raw = option?.values ?? option?.valid_values ?? option?.possibleValues;
   if (Array.isArray(raw)) return raw.map(value => ({ label: String(value), value }));
   if (raw && typeof raw === 'object') {
     return Object.entries(raw).map(([label, value]) => ({ label, value }));
@@ -237,18 +247,21 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
         <small class="option-preview-source-note" title="${escapeHtml(provenance)}">Aset source terverifikasi · ${escapeHtml(provenance)}</small>
       </div>`;
     }
-    const isEditablePreset = normalizePatchOptionType(option) === 'string' && (/packagename/i.test(option.key) || choices.length === 1);
+    const isEditablePreset = normalizePatchOptionType(option) === 'string'
+      && (option.allowsCustom === true || /packagename/i.test(option.key) || choices.length === 1);
     if (isEditablePreset) {
       const strVal = optionValueForInput(currentValue);
+      const matchesChoice = choices.some(item => String(item.value) === strVal);
+      const showCustomInput = !matchesChoice && strVal !== '';
       return `<div class="option-combo-control" data-combo-key="${key}">
-        <div class="option-preset-chips" role="group" aria-label="Preset ${escapeHtml(option.title || option.key)}">
+        <select class="morphe-select option-combo-select" aria-label="Pilihan ${escapeHtml(option.title || option.key)}">
           ${choices.map(item => {
             const val = String(item.value);
-            const active = strVal === val;
-            return `<button type="button" class="option-preset-chip ${active ? 'active' : ''}" data-preset-val="${escapeHtml(val)}">${escapeHtml(item.label)}</button>`;
+            return `<option value="${escapeHtml(val)}" ${strVal === val ? 'selected' : ''}>${escapeHtml(item.label)}</option>`;
           }).join('')}
-        </div>
-        <input type="text" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Pilih preset di atas atau ketik nilai kustom (mis. app.example.youtube)">
+          <option value="__rvx_custom__" ${showCustomInput ? 'selected' : ''}>Kustom (ketik manual)…</option>
+        </select>
+        <input type="text" class="morphe-input modal-opt-input option-combo-input ${showCustomInput ? '' : 'hidden'}" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Masukkan nilai kustom…">
       </div>`;
     }
     const hasCurrentChoice = choices.some(item => String(item.value) === String(currentValue ?? ''));
@@ -426,21 +439,19 @@ function bindPatchOptionControls(patch) {
     });
   });
   body.querySelectorAll('.option-combo-control').forEach(combo => {
-    const textInput = combo.querySelector('.modal-opt-input');
-    const chips = Array.from(combo.querySelectorAll('.option-preset-chip'));
-    const syncChips = () => {
-      const val = String(textInput?.value || '');
-      chips.forEach(chip => chip.classList.toggle('active', chip.dataset.presetVal === val));
-    };
-    chips.forEach(chip => {
-      chip.addEventListener('click', () => {
-        if (!textInput) return;
-        textInput.value = chip.dataset.presetVal || '';
-        syncChips();
+    const selectEl = combo.querySelector('.option-combo-select');
+    const textInput = combo.querySelector('.option-combo-input');
+    if (!selectEl || !textInput) return;
+    selectEl.addEventListener('change', () => {
+      if (selectEl.value === '__rvx_custom__') {
+        textInput.classList.remove('hidden');
+        textInput.focus();
+      } else {
+        textInput.value = selectEl.value;
+        textInput.classList.add('hidden');
         textInput.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      }
     });
-    textInput?.addEventListener('input', syncChips);
   });
   body.querySelectorAll('.modal-opt-input:not(.option-smart-switch)').forEach(input => {
     const update = () => {

@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.79
+   Version: 2.1.81
    ========================================================================== */
 
 /* ==========================================================================
@@ -12884,16 +12884,33 @@ async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refr
   }
 }
 
+function unwrapReseamTypedValue(raw) {
+  return raw && typeof raw === 'object' && !Array.isArray(raw) && 'value' in raw && 'type' in raw ? raw.value : raw;
+}
+
 function normalizeReseamOption(option) {
-  if (!option || !option.key) return option;
-  if (option.default_value === undefined && option.option_type === undefined) return option;
+  if (!option?.key || (option.default_value === undefined && option.option_type === undefined && option.presets === undefined)) return option;
+  const rawType = String(option.option_type || option.type || option.default_value?.type || 'string');
+  let values = option.valid_values ?? option.values ?? null;
+  if (Array.isArray(option.presets) && option.presets.length > 0) {
+    const map = {};
+    option.presets.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const val = unwrapReseamTypedValue(item.value);
+      const label = item.label || String(val ?? '');
+      if (label) map[label] = val;
+    });
+    if (Object.keys(map).length > 0) values = map;
+  }
+  const hasStrictValid = Array.isArray(option.valid_values) && option.valid_values.length > 0;
   return {
     key: option.key,
     title: option.title || option.key,
     description: option.description || '',
-    type: option.option_type || option.type || option.default_value?.type || 'string',
-    default: option.default_value !== undefined ? option.default_value?.value : option.default,
-    values: option.valid_values ?? option.values ?? null,
+    type: rawType.toLowerCase() === 'bool' ? 'boolean' : rawType,
+    default: option.default_value !== undefined ? unwrapReseamTypedValue(option.default_value) : option.default,
+    values,
+    allowsCustom: option.allows_custom === false ? false : option.allows_custom === true ? true : !hasStrictValid,
     required: Boolean(option.required)
   };
 }
@@ -13400,7 +13417,7 @@ const sourceReleaseCheckedAt = new Map();
 const inFlightReleaseRequests = new Map();
 const sourceReleasePaging = new Map();
 const RELEASE_CACHE_KEY = 'rvx_source_releases_v1';
-const MANIFEST_CACHE_KEY = 'rvx_manifest_cache_v1';
+const MANIFEST_CACHE_KEY = 'rvx_manifest_cache_v2';
 const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 const RELEASE_PASSIVE_COOLDOWN_MS = 2 * 60 * 1000;
 const MAX_PERSISTED_RELEASE_SOURCES = 32;
@@ -15055,7 +15072,17 @@ function normalizePatchOptionType(option) {
 }
 
 function getPatchOptionChoices(option) {
-  const raw = option?.values ?? option?.possibleValues;
+  if (Array.isArray(option?.presets) && option.presets.length > 0) {
+    return option.presets
+      .filter(item => item && typeof item === 'object')
+      .map(item => {
+        const val = item.value && typeof item.value === 'object' && Object.prototype.hasOwnProperty.call(item.value, 'value')
+          ? item.value.value
+          : item.value;
+        return { label: item.label || String(val ?? ''), value: val };
+      });
+  }
+  const raw = option?.values ?? option?.valid_values ?? option?.possibleValues;
   if (Array.isArray(raw)) return raw.map(value => ({ label: String(value), value }));
   if (raw && typeof raw === 'object') {
     return Object.entries(raw).map(([label, value]) => ({ label, value }));
@@ -15281,18 +15308,21 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
         <small class="option-preview-source-note" title="${escapeHtml(provenance)}">Aset source terverifikasi · ${escapeHtml(provenance)}</small>
       </div>`;
     }
-    const isEditablePreset = normalizePatchOptionType(option) === 'string' && (/packagename/i.test(option.key) || choices.length === 1);
+    const isEditablePreset = normalizePatchOptionType(option) === 'string'
+      && (option.allowsCustom === true || /packagename/i.test(option.key) || choices.length === 1);
     if (isEditablePreset) {
       const strVal = optionValueForInput(currentValue);
+      const matchesChoice = choices.some(item => String(item.value) === strVal);
+      const showCustomInput = !matchesChoice && strVal !== '';
       return `<div class="option-combo-control" data-combo-key="${key}">
-        <div class="option-preset-chips" role="group" aria-label="Preset ${escapeHtml(option.title || option.key)}">
+        <select class="morphe-select option-combo-select" aria-label="Pilihan ${escapeHtml(option.title || option.key)}">
           ${choices.map(item => {
             const val = String(item.value);
-            const active = strVal === val;
-            return `<button type="button" class="option-preset-chip ${active ? 'active' : ''}" data-preset-val="${escapeHtml(val)}">${escapeHtml(item.label)}</button>`;
+            return `<option value="${escapeHtml(val)}" ${strVal === val ? 'selected' : ''}>${escapeHtml(item.label)}</option>`;
           }).join('')}
-        </div>
-        <input type="text" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Pilih preset di atas atau ketik nilai kustom (mis. app.example.youtube)">
+          <option value="__rvx_custom__" ${showCustomInput ? 'selected' : ''}>Kustom (ketik manual)…</option>
+        </select>
+        <input type="text" class="morphe-input modal-opt-input option-combo-input ${showCustomInput ? '' : 'hidden'}" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Masukkan nilai kustom…">
       </div>`;
     }
     const hasCurrentChoice = choices.some(item => String(item.value) === String(currentValue ?? ''));
@@ -15470,21 +15500,19 @@ function bindPatchOptionControls(patch) {
     });
   });
   body.querySelectorAll('.option-combo-control').forEach(combo => {
-    const textInput = combo.querySelector('.modal-opt-input');
-    const chips = Array.from(combo.querySelectorAll('.option-preset-chip'));
-    const syncChips = () => {
-      const val = String(textInput?.value || '');
-      chips.forEach(chip => chip.classList.toggle('active', chip.dataset.presetVal === val));
-    };
-    chips.forEach(chip => {
-      chip.addEventListener('click', () => {
-        if (!textInput) return;
-        textInput.value = chip.dataset.presetVal || '';
-        syncChips();
+    const selectEl = combo.querySelector('.option-combo-select');
+    const textInput = combo.querySelector('.option-combo-input');
+    if (!selectEl || !textInput) return;
+    selectEl.addEventListener('change', () => {
+      if (selectEl.value === '__rvx_custom__') {
+        textInput.classList.remove('hidden');
+        textInput.focus();
+      } else {
+        textInput.value = selectEl.value;
+        textInput.classList.add('hidden');
         textInput.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      }
     });
-    textInput?.addEventListener('input', syncChips);
   });
   body.querySelectorAll('.modal-opt-input:not(.option-smart-switch)').forEach(input => {
     const update = () => {
@@ -20945,11 +20973,7 @@ function exportCurrentPatchPreset() {
 
   const patches = Array.from(STATE.selectedPatches || []);
   if (patches.length === 0) {
-    if (typeof showToast === 'function') {
-      showToast('Belum ada patch yang dipilih untuk diekspor.', 'warning');
-    } else {
-      alert('Belum ada patch yang dipilih untuk diekspor.');
-    }
+    if (typeof showRvxToast === 'function') showRvxToast('Belum ada patch yang dipilih untuk diekspor.');
     return;
   }
 
@@ -20990,8 +21014,8 @@ function exportCurrentPatchPreset() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 
-  if (typeof showToast === 'function') {
-    showToast(`Preset ${patches.length} patch berhasil diekspor (${sourceName}-${appName}-patches.json)`);
+  if (typeof showRvxToast === 'function') {
+    showRvxToast(`Preset ${patches.length} patch diekspor (${sourceName}-${appName}-patches.json)`);
   }
 }
 
@@ -21019,7 +21043,7 @@ function handlePresetFileSelected(event) {
       const data = JSON.parse(e.target.result);
       applyPatchPresetData(data);
     } catch (err) {
-      alert(`Gagal membaca berkas preset JSON: ${err.message}`);
+      if (typeof showRvxToast === 'function') showRvxToast(`Gagal membaca berkas preset JSON: ${err.message}`);
     }
   };
   reader.readAsText(file);
@@ -21028,7 +21052,7 @@ function handlePresetFileSelected(event) {
 
 function applyPatchPresetData(presetArray) {
   if (!Array.isArray(presetArray) || presetArray.length === 0) {
-    alert('Format preset tidak valid (harus array JSON standar Revancify).');
+    if (typeof showRvxToast === 'function') showRvxToast('Format preset tidak valid (harus array JSON standar Revancify).');
     return;
   }
 
@@ -21036,12 +21060,11 @@ function applyPatchPresetData(presetArray) {
   const entry = presetArray.find(item => item.pkgName === pkgName);
 
   if (!entry || !Array.isArray(entry.patches)) {
-    alert('Tidak ditemukan data patch yang sesuai dalam file preset JSON ini.');
+    if (typeof showRvxToast === 'function') showRvxToast('Tidak ditemukan data patch yang sesuai untuk aplikasi ini.');
     return;
   }
 
   STATE.activePreset = '';
-  // Apply patches
   if (!STATE.selectedPatches) STATE.selectedPatches = new Set();
   STATE.selectedPatches.clear();
 
@@ -21055,7 +21078,6 @@ function applyPatchPresetData(presetArray) {
     }
   });
 
-  // Apply options if present
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
     entry.options.forEach(opt => {
@@ -21065,9 +21087,18 @@ function applyPatchPresetData(presetArray) {
     });
   }
 
-  // Re-render patch list and summaries
+  document.getElementById('patchBulkMenu')?.classList.add('hidden');
+  document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
+
+  const isWizard = STATE.activeScreen === 'wizard' || Boolean(document.getElementById('screenWizard')?.classList.contains('active'));
   if (typeof renderMorphePatchList === 'function') {
-    renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+    renderMorphePatchList(isWizard ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+  }
+  if (isWizard && typeof updateWizardPatchStats === 'function') {
+    updateWizardPatchStats();
+  }
+  if (typeof setText === 'function') {
+    setText('presetSelectionStatus', `Preset dimuat · ${matched} patch aktif`);
   }
   if (typeof syncAllSummaries === 'function') {
     syncAllSummaries();
@@ -21076,10 +21107,9 @@ function applyPatchPresetData(presetArray) {
     updateWizardNavigationState();
   }
 
-  if (typeof showToast === 'function') {
-    showToast(`Preset berhasil dimuat: ${matched} patch aktif diterapkan!`);
-  } else {
-    alert(`Preset berhasil dimuat: ${matched} patch aktif diterapkan!`);
+  const notify = typeof showRvxToast === 'function' ? showRvxToast : (typeof showToast === 'function' ? showToast : null);
+  if (notify) {
+    notify(`Preset dimuat: ${matched} patch aktif diterapkan.`);
   }
 }
 
@@ -21907,7 +21937,11 @@ function showRvxToast(message) {
   clearTimeout(rvxToastTimer);
   rvxToastTimer = setTimeout(() => {
     toast?.classList.remove('visible');
-  }, 2000);
+  }, 2600);
+}
+
+function showToast(message) {
+  return showRvxToast(message);
 }
 
 /**

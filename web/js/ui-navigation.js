@@ -32,7 +32,11 @@ function showRvxToast(message) {
   clearTimeout(rvxToastTimer);
   rvxToastTimer = setTimeout(() => {
     toast?.classList.remove('visible');
-  }, 2000);
+  }, 2600);
+}
+
+function showToast(message) {
+  return showRvxToast(message);
 }
 
 /**

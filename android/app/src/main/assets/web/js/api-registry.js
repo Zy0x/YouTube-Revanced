@@ -476,16 +476,33 @@ async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refr
   }
 }
 
+function unwrapReseamTypedValue(raw) {
+  return raw && typeof raw === 'object' && !Array.isArray(raw) && 'value' in raw && 'type' in raw ? raw.value : raw;
+}
+
 function normalizeReseamOption(option) {
-  if (!option || !option.key) return option;
-  if (option.default_value === undefined && option.option_type === undefined) return option;
+  if (!option?.key || (option.default_value === undefined && option.option_type === undefined && option.presets === undefined)) return option;
+  const rawType = String(option.option_type || option.type || option.default_value?.type || 'string');
+  let values = option.valid_values ?? option.values ?? null;
+  if (Array.isArray(option.presets) && option.presets.length > 0) {
+    const map = {};
+    option.presets.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const val = unwrapReseamTypedValue(item.value);
+      const label = item.label || String(val ?? '');
+      if (label) map[label] = val;
+    });
+    if (Object.keys(map).length > 0) values = map;
+  }
+  const hasStrictValid = Array.isArray(option.valid_values) && option.valid_values.length > 0;
   return {
     key: option.key,
     title: option.title || option.key,
     description: option.description || '',
-    type: option.option_type || option.type || option.default_value?.type || 'string',
-    default: option.default_value !== undefined ? option.default_value?.value : option.default,
-    values: option.valid_values ?? option.values ?? null,
+    type: rawType.toLowerCase() === 'bool' ? 'boolean' : rawType,
+    default: option.default_value !== undefined ? unwrapReseamTypedValue(option.default_value) : option.default,
+    values,
+    allowsCustom: option.allows_custom === false ? false : option.allows_custom === true ? true : !hasStrictValid,
     required: Boolean(option.required)
   };
 }
