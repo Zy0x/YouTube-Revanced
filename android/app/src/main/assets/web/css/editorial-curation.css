@@ -336,15 +336,51 @@
 
 .patch-options-card .morphe-input:focus,
 .patch-options-card .morphe-select:focus,
-.patch-options-card .option-smart-switch:focus {
+.patch-options-card .option-smart-switch:focus,
+.patch-options-card .option-preset-chip:focus {
   border-color: var(--m3-primary, var(--rvx-accent));
   box-shadow: 0 0 0 1px var(--m3-primary, var(--rvx-accent));
 }
 
+.patch-options-card .morphe-input:focus,
 .patch-options-card .morphe-input:focus-visible,
+.patch-options-card .morphe-select:focus,
 .patch-options-card .morphe-select:focus-visible,
-.patch-options-card .option-smart-switch:focus-visible {
+.patch-options-card .option-smart-switch:focus,
+.patch-options-card .option-smart-switch:focus-visible,
+.patch-options-card .option-preset-chip:focus,
+.patch-options-card .option-preset-chip:focus-visible {
   outline: none !important;
+}
+
+.option-combo-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.option-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.option-preset-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--morphe-border-strong, rgba(255, 255, 255, 0.16));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--m3-on-surface-variant, #d5c3be);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.option-preset-chip.active {
+  border-color: var(--m3-primary, var(--rvx-accent));
+  background: var(--m3-secondary-container, rgba(255, 180, 168, 0.16));
+  color: var(--m3-on-secondary-container, #ffdad5);
 }
 
 .patch-options-card .modal-footer {

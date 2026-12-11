@@ -1,3 +1,6 @@
+## v2.1.79 (2026-12-12)
+- **Perbaikan Cache CSS `editorial.css` & Input Kustom `Clone app`**: Menyelaraskan parameter versi `?v=` di `web/css/editorial.css` (yang sebelumnya tertahan di `2.1.44` sehingga di-cache *immutable* oleh WebView), menonaktifkan `outline` siku pada `:focus` maupun `:focus-visible`, serta mengganti dropdown tunggal `Default` pada **Clone app → Package name** menjadi kontrol kombinasi chip preset `Default` + kolom teks agar pengguna bisa langsung memasukkan nama paket kustom.
+
 ## v2.1.78 (2026-12-11)
 - **Perbaikan Border Fokus Mengikuti Sudut Membulat pada Modal Opsi**: Mengganti `outline: 3px solid ... !important` dari `material3-tokens.css` pada kontrol di dalam `#patchOptionsModal` dengan `outline: none !important` + `border-color` & `box-shadow` membulat agar tidak pernah terpotong siku di tepi kiri/kanan.
 

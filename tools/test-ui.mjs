@@ -1504,5 +1504,12 @@ test('Patch Options modal hugs content height, formats inline bullet lists, and 
   assert.match(curationCss, /\.patch-options-card \.modal-body\s*\{[^}]*padding:\s*4px 6px;/);
   assert.match(curationCss, /\.patch-options-card \.morphe-select:focus-visible[\s\S]*?outline:\s*none\s*!important;/);
   assert.match(optionsJs, /function formatPatchOptionDescription\(/);
+  assert.match(optionsJs, /option-combo-control/);
   assert.match(optionsJs, /isKnownChoice/);
+
+  const styleCss = read('web/style.css');
+  const editorialCss = read('web/css/editorial.css');
+  const styleVer = styleCss.match(/Version:\s*([0-9.]+)/)?.[1];
+  assert.ok(styleVer);
+  assert.match(editorialCss, new RegExp(`editorial-curation\\.css\\?v=${styleVer.replace(/\./g, '\\.')}`));
 });

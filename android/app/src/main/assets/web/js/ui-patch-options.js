@@ -237,6 +237,20 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
         <small class="option-preview-source-note" title="${escapeHtml(provenance)}">Aset source terverifikasi · ${escapeHtml(provenance)}</small>
       </div>`;
     }
+    const isEditablePreset = normalizePatchOptionType(option) === 'string' && (/packagename/i.test(option.key) || choices.length === 1);
+    if (isEditablePreset) {
+      const strVal = optionValueForInput(currentValue);
+      return `<div class="option-combo-control" data-combo-key="${key}">
+        <div class="option-preset-chips" role="group" aria-label="Preset ${escapeHtml(option.title || option.key)}">
+          ${choices.map(item => {
+            const val = String(item.value);
+            const active = strVal === val;
+            return `<button type="button" class="option-preset-chip ${active ? 'active' : ''}" data-preset-val="${escapeHtml(val)}">${escapeHtml(item.label)}</button>`;
+          }).join('')}
+        </div>
+        <input type="text" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Pilih preset di atas atau ketik nilai kustom (mis. app.example.youtube)">
+      </div>`;
+    }
     const hasCurrentChoice = choices.some(item => String(item.value) === String(currentValue ?? ''));
     return `<select class="morphe-select modal-opt-input option-smart-select" data-opt-key="${key}" data-opt-control="choice">
       ${!hasCurrentChoice ? '<option value="__rvx_null__" selected>Belum dipilih</option>' : ''}
@@ -410,6 +424,23 @@ function bindPatchOptionControls(patch) {
       updatePatchOptionConditionalFields();
       validatePatchOptionsDraft(patch);
     });
+  });
+  body.querySelectorAll('.option-combo-control').forEach(combo => {
+    const textInput = combo.querySelector('.modal-opt-input');
+    const chips = Array.from(combo.querySelectorAll('.option-preset-chip'));
+    const syncChips = () => {
+      const val = String(textInput?.value || '');
+      chips.forEach(chip => chip.classList.toggle('active', chip.dataset.presetVal === val));
+    };
+    chips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        if (!textInput) return;
+        textInput.value = chip.dataset.presetVal || '';
+        syncChips();
+        textInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+    textInput?.addEventListener('input', syncChips);
   });
   body.querySelectorAll('.modal-opt-input:not(.option-smart-switch)').forEach(input => {
     const update = () => {
