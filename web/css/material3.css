@@ -775,8 +775,8 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep3 .wizard-version-compact-header .wizard-pane-title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
 #wizardStep3 .version-inline-meta { color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 500; }
 #wizardStep3 .version-mode-toolbar { flex: 0 0 auto; display: grid; gap: 6px; padding: 0 0 8px; }
-#wizardStep3 .tag-filter-pills { display: flex; min-height: 44px; align-items: center; gap: 2px; padding: 3px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); }
-#wizardStep3 .tag-filter-pill { min-width: 0; min-height: 38px; flex: 1 1 0; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
+#wizardStep3 .tag-filter-pills { display: flex; min-height: 50px; align-items: center; gap: 2px; padding: 3px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); }
+#wizardStep3 .tag-filter-pill { min-width: 0; min-height: 44px; flex: 1 1 0; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
 #wizardStep3 .tag-filter-pill.active,
 #wizardStep3 .tag-filter-pill[aria-selected="true"] { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); font-weight: 650; }
 #wizardStep3 .tag-search-field { min-height: 44px; margin-bottom: 8px; border: 1px solid transparent; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface-variant); }

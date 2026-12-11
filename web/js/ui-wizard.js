@@ -448,6 +448,19 @@ function selectWizardVersionTab(tab) {
   }
 }
 
+function resetWizardVersionTab() {
+  wizardVersionTab = 'recommended';
+  const errEl = document.getElementById('manualVersionError');
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  const drawer = document.getElementById('drawerManualVersion');
+  const icon = document.getElementById('manualVersionToggleIcon');
+  if (drawer && !drawer.classList.contains('hidden')) drawer.classList.add('hidden');
+  if (icon) icon.textContent = '▾';
+}
+
 function setVersionSelectionInPlace(selectedVersion) {
   document.querySelectorAll('#wizardVersionList .version-choice-row').forEach(row => {
     const selected = row.dataset.version === selectedVersion;
@@ -475,7 +488,11 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
   document.getElementById('wizardVersionSearchAnchor')?.classList.toggle('hidden', !isAllTab);
   document.getElementById('otherVersionsCatalogSection')?.classList.toggle('hidden', !isAllTab);
   document.getElementById('wizardManualVersionAccordion')?.classList.toggle('hidden', !isAllTab);
-  document.getElementById('btnOpenOtherVersions')?.classList.toggle('hidden', isAllTab);
+  const searchInput = document.getElementById('inputOtherVersionSearch');
+  const expectedQuery = STATE.otherVersionsQuery || '';
+  if (searchInput && searchInput.value !== expectedQuery) {
+    searchInput.value = expectedQuery;
+  }
 
   const container = document.getElementById('wizardVersionList');
   if (!container) return;
@@ -532,7 +549,14 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     } else if (manifestState.status === 'error') {
       container.innerHTML = `<div class="version-empty-state">${escapeHtml(manifestState.error || 'Metadata sumber gagal dimuat.')} Tekan muat ulang di pojok kanan atas untuk mencoba lagi.</div>`;
     } else {
-      container.innerHTML = `<div class="version-empty-state">${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan versi APK yang dapat diverifikasi untuk aplikasi ini.</div>`;
+      const quickInstalledBtn = installedVer
+        ? `<button type="button" class="morphe-pill-btn morphe-pill-sky btn-sm" id="btnUseInstalledEmptyVer">Gunakan terpasang (v${escapeHtml(installedVer)})</button>`
+        : '';
+      container.innerHTML = `<div class="version-empty-state"><span>${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan daftar versi APK khusus untuk aplikasi ini.</span><div class="version-empty-actions">${quickInstalledBtn}<button type="button" class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnJumpToCatalogTab">Buka Katalog APK</button></div></div>`;
+      container.querySelector('#btnJumpToCatalogTab')?.addEventListener('click', () => selectWizardVersionTab('all'));
+      container.querySelector('#btnUseInstalledEmptyVer')?.addEventListener('click', () => {
+        if (typeof showExternalVersionWarning === 'function') showExternalVersionWarning(installedVer);
+      });
     }
   }
 
@@ -614,14 +638,13 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
       ? `${versions.length + STATE.otherVersions.length} versi ditampilkan`
       : `${totalVersions} versi direkomendasikan sumber`;
   }
-  if (isAllTab) renderOtherVersionsList();
+  if (isAllTab) renderOtherVersionsList({ recommendedMatchesCount: versions.length });
   if (preserveScroll && scrollEl) scrollEl.scrollTop = preservedScrollTop;
   syncWizardVersionSearchToggle();
   updateWizardNavigationState();
 }
 
 function bindOtherVersionsEvents() {
-  document.getElementById('btnOpenOtherVersions')?.addEventListener('click', () => selectWizardVersionTab('all'));
   document.querySelectorAll('[data-version-tab]').forEach(button => {
     button.addEventListener('click', () => selectWizardVersionTab(button.dataset.versionTab));
   });
@@ -631,6 +654,13 @@ function bindOtherVersionsEvents() {
   toggleManualBtn?.addEventListener('click', () => {
     const isHidden = drawerManual?.classList.toggle('hidden');
     if (manualIcon) manualIcon.textContent = isHidden ? '▾' : '▴';
+  });
+  document.getElementById('inputManualVersion')?.addEventListener('input', () => {
+    const errEl = document.getElementById('manualVersionError');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
   });
   document.getElementById('inputOtherVersionSearch')?.addEventListener('input', event => {
     STATE.otherVersionsQuery = event.target.value.trim();

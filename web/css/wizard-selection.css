@@ -920,11 +920,16 @@
 #wizardStep3 .version-support-badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; }
 #wizardStep3 .version-choice-number { font-size: 14px; font-weight: 700; }
 #wizardStep3 .version-support-count { color: var(--m3-on-surface-variant); font-size: 12px; }
-#wizardStep3 .other-version-row { min-height: 70px; grid-template-columns: auto minmax(0, 1fr) auto 12px; gap: 12px; padding: 13px 14px; }
-#wizardStep3 .other-version-row.active .version-choice-radio { border-color: var(--rvx-accent); background: var(--rvx-accent); }
+#wizardStep3 .other-version-row { min-height: 70px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 13px 14px; }
+#wizardStep3 .other-version-row.active .version-choice-radio { border-color: var(--rvx-accent); background: var(--rvx-accent); color: var(--m3-on-primary, #111); }
 #wizardStep3 .other-version-main { gap: 4px; }
 #wizardStep3 .other-version-main strong { font-size: 14px; }
 #wizardStep3 .external-version-badge { border-radius: 999px; padding: 3px 8px; font-size: 10px; }
+#wizardStep3 .version-empty-state { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 20px 14px; }
+#wizardStep3 .version-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#wizardStep3 .tag-manual-toggle-btn { min-height: 44px; }
+#wizardStep3 .tag-manual-drawer { flex-wrap: wrap; }
+#wizardStep3 .tag-manual-error { flex: 1 0 100%; margin: 4px 0 0; color: var(--m3-error, var(--rvx-danger)); font-size: 12px; }
 
 
 

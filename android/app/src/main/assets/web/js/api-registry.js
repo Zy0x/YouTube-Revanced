@@ -396,7 +396,10 @@ function resetOtherVersionCatalog({ preserveSelection = false } = {}) {
   STATE.otherVersionsChannel = 'all';
   STATE.otherVersionsLoading = false;
   STATE.otherVersionsRefreshedAt = 0;
-  if (!preserveSelection) STATE.selectedExternalVersion = null;
+  if (!preserveSelection) {
+    STATE.selectedExternalVersion = null;
+    if (typeof resetWizardVersionTab === 'function') resetWizardVersionTab();
+  }
 }
 
 function normalizeVersionSearchQuery(raw) {

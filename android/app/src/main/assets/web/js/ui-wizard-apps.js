@@ -474,7 +474,7 @@ function syncWizardVersionSearchToggle(queryText = null) {
   });
 }
 
-function renderOtherVersionsList() {
+function renderOtherVersionsList({ recommendedMatchesCount = 0 } = {}) {
   const list = document.getElementById('otherVersionsList');
   const status = document.getElementById('otherVersionsStatus');
   const loadMore = document.getElementById('btnLoadMoreVersions');
@@ -505,9 +505,15 @@ function renderOtherVersionsList() {
   if (STATE.otherVersionsLoading && items.length === 0) {
     status.textContent = 'Memuat versi yang diketahui…';
   } else if (items.length === 0) {
-    status.textContent = query
-      ? 'Tidak ada versi katalog tambahan yang cocok.'
-      : 'Belum ada versi tambahan yang dapat dimuat.';
+    if (recommendedMatchesCount > 0) {
+      status.textContent = STATE.otherVersionsNextOffset !== null
+        ? 'Hasil awal sudah tercantum di daftar rekomendasi di atas.'
+        : '';
+    } else {
+      status.textContent = query
+        ? 'Tidak ada versi katalog yang cocok.'
+        : 'Belum ada versi tambahan yang dapat dimuat.';
+    }
   } else {
     status.textContent = STATE.otherVersionsTotal > items.length
       ? `${items.length} dari ${STATE.otherVersionsTotal} versi tambahan`
@@ -528,13 +534,13 @@ function renderOtherVersionsList() {
       <span class="version-choice-radio" aria-hidden="true">${selected ? SVG_CHECK : ''}</span>
       <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${item.isBeta ? 'Beta / pra-rilis' : 'Stabil'} · ${originLabel}</small></span>
       <span class="external-version-badge">Di luar rekomendasi</span>
-      <span aria-hidden="true">›</span>
     `;
     row.addEventListener('click', () => showExternalVersionWarning(version));
     list.appendChild(row);
   });
 
-  loadMore.classList.toggle('hidden', STATE.otherVersionsNextOffset === null || STATE.otherVersions.length === 0);
+  const hasMore = STATE.otherVersionsNextOffset !== null && STATE.otherVersionsNextOffset !== undefined;
+  loadMore.classList.toggle('hidden', !hasMore);
   loadMore.disabled = STATE.otherVersionsLoading;
   loadMore.textContent = STATE.otherVersionsLoading ? 'Memuat…' : 'Muat berikutnya';
 }
@@ -553,7 +559,7 @@ async function loadOtherVersions({ reset = false, refresh = false } = {}) {
     append: !reset
   });
   if (result?.stale) return;
-  if (wizardVersionTab === 'all') renderWizardVersionStep();
+  if (wizardVersionTab === 'all') renderWizardVersionStep({ preserveScroll: !reset });
   if (!result.ok) {
     const status = document.getElementById('otherVersionsStatus');
     if (status) status.textContent = `Katalog tidak dapat diperbarui. ${STATE.otherVersions.length ? 'Data terakhir tetap ditampilkan.' : result.error}`;
@@ -561,8 +567,22 @@ async function loadOtherVersions({ reset = false, refresh = false } = {}) {
 }
 
 function showExternalVersionWarning(version) {
-  pendingExternalVersion = String(version || '').trim().replace(/^v/i, '');
-  if (!pendingExternalVersion || !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(pendingExternalVersion)) return;
+  const errEl = document.getElementById('manualVersionError');
+  const candidate = String(version || '').trim().replace(/^v/i, '');
+  if (!candidate || !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(candidate)) {
+    pendingExternalVersion = '';
+    if (errEl) {
+      errEl.textContent = 'Masukkan nomor versi APK yang valid (contoh: 20.14.43).';
+      errEl.classList.remove('hidden');
+    }
+    document.getElementById('inputManualVersion')?.focus();
+    return;
+  }
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  pendingExternalVersion = candidate;
   const warning = document.getElementById('externalVersionWarning');
   const title = document.getElementById('externalVersionWarningTitle');
   if (title) title.textContent = `v${pendingExternalVersion} berada di luar rekomendasi sumber`;
@@ -581,6 +601,13 @@ function confirmExternalVersionSelection() {
   STATE.currentVersion = pendingExternalVersion;
   pendingExternalVersion = '';
   document.getElementById('externalVersionWarning')?.classList.add('hidden');
-  renderWizardVersionStep();
+  const input = document.getElementById('inputManualVersion');
+  if (input && input.value.trim().replace(/^v/i, '') === STATE.currentVersion) {
+    input.value = '';
+    document.getElementById('drawerManualVersion')?.classList.add('hidden');
+    const icon = document.getElementById('manualVersionToggleIcon');
+    if (icon) icon.textContent = '▾';
+  }
+  renderWizardVersionStep({ preserveScroll: true });
   syncAllSummaries();
 }

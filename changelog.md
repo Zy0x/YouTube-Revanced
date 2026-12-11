@@ -1,3 +1,6 @@
+## v2.1.68 (2026-12-11)
+- **Audit & Penyempurnaan Halaman Versi APK**: Menambahkan umpan balik error validasi untuk input versi manual, menyinkronkan ulang tab ke `Direkomendasikan` saat ganti aplikasi/sumber serta menjaga isi kotak pencarian tetap sinkron saat kembali, memperbaiki visibilitas tombol `Muat berikutnya` pada katalog besar, menyatukan gaya kartu radio tanpa panah palsu `›`, memindahkan akordeon versi manual ke dalam area gulir, menambah pintasan ke `Katalog APK` / versi terpasang bagi sumber universal, serta menaikkan target sentuh tab filter minimal `44 px`.
+
 ## v2.1.67 (2026-12-07)
 - **Navigasi & Pemilihan Instan tanpa Lompatan Urutan Lintas Halaman**: Menghapus pengurutan ulang item terpilih ke baris teratas dan menjaga posisi gulir di halaman **Sumber**, memperbarui status pilihan radio secara langsung di tempat (*in-place*) pada langkah **Rilis** dan **Versi APK** tanpa merombak DOM, mengaktifkan transisi instan **Sumber → Rilis** dan **Rilis → Versi APK** menggunakan data cache lokal serta prefetch latar belakang manifest patch terdeduplikasi.
 

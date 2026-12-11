@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.67
+   Version: 2.1.68
    ========================================================================== */
 
 /* ==========================================================================
@@ -4019,11 +4019,16 @@ select option {
 #wizardStep3 .version-support-badge { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 600; }
 #wizardStep3 .version-choice-number { font-size: 14px; font-weight: 700; }
 #wizardStep3 .version-support-count { color: var(--m3-on-surface-variant); font-size: 12px; }
-#wizardStep3 .other-version-row { min-height: 70px; grid-template-columns: auto minmax(0, 1fr) auto 12px; gap: 12px; padding: 13px 14px; }
-#wizardStep3 .other-version-row.active .version-choice-radio { border-color: var(--rvx-accent); background: var(--rvx-accent); }
+#wizardStep3 .other-version-row { min-height: 70px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding: 13px 14px; }
+#wizardStep3 .other-version-row.active .version-choice-radio { border-color: var(--rvx-accent); background: var(--rvx-accent); color: var(--m3-on-primary, #111); }
 #wizardStep3 .other-version-main { gap: 4px; }
 #wizardStep3 .other-version-main strong { font-size: 14px; }
 #wizardStep3 .external-version-badge { border-radius: 999px; padding: 3px 8px; font-size: 10px; }
+#wizardStep3 .version-empty-state { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 20px 14px; }
+#wizardStep3 .version-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#wizardStep3 .tag-manual-toggle-btn { min-height: 44px; }
+#wizardStep3 .tag-manual-drawer { flex-wrap: wrap; }
+#wizardStep3 .tag-manual-error { flex: 1 0 100%; margin: 4px 0 0; color: var(--m3-error, var(--rvx-danger)); font-size: 12px; }
 
 
 
@@ -9527,8 +9532,8 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 #wizardStep3 .wizard-version-compact-header .wizard-pane-title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }
 #wizardStep3 .version-inline-meta { color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 500; }
 #wizardStep3 .version-mode-toolbar { flex: 0 0 auto; display: grid; gap: 6px; padding: 0 0 8px; }
-#wizardStep3 .tag-filter-pills { display: flex; min-height: 44px; align-items: center; gap: 2px; padding: 3px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); }
-#wizardStep3 .tag-filter-pill { min-width: 0; min-height: 38px; flex: 1 1 0; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
+#wizardStep3 .tag-filter-pills { display: flex; min-height: 50px; align-items: center; gap: 2px; padding: 3px; border: 0; border-radius: 14px; background: var(--m3-surface-container-high); }
+#wizardStep3 .tag-filter-pill { min-width: 0; min-height: 44px; flex: 1 1 0; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--m3-on-surface-variant); font-size: 12px; font-weight: 550; }
 #wizardStep3 .tag-filter-pill.active,
 #wizardStep3 .tag-filter-pill[aria-selected="true"] { background: var(--m3-secondary-container); color: var(--m3-on-secondary-container); font-weight: 650; }
 #wizardStep3 .tag-search-field { min-height: 44px; margin-bottom: 8px; border: 1px solid transparent; border-radius: 14px; background: var(--m3-surface-container-high); color: var(--m3-on-surface-variant); }
@@ -9857,15 +9862,16 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
         <div aria-label="Versi aplikasi yang diketahui" class="other-versions-list" id="otherVersionsList" role="radiogroup"> </div>
         <button class="wizard-app-load-more hidden" id="btnLoadMoreVersions" type="button">Muat berikutnya</button>
        </div>
+       <div class="tag-manual-accordion version-manual-accordion hidden" id="wizardManualVersionAccordion">
+        <button class="tag-manual-toggle-btn" id="btnToggleManualVersion" type="button"><span>Punya versi APK manual? Masukkan di sini</span> <span class="manual-toggle-arrow" id="manualVersionToggleIcon">▾</span></button>
+        <div class="tag-manual-drawer hidden" id="drawerManualVersion">
+         <input autocomplete="off" class="morphe-input" id="inputManualVersion" inputmode="text" placeholder="Contoh: 20.14.43" type="text"/>
+         <button class="btn-clean-primary btn-sm" id="btnUseManualVersion" type="button">Terapkan</button>
+         <p class="tag-manual-error hidden" id="manualVersionError" role="alert"></p>
+        </div>
+       </div>
       </div>
       <button aria-hidden="true" aria-label="Kembali ke atas daftar versi" class="wizard-back-to-top-fab" id="btnWizardStep3BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
-     </div>
-     <div class="tag-manual-accordion version-manual-accordion hidden" id="wizardManualVersionAccordion">
-      <button class="tag-manual-toggle-btn" id="btnToggleManualVersion" type="button"><span>Punya versi APK manual? Masukkan di sini</span> <span class="manual-toggle-arrow" id="manualVersionToggleIcon">▾</span></button>
-      <div class="tag-manual-drawer hidden" id="drawerManualVersion">
-       <input autocomplete="off" class="morphe-input" id="inputManualVersion" inputmode="text" placeholder="Contoh: 20.14.43" type="text"/>
-       <button class="btn-clean-primary btn-sm" id="btnUseManualVersion" type="button">Terapkan</button>
-      </div>
      </div>
      <div class="external-version-warning hidden" id="externalVersionWarning" role="alertdialog" aria-labelledby="externalVersionWarningTitle">
       <strong id="externalVersionWarningTitle">Versi ini berada di luar rekomendasi sumber.</strong>
@@ -12522,7 +12528,10 @@ function resetOtherVersionCatalog({ preserveSelection = false } = {}) {
   STATE.otherVersionsChannel = 'all';
   STATE.otherVersionsLoading = false;
   STATE.otherVersionsRefreshedAt = 0;
-  if (!preserveSelection) STATE.selectedExternalVersion = null;
+  if (!preserveSelection) {
+    STATE.selectedExternalVersion = null;
+    if (typeof resetWizardVersionTab === 'function') resetWizardVersionTab();
+  }
 }
 
 function normalizeVersionSearchQuery(raw) {
@@ -16823,7 +16832,7 @@ function syncWizardVersionSearchToggle(queryText = null) {
   });
 }
 
-function renderOtherVersionsList() {
+function renderOtherVersionsList({ recommendedMatchesCount = 0 } = {}) {
   const list = document.getElementById('otherVersionsList');
   const status = document.getElementById('otherVersionsStatus');
   const loadMore = document.getElementById('btnLoadMoreVersions');
@@ -16854,9 +16863,15 @@ function renderOtherVersionsList() {
   if (STATE.otherVersionsLoading && items.length === 0) {
     status.textContent = 'Memuat versi yang diketahui…';
   } else if (items.length === 0) {
-    status.textContent = query
-      ? 'Tidak ada versi katalog tambahan yang cocok.'
-      : 'Belum ada versi tambahan yang dapat dimuat.';
+    if (recommendedMatchesCount > 0) {
+      status.textContent = STATE.otherVersionsNextOffset !== null
+        ? 'Hasil awal sudah tercantum di daftar rekomendasi di atas.'
+        : '';
+    } else {
+      status.textContent = query
+        ? 'Tidak ada versi katalog yang cocok.'
+        : 'Belum ada versi tambahan yang dapat dimuat.';
+    }
   } else {
     status.textContent = STATE.otherVersionsTotal > items.length
       ? `${items.length} dari ${STATE.otherVersionsTotal} versi tambahan`
@@ -16877,13 +16892,13 @@ function renderOtherVersionsList() {
       <span class="version-choice-radio" aria-hidden="true">${selected ? SVG_CHECK : ''}</span>
       <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${item.isBeta ? 'Beta / pra-rilis' : 'Stabil'} · ${originLabel}</small></span>
       <span class="external-version-badge">Di luar rekomendasi</span>
-      <span aria-hidden="true">›</span>
     `;
     row.addEventListener('click', () => showExternalVersionWarning(version));
     list.appendChild(row);
   });
 
-  loadMore.classList.toggle('hidden', STATE.otherVersionsNextOffset === null || STATE.otherVersions.length === 0);
+  const hasMore = STATE.otherVersionsNextOffset !== null && STATE.otherVersionsNextOffset !== undefined;
+  loadMore.classList.toggle('hidden', !hasMore);
   loadMore.disabled = STATE.otherVersionsLoading;
   loadMore.textContent = STATE.otherVersionsLoading ? 'Memuat…' : 'Muat berikutnya';
 }
@@ -16902,7 +16917,7 @@ async function loadOtherVersions({ reset = false, refresh = false } = {}) {
     append: !reset
   });
   if (result?.stale) return;
-  if (wizardVersionTab === 'all') renderWizardVersionStep();
+  if (wizardVersionTab === 'all') renderWizardVersionStep({ preserveScroll: !reset });
   if (!result.ok) {
     const status = document.getElementById('otherVersionsStatus');
     if (status) status.textContent = `Katalog tidak dapat diperbarui. ${STATE.otherVersions.length ? 'Data terakhir tetap ditampilkan.' : result.error}`;
@@ -16910,8 +16925,22 @@ async function loadOtherVersions({ reset = false, refresh = false } = {}) {
 }
 
 function showExternalVersionWarning(version) {
-  pendingExternalVersion = String(version || '').trim().replace(/^v/i, '');
-  if (!pendingExternalVersion || !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(pendingExternalVersion)) return;
+  const errEl = document.getElementById('manualVersionError');
+  const candidate = String(version || '').trim().replace(/^v/i, '');
+  if (!candidate || !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(candidate)) {
+    pendingExternalVersion = '';
+    if (errEl) {
+      errEl.textContent = 'Masukkan nomor versi APK yang valid (contoh: 20.14.43).';
+      errEl.classList.remove('hidden');
+    }
+    document.getElementById('inputManualVersion')?.focus();
+    return;
+  }
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  pendingExternalVersion = candidate;
   const warning = document.getElementById('externalVersionWarning');
   const title = document.getElementById('externalVersionWarningTitle');
   if (title) title.textContent = `v${pendingExternalVersion} berada di luar rekomendasi sumber`;
@@ -16930,7 +16959,14 @@ function confirmExternalVersionSelection() {
   STATE.currentVersion = pendingExternalVersion;
   pendingExternalVersion = '';
   document.getElementById('externalVersionWarning')?.classList.add('hidden');
-  renderWizardVersionStep();
+  const input = document.getElementById('inputManualVersion');
+  if (input && input.value.trim().replace(/^v/i, '') === STATE.currentVersion) {
+    input.value = '';
+    document.getElementById('drawerManualVersion')?.classList.add('hidden');
+    const icon = document.getElementById('manualVersionToggleIcon');
+    if (icon) icon.textContent = '▾';
+  }
+  renderWizardVersionStep({ preserveScroll: true });
   syncAllSummaries();
 }
 
@@ -19117,6 +19153,19 @@ function selectWizardVersionTab(tab) {
   }
 }
 
+function resetWizardVersionTab() {
+  wizardVersionTab = 'recommended';
+  const errEl = document.getElementById('manualVersionError');
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList.add('hidden');
+  }
+  const drawer = document.getElementById('drawerManualVersion');
+  const icon = document.getElementById('manualVersionToggleIcon');
+  if (drawer && !drawer.classList.contains('hidden')) drawer.classList.add('hidden');
+  if (icon) icon.textContent = '▾';
+}
+
 function setVersionSelectionInPlace(selectedVersion) {
   document.querySelectorAll('#wizardVersionList .version-choice-row').forEach(row => {
     const selected = row.dataset.version === selectedVersion;
@@ -19144,7 +19193,11 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
   document.getElementById('wizardVersionSearchAnchor')?.classList.toggle('hidden', !isAllTab);
   document.getElementById('otherVersionsCatalogSection')?.classList.toggle('hidden', !isAllTab);
   document.getElementById('wizardManualVersionAccordion')?.classList.toggle('hidden', !isAllTab);
-  document.getElementById('btnOpenOtherVersions')?.classList.toggle('hidden', isAllTab);
+  const searchInput = document.getElementById('inputOtherVersionSearch');
+  const expectedQuery = STATE.otherVersionsQuery || '';
+  if (searchInput && searchInput.value !== expectedQuery) {
+    searchInput.value = expectedQuery;
+  }
 
   const container = document.getElementById('wizardVersionList');
   if (!container) return;
@@ -19201,7 +19254,14 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     } else if (manifestState.status === 'error') {
       container.innerHTML = `<div class="version-empty-state">${escapeHtml(manifestState.error || 'Metadata sumber gagal dimuat.')} Tekan muat ulang di pojok kanan atas untuk mencoba lagi.</div>`;
     } else {
-      container.innerHTML = `<div class="version-empty-state">${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan versi APK yang dapat diverifikasi untuk aplikasi ini.</div>`;
+      const quickInstalledBtn = installedVer
+        ? `<button type="button" class="morphe-pill-btn morphe-pill-sky btn-sm" id="btnUseInstalledEmptyVer">Gunakan terpasang (v${escapeHtml(installedVer)})</button>`
+        : '';
+      container.innerHTML = `<div class="version-empty-state"><span>${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan daftar versi APK khusus untuk aplikasi ini.</span><div class="version-empty-actions">${quickInstalledBtn}<button type="button" class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnJumpToCatalogTab">Buka Katalog APK</button></div></div>`;
+      container.querySelector('#btnJumpToCatalogTab')?.addEventListener('click', () => selectWizardVersionTab('all'));
+      container.querySelector('#btnUseInstalledEmptyVer')?.addEventListener('click', () => {
+        if (typeof showExternalVersionWarning === 'function') showExternalVersionWarning(installedVer);
+      });
     }
   }
 
@@ -19283,14 +19343,13 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
       ? `${versions.length + STATE.otherVersions.length} versi ditampilkan`
       : `${totalVersions} versi direkomendasikan sumber`;
   }
-  if (isAllTab) renderOtherVersionsList();
+  if (isAllTab) renderOtherVersionsList({ recommendedMatchesCount: versions.length });
   if (preserveScroll && scrollEl) scrollEl.scrollTop = preservedScrollTop;
   syncWizardVersionSearchToggle();
   updateWizardNavigationState();
 }
 
 function bindOtherVersionsEvents() {
-  document.getElementById('btnOpenOtherVersions')?.addEventListener('click', () => selectWizardVersionTab('all'));
   document.querySelectorAll('[data-version-tab]').forEach(button => {
     button.addEventListener('click', () => selectWizardVersionTab(button.dataset.versionTab));
   });
@@ -19300,6 +19359,13 @@ function bindOtherVersionsEvents() {
   toggleManualBtn?.addEventListener('click', () => {
     const isHidden = drawerManual?.classList.toggle('hidden');
     if (manualIcon) manualIcon.textContent = isHidden ? '▾' : '▴';
+  });
+  document.getElementById('inputManualVersion')?.addEventListener('input', () => {
+    const errEl = document.getElementById('manualVersionError');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
   });
   document.getElementById('inputOtherVersionSearch')?.addEventListener('input', event => {
     STATE.otherVersionsQuery = event.target.value.trim();

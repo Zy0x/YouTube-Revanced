@@ -1246,3 +1246,106 @@ test('wizard source list preserves natural order without jumping selected items 
   assert.equal(loaded.length, 1);
   assert.equal(fetchCount, 1);
 });
+
+test('version picker validates manual input, syncs tab/search state, and preserves load-more visibility', async () => {
+  const makeEl = (id = '') => {
+    const classes = new Set();
+    return {
+      id,
+      value: '',
+      textContent: '',
+      innerHTML: '',
+      disabled: false,
+      hidden: false,
+      children: [],
+      dataset: {},
+      classList: {
+        add: (...names) => names.forEach(n => classes.add(n)),
+        remove: (...names) => names.forEach(n => classes.delete(n)),
+        toggle: (n, force) => (force === undefined ? (classes.has(n) ? classes.delete(n) : classes.add(n)) : (force ? classes.add(n) : classes.delete(n))),
+        contains: n => classes.has(n)
+      },
+      setAttribute() {},
+      focus() {},
+      appendChild(c) { this.children.push(c); return c; },
+      querySelector() { return null; },
+      addEventListener() {}
+    };
+  };
+  const elements = new Map([
+    ['manualVersionError', makeEl('manualVersionError')],
+    ['inputManualVersion', makeEl('inputManualVersion')],
+    ['externalVersionWarning', makeEl('externalVersionWarning')],
+    ['externalVersionWarningTitle', makeEl('externalVersionWarningTitle')],
+    ['btnConfirmExternalVersion', makeEl('btnConfirmExternalVersion')],
+    ['otherVersionsList', makeEl('otherVersionsList')],
+    ['otherVersionsStatus', makeEl('otherVersionsStatus')],
+    ['btnLoadMoreVersions', makeEl('btnLoadMoreVersions')],
+    ['inputOtherVersionSearch', makeEl('inputOtherVersionSearch')],
+    ['wizardVersionList', makeEl('wizardVersionList')],
+    ['wizardVersionInlineMeta', makeEl('wizardVersionInlineMeta')],
+    ['wizardStep3Scroll', makeEl('wizardStep3Scroll')],
+    ['wizardExternalVersionCard', makeEl('wizardExternalVersionCard')],
+    ['wizardVersionVisibleCount', makeEl('wizardVersionVisibleCount')]
+  ]);
+  elements.get('manualVersionError').classList.add('hidden');
+  const sandbox = {
+    STATE: {
+      wizardStep: 3,
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      currentSource: 'anddea',
+      sources: [{ id: 'anddea', name: 'Anddea', repository: 'anddea/revanced-patches' }],
+      patchTag: 'v5.0',
+      patches: [],
+      selectedPatches: new Set(),
+      sourceVersions: [],
+      availableVersions: [],
+      otherVersions: [],
+      otherVersionsTotal: 40,
+      otherVersionsNextOffset: 30,
+      otherVersionsQuery: '20.14',
+      otherVersionsChannel: 'all',
+      otherVersionsLoading: false,
+      otherVersionsRefreshedAt: 1,
+      selectedExternalVersion: null,
+      sourceManifestStatus: { anddea: { status: 'ready' } },
+      patchReleases: []
+    },
+    SVG_CHECK: '✓',
+    RVX_STORAGE: { local: { getItem: () => null, setItem() {} } },
+    escapeHtml: s => String(s ?? ''),
+    getSourceDisplayName: () => 'Anddea',
+    isSourceCompatibleWithApp: () => true,
+    getSelectedBundleAsset: () => null,
+    updateWizardNavigationState: () => {},
+    syncWizardVersionSearchToggle: () => {},
+    syncAllSummaries: () => {},
+    requestAnimationFrame: fn => fn(),
+    document: {
+      getElementById: id => elements.get(id) || null,
+      querySelectorAll: () => [],
+      createElement: () => makeEl()
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${read('web/js/api-registry.js')}\n${read('web/js/ui-wizard-apps.js')}\n${read('web/js/ui-wizard.js')}`, sandbox);
+
+  // Invalid manual version reveals error message instead of silently failing.
+  sandbox.showExternalVersionWarning('..invalid');
+  assert.equal(elements.get('manualVersionError').classList.contains('hidden'), false);
+  assert.match(elements.get('manualVersionError').textContent, /valid/i);
+
+  // Valid manual version clears error and opens warning banner.
+  sandbox.showExternalVersionWarning('v20.14.43');
+  assert.equal(elements.get('manualVersionError').classList.contains('hidden'), true);
+  assert.equal(elements.get('externalVersionWarning').classList.contains('hidden'), false);
+
+  // Empty sourceVersions offers quick jump to Katalog APK, while Catalog tab syncs search input and keeps Load More when nextOffset exists.
+  sandbox.renderWizardVersionStep();
+  assert.match(elements.get('wizardVersionList').innerHTML, /btnJumpToCatalogTab/);
+  assert.equal(elements.get('inputOtherVersionSearch').value, '20.14');
+
+  sandbox.renderOtherVersionsList({ recommendedMatchesCount: 1 });
+  assert.equal(elements.get('btnLoadMoreVersions').classList.contains('hidden'), false);
+  assert.match(elements.get('otherVersionsStatus').textContent, /rekomendasi/i);
+});
