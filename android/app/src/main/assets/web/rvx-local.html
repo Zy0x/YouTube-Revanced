@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.72
+   Version: 2.1.73
    ========================================================================== */
 
 /* ==========================================================================
@@ -1450,27 +1450,62 @@ select option {
 .microg-variants-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: min(46vh, 390px);
+  gap: 8px;
+  max-height: min(50vh, 420px);
   overflow-y: auto;
   padding-right: 2px;
 }
 
+#smartMicrogModal .microg-detection-banner {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
 #smartMicrogModal .microg-variant-card {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
   flex: 0 0 auto;
-  padding: 12px 14px;
+  padding: 10px 8px 10px 12px;
+}
+
+#smartMicrogModal .microg-variant-card input[type="radio"] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  justify-self: center;
+}
+
+#smartMicrogModal .variant-top {
+  justify-content: flex-start;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+#smartMicrogModal .variant-info p {
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 #smartMicrogModal .choice-badge-rec {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(52, 168, 83, 0.2);
   color: #81C995;
   border: 1px solid rgba(52, 168, 83, 0.35);
+}
+
+#smartMicrogModal .choice-badge-alt,
+#smartMicrogModal .choice-badge-hw,
+#smartMicrogModal .choice-badge-leg {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 .microg-ver-tag {
@@ -1479,23 +1514,27 @@ select option {
 }
 
 .microg-info-btn {
-  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
-  margin: -6px -6px -6px 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  border: 0;
+  background: transparent;
   color: var(--morphe-text-sub);
   cursor: pointer;
 }
 
+.microg-info-btn:active,
+.microg-info-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--morphe-text);
+}
+
 .microg-info-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;
@@ -1504,19 +1543,33 @@ select option {
 }
 
 .microg-details-meta {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.microg-meta-chip {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+.microg-meta-item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--morphe-border);
+  min-width: 0;
+}
+
+.microg-meta-k {
+  font-size: 11px;
+  color: var(--morphe-text-sub);
+  margin-bottom: 2px;
+}
+
+.microg-meta-v {
+  font-size: 12px;
+  font-weight: 600;
   color: var(--morphe-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .microg-details-section {
@@ -10689,43 +10742,43 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      <div aria-label="Pilih Varian MicroG" class="microg-variants-list" role="radiogroup">
       <label class="microg-variant-card active" data-variant="morphe">
        <input checked="" name="microg_choice" type="radio" value="morphe"/>
-       <div class="variant-info"><div class="variant-top"><strong>Morphe MicroG RE</strong> <span class="choice-badge-rec">Morphe &amp; RVX</span></div>
-        <p>Fork resmi ekosistem Morphe (<span class="microg-ver-tag" data-microg-ver="morphe">v7.6.1</span>). Kompatibel dengan patch Morphe, RVX, dan ReVanced.</p>
+       <div class="variant-info"><div class="variant-top"><strong>Morphe MicroG RE</strong> <span class="choice-badge-rec">Rekomendasi</span></div>
+        <p>Fork resmi Morphe (<span class="microg-ver-tag" data-microg-ver="morphe">v7.6.1</span>) · Morphe, RVX &amp; ReVanced.</p>
        </div>
        <button aria-label="Info rilis Morphe MicroG RE" class="microg-info-btn" data-microg-info="morphe" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="revanced">
        <input name="microg_choice" type="radio" value="revanced"/>
-       <div class="variant-info"><div class="variant-top"><strong>ReVanced GmsCore</strong> <span class="choice-badge-alt">Resmi ReVanced</span></div>
-        <p>Fork resmi ReVanced (<span class="microg-ver-tag" data-microg-ver="revanced">v0.3.13</span>). Notifikasi push lancar, hemat baterai, dan stabil.</p>
+       <div class="variant-info"><div class="variant-top"><strong>ReVanced GmsCore</strong> <span class="choice-badge-alt">Resmi</span></div>
+        <p>Fork resmi ReVanced (<span class="microg-ver-tag" data-microg-ver="revanced">v0.3.13</span>) · Stabil &amp; hemat baterai.</p>
        </div>
        <button aria-label="Info rilis ReVanced GmsCore" class="microg-info-btn" data-microg-info="revanced" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="reseam">
        <input name="microg_choice" type="radio" value="reseam"/>
-       <div class="variant-info"><div class="variant-top"><strong>Reseam GmsCore</strong> <span class="choice-badge-alt">Khusus Reseam</span></div>
-        <p>Fork GmsCore resmi untuk engine Reseam (<span class="microg-ver-tag" data-microg-ver="reseam">v0.3.18</span>) berbasis upstream terbaru.</p>
+       <div class="variant-info"><div class="variant-top"><strong>Reseam GmsCore</strong> <span class="choice-badge-alt">Reseam</span></div>
+        <p>Fork resmi engine Reseam (<span class="microg-ver-tag" data-microg-ver="reseam">v0.3.18</span>) · Upstream terbaru.</p>
        </div>
        <button aria-label="Info rilis Reseam GmsCore" class="microg-info-btn" data-microg-info="reseam" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="huawei">
        <input name="microg_choice" type="radio" value="huawei"/>
-       <div class="variant-info"><div class="variant-top"><strong>GmsCore (Huawei / Honor)</strong> <span class="choice-badge-hw">Tanpa GMS</span></div>
-        <p>Varian khusus perangkat Huawei/Honor (<span class="microg-ver-tag" data-microg-ver="huawei">v0.3.13-hw</span>) tanpa Google Play Services bawaan.</p>
+       <div class="variant-info"><div class="variant-top"><strong>GmsCore Huawei / Honor</strong> <span class="choice-badge-hw">Tanpa GMS</span></div>
+        <p>Untuk perangkat tanpa Play Services (<span class="microg-ver-tag" data-microg-ver="huawei">v0.3.13-hw</span>).</p>
        </div>
        <button aria-label="Info rilis GmsCore Huawei" class="microg-info-btn" data-microg-info="huawei" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="vanced">
        <input name="microg_choice" type="radio" value="vanced"/>
-       <div class="variant-info"><div class="variant-top"><strong>Vanced MicroG (Legacy)</strong> <span class="choice-badge-leg">Android 6 – 8</span></div>
-        <p>Versi lawas untuk perangkat Android jadul atau patch lama berbasis <span class="microg-ver-tag" data-microg-ver="vanced">v0.2.24</span>.</p>
+       <div class="variant-info"><div class="variant-top"><strong>Vanced MicroG</strong> <span class="choice-badge-leg">Android 6–8</span></div>
+        <p>Varian legacy (<span class="microg-ver-tag" data-microg-ver="vanced">v0.2.24</span>) untuk Android lawas.</p>
        </div>
        <button aria-label="Info rilis Vanced MicroG" class="microg-info-btn" data-microg-info="vanced" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
      </div>
-     <div class="morphe-version-actions" style="margin-top:14px;">
+     <div class="morphe-version-actions" style="margin-top:12px;">
       <button class="morphe-pill-btn morphe-pill-sky btn-block" id="btnMicrogDownloadInstall" type="button">Unduh &amp; Pasang Varian Terpilih</button>
-      <button class="morphe-pill-btn morphe-pill-outline btn-block" id="btnMicrogIgnore" type="button">Gunakan yang Terpasang / Lanjutkan</button>
+      <button class="morphe-pill-btn morphe-pill-outline btn-block" id="btnMicrogIgnore" type="button">Lanjutkan Tanpa Mengunduh</button>
       <button class="hidden sr-only" id="btnMicrogAutoFix" type="button">Perbaiki</button>
      </div>
     </div>
@@ -20026,7 +20079,7 @@ function openMicrogManagerModal() {
     if (detectIcon) detectIcon.textContent = 'i';
   } else {
     if (detectTitle) detectTitle.textContent = 'GmsCore belum terpasang';
-    if (detectSub) detectSub.textContent = 'Mode Non-Root memerlukan GmsCore (Morphe MicroG RE, ReVanced GmsCore, atau Reseam GmsCore) agar bisa login ke akun Google.';
+    if (detectSub) detectSub.textContent = 'Mode Non-Root memerlukan GmsCore agar dapat login ke akun Google.';
     if (detectIcon) detectIcon.textContent = '!';
   }
 
@@ -20128,6 +20181,19 @@ function openExternalMicrogUrl(url, toastText) {
   }
 }
 
+function formatMicrogNotes(raw) {
+  const cleaned = String(raw || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/g, 'PR #$1')
+    .replace(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/compare\/([^\s]+)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return cleaned;
+}
+
 function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
   const metaEl = document.getElementById('microgDetailsMeta');
   const notesEl = document.getElementById('microgDetailsNotes');
@@ -20139,23 +20205,27 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
   if (metaEl) {
     metaEl.replaceChildren();
     [
-      `Repo: ${variant.repo}`,
-      `Paket: ${variant.pkg}`,
-      `Versi: ${tag}`,
-      `Rilis: ${published}`
-    ].forEach(label => {
-      const chip = document.createElement('span');
-      chip.className = 'microg-meta-chip';
-      chip.textContent = label;
-      metaEl.appendChild(chip);
+      ['Versi', tag],
+      ['Tanggal Rilis', published],
+      ['ID Paket', variant.pkg],
+      ['Repositori', variant.repo]
+    ].forEach(([key, val]) => {
+      const box = document.createElement('div');
+      box.className = 'microg-meta-item';
+      const kEl = document.createElement('div');
+      kEl.className = 'microg-meta-k';
+      kEl.textContent = key;
+      const vEl = document.createElement('div');
+      vEl.className = 'microg-meta-v';
+      vEl.textContent = val;
+      box.append(kEl, vEl);
+      metaEl.appendChild(box);
     });
   }
 
   if (notesEl) {
-    const rawBody = String(releaseData?.body || '').trim();
-    notesEl.textContent = rawBody
-      ? rawBody.replace(/<!--[\s\S]*?-->/g, '').trim()
-      : 'Catatan rilis belum tersedia di cache lokal. Buka halaman GitHub untuk melihat detail lengkap.';
+    const formatted = formatMicrogNotes(releaseData?.body);
+    notesEl.textContent = formatted || 'Catatan rilis belum tersedia di cache lokal. Buka halaman GitHub untuk melihat detail lengkap.';
   }
 
   if (assetsEl) {

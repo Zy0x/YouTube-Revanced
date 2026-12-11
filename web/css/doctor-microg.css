@@ -314,27 +314,62 @@
 .microg-variants-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: min(46vh, 390px);
+  gap: 8px;
+  max-height: min(50vh, 420px);
   overflow-y: auto;
   padding-right: 2px;
 }
 
+#smartMicrogModal .microg-detection-banner {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
 #smartMicrogModal .microg-variant-card {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
   flex: 0 0 auto;
-  padding: 12px 14px;
+  padding: 10px 8px 10px 12px;
+}
+
+#smartMicrogModal .microg-variant-card input[type="radio"] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  justify-self: center;
+}
+
+#smartMicrogModal .variant-top {
+  justify-content: flex-start;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+#smartMicrogModal .variant-info p {
+  font-size: 12px;
+  line-height: 1.3;
 }
 
 #smartMicrogModal .choice-badge-rec {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(52, 168, 83, 0.2);
   color: #81C995;
   border: 1px solid rgba(52, 168, 83, 0.35);
+}
+
+#smartMicrogModal .choice-badge-alt,
+#smartMicrogModal .choice-badge-hw,
+#smartMicrogModal .choice-badge-leg {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 .microg-ver-tag {
@@ -343,23 +378,27 @@
 }
 
 .microg-info-btn {
-  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
-  margin: -6px -6px -6px 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  border: 0;
+  background: transparent;
   color: var(--morphe-text-sub);
   cursor: pointer;
 }
 
+.microg-info-btn:active,
+.microg-info-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--morphe-text);
+}
+
 .microg-info-btn svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.9;
@@ -368,19 +407,33 @@
 }
 
 .microg-details-meta {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.microg-meta-chip {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+.microg-meta-item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--morphe-border);
+  min-width: 0;
+}
+
+.microg-meta-k {
+  font-size: 11px;
+  color: var(--morphe-text-sub);
+  margin-bottom: 2px;
+}
+
+.microg-meta-v {
+  font-size: 12px;
+  font-weight: 600;
   color: var(--morphe-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .microg-details-section {

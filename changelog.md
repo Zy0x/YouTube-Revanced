@@ -1,3 +1,6 @@
+## v2.1.73 (2026-12-11)
+- **Perapian Tata Letak Modal GmsCore & Detail Rilis**: Menata ulang kartu varian GmsCore dengan grid 3 kolom (`radio | info | tombol ⓘ tanpa bingkai`), meringkas teks agar seragam 2 baris tanpa sesak, memperluas ruang daftar agar tidak terpotong di bawah, mengubah metadata detail rilis menjadi grid 2×2 yang rapi, serta memformat catatan rilis GitHub agar bersih tanpa sintaks markdown mentah.
+
 ## v2.1.72 (2026-12-11)
 - **Tombol Info & Detail Rilis GmsCore**: Menambahkan tombol info (`ⓘ`) pada setiap kartu varian di **Pengelola MicroG / GmsCore** untuk membuka lembar detail berisi repositori, ID paket, versi & tanggal rilis, catatan rilis GitHub, serta daftar aset APK lengkap beserta ukuran file (seperti varian Universal, `arm64-v8a`, atau `-noicon`) yang dapat diunduh langsung.
 

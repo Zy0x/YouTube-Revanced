@@ -186,7 +186,7 @@ function openMicrogManagerModal() {
     if (detectIcon) detectIcon.textContent = 'i';
   } else {
     if (detectTitle) detectTitle.textContent = 'GmsCore belum terpasang';
-    if (detectSub) detectSub.textContent = 'Mode Non-Root memerlukan GmsCore (Morphe MicroG RE, ReVanced GmsCore, atau Reseam GmsCore) agar bisa login ke akun Google.';
+    if (detectSub) detectSub.textContent = 'Mode Non-Root memerlukan GmsCore agar dapat login ke akun Google.';
     if (detectIcon) detectIcon.textContent = '!';
   }
 
@@ -288,6 +288,19 @@ function openExternalMicrogUrl(url, toastText) {
   }
 }
 
+function formatMicrogNotes(raw) {
+  const cleaned = String(raw || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/g, 'PR #$1')
+    .replace(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/compare\/([^\s]+)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return cleaned;
+}
+
 function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
   const metaEl = document.getElementById('microgDetailsMeta');
   const notesEl = document.getElementById('microgDetailsNotes');
@@ -299,23 +312,27 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
   if (metaEl) {
     metaEl.replaceChildren();
     [
-      `Repo: ${variant.repo}`,
-      `Paket: ${variant.pkg}`,
-      `Versi: ${tag}`,
-      `Rilis: ${published}`
-    ].forEach(label => {
-      const chip = document.createElement('span');
-      chip.className = 'microg-meta-chip';
-      chip.textContent = label;
-      metaEl.appendChild(chip);
+      ['Versi', tag],
+      ['Tanggal Rilis', published],
+      ['ID Paket', variant.pkg],
+      ['Repositori', variant.repo]
+    ].forEach(([key, val]) => {
+      const box = document.createElement('div');
+      box.className = 'microg-meta-item';
+      const kEl = document.createElement('div');
+      kEl.className = 'microg-meta-k';
+      kEl.textContent = key;
+      const vEl = document.createElement('div');
+      vEl.className = 'microg-meta-v';
+      vEl.textContent = val;
+      box.append(kEl, vEl);
+      metaEl.appendChild(box);
     });
   }
 
   if (notesEl) {
-    const rawBody = String(releaseData?.body || '').trim();
-    notesEl.textContent = rawBody
-      ? rawBody.replace(/<!--[\s\S]*?-->/g, '').trim()
-      : 'Catatan rilis belum tersedia di cache lokal. Buka halaman GitHub untuk melihat detail lengkap.';
+    const formatted = formatMicrogNotes(releaseData?.body);
+    notesEl.textContent = formatted || 'Catatan rilis belum tersedia di cache lokal. Buka halaman GitHub untuk melihat detail lengkap.';
   }
 
   if (assetsEl) {
