@@ -1,3 +1,6 @@
+## v2.1.77 (2026-12-11)
+- **Perbaikan Border Fokus Modal Opsi & Validasi `Default` Clone App**: Menambahkan ruang padding horizontal pada `.patch-options-card .modal-body` dan mengatur `outline-offset: 0` agar garis fokus input/dropdown tidak terpotong di tepi kiri/kanan, serta mengizinkan pilihan bawaan sumber (`Default`) pada opsi `Package name` di **Clone app** tanpa memicu error format package.
+
 ## v2.1.76 (2026-12-11)
 - **Pembukaan Modal Opsi Patch Instan & Tanpa Keyboard Otomatis**: Merender seluruh opsi patch secara langsung saat modal `⚙ Atur` dibuka sambil memuat preview aset di latar belakang (menghilangkan jeda *Memeriksa aset...*), mengarahkan fokus awal ke tombol tutup agar keyboard Android tidak langsung muncul menutupi layar, dan mempertahankan posisi gulir `#wizardPatchesScroll` saat menyimpan.
 

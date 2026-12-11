@@ -1501,5 +1501,8 @@ test('Patch Options modal hugs content height, formats inline bullet lists, and 
   assert.match(workbenchCss, /\.option-upload-control\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto;/);
   assert.match(curationCss, /\.patch-options-eyebrow\s*\{[^}]*--font-sans/);
   assert.match(curationCss, /\.patch-options-card \.morphe-muted-hint\s*\{[^}]*white-space:\s*pre-line;/);
+  assert.match(curationCss, /\.patch-options-card \.modal-body\s*\{[^}]*padding:\s*4px 6px;/);
+  assert.match(curationCss, /\.patch-options-card \.morphe-select:focus[\s\S]*?outline-offset:\s*0;/);
   assert.match(optionsJs, /function formatPatchOptionDescription\(/);
+  assert.match(optionsJs, /isKnownChoice/);
 });

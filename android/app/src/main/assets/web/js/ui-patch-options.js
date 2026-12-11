@@ -479,10 +479,11 @@ function validatePatchOptionsDraft(patch) {
     const control = detectPatchOptionControl(option);
     let error = '';
     const hasPendingFile = Boolean(STATE.patchOptionFiles[option.key]?.files?.length);
+    const isKnownChoice = getPatchOptionChoices(option).some(item => String(item.value) === String(value));
     if (option.required && !hasPendingFile && (value === null || value === undefined || String(value).trim() === '')) error = 'Nilai ini wajib diisi.';
     if (!error && (control === 'integer' || control === 'decimal') && value !== null && !Number.isFinite(value)) error = 'Masukkan angka yang valid.';
     if (!error && control === 'json' && value !== null && typeof value !== 'object') error = 'Format data belum valid. Gunakan JSON yang benar.';
-    if (!error && /packagename/i.test(option.key) && value && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
+    if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
     if (!error && control === 'color' && value && !/^#[0-9a-f]{6,8}$/i.test(String(value)) && !/^@[\w.:/-]+$/.test(String(value))) error = 'Gunakan warna hex atau referensi resource Android.';
     card.classList.toggle('has-error', Boolean(error));
     if (message) {

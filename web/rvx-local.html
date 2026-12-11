@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.76
+   Version: 2.1.77
    ========================================================================== */
 
 /* ==========================================================================
@@ -7190,7 +7190,7 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
   min-height: 0;
   overflow-y: auto;
   gap: 0;
-  padding: 4px 0;
+  padding: 4px 6px;
   scrollbar-width: thin;
   scrollbar-color: #59534c transparent;
 }
@@ -7254,6 +7254,13 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 .patch-options-card .morphe-select {
   min-height: 44px;
   font-size: 12.5px;
+}
+
+.patch-options-card .morphe-input:focus,
+.patch-options-card .morphe-select:focus,
+.patch-options-card .option-smart-switch:focus-visible {
+  outline: 2px solid var(--m3-primary, var(--rvx-accent));
+  outline-offset: 0;
 }
 
 .patch-options-card .modal-footer {
@@ -15474,10 +15481,11 @@ function validatePatchOptionsDraft(patch) {
     const control = detectPatchOptionControl(option);
     let error = '';
     const hasPendingFile = Boolean(STATE.patchOptionFiles[option.key]?.files?.length);
+    const isKnownChoice = getPatchOptionChoices(option).some(item => String(item.value) === String(value));
     if (option.required && !hasPendingFile && (value === null || value === undefined || String(value).trim() === '')) error = 'Nilai ini wajib diisi.';
     if (!error && (control === 'integer' || control === 'decimal') && value !== null && !Number.isFinite(value)) error = 'Masukkan angka yang valid.';
     if (!error && control === 'json' && value !== null && typeof value !== 'object') error = 'Format data belum valid. Gunakan JSON yang benar.';
-    if (!error && /packagename/i.test(option.key) && value && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
+    if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
     if (!error && control === 'color' && value && !/^#[0-9a-f]{6,8}$/i.test(String(value)) && !/^@[\w.:/-]+$/.test(String(value))) error = 'Gunakan warna hex atau referensi resource Android.';
     card.classList.toggle('has-error', Boolean(error));
     if (message) {
