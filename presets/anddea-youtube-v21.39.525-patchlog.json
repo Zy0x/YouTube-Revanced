@@ -1,0 +1,290 @@
+[
+  {
+    "pkgName": "com.google.android.youtube",
+    "patches": [
+      "Disable edge-to-edge display",
+      "Override certificate pinning",
+      "Spoof Wi-Fi connection",
+      "Spoof signature",
+      "Ambient mode control",
+      "App refresh rate",
+      "Bypass URL redirects",
+      "Bypass image region restrictions",
+      "Captions",
+      "Change form factor",
+      "Change player flyout menu toggles",
+      "Change share sheet",
+      "Change start page",
+      "Copy text",
+      "Custom DPI",
+      "Custom Shorts action buttons",
+      "Custom double tap length",
+      "DeArrow",
+      "Description components",
+      "Disable QUIC protocol",
+      "Disable auto feed refresh",
+      "Disable forced auto captions",
+      "Disable haptic feedback",
+      "Disable layout updates",
+      "Disable playlist autoplay",
+      "Disable resuming Miniplayer on startup",
+      "Disable resuming Shorts on startup",
+      "Disable scrolling speed limit",
+      "Disable sign in to TV popup",
+      "Download post images",
+      "Enable debug logging",
+      "Enable gradient loading screen",
+      "Feed video actions",
+      "Force original audio",
+      "Fullscreen components",
+      "Fullscreen video scale",
+      "Gemini",
+      "GmsCore support",
+      "Hide action buttons",
+      "Hide ads",
+      "Hide comments components",
+      "Hide feed components",
+      "Hide feed flyout menu",
+      "Hide layout components",
+      "Hide player buttons",
+      "Hide player flyout menu",
+      "Hook download actions",
+      "Miniplayer",
+      "Navigation bar components",
+      "Open channel of live avatar",
+      "Open links externally",
+      "Overlay buttons",
+      "Override YouTube Music buttons",
+      "Picture-in-picture button",
+      "Playback buffer",
+      "Playback in feeds",
+      "Player components",
+      "Playlist improvements",
+      "PoToken provider",
+      "Preferred caption language",
+      "Reload video",
+      "Remember livestream playback position",
+      "Remove background playback restrictions",
+      "Remove viewer discretion dialog",
+      "Restore original titles",
+      "Return YouTube Dislike",
+      "Return YouTube Username",
+      "Sanitize sharing links",
+      "Save to Watch later",
+      "Search comments",
+      "Seekbar components",
+      "Set transcript cookies",
+      "Settings for YouTube",
+      "Settings menu filter",
+      "Shorts components",
+      "Skip silence",
+      "Snack bar components",
+      "SponsorBlock",
+      "Spoof app version",
+      "Spoof video streams",
+      "Spoof watch history",
+      "Swipe controls",
+      "Theme",
+      "Toolbar components",
+      "Translate live chat",
+      "Translations for YouTube",
+      "Ungroup notifications",
+      "Unlock queue",
+      "Video playback",
+      "Visual preferences icons for YouTube",
+      "Voice Over Translation",
+      "Wide search bar",
+      "Hide Shorts dimming",
+      "Hide accessibility controls dialog",
+      "Hide shortcuts"
+    ],
+    "options": [
+      {
+        "title": "iconType",
+        "patchName": "Custom Shorts action buttons",
+        "key": "iconType",
+        "value": "cairo"
+      },
+      {
+        "title": "doubleTapLengthArrays",
+        "patchName": "Custom double tap length",
+        "key": "doubleTapLengthArrays",
+        "value": "3, 5, 10, 15, 20, 30, 60, 120, 180"
+      },
+      {
+        "title": "gmsCoreVendorGroupId",
+        "patchName": "GmsCore support",
+        "key": "gmsCoreVendorGroupId",
+        "value": "app.revanced"
+      },
+      {
+        "title": "checkGmsCore",
+        "patchName": "GmsCore support",
+        "key": "checkGmsCore",
+        "value": true
+      },
+      {
+        "title": "disableCoreServices",
+        "patchName": "GmsCore support",
+        "key": "disableCoreServices",
+        "value": false
+      },
+      {
+        "title": "packageNameYouTube",
+        "patchName": "GmsCore support",
+        "key": "packageNameYouTube",
+        "value": "anddea.youtube"
+      },
+      {
+        "title": "packageNameYouTubeMusic",
+        "patchName": "GmsCore support",
+        "key": "packageNameYouTubeMusic",
+        "value": "anddea.youtube.music"
+      },
+      {
+        "title": "patchAllManifest",
+        "patchName": "GmsCore support",
+        "key": "patchAllManifest",
+        "value": false
+      },
+      {
+        "title": "iconType",
+        "patchName": "Overlay buttons",
+        "key": "iconType",
+        "value": "rounded"
+      },
+      {
+        "title": "bottomMargin",
+        "patchName": "Overlay buttons",
+        "key": "bottomMargin",
+        "value": "2.5dip"
+      },
+      {
+        "title": "widerButtonsSpace",
+        "patchName": "Overlay buttons",
+        "key": "widerButtonsSpace",
+        "value": false
+      },
+      {
+        "title": "changeTopButtons",
+        "patchName": "Overlay buttons",
+        "key": "changeTopButtons",
+        "value": true
+      },
+      {
+        "title": "rvxSettingsLabel",
+        "patchName": "Settings for YouTube",
+        "key": "rvxSettingsLabel",
+        "value": "RVX"
+      },
+      {
+        "title": "cornerRadius",
+        "patchName": "Snack bar components",
+        "key": "cornerRadius",
+        "value": "8.0dip"
+      },
+      {
+        "title": "applyCornerRadiusToPlaylistBottomBar",
+        "patchName": "Snack bar components",
+        "key": "applyCornerRadiusToPlaylistBottomBar",
+        "value": false
+      },
+      {
+        "title": "darkThemeBackgroundColor",
+        "patchName": "Snack bar components",
+        "key": "darkThemeBackgroundColor",
+        "value": "@color/yt_black3"
+      },
+      {
+        "title": "lightThemeBackgroundColor",
+        "patchName": "Snack bar components",
+        "key": "lightThemeBackgroundColor",
+        "value": "@color/yt_white3"
+      },
+      {
+        "title": "strokeColor",
+        "patchName": "Snack bar components",
+        "key": "strokeColor",
+        "value": ""
+      },
+      {
+        "title": "NewSegmentAlignment",
+        "patchName": "SponsorBlock",
+        "key": "NewSegmentAlignment",
+        "value": "right"
+      },
+      {
+        "title": "darkThemeColor",
+        "patchName": "Theme",
+        "key": "darkThemeColor",
+        "value": "#FF000000"
+      },
+      {
+        "title": "lightThemeColor",
+        "patchName": "Theme",
+        "key": "lightThemeColor",
+        "value": "#FFFFFFFF"
+      },
+      {
+        "title": "precompileLegacyThemes",
+        "patchName": "Theme",
+        "key": "precompileLegacyThemes",
+        "value": false
+      },
+      {
+        "title": "customTranslations",
+        "patchName": "Translations for YouTube",
+        "key": "customTranslations",
+        "value": ""
+      },
+      {
+        "title": "selectedTranslations",
+        "patchName": "Translations for YouTube",
+        "key": "selectedTranslations",
+        "value": "ar, az-rAZ, be-rBY, bg-rBG, cs-rCZ, da-rDK, de-rDE, el-rGR, en-rGB, en-rUS, es-rES, es-rUS, fa-rIR, fil-rPH, fr-rFR, ga-rIE, hu-rHU, id-rID, in, it-rIT, iw-rIL, ja-rJP, ko-rKR, lo-rLA, my-rMM, nl-rNL, pa-rIN, pl-rPL, pt-rBR, ru-rRU, sk-rSK, sv-rSE, ta-rIN, tr-rTR, uk-rUA, ur-rPK, uz-rUZ, vi-rVN, zh-rCN, zh-rTW"
+      },
+      {
+        "title": "selectedStringResources",
+        "patchName": "Translations for YouTube",
+        "key": "selectedStringResources",
+        "value": "af, am, ar, ar-rXB, as, az, b+es+419, b+sr+Latn, be, bg, bn, bs, ca, cs, da, de, el, en-rAU, en-rCA, en-rGB, en-rIN, en-rXA, en-rXC, es, es-rUS, et, eu, fa, fi, fil-rPH, fr, fr-rCA, gl, gu, hi, hr, hu, hy, id, in, is, it, iw, ja, ka, kk, km, kn, ko, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, nb, ne, nl, no, or, pa, pl, pt, pt-rBR, pt-rPT, ro, ru, si, sk, sl, sq, sr, sv, sw, ta, te, th, tl, tr, uk, ur, uz, vi, zh, zh-rCN, zh-rHK, zh-rTW, zu"
+      },
+      {
+        "title": "settingsMenuIcon",
+        "patchName": "Visual preferences icons for YouTube",
+        "key": "settingsMenuIcon",
+        "value": "extension"
+      },
+      {
+        "title": "applyToAll",
+        "patchName": "Visual preferences icons for YouTube",
+        "key": "applyToAll",
+        "value": true
+      },
+      {
+        "title": "explore",
+        "patchName": "Hide shortcuts",
+        "key": "explore",
+        "value": false
+      },
+      {
+        "title": "subscriptions",
+        "patchName": "Hide shortcuts",
+        "key": "subscriptions",
+        "value": false
+      },
+      {
+        "title": "search",
+        "patchName": "Hide shortcuts",
+        "key": "search",
+        "value": false
+      },
+      {
+        "title": "shorts",
+        "patchName": "Hide shortcuts",
+        "key": "shorts",
+        "value": false
+      }
+    ]
+  }
+]

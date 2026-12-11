@@ -1513,3 +1513,36 @@ test('Patch Options modal hugs content height, formats inline bullet lists, and 
   assert.ok(styleVer);
   assert.match(editorialCss, new RegExp(`editorial-curation\\.css\\?v=${styleVer.replace(/\./g, '\\.')}`));
 });
+
+test('GitHub patch_log preset JSON loads all patches and options via applyPatchPresetData', () => {
+  const presetJson = JSON.parse(read('presets/anddea-youtube-v21.39.525-patchlog.json'));
+  assert.equal(Array.isArray(presetJson), true);
+  assert.equal(presetJson[0].pkgName, 'com.google.android.youtube');
+  assert.equal(presetJson[0].patches.length, 95);
+  assert.equal(presetJson[0].options.length, 31);
+
+  let toastMsg = '';
+  const sandbox = {
+    STATE: {
+      activeScreen: 'wizard',
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      patches: presetJson[0].patches.map(name => ({ name })),
+      selectedPatches: new Set(),
+      selectedOptions: {}
+    },
+    renderMorphePatchList: () => {},
+    syncAllSummaries: () => {},
+    updateWizardNavigationState: () => {},
+    document: { addEventListener: () => {} },
+    showToast: msg => { toastMsg = msg; },
+    alert: msg => { throw new Error(`Unexpected alert: ${msg}`); }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-preset.js'), sandbox);
+
+  sandbox.applyPatchPresetData(presetJson);
+  assert.equal(sandbox.STATE.selectedPatches.size, 95);
+  assert.equal(sandbox.STATE.selectedOptions.darkThemeColor, '#FF000000');
+  assert.equal(sandbox.STATE.selectedOptions.packageNameYouTube, 'anddea.youtube');
+  assert.match(toastMsg, /95 patch aktif diterapkan/);
+});
