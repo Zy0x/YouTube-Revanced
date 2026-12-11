@@ -17,8 +17,8 @@ android {
         applicationId providers.gradleProperty('rvxApplicationId').getOrElse('com.rvext.patcher')
         minSdk 26
         targetSdk 34
-        versionCode 20261225
-        versionName "2.1.69"
+        versionCode 20261226
+        versionName "2.1.70"
         manifestPlaceholders = [appLabel: providers.gradleProperty('rvxAppLabel').getOrElse('RVext Patcher')]
         buildConfigField 'boolean', 'PREFER_ROOT', providers.gradleProperty('rvxPreferRoot').getOrElse('true').toBoolean().toString()
 

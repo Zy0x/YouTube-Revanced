@@ -310,3 +310,17 @@
   background: rgba(255, 255, 255, 0.1);
   color: var(--morphe-text-sub);
 }
+
+.microg-variants-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.microg-ver-tag {
+  font-weight: 600;
+  color: var(--morphe-text);
+}

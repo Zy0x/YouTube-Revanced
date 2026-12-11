@@ -1415,3 +1415,65 @@ test('install mode page aligns radio in-flow, stacks nav dock, and detects GmsCo
   assert.equal(renderedPatchList, 0);
   assert.equal(focusedId, 'modeCardNonRoot');
 });
+
+test('GmsCore manager includes Morphe MicroG RE and Reseam and resolves GitHub release assets dynamically', () => {
+  const html = read('web/index.html');
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.match(html, /data-variant="morphe"/);
+  assert.match(html, /data-variant="reseam"/);
+  assert.match(manifest, /app\.morphe\.android\.gms/);
+  assert.match(manifest, /app\.reseam\.android\.gms/);
+
+  const sandbox = {
+    STATE: { patchEngine: 'morphe', selectedSource: { id: 'morphe', name: 'Morphe' } },
+    window: {},
+    document: {},
+    globalThis: {}
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-microg.js'), sandbox);
+
+  const { selectMicrogAssetUrl, getPreferredMicrogVariant } = sandbox.RVX_MICROG;
+  assert.equal(getPreferredMicrogVariant({ patchEngine: 'reseam' }), 'reseam');
+  assert.equal(getPreferredMicrogVariant({ patchEngine: 'morphe' }), 'morphe');
+
+  const morpheRes = selectMicrogAssetUrl('morphe', {
+    tag_name: '7.6.1',
+    assets: [
+      { name: 'microg-7.6.1-icon-arm64-v8a.apk', browser_download_url: 'https://example.invalid/arm64.apk' },
+      { name: 'microg-7.6.1-noicon.apk', browser_download_url: 'https://example.invalid/noicon.apk' },
+      { name: 'microg-7.6.1.apk', browser_download_url: 'https://example.invalid/microg-7.6.1.apk' }
+    ]
+  });
+  assert.equal(morpheRes.directApk, true);
+  assert.equal(morpheRes.url, 'https://example.invalid/microg-7.6.1.apk');
+
+  const revancedRes = selectMicrogAssetUrl('revanced', {
+    tag_name: 'v0.3.13.2.250932',
+    assets: [
+      { name: 'app.revanced.android.gms-250932004-hw-signed.apk', browser_download_url: 'https://example.invalid/hw.apk' },
+      { name: 'app.revanced.android.gms-250932004-signed.apk', browser_download_url: 'https://example.invalid/std.apk' }
+    ]
+  });
+  assert.equal(revancedRes.url, 'https://example.invalid/std.apk');
+  assert.equal(selectMicrogAssetUrl('huawei', {
+    tag_name: 'v0.3.13.2.250932',
+    assets: [
+      { name: 'app.revanced.android.gms-250932004-hw-signed.apk', browser_download_url: 'https://example.invalid/hw.apk' }
+    ]
+  }).url, 'https://example.invalid/hw.apk');
+
+  const reseamRes = selectMicrogAssetUrl('reseam', {
+    tag_name: 'v0.3.18.252432-r2',
+    assets: [
+      { name: 'reseam-gmscore-0.3.18.252432-r2-huawei.apk', browser_download_url: 'https://example.invalid/reseam-hw.apk' },
+      { name: 'reseam-gmscore-0.3.18.252432-r2.apk', browser_download_url: 'https://example.invalid/reseam.apk' }
+    ]
+  });
+  assert.equal(reseamRes.url, 'https://example.invalid/reseam.apk');
+
+  const fallbackRes = selectMicrogAssetUrl('morphe', null);
+  assert.equal(fallbackRes.directApk, false);
+  assert.equal(fallbackRes.url, 'https://github.com/MorpheApp/MicroG-RE/releases/latest');
+});

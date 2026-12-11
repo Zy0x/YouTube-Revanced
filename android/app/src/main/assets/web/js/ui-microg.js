@@ -4,28 +4,161 @@
  * package detection, and stock YouTube APK downloading.
  */
 
+const MICROG_CACHE_KEY = 'rvx_microg_release_cache_v1';
+const MICROG_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
 const MICROG_VARIANTS = {
+  morphe: {
+    name: 'Morphe MicroG RE',
+    pkg: 'app.revanced.android.gms',
+    repo: 'MorpheApp/MicroG-RE',
+    defaultTag: 'v7.6.1',
+    url: 'https://github.com/MorpheApp/MicroG-RE/releases/latest',
+    matchAsset: name => /^microg-[^/]+\.apk$/i.test(name) && !/-(noicon|arm64-v8a|armeabi-v7a)/i.test(name)
+  },
   revanced: {
     name: 'ReVanced GmsCore',
     pkg: 'app.revanced.android.gms',
-    url: 'https://github.com/ReVanced/GmsCore/releases/latest/download/app.revanced.android.gms-24.10.17-signed.apk'
+    repo: 'ReVanced/GmsCore',
+    defaultTag: 'v0.3.13.2.250932',
+    url: 'https://github.com/ReVanced/GmsCore/releases/latest',
+    matchAsset: name => /^app\.revanced\.android\.gms-.*-signed\.apk$/i.test(name) && !/-hw-/i.test(name)
   },
-  inotia00: {
-    name: 'mMicroG by Inotia00',
+  reseam: {
+    name: 'Reseam GmsCore',
     pkg: 'app.revanced.android.gms',
-    url: 'https://github.com/inotia00/mMicroG/releases/latest/download/microg.apk'
+    repo: 'Reseam/gmscore',
+    defaultTag: 'v0.3.18.252432-r2',
+    url: 'https://github.com/Reseam/gmscore/releases/latest',
+    matchAsset: name => /^reseam-gmscore-.*\.apk$/i.test(name) && !/-huawei\.apk$/i.test(name)
   },
   huawei: {
     name: 'GmsCore (Huawei/Honor)',
     pkg: 'app.revanced.android.gms',
-    url: 'https://github.com/ReVanced/GmsCore/releases/latest/download/app.revanced.android.gms-24.10.17-hw-signed.apk'
+    repo: 'ReVanced/GmsCore',
+    defaultTag: 'v0.3.13.2.250932',
+    url: 'https://github.com/ReVanced/GmsCore/releases/latest',
+    matchAsset: name => /^app\.revanced\.android\.gms-.*-hw-signed\.apk$/i.test(name)
   },
   vanced: {
-    name: 'Vanced MicroG',
+    name: 'Vanced MicroG (Legacy)',
     pkg: 'com.mgoogle.android.gms',
-    url: 'https://github.com/TeamVanced/VancedMicroG/releases/download/v0.2.24.220220/microg.apk'
+    repo: 'TeamVanced/VancedMicroG',
+    defaultTag: 'v0.2.24.220220',
+    url: 'https://github.com/TeamVanced/VancedMicroG/releases/latest',
+    matchAsset: name => /\.apk$/i.test(name)
   }
 };
+
+function selectMicrogAssetUrl(variantKey, releaseData) {
+  const variant = MICROG_VARIANTS[variantKey];
+  if (!variant) return null;
+  const assets = Array.isArray(releaseData?.assets) ? releaseData.assets : [];
+  const matched = assets.find(a => typeof a?.name === 'string' && typeof a?.browser_download_url === 'string' && variant.matchAsset(a.name));
+  return {
+    tag: typeof releaseData?.tag_name === 'string' && releaseData.tag_name.trim() ? releaseData.tag_name.trim() : variant.defaultTag,
+    url: matched?.browser_download_url || releaseData?.html_url || variant.url,
+    directApk: Boolean(matched?.browser_download_url)
+  };
+}
+
+function getPreferredMicrogVariant(state = typeof STATE !== 'undefined' ? STATE : {}) {
+  const engine = String(state?.patchEngine || '').toLowerCase();
+  const sourceText = `${state?.selectedSource?.id || ''} ${state?.selectedSource?.name || ''} ${state?.selectedSource?.repo || ''}`.toLowerCase();
+  if (engine === 'reseam' || sourceText.includes('reseam')) return 'reseam';
+  if (engine === 'morphe' || sourceText.includes('morphe')) return 'morphe';
+  return 'morphe';
+}
+
+function readMicrogReleaseCache() {
+  try {
+    const raw = globalThis.localStorage?.getItem(MICROG_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMicrogReleaseCache(cache) {
+  try {
+    globalThis.localStorage?.setItem(MICROG_CACHE_KEY, JSON.stringify(cache));
+  } catch {}
+}
+
+async function fetchRepoLatestMicrog(repo) {
+  const cache = readMicrogReleaseCache();
+  const cached = cache[repo];
+  if (cached && Date.now() - Number(cached.fetchedAt || 0) < MICROG_CACHE_TTL_MS && Array.isArray(cached.assets)) {
+    return cached;
+  }
+  const resp = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+    headers: { Accept: 'application/vnd.github+json' }
+  });
+  if (!resp.ok) return cached || null;
+  const data = await resp.json();
+  const normalized = {
+    tag_name: data?.tag_name || '',
+    html_url: data?.html_url || '',
+    assets: Array.isArray(data?.assets)
+      ? data.assets.map(a => ({ name: a?.name || '', browser_download_url: a?.browser_download_url || '' }))
+      : [],
+    fetchedAt: Date.now()
+  };
+  cache[repo] = normalized;
+  writeMicrogReleaseCache(cache);
+  return normalized;
+}
+
+function applyMicrogVariantMetadata(modal, cacheByRepo) {
+  if (!modal) return;
+  Object.keys(MICROG_VARIANTS).forEach(key => {
+    const variant = MICROG_VARIANTS[key];
+    const resolved = selectMicrogAssetUrl(key, cacheByRepo?.[variant.repo]);
+    const tagEl = modal.querySelector(`[data-microg-ver="${key}"]`);
+    if (tagEl && resolved?.tag) {
+      tagEl.textContent = resolved.tag.startsWith('v') ? resolved.tag : `v${resolved.tag}`;
+    }
+  });
+}
+
+async function hydrateMicrogLatestReleases(modal) {
+  const cache = readMicrogReleaseCache();
+  applyMicrogVariantMetadata(modal, cache);
+  const repos = [...new Set(Object.values(MICROG_VARIANTS).map(v => v.repo))];
+  await Promise.all(repos.map(async repo => {
+    try {
+      const latest = await fetchRepoLatestMicrog(repo);
+      if (latest) cache[repo] = latest;
+    } catch {}
+  }));
+  applyMicrogVariantMetadata(modal, cache);
+}
+
+function detectInstalledMicrog() {
+  const bridge = window.RVXNativeBridge;
+  if (bridge?.isPackageInstalled) {
+    const packages = [
+      { pkg: 'app.revanced.android.gms', name: 'GmsCore (ReVanced / Morphe RE)' },
+      { pkg: 'app.morphe.android.gms', name: 'Morphe GmsCore' },
+      { pkg: 'app.reseam.android.gms', name: 'Reseam GmsCore' },
+      { pkg: 'com.mgoogle.android.gms', name: 'Vanced MicroG / mMicroG' }
+    ];
+    for (const item of packages) {
+      if (bridge.isPackageInstalled(item.pkg)) {
+        return item;
+      }
+    }
+  }
+  if (STATE.daemonOnline && STATE.daemonStatus?.is_android && STATE.daemonStatus?.microg_installed) {
+    return {
+      pkg: STATE.daemonStatus.microg_package,
+      name: STATE.daemonStatus.microg_variant || 'GmsCore'
+    };
+  }
+  return null;
+}
 
 function openMicrogManagerModal() {
   const modal = document.getElementById('smartMicrogModal');
@@ -35,23 +168,11 @@ function openMicrogManagerModal() {
   const detectSub = document.getElementById('microgModalMsg');
   const detectIcon = document.getElementById('microgDetectIcon');
 
-  let installedPkg = null;
-  let installedName = null;
-  if (window.RVXNativeBridge?.isPackageInstalled) {
-    if (window.RVXNativeBridge.isPackageInstalled('app.revanced.android.gms')) {
-      installedPkg = 'app.revanced.android.gms';
-      installedName = 'ReVanced GmsCore';
-    } else if (window.RVXNativeBridge.isPackageInstalled('com.mgoogle.android.gms')) {
-      installedPkg = 'com.mgoogle.android.gms';
-      installedName = 'Vanced MicroG / mMicroG';
-    }
-  }
-
-  if (!installedPkg && STATE.daemonOnline && STATE.daemonStatus?.is_android && STATE.daemonStatus?.microg_installed) { installedPkg = STATE.daemonStatus.microg_package; installedName = STATE.daemonStatus.microg_variant || 'GmsCore'; }
+  const detected = detectInstalledMicrog();
   const canInspect = Boolean(window.RVXNativeBridge?.isPackageInstalled || (STATE.daemonOnline && STATE.daemonStatus?.is_android));
-  if (installedPkg) {
-    if (detectTitle) detectTitle.textContent = `Terpasang: ${installedName}`;
-    if (detectSub) detectSub.textContent = 'MicroG sudah aktif di perangkat Anda. YouTube RVX siap digunakan untuk login Google.';
+  if (detected) {
+    if (detectTitle) detectTitle.textContent = `Terpasang: ${detected.name}`;
+    if (detectSub) detectSub.textContent = `Paket ${detected.pkg} sudah aktif di perangkat Anda dan siap dipakai untuk login Google.`;
     if (detectIcon) detectIcon.textContent = '✓';
   } else if (!canInspect) {
     if (detectTitle) detectTitle.textContent = 'GmsCore belum dapat diperiksa';
@@ -59,34 +180,55 @@ function openMicrogManagerModal() {
     if (detectIcon) detectIcon.textContent = 'i';
   } else {
     if (detectTitle) detectTitle.textContent = 'GmsCore belum terpasang';
-    if (detectSub) detectSub.textContent = 'YouTube RVX Non-Root wajib memerlukan MicroG agar tidak crash dan dapat masuk ke akun Google Anda.';
+    if (detectSub) detectSub.textContent = 'Mode Non-Root memerlukan GmsCore (Morphe MicroG RE, ReVanced GmsCore, atau Reseam GmsCore) agar bisa login ke akun Google.';
     if (detectIcon) detectIcon.textContent = '!';
   }
 
+  const defaultVariant = getPreferredMicrogVariant();
   const variantCards = modal.querySelectorAll('.microg-variant-card');
+  const setActiveCard = key => {
+    variantCards.forEach(c => {
+      const radio = c.querySelector('input[type="radio"]');
+      const match = radio?.value === key;
+      c.classList.toggle('active', match);
+      if (radio) radio.checked = match;
+    });
+  };
+  setActiveCard(defaultVariant);
   variantCards.forEach(card => {
     card.onclick = () => {
-      variantCards.forEach(c => c.classList.remove('active'));
-      card.classList.add('active');
       const radio = card.querySelector('input[type="radio"]');
-      if (radio) radio.checked = true;
+      if (radio?.value) setActiveCard(radio.value);
     };
   });
 
+  hydrateMicrogLatestReleases(modal);
+
   const btnDownload = document.getElementById('btnMicrogDownloadInstall');
   if (btnDownload) {
-    btnDownload.onclick = () => {
+    btnDownload.onclick = async () => {
       const selectedRadio = modal.querySelector('input[name="microg_choice"]:checked');
-      const variantKey = selectedRadio?.value || 'revanced';
-      const variant = MICROG_VARIANTS[variantKey] || MICROG_VARIANTS.revanced;
+      const variantKey = selectedRadio?.value || defaultVariant;
+      const variant = MICROG_VARIANTS[variantKey] || MICROG_VARIANTS.morphe;
+      let resolved = selectMicrogAssetUrl(variantKey, readMicrogReleaseCache()?.[variant.repo]);
+      if (!resolved?.directApk) {
+        try {
+          const latest = await Promise.race([
+            fetchRepoLatestMicrog(variant.repo),
+            new Promise(resolve => setTimeout(() => resolve(null), 3500))
+          ]);
+          if (latest) resolved = selectMicrogAssetUrl(variantKey, latest);
+        } catch {}
+      }
+      const targetUrl = resolved?.url || variant.url;
 
       if (window.RVXNativeBridge?.openBrowser) {
-        window.RVXNativeBridge.openBrowser(variant.url);
+        window.RVXNativeBridge.openBrowser(targetUrl);
       } else {
-        window.open(variant.url, '_blank');
+        window.open(targetUrl, '_blank');
       }
       if (typeof showToast === 'function') {
-        showToast(`Membuka unduhan: ${variant.name}...`);
+        showToast(`Membuka unduhan: ${variant.name} (${resolved?.tag || variant.defaultTag})...`);
       }
       modal.classList.add('hidden');
     };
@@ -104,6 +246,12 @@ function openMicrogManagerModal() {
 
   modal.classList.remove('hidden');
 }
+
+globalThis.RVX_MICROG = {
+  MICROG_VARIANTS,
+  selectMicrogAssetUrl,
+  getPreferredMicrogVariant
+};
 
 function adjustMicrogForMode(mode) {
   const microgPatchNames = ['gmscore-support', 'microg-support', 'GmsCore Support', 'MicroG Support'];

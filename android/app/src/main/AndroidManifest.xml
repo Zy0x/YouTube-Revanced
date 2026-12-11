@@ -14,6 +14,8 @@
         <package android:name="com.google.android.youtube" />
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="app.revanced.android.gms" />
+        <package android:name="app.morphe.android.gms" />
+        <package android:name="app.reseam.android.gms" />
         <package android:name="com.mgoogle.android.gms" />
     </queries>
 
