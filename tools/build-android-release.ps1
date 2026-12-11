@@ -34,9 +34,21 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$Executable failed with exit code $LASTEXITCODE" }
 }
 
-# This location is also the Gradle release signing default. Never regenerate an
-# existing key, and never put its password or private key in the repository.
-$signingDirectory = Join-Path $env:USERPROFILE '.android/rvx-patcher'
+# Prefer the shared toolchain signing directory so builds across Windows accounts use
+# the same persistent release key. Never regenerate an existing key or commit secrets.
+$sharedSigningDirectory = Join-Path $toolchains 'signing/rvx-patcher'
+$userSigningDirectory = Join-Path $env:USERPROFILE '.android/rvx-patcher'
+$signingDirectory = if ($env:RVX_SIGNING_DIR) {
+    $env:RVX_SIGNING_DIR
+} elseif (Test-Path -LiteralPath (Join-Path $sharedSigningDirectory 'release.p12')) {
+    $sharedSigningDirectory
+} elseif (Test-Path -LiteralPath (Join-Path $userSigningDirectory 'release.p12')) {
+    $userSigningDirectory
+} elseif (Test-Path -LiteralPath $toolchains) {
+    $sharedSigningDirectory
+} else {
+    $userSigningDirectory
+}
 $keystore = Join-Path $signingDirectory 'release.p12'
 $signingProperties = Join-Path $signingDirectory 'signing.properties'
 if ((Test-Path -LiteralPath $keystore) -xor (Test-Path -LiteralPath $signingProperties)) {

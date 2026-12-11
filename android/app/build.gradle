@@ -3,7 +3,10 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-def releaseSigningFile = new File(System.getProperty('user.home'), '.android/rvx-patcher/signing.properties')
+def sharedSigningFile = new File('F:/AutoGram/.toolchains/signing/rvx-patcher/signing.properties')
+def userSigningFile = new File(System.getProperty('user.home'), '.android/rvx-patcher/signing.properties')
+def envSigningDir = System.getenv('RVX_SIGNING_DIR')
+def releaseSigningFile = envSigningDir ? new File(envSigningDir, 'signing.properties') : (sharedSigningFile.exists() ? sharedSigningFile : userSigningFile)
 def releaseSigning = new Properties()
 if (releaseSigningFile.exists()) {
     releaseSigningFile.withInputStream { releaseSigning.load(it) }
