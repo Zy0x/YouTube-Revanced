@@ -1,3 +1,6 @@
+## v2.1.72 (2026-12-11)
+- **Tombol Info & Detail Rilis GmsCore**: Menambahkan tombol info (`ⓘ`) pada setiap kartu varian di **Pengelola MicroG / GmsCore** untuk membuka lembar detail berisi repositori, ID paket, versi & tanggal rilis, catatan rilis GitHub, serta daftar aset APK lengkap beserta ukuran file (seperti varian Universal, `arm64-v8a`, atau `-noicon`) yang dapat diunduh langsung.
+
 ## v2.1.71 (2026-12-11)
 - **Perbaikan Tampilan Kartu & Badge Modal GmsCore**: Memastikan badge rekomendasi `Morphe & RVX` pada kartu **Morphe MicroG RE** tampil penuh di layar mobile dan mencegah kartu varian di dalam daftar modal tertekan/terpotong saat digulir (`flex: 0 0 auto`).
 

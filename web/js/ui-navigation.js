@@ -64,6 +64,7 @@ function rvxHasBackNavTarget() {
     'modalPatchTagPicker',
     'modalWizardSourcePicker',
     'patchNotesModal',
+    'microgDetailsModal',
     'smartMicrogModal',
     'infoModal',
     'settingsModal',
@@ -205,6 +206,13 @@ window.RVXHandleBackGesture = function() {
   const patchNotesModal = document.getElementById('patchNotesModal');
   if (patchNotesModal && !patchNotesModal.classList.contains('hidden')) {
     patchNotesModal.classList.add('hidden');
+    syncPwaHistory();
+    return true;
+  }
+
+  const microgDetailsModal = document.getElementById('microgDetailsModal');
+  if (microgDetailsModal && !microgDetailsModal.classList.contains('hidden')) {
+    microgDetailsModal.classList.add('hidden');
     syncPwaHistory();
     return true;
   }

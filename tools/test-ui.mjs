@@ -1421,6 +1421,8 @@ test('GmsCore manager includes Morphe MicroG RE and Reseam and resolves GitHub r
   const manifest = read('android/app/src/main/AndroidManifest.xml');
   assert.match(html, /data-variant="morphe"/);
   assert.match(html, /data-variant="reseam"/);
+  assert.match(html, /data-microg-info="morphe"/);
+  assert.match(html, /id="microgDetailsModal"/);
   assert.match(manifest, /app\.morphe\.android\.gms/);
   assert.match(manifest, /app\.reseam\.android\.gms/);
 
@@ -1476,4 +1478,7 @@ test('GmsCore manager includes Morphe MicroG RE and Reseam and resolves GitHub r
   const fallbackRes = selectMicrogAssetUrl('morphe', null);
   assert.equal(fallbackRes.directApk, false);
   assert.equal(fallbackRes.url, 'https://github.com/MorpheApp/MicroG-RE/releases/latest');
+
+  assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(46258163), '44.1 MB');
+  assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(0), 'Ukuran tidak diketahui');
 });

@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.71" rel="stylesheet"/>
+  <link href="style.css?v=2.1.72" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -800,36 +800,58 @@
        <div class="variant-info"><div class="variant-top"><strong>Morphe MicroG RE</strong> <span class="choice-badge-rec">Morphe &amp; RVX</span></div>
         <p>Fork resmi ekosistem Morphe (<span class="microg-ver-tag" data-microg-ver="morphe">v7.6.1</span>). Kompatibel dengan patch Morphe, RVX, dan ReVanced.</p>
        </div>
+       <button aria-label="Info rilis Morphe MicroG RE" class="microg-info-btn" data-microg-info="morphe" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="revanced">
        <input name="microg_choice" type="radio" value="revanced"/>
        <div class="variant-info"><div class="variant-top"><strong>ReVanced GmsCore</strong> <span class="choice-badge-alt">Resmi ReVanced</span></div>
         <p>Fork resmi ReVanced (<span class="microg-ver-tag" data-microg-ver="revanced">v0.3.13</span>). Notifikasi push lancar, hemat baterai, dan stabil.</p>
        </div>
+       <button aria-label="Info rilis ReVanced GmsCore" class="microg-info-btn" data-microg-info="revanced" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="reseam">
        <input name="microg_choice" type="radio" value="reseam"/>
        <div class="variant-info"><div class="variant-top"><strong>Reseam GmsCore</strong> <span class="choice-badge-alt">Khusus Reseam</span></div>
         <p>Fork GmsCore resmi untuk engine Reseam (<span class="microg-ver-tag" data-microg-ver="reseam">v0.3.18</span>) berbasis upstream terbaru.</p>
        </div>
+       <button aria-label="Info rilis Reseam GmsCore" class="microg-info-btn" data-microg-info="reseam" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="huawei">
        <input name="microg_choice" type="radio" value="huawei"/>
        <div class="variant-info"><div class="variant-top"><strong>GmsCore (Huawei / Honor)</strong> <span class="choice-badge-hw">Tanpa GMS</span></div>
         <p>Varian khusus perangkat Huawei/Honor (<span class="microg-ver-tag" data-microg-ver="huawei">v0.3.13-hw</span>) tanpa Google Play Services bawaan.</p>
        </div>
+       <button aria-label="Info rilis GmsCore Huawei" class="microg-info-btn" data-microg-info="huawei" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
       <label class="microg-variant-card" data-variant="vanced">
        <input name="microg_choice" type="radio" value="vanced"/>
        <div class="variant-info"><div class="variant-top"><strong>Vanced MicroG (Legacy)</strong> <span class="choice-badge-leg">Android 6 – 8</span></div>
         <p>Versi lawas untuk perangkat Android jadul atau patch lama berbasis <span class="microg-ver-tag" data-microg-ver="vanced">v0.2.24</span>.</p>
        </div>
+       <button aria-label="Info rilis Vanced MicroG" class="microg-info-btn" data-microg-info="vanced" title="Info rilis" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10.5v6"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor" stroke="none"/></svg></button>
       </label>
      </div>
      <div class="morphe-version-actions" style="margin-top:14px;">
       <button class="morphe-pill-btn morphe-pill-sky btn-block" id="btnMicrogDownloadInstall" type="button">Unduh &amp; Pasang Varian Terpilih</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-block" id="btnMicrogIgnore" type="button">Gunakan yang Terpasang / Lanjutkan</button>
       <button class="hidden sr-only" id="btnMicrogAutoFix" type="button">Perbaiki</button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <div aria-labelledby="microgDetailsTitle" aria-modal="true" class="modal-overlay hidden" id="microgDetailsModal" role="dialog"><div class="modal-card morphe-sheet-card"><div class="modal-header"><h3 class="modal-title" id="microgDetailsTitle">Detail Rilis GmsCore</h3> <button aria-label="Tutup detail rilis GmsCore" class="btn-close" id="btnCloseMicrogDetails" type="button">×</button></div>
+    <div class="modal-body">
+     <div class="microg-details-meta" id="microgDetailsMeta"></div>
+     <div class="microg-details-section">
+      <div class="microg-details-label">Catatan Rilis</div>
+      <div class="microg-details-notes" id="microgDetailsNotes">Memuat catatan rilis dari GitHub...</div>
+     </div>
+     <div class="microg-details-section">
+      <div class="microg-details-label">Aset APK Rilis Terbaru</div>
+      <div class="microg-details-assets" id="microgDetailsAssets"></div>
+     </div>
+     <div class="morphe-version-actions" style="margin-top:12px;">
+      <button class="morphe-pill-btn morphe-pill-outline btn-block" id="btnMicrogDetailsGithub" type="button">Buka Rilis di GitHub</button>
      </div>
     </div>
    </div>
@@ -876,59 +898,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.71">
+  <script src="js/runtime.js?v=2.1.72">
   </script>
-  <script src="js/state.js?v=2.1.71">
+  <script src="js/state.js?v=2.1.72">
   </script>
-  <script src="js/ui-model.js?v=2.1.71">
+  <script src="js/ui-model.js?v=2.1.72">
   </script>
-  <script src="js/artifact-store.js?v=2.1.71">
+  <script src="js/artifact-store.js?v=2.1.72">
   </script>
-  <script src="js/local-engine.js?v=2.1.71">
+  <script src="js/local-engine.js?v=2.1.72">
   </script>
-  <script src="js/api-registry.js?v=2.1.71">
+  <script src="js/api-registry.js?v=2.1.72">
   </script>
-  <script src="js/api-releases.js?v=2.1.71">
+  <script src="js/api-releases.js?v=2.1.72">
   </script>
-  <script src="js/api.js?v=2.1.71">
+  <script src="js/api.js?v=2.1.72">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.71">
+  <script src="js/ui-patch-options.js?v=2.1.72">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.71">
+  <script src="js/ui-storage-consent.js?v=2.1.72">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.71">
+  <script src="js/ui-morphe.js?v=2.1.72">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.71">
+  <script src="js/ui-wizard-apps.js?v=2.1.72">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.71">
+  <script src="js/ui-source-details.js?v=2.1.72">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.71">
+  <script src="js/ui-wizard-sources.js?v=2.1.72">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.71">
+  <script src="js/ui-wizard.js?v=2.1.72">
   </script>
-  <script src="js/ui-microg.js?v=2.1.71">
+  <script src="js/ui-microg.js?v=2.1.72">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.71">
+  <script src="js/ui-morphe-engine.js?v=2.1.72">
   </script>
-  <script src="js/ui-preset.js?v=2.1.71">
+  <script src="js/ui-preset.js?v=2.1.72">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.71">
+  <script src="js/ui-smart-recovery.js?v=2.1.72">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.71">
+  <script src="js/ui-dashboard.js?v=2.1.72">
   </script>
-  <script src="js/ui-tui.js?v=2.1.71">
+  <script src="js/ui-tui.js?v=2.1.72">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.71">
+  <script src="js/ui-navigation.js?v=2.1.72">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.71">
+  <script src="js/ui-workflow.js?v=2.1.72">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.71">
+  <script src="js/ui-dependencies.js?v=2.1.72">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.71">
+  <script src="js/ui-wizard-flow.js?v=2.1.72">
   </script>
-  <script src="js/ui-theme.js?v=2.1.71">
+  <script src="js/ui-theme.js?v=2.1.72">
   </script>
-  <script src="app.js?v=2.1.71">
+  <script src="app.js?v=2.1.72">
   </script>
  </body>
 </html>

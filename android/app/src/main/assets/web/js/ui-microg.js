@@ -4,7 +4,7 @@
  * package detection, and stock YouTube APK downloading.
  */
 
-const MICROG_CACHE_KEY = 'rvx_microg_release_cache_v1';
+const MICROG_CACHE_KEY = 'rvx_microg_release_cache_v2';
 const MICROG_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const MICROG_VARIANTS = {
@@ -101,8 +101,14 @@ async function fetchRepoLatestMicrog(repo) {
   const normalized = {
     tag_name: data?.tag_name || '',
     html_url: data?.html_url || '',
+    published_at: data?.published_at || '',
+    body: typeof data?.body === 'string' ? data.body : '',
     assets: Array.isArray(data?.assets)
-      ? data.assets.map(a => ({ name: a?.name || '', browser_download_url: a?.browser_download_url || '' }))
+      ? data.assets.map(a => ({
+          name: a?.name || '',
+          size: Number(a?.size || 0),
+          browser_download_url: a?.browser_download_url || ''
+        }))
       : [],
     fetchedAt: Date.now()
   };
@@ -204,6 +210,15 @@ function openMicrogManagerModal() {
 
   hydrateMicrogLatestReleases(modal);
 
+  modal.querySelectorAll('.microg-info-btn').forEach(btn => {
+    btn.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const key = btn.getAttribute('data-microg-info');
+      if (key) openMicrogDetailsModal(key);
+    };
+  });
+
   const btnDownload = document.getElementById('btnMicrogDownloadInstall');
   if (btnDownload) {
     btnDownload.onclick = async () => {
@@ -247,10 +262,132 @@ function openMicrogManagerModal() {
   modal.classList.remove('hidden');
 }
 
+function formatMicrogBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return 'Ukuran tidak diketahui';
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${n} B`;
+}
+
+function formatMicrogDate(iso) {
+  if (!iso) return 'Tanggal rilis belum tersedia';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function openExternalMicrogUrl(url, toastText) {
+  if (window.RVXNativeBridge?.openBrowser) {
+    window.RVXNativeBridge.openBrowser(url);
+  } else {
+    window.open(url, '_blank');
+  }
+  if (toastText && typeof showToast === 'function') {
+    showToast(toastText);
+  }
+}
+
+function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
+  const metaEl = document.getElementById('microgDetailsMeta');
+  const notesEl = document.getElementById('microgDetailsNotes');
+  const assetsEl = document.getElementById('microgDetailsAssets');
+  const btnGithub = document.getElementById('btnMicrogDetailsGithub');
+
+  const tag = releaseData?.tag_name || variant.defaultTag;
+  const published = formatMicrogDate(releaseData?.published_at);
+  if (metaEl) {
+    metaEl.replaceChildren();
+    [
+      `Repo: ${variant.repo}`,
+      `Paket: ${variant.pkg}`,
+      `Versi: ${tag}`,
+      `Rilis: ${published}`
+    ].forEach(label => {
+      const chip = document.createElement('span');
+      chip.className = 'microg-meta-chip';
+      chip.textContent = label;
+      metaEl.appendChild(chip);
+    });
+  }
+
+  if (notesEl) {
+    const rawBody = String(releaseData?.body || '').trim();
+    notesEl.textContent = rawBody
+      ? rawBody.replace(/<!--[\s\S]*?-->/g, '').trim()
+      : 'Catatan rilis belum tersedia di cache lokal. Buka halaman GitHub untuk melihat detail lengkap.';
+  }
+
+  if (assetsEl) {
+    assetsEl.replaceChildren();
+    const apkAssets = (Array.isArray(releaseData?.assets) ? releaseData.assets : []).filter(a => /\.apk$/i.test(a?.name || ''));
+    if (!apkAssets.length) {
+      const empty = document.createElement('div');
+      empty.className = 'microg-asset-size';
+      empty.textContent = 'Daftar aset APK belum termuat. Gunakan tombol Buka Rilis di GitHub di bawah.';
+      assetsEl.appendChild(empty);
+    } else {
+      apkAssets.forEach(asset => {
+        const row = document.createElement('div');
+        row.className = 'microg-asset-row';
+
+        const info = document.createElement('div');
+        info.className = 'microg-asset-info';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'microg-asset-name';
+        nameEl.textContent = asset.name;
+        const sizeEl = document.createElement('div');
+        sizeEl.className = 'microg-asset-size';
+        sizeEl.textContent = formatMicrogBytes(asset.size);
+        info.append(nameEl, sizeEl);
+
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'microg-asset-btn';
+        dlBtn.textContent = 'Unduh';
+        dlBtn.onclick = () => openExternalMicrogUrl(asset.browser_download_url, `Membuka unduhan: ${asset.name}...`);
+
+        row.append(info, dlBtn);
+        assetsEl.appendChild(row);
+      });
+    }
+  }
+
+  if (btnGithub) {
+    const githubUrl = releaseData?.html_url || variant.url;
+    btnGithub.onclick = () => openExternalMicrogUrl(githubUrl, `Membuka GitHub ${variant.repo}...`);
+  }
+}
+
+async function openMicrogDetailsModal(variantKey) {
+  const variant = MICROG_VARIANTS[variantKey];
+  const detailsModal = document.getElementById('microgDetailsModal');
+  if (!variant || !detailsModal) return;
+
+  const titleEl = document.getElementById('microgDetailsTitle');
+  if (titleEl) titleEl.textContent = `Info Rilis · ${variant.name}`;
+
+  const btnClose = document.getElementById('btnCloseMicrogDetails');
+  if (btnClose) btnClose.onclick = () => detailsModal.classList.add('hidden');
+
+  const cache = readMicrogReleaseCache();
+  renderMicrogDetailsBody(detailsModal, variant, cache?.[variant.repo] || null);
+  detailsModal.classList.remove('hidden');
+
+  try {
+    const latest = await fetchRepoLatestMicrog(variant.repo);
+    if (latest && !detailsModal.classList.contains('hidden')) {
+      renderMicrogDetailsBody(detailsModal, variant, latest);
+    }
+  } catch {}
+}
+
 globalThis.RVX_MICROG = {
   MICROG_VARIANTS,
   selectMicrogAssetUrl,
-  getPreferredMicrogVariant
+  getPreferredMicrogVariant,
+  formatMicrogBytes,
+  formatMicrogDate
 };
 
 function adjustMicrogForMode(mode) {
