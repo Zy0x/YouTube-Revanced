@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.86
+   Version: 2.1.87
    ========================================================================== */
 
 /* ==========================================================================
@@ -7331,6 +7331,11 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 .root-gms-confirm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 14px; }
 .root-gms-confirm-actions button { min-height: 46px; width: 100%; justify-content: center; }
 .root-gms-confirm-actions .is-danger-confirm { background: var(--rvx-accent); color: #1a1110; border-color: transparent; }
+.patch-sort-menu-group { padding: 8px 10px 10px; border-bottom: 1px solid var(--rvx-line-soft); display: flex; flex-direction: column; gap: 7px; }
+.patch-sort-menu-label { font-size: 11px; font-weight: 700; color: var(--rvx-ink-3); letter-spacing: 0.2px; }
+.patch-sort-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.patch-sort-pill { min-height: 44px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--rvx-line); background: transparent; color: var(--rvx-ink-2); font-size: 11px; font-weight: 600; cursor: pointer; }
+.patch-sort-pill.active { background: color-mix(in srgb, var(--rvx-accent) 18%, transparent); border-color: color-mix(in srgb, var(--rvx-accent) 55%, transparent); color: var(--rvx-accent); }
 
 /* Dashboard follows the same list language. */
 .dashboard-top-nav {
@@ -10153,6 +10158,15 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
           <span class="patch-visible-count" id="wizardVisiblePatchCount"></span>
           <button aria-controls="patchBulkMenu" aria-expanded="false" class="patch-bulk-trigger" id="btnPatchBulkMenu" type="button">Pilihan <span aria-hidden="true">•••</span></button>
           <div class="patch-bulk-menu hidden" id="patchBulkMenu" role="menu">
+           <div class="patch-sort-menu-group" role="group" aria-label="Urutkan daftar patch">
+            <span class="patch-sort-menu-label">Urutkan daftar</span>
+            <div class="patch-sort-pills">
+             <button aria-pressed="true" class="patch-sort-pill active" data-patch-sort="az" type="button">A–Z</button>
+             <button aria-pressed="false" class="patch-sort-pill" data-patch-sort="za" type="button">Z–A</button>
+             <button aria-pressed="false" class="patch-sort-pill" data-patch-sort="selected" type="button">Aktif</button>
+             <button aria-pressed="false" class="patch-sort-pill" data-patch-sort="options" type="button">Beropsi</button>
+            </div>
+           </div>
            <button id="btnWizPatchesDefault" role="menuitem" type="button"><strong>Gunakan rekomendasi</strong> <small>Pilihan aman dari sumber patch</small></button>
            <button id="btnWizPatchesAll" role="menuitem" type="button"><strong>Pilih semua</strong> <small>Aktifkan seluruh patch yang tersedia</small></button>
            <button id="btnWizPatchesClear" role="menuitem" type="button"><strong>Kosongkan</strong> <small>Nonaktifkan seluruh pilihan</small></button>
@@ -11109,6 +11123,7 @@ const STATE = {
   filterEnabledOnly: false,
   patchSearchQuery: '',
   patchListFilter: 'all',
+  patchSortOrder: 'az',
   editingPatchName: null,
   modeEditorExpanded: true,
   morpheEngineOptions: (() => {
@@ -16093,6 +16108,48 @@ function renderVersionSelector() {
   }
 }
 
+function sortPatchList(patches) {
+  const mode = STATE.patchSortOrder || 'az';
+  const compareNames = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base', numeric: true });
+  return [...patches].sort((a, b) => {
+    if (mode === 'za') return compareNames(b, a);
+    if (mode === 'selected') {
+      const aSel = STATE.selectedPatches?.has(a.name) ? 1 : 0;
+      const bSel = STATE.selectedPatches?.has(b.name) ? 1 : 0;
+      if (aSel !== bSel) return bSel - aSel;
+      return compareNames(a, b);
+    }
+    if (mode === 'options') {
+      const aOpt = Array.isArray(a.options) && a.options.length > 0 ? 1 : 0;
+      const bOpt = Array.isArray(b.options) && b.options.length > 0 ? 1 : 0;
+      if (aOpt !== bOpt) return bOpt - aOpt;
+      return compareNames(a, b);
+    }
+    return compareNames(a, b);
+  });
+}
+
+function setPatchSortOrder(order) {
+  STATE.patchSortOrder = ['az', 'za', 'selected', 'options'].includes(order) ? order : 'az';
+  document.querySelectorAll('[data-patch-sort]').forEach(btn => {
+    const active = btn.dataset.patchSort === STATE.patchSortOrder;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.getElementById('patchBulkMenu')?.classList.add('hidden');
+  document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
+  const isWizard = STATE.activeScreen === 'wizard' || Boolean(document.getElementById('screenWizard')?.classList.contains('active'));
+  renderMorphePatchList(isWizard ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+}
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-patch-sort]').forEach(btn => {
+      btn.addEventListener('click', () => setPatchSortOrder(btn.dataset.patchSort));
+    });
+  });
+}
+
 function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
   const container = document.getElementById(containerId);
   if (!container) return;
@@ -16126,7 +16183,9 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
     return;
   }
 
-  filtered.forEach(patch => {
+  const sorted = sortPatchList(filtered);
+
+  sorted.forEach(patch => {
     const isGmsPatch = typeof isGmsCorePatchName === 'function' && isGmsCorePatchName(patch.name);
     const isRequiredNonRootGms = STATE.targetMode === 'non-root' && isGmsPatch;
     const isSelected = isRequiredNonRootGms || STATE.selectedPatches.has(patch.name);

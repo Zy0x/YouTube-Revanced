@@ -303,6 +303,48 @@ function renderVersionSelector() {
   }
 }
 
+function sortPatchList(patches) {
+  const mode = STATE.patchSortOrder || 'az';
+  const compareNames = (a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base', numeric: true });
+  return [...patches].sort((a, b) => {
+    if (mode === 'za') return compareNames(b, a);
+    if (mode === 'selected') {
+      const aSel = STATE.selectedPatches?.has(a.name) ? 1 : 0;
+      const bSel = STATE.selectedPatches?.has(b.name) ? 1 : 0;
+      if (aSel !== bSel) return bSel - aSel;
+      return compareNames(a, b);
+    }
+    if (mode === 'options') {
+      const aOpt = Array.isArray(a.options) && a.options.length > 0 ? 1 : 0;
+      const bOpt = Array.isArray(b.options) && b.options.length > 0 ? 1 : 0;
+      if (aOpt !== bOpt) return bOpt - aOpt;
+      return compareNames(a, b);
+    }
+    return compareNames(a, b);
+  });
+}
+
+function setPatchSortOrder(order) {
+  STATE.patchSortOrder = ['az', 'za', 'selected', 'options'].includes(order) ? order : 'az';
+  document.querySelectorAll('[data-patch-sort]').forEach(btn => {
+    const active = btn.dataset.patchSort === STATE.patchSortOrder;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.getElementById('patchBulkMenu')?.classList.add('hidden');
+  document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
+  const isWizard = STATE.activeScreen === 'wizard' || Boolean(document.getElementById('screenWizard')?.classList.contains('active'));
+  renderMorphePatchList(isWizard ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
+}
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-patch-sort]').forEach(btn => {
+      btn.addEventListener('click', () => setPatchSortOrder(btn.dataset.patchSort));
+    });
+  });
+}
+
 function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
   const container = document.getElementById(containerId);
   if (!container) return;
@@ -336,7 +378,9 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
     return;
   }
 
-  filtered.forEach(patch => {
+  const sorted = sortPatchList(filtered);
+
+  sorted.forEach(patch => {
     const isGmsPatch = typeof isGmsCorePatchName === 'function' && isGmsCorePatchName(patch.name);
     const isRequiredNonRootGms = STATE.targetMode === 'non-root' && isGmsPatch;
     const isSelected = isRequiredNonRootGms || STATE.selectedPatches.has(patch.name);

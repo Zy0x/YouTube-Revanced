@@ -568,3 +568,8 @@
 .root-gms-confirm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 14px; }
 .root-gms-confirm-actions button { min-height: 46px; width: 100%; justify-content: center; }
 .root-gms-confirm-actions .is-danger-confirm { background: var(--rvx-accent); color: #1a1110; border-color: transparent; }
+.patch-sort-menu-group { padding: 8px 10px 10px; border-bottom: 1px solid var(--rvx-line-soft); display: flex; flex-direction: column; gap: 7px; }
+.patch-sort-menu-label { font-size: 11px; font-weight: 700; color: var(--rvx-ink-3); letter-spacing: 0.2px; }
+.patch-sort-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.patch-sort-pill { min-height: 44px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--rvx-line); background: transparent; color: var(--rvx-ink-2); font-size: 11px; font-weight: 600; cursor: pointer; }
+.patch-sort-pill.active { background: color-mix(in srgb, var(--rvx-accent) 18%, transparent); border-color: color-mix(in srgb, var(--rvx-accent) 55%, transparent); color: var(--rvx-accent); }

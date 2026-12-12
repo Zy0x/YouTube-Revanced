@@ -1,3 +1,6 @@
+## v2.1.87 (2026-12-12)
+- **Pengurutan Daftar Patch A–Z Bawaan & Opsi Urut Cepat**: Mengurutkan seluruh daftar patch di Langkah 5 (**Fitur patch**) secara otomatis berdasarkan abjad **A–Z** agar mudah dipindai dan posisinya tetap stabil saat dicentang, serta menambahkan pilihan urut cepat (`A–Z`, `Z–A`, `Aktif`, `Beropsi`) di menu **Pilihan •••**.
+
 ## v2.1.86 (2026-12-12)
 - **Proteksi GmsCore untuk Mode Root & Non-root**: Menambahkan dialog **konfirmasi 2 tahap** (`Konfirmasi 1 dari 2` → `Konfirmasi 2 dari 2`) setiap kali pengguna mencoba mengaktifkan patch **GmsCore/MicroG** pada mode **Root**, serta mengunci patch **GmsCore** agar selalu **wajib tercentang** (dengan badge **`Wajib Non-root`**) pada mode **Non-root** di seluruh daftar patch maupun saat memuat preset.
 

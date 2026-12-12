@@ -1681,3 +1681,32 @@ test('GmsCore guard requires 2-step confirmation in Root mode and locks GmsCore 
   assert.equal(confirmed, 1);
   assert.equal(els.get('rootGmsConfirmModal').classList.contains('hidden'), true);
 });
+
+test('Patch list sorts alphabetically A-Z by default and supports Z-A, selected, and options sorting', () => {
+  const morpheJs = read('web/js/ui-morphe.js');
+  const stateJs = read('web/js/state.js');
+  assert.match(stateJs, /patchSortOrder:\s*'az'/);
+  assert.match(read('web/index.html'), /data-patch-sort="az"/);
+  const sandbox = {
+    STATE: {
+      patchSortOrder: 'az',
+      selectedPatches: new Set(['Theme'])
+    },
+    window: { addEventListener: () => {} },
+    document: { addEventListener: () => {} }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(morpheJs, sandbox);
+  const sample = [
+    { name: 'Theme', options: [] },
+    { name: 'Custom branding', options: [{ key: 'icon' }] },
+    { name: 'Alternative thumbnails', options: [] }
+  ];
+  assert.deepEqual(Array.from(sandbox.sortPatchList(sample), p => p.name), ['Alternative thumbnails', 'Custom branding', 'Theme']);
+  sandbox.STATE.patchSortOrder = 'za';
+  assert.deepEqual(Array.from(sandbox.sortPatchList(sample), p => p.name), ['Theme', 'Custom branding', 'Alternative thumbnails']);
+  sandbox.STATE.patchSortOrder = 'selected';
+  assert.equal(sandbox.sortPatchList(sample)[0].name, 'Theme');
+  sandbox.STATE.patchSortOrder = 'options';
+  assert.equal(sandbox.sortPatchList(sample)[0].name, 'Custom branding');
+});

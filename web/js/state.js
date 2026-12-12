@@ -66,6 +66,7 @@ const STATE = {
   filterEnabledOnly: false,
   patchSearchQuery: '',
   patchListFilter: 'all',
+  patchSortOrder: 'az',
   editingPatchName: null,
   modeEditorExpanded: true,
   morpheEngineOptions: (() => {
