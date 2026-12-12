@@ -1,3 +1,6 @@
+## v2.1.88 (2026-12-13)
+- **Tutup Cerdas Saat Ketuk di Luar Menu & Overlay**: Menambahkan penutupan cerdas pada fase *capture* untuk seluruh menu mengambang (`•••` header, `Pilihan •••` patch) serta backdrop modal, sehingga ketukan di luar langsung menutup menu/overlay tanpa tidak sengaja menekan atau mengubah toggle patch di belakangnya (dan ikut menutup saat halaman mulai digulir).
+
 ## v2.1.87 (2026-12-12)
 - **Pengurutan Daftar Patch A–Z Bawaan & Opsi Urut Cepat**: Mengurutkan seluruh daftar patch di Langkah 5 (**Fitur patch**) secara otomatis berdasarkan abjad **A–Z** agar mudah dipindai dan posisinya tetap stabil saat dicentang, serta menambahkan pilihan urut cepat (`A–Z`, `Z–A`, `Aktif`, `Beropsi`) di menu **Pilihan •••**.
 

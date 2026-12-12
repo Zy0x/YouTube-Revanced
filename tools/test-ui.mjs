@@ -1710,3 +1710,59 @@ test('Patch list sorts alphabetically A-Z by default and supports Z-A, selected,
   sandbox.STATE.patchSortOrder = 'options';
   assert.equal(sandbox.sortPatchList(sample)[0].name, 'Custom branding');
 });
+
+test('Smart outside-tap dismiss closes open floating menus and swallows click so underlying elements are untouched', () => {
+  const navJs = read('web/js/ui-navigation.js');
+  const makeNode = (id, initialClasses = []) => {
+    const classes = new Set(initialClasses);
+    const attrs = new Map();
+    return {
+      id,
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        contains: c => classes.has(c)
+      },
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: k => attrs.get(k),
+      contains: el => el === nodeRef,
+      closest: () => null
+    };
+  };
+  let nodeRef = null;
+  const headerMenu = makeNode('wizardHeaderMenu', []);
+  const headerTrigger = makeNode('btnWizardHeaderMenu', []);
+  const outsideCard = makeNode('patchCard', []);
+  headerMenu.contains = el => el === headerMenu;
+  headerTrigger.contains = el => el === headerTrigger;
+
+  const els = new Map([
+    ['wizardHeaderMenu', headerMenu],
+    ['btnWizardHeaderMenu', headerTrigger]
+  ]);
+  const sandbox = {
+    STATE: { activeScreen: 'wizard', wizardStep: 5 },
+    window: { addEventListener: () => {} },
+    document: {
+      readyState: 'loading',
+      addEventListener: () => {},
+      getElementById: id => els.get(id) || null,
+      querySelectorAll: () => []
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(navJs, sandbox);
+
+  let prevented = false;
+  let stopped = false;
+  const handled = sandbox.handleSmartOutsideDismiss({
+    target: outsideCard,
+    preventDefault: () => { prevented = true; },
+    stopPropagation: () => { stopped = true; }
+  });
+  assert.equal(handled, true);
+  assert.equal(headerMenu.classList.contains('hidden'), true);
+  assert.equal(headerTrigger.getAttribute('aria-expanded'), 'false');
+  assert.equal(prevented, true);
+  assert.equal(stopped, true);
+});

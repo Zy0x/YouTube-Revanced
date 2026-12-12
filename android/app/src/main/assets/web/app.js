@@ -643,14 +643,11 @@ function initEventListeners() {
     event.stopPropagation();
     const menu = document.getElementById('wizardHeaderMenu');
     const opening = menu?.classList.contains('hidden');
+    if (opening && typeof closeAllRvxFloatingMenus === 'function') closeAllRvxFloatingMenus('wizardHeaderMenu');
     menu?.classList.toggle('hidden', !opening);
     event.currentTarget.setAttribute('aria-expanded', String(Boolean(opening)));
   });
   document.getElementById('wizardHeaderMenu')?.addEventListener('click', event => event.stopPropagation());
-  document.addEventListener('click', () => {
-    document.getElementById('wizardHeaderMenu')?.classList.add('hidden');
-    document.getElementById('btnWizardHeaderMenu')?.setAttribute('aria-expanded', 'false');
-  });
 
   // Wizard Step 1 Handlers
   document.getElementById('btnWizStep1Next')?.addEventListener('click', () => {
@@ -703,11 +700,11 @@ function initEventListeners() {
     event.stopPropagation();
     const menu = document.getElementById('patchBulkMenu');
     const opening = menu?.classList.contains('hidden');
+    if (opening && typeof closeAllRvxFloatingMenus === 'function') closeAllRvxFloatingMenus('patchBulkMenu');
     menu?.classList.toggle('hidden', !opening);
     event.currentTarget.setAttribute('aria-expanded', String(Boolean(opening)));
   });
   document.getElementById('patchBulkMenu')?.addEventListener('click', event => event.stopPropagation());
-  document.addEventListener('click', closePatchBulkMenu);
   document.addEventListener('keydown', event => {
     const optionsModal = document.getElementById('patchOptionsModal');
     const optionsOpen = optionsModal && !optionsModal.classList.contains('hidden');

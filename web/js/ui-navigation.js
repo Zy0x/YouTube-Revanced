@@ -340,6 +340,73 @@ window.RVXHandleBackGesture = function() {
   return false;
 };
 
+const RVX_FLOATING_MENUS = [
+  { menuId: 'wizardHeaderMenu', triggerId: 'btnWizardHeaderMenu' },
+  { menuId: 'patchBulkMenu', triggerId: 'btnPatchBulkMenu' }
+];
+
+function closeAllRvxFloatingMenus(exceptMenuId = '') {
+  let closedAny = false;
+  for (const item of RVX_FLOATING_MENUS) {
+    if (item.menuId === exceptMenuId) continue;
+    const menu = document.getElementById(item.menuId);
+    if (menu && !menu.classList.contains('hidden')) {
+      menu.classList.add('hidden');
+      document.getElementById(item.triggerId)?.setAttribute('aria-expanded', 'false');
+      closedAny = true;
+    }
+  }
+  return closedAny;
+}
+
+function handleSmartOutsideDismiss(event) {
+  const target = event?.target;
+  if (!target || typeof target.closest !== 'function') return false;
+
+  // 1. Capture-phase smart dismiss for open floating menus/popovers:
+  //    Tapping outside closes the menu and swallows the tap so elements underneath
+  //    (like patch toggles or buttons) are not accidentally triggered.
+  for (const item of RVX_FLOATING_MENUS) {
+    const menu = document.getElementById(item.menuId);
+    if (!menu || menu.classList.contains('hidden')) continue;
+    const trigger = document.getElementById(item.triggerId);
+    const insideMenu = menu.contains(target);
+    const insideTrigger = Boolean(trigger && trigger.contains(target));
+    if (!insideMenu && !insideTrigger) {
+      menu.classList.add('hidden');
+      trigger?.setAttribute('aria-expanded', 'false');
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncPwaHistory);
+      return true;
+    }
+  }
+
+  // 2. Backdrop tap dismiss for any open .modal-overlay (except active build progress)
+  if (target.classList?.contains('modal-overlay') && !target.classList.contains('hidden')) {
+    if (target.id === 'buildProgressModal' && STATE?.buildSession?.status === 'running') {
+      return false;
+    }
+    if (target.id === 'patchOptionsModal' && typeof closePatchOptionsModal === 'function') {
+      closePatchOptionsModal();
+    } else if (target.id === 'storageBrowserModal' && typeof closeStorageBrowser === 'function') {
+      closeStorageBrowser();
+    } else if (target.id === 'modalWizardSourcePicker' && typeof closeWizardSourcePicker === 'function') {
+      closeWizardSourcePicker();
+    } else if (target.id === 'modalPatchTagPicker' && typeof closePatchTagPicker === 'function') {
+      closePatchTagPicker();
+    } else {
+      target.classList.add('hidden');
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncPwaHistory);
+    return true;
+  }
+
+  return false;
+}
+
 /**
  * Initializes listeners for PWA popstate, click delegation, and keyboard escape.
  */
@@ -369,9 +436,15 @@ function initRvxNavigation() {
     }
   });
 
-  // Global delegation: update PWA history state after any DOM interactions
-  document.addEventListener('click', () => {
+  // Global delegation: smart outside-tap dismiss (capture phase) + PWA history sync
+  document.addEventListener('click', (event) => {
+    if (handleSmartOutsideDismiss(event)) return;
     requestAnimationFrame(syncPwaHistory);
+  }, true);
+
+  // Also close open floating menus when user begins scrolling away
+  document.addEventListener('scroll', () => {
+    closeAllRvxFloatingMenus();
   }, true);
 
   // Keyboard accessibility: Escape key triggers ordered back navigation
