@@ -69,6 +69,7 @@ function rvxHasBackNavTarget() {
     'modalWizardSourcePicker',
     'patchNotesModal',
     'microgDetailsModal',
+    'rootGmsConfirmModal',
     'smartMicrogModal',
     'infoModal',
     'settingsModal',
@@ -217,6 +218,13 @@ window.RVXHandleBackGesture = function() {
   const microgDetailsModal = document.getElementById('microgDetailsModal');
   if (microgDetailsModal && !microgDetailsModal.classList.contains('hidden')) {
     microgDetailsModal.classList.add('hidden');
+    syncPwaHistory();
+    return true;
+  }
+
+  const rootGmsConfirmModal = document.getElementById('rootGmsConfirmModal');
+  if (rootGmsConfirmModal && !rootGmsConfirmModal.classList.contains('hidden')) {
+    rootGmsConfirmModal.classList.add('hidden');
     syncPwaHistory();
     return true;
   }

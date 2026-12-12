@@ -560,3 +560,11 @@
 
 .tag-manual-accordion { border-color: var(--rvx-line); border-radius: 8px; background: transparent; }
 .tag-manual-toggle-btn { color: var(--rvx-ink-2); }
+.patch-options-badge.is-required-gms { background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent); color: var(--m3-success, #34d399); border: 0; }
+.wizard-patch-row.is-locked-required .patch-toggle { opacity: 0.72; }
+.root-gms-confirm-card { max-width: 440px; height: auto !important; max-height: 82dvh; }
+.root-gms-confirm-step { display: block; font-size: 11px; font-weight: 700; color: var(--rvx-accent); margin-bottom: 4px; }
+.root-gms-confirm-msg { margin: 0; font-size: 14px; line-height: 1.55; color: var(--rvx-ink-2); }
+.root-gms-confirm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 14px; }
+.root-gms-confirm-actions button { min-height: 46px; width: 100%; justify-content: center; }
+.root-gms-confirm-actions .is-danger-confirm { background: var(--rvx-accent); color: #1a1110; border-color: transparent; }

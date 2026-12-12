@@ -309,6 +309,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
   container.innerHTML = '';
 
   const isWizardList = containerId === 'wizardPatchCategoriesContainer';
+  if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
   const query = (STATE.patchSearchQuery || '').toLowerCase().trim();
   const enabledOnly = STATE.filterEnabledOnly;
   const viewFilter = isWizardList ? (STATE.patchListFilter || 'all') : 'all';
@@ -336,14 +337,17 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
   }
 
   filtered.forEach(patch => {
-    const isSelected = STATE.selectedPatches.has(patch.name);
+    const isGmsPatch = typeof isGmsCorePatchName === 'function' && isGmsCorePatchName(patch.name);
+    const isRequiredNonRootGms = STATE.targetMode === 'non-root' && isGmsPatch;
+    const isSelected = isRequiredNonRootGms || STATE.selectedPatches.has(patch.name);
     const hasOptions = Array.isArray(patch.options) && patch.options.length > 0;
 
     const card = document.createElement('div');
-    card.className = `${isWizardList ? 'wizard-patch-row' : 'patch-item'} ${isSelected ? 'selected' : ''}`;
+    card.className = `${isWizardList ? 'wizard-patch-row' : 'patch-item'} ${isSelected ? 'selected' : ''} ${isRequiredNonRootGms ? 'is-locked-required' : ''}`;
     card.dataset.patchName = patch.name;
     card.setAttribute('role', isWizardList ? 'checkbox' : 'button');
     card.setAttribute('aria-checked', String(isSelected));
+    if (isRequiredNonRootGms) card.setAttribute('aria-disabled', 'true');
     card.setAttribute('tabindex', '0');
 
     card.innerHTML = isWizardList ? `
@@ -351,6 +355,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       <span class="wizard-patch-copy">
       <span class="wizard-patch-title-line">
           <strong>${escapeHtml(patch.name)}</strong>
+        ${isRequiredNonRootGms ? '<span class="patch-options-badge is-required-gms">Wajib Non-root</span>' : ''}
         ${hasOptions && patchHasCustomizedOptions(patch) ? '<span class="patch-options-badge is-customized">Diatur</span>' : ''}
         </span>
         <span class="wizard-patch-description">${escapeHtml(patch.description || 'Tidak ada deskripsi dari sumber patch.')}</span>
@@ -359,7 +364,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
     ` : `
       <div class="morphe-circle-check" aria-hidden="true">${SVG_CHECK}</div>
       <div class="patch-info">
-        <div class="patch-title">${escapeHtml(patch.name)}</div>
+        <div class="patch-title">${escapeHtml(patch.name)}${isRequiredNonRootGms ? ' <span class="patch-options-badge is-required-gms">Wajib Non-root</span>' : ''}</div>
         <div class="patch-desc">${escapeHtml(patch.description || 'No description available')}</div>
       </div>
       ${hasOptions ? `<button type="button" class="morphe-patch-gear-btn" title="Configure ${escapeHtml(patch.name)}" aria-label="Configure ${escapeHtml(patch.name)}">${SVG_GEAR}</button>` : ''}
@@ -371,9 +376,29 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
         openPatchOptionsModal(patch);
         return;
       }
+      const willBeChecked = !STATE.selectedPatches.has(patch.name);
+      if (isRequiredNonRootGms && !willBeChecked) {
+        if (typeof showRvxToast === 'function') {
+          showRvxToast('Patch GmsCore wajib aktif di mode Non-root agar bisa login Google.');
+        }
+        return;
+      }
+      if (STATE.targetMode === 'root' && isGmsPatch && willBeChecked && typeof requestRootGmsCoreConfirmation === 'function') {
+        requestRootGmsCoreConfirmation(patch.name, () => {
+          STATE.activePreset = '';
+          setText('presetSelectionStatus', 'Pilihan kustom');
+          STATE.selectedPatches.add(patch.name);
+          if (isWizardList) renderMorphePatchList(containerId);
+          else card.classList.add('selected');
+          syncAllSummaries();
+          if (typeof showRvxToast === 'function') {
+            showRvxToast('GmsCore diaktifkan secara manual pada mode Root.');
+          }
+        });
+        return;
+      }
       STATE.activePreset = '';
       setText('presetSelectionStatus', 'Pilihan kustom');
-      const willBeChecked = !STATE.selectedPatches.has(patch.name);
       if (STATE.selectedPatches.has(patch.name)) {
         STATE.selectedPatches.delete(patch.name);
         card.classList.remove('selected');

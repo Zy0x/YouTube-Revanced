@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.85
+   Version: 2.1.86
    ========================================================================== */
 
 /* ==========================================================================
@@ -7323,6 +7323,14 @@ select:focus { border-color: var(--rvx-accent); box-shadow: 0 0 0 2px var(--rvx-
 
 .tag-manual-accordion { border-color: var(--rvx-line); border-radius: 8px; background: transparent; }
 .tag-manual-toggle-btn { color: var(--rvx-ink-2); }
+.patch-options-badge.is-required-gms { background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent); color: var(--m3-success, #34d399); border: 0; }
+.wizard-patch-row.is-locked-required .patch-toggle { opacity: 0.72; }
+.root-gms-confirm-card { max-width: 440px; height: auto !important; max-height: 82dvh; }
+.root-gms-confirm-step { display: block; font-size: 11px; font-weight: 700; color: var(--rvx-accent); margin-bottom: 4px; }
+.root-gms-confirm-msg { margin: 0; font-size: 14px; line-height: 1.55; color: var(--rvx-ink-2); }
+.root-gms-confirm-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 14px; }
+.root-gms-confirm-actions button { min-height: 46px; width: 100%; justify-content: center; }
+.root-gms-confirm-actions .is-danger-confirm { background: var(--rvx-accent); color: #1a1110; border-color: transparent; }
 
 /* Dashboard follows the same list language. */
 .dashboard-top-nav {
@@ -10763,6 +10771,10 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
    </div>
   </div>
+  <div aria-labelledby="rootGmsConfirmTitle" aria-modal="true" class="modal-overlay hidden" id="rootGmsConfirmModal" role="dialog"><div class="modal-card morphe-sheet-card root-gms-confirm-card"><div class="modal-header"><div><span class="root-gms-confirm-step" id="rootGmsConfirmStep">Konfirmasi 1 dari 2 · Mode Root</span><h3 class="modal-title" id="rootGmsConfirmTitle">Aktifkan GmsCore di Mode Root?</h3></div> <button aria-label="Tutup" class="btn-close" id="btnCloseRootGmsConfirm" type="button">×</button></div>
+    <div class="modal-body"><p class="root-gms-confirm-msg" id="rootGmsConfirmMsg">Anda sedang menggunakan pemasangan Root. Patch GmsCore/MicroG tidak diperlukan dan dapat menyebabkan konflik mount atau gagal login.</p></div>
+    <div class="modal-footer root-gms-confirm-actions"><button class="morphe-pill-btn morphe-pill-outline" id="btnRootGmsCancel" type="button">Batal</button><button class="morphe-pill-btn morphe-pill-sky" id="btnRootGmsProceed" type="button">Lanjut konfirmasi</button></div>
+  </div></div>
   <div aria-labelledby="microgModalTitle" aria-modal="true" class="modal-overlay hidden" id="smartMicrogModal" role="dialog"><div class="modal-card morphe-sheet-card microg-manager-card"><div class="modal-header"><h3 class="modal-title" id="microgModalTitle">Pengelola MicroG / GmsCore</h3> <button aria-label="Tutup" class="btn-close" id="btnCloseMicrogModal" type="button">×</button></div>
     <div class="modal-body">
      <div class="microg-detection-banner" id="microgDetectionBanner">
@@ -16087,6 +16099,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
   container.innerHTML = '';
 
   const isWizardList = containerId === 'wizardPatchCategoriesContainer';
+  if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
   const query = (STATE.patchSearchQuery || '').toLowerCase().trim();
   const enabledOnly = STATE.filterEnabledOnly;
   const viewFilter = isWizardList ? (STATE.patchListFilter || 'all') : 'all';
@@ -16114,14 +16127,17 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
   }
 
   filtered.forEach(patch => {
-    const isSelected = STATE.selectedPatches.has(patch.name);
+    const isGmsPatch = typeof isGmsCorePatchName === 'function' && isGmsCorePatchName(patch.name);
+    const isRequiredNonRootGms = STATE.targetMode === 'non-root' && isGmsPatch;
+    const isSelected = isRequiredNonRootGms || STATE.selectedPatches.has(patch.name);
     const hasOptions = Array.isArray(patch.options) && patch.options.length > 0;
 
     const card = document.createElement('div');
-    card.className = `${isWizardList ? 'wizard-patch-row' : 'patch-item'} ${isSelected ? 'selected' : ''}`;
+    card.className = `${isWizardList ? 'wizard-patch-row' : 'patch-item'} ${isSelected ? 'selected' : ''} ${isRequiredNonRootGms ? 'is-locked-required' : ''}`;
     card.dataset.patchName = patch.name;
     card.setAttribute('role', isWizardList ? 'checkbox' : 'button');
     card.setAttribute('aria-checked', String(isSelected));
+    if (isRequiredNonRootGms) card.setAttribute('aria-disabled', 'true');
     card.setAttribute('tabindex', '0');
 
     card.innerHTML = isWizardList ? `
@@ -16129,6 +16145,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       <span class="wizard-patch-copy">
       <span class="wizard-patch-title-line">
           <strong>${escapeHtml(patch.name)}</strong>
+        ${isRequiredNonRootGms ? '<span class="patch-options-badge is-required-gms">Wajib Non-root</span>' : ''}
         ${hasOptions && patchHasCustomizedOptions(patch) ? '<span class="patch-options-badge is-customized">Diatur</span>' : ''}
         </span>
         <span class="wizard-patch-description">${escapeHtml(patch.description || 'Tidak ada deskripsi dari sumber patch.')}</span>
@@ -16137,7 +16154,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
     ` : `
       <div class="morphe-circle-check" aria-hidden="true">${SVG_CHECK}</div>
       <div class="patch-info">
-        <div class="patch-title">${escapeHtml(patch.name)}</div>
+        <div class="patch-title">${escapeHtml(patch.name)}${isRequiredNonRootGms ? ' <span class="patch-options-badge is-required-gms">Wajib Non-root</span>' : ''}</div>
         <div class="patch-desc">${escapeHtml(patch.description || 'No description available')}</div>
       </div>
       ${hasOptions ? `<button type="button" class="morphe-patch-gear-btn" title="Configure ${escapeHtml(patch.name)}" aria-label="Configure ${escapeHtml(patch.name)}">${SVG_GEAR}</button>` : ''}
@@ -16149,9 +16166,29 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
         openPatchOptionsModal(patch);
         return;
       }
+      const willBeChecked = !STATE.selectedPatches.has(patch.name);
+      if (isRequiredNonRootGms && !willBeChecked) {
+        if (typeof showRvxToast === 'function') {
+          showRvxToast('Patch GmsCore wajib aktif di mode Non-root agar bisa login Google.');
+        }
+        return;
+      }
+      if (STATE.targetMode === 'root' && isGmsPatch && willBeChecked && typeof requestRootGmsCoreConfirmation === 'function') {
+        requestRootGmsCoreConfirmation(patch.name, () => {
+          STATE.activePreset = '';
+          setText('presetSelectionStatus', 'Pilihan kustom');
+          STATE.selectedPatches.add(patch.name);
+          if (isWizardList) renderMorphePatchList(containerId);
+          else card.classList.add('selected');
+          syncAllSummaries();
+          if (typeof showRvxToast === 'function') {
+            showRvxToast('GmsCore diaktifkan secara manual pada mode Root.');
+          }
+        });
+        return;
+      }
       STATE.activePreset = '';
       setText('presetSelectionStatus', 'Pilihan kustom');
-      const willBeChecked = !STATE.selectedPatches.has(patch.name);
       if (STATE.selectedPatches.has(patch.name)) {
         STATE.selectedPatches.delete(patch.name);
         card.classList.remove('selected');
@@ -20401,65 +20438,93 @@ globalThis.RVX_MICROG = {
   formatMicrogDate
 };
 
-function adjustMicrogForMode(mode) {
-  const microgPatchNames = ['gmscore-support', 'microg-support', 'GmsCore Support', 'MicroG Support'];
-  const foundPatch = STATE.patches.find(p =>
-    microgPatchNames.some(m => p.name.toLowerCase().includes('microg') || p.name.toLowerCase().includes('gmscore'))
-  );
+function isGmsCorePatchName(name) {
+  return /\b(gmscore|microg)\b/i.test(String(name || ''));
+}
 
-  if (!foundPatch) return;
+function findGmsCorePatch() {
+  return (STATE.patches || []).find(p => isGmsCorePatchName(p?.name)) || null;
+}
+
+function enforceNonRootGmsCore() {
+  if (STATE.targetMode !== 'non-root') return false;
+  const gmsPatch = findGmsCorePatch();
+  if (!gmsPatch || !STATE.selectedPatches) return false;
+  if (!STATE.selectedPatches.has(gmsPatch.name)) {
+    STATE.selectedPatches.add(gmsPatch.name);
+    return true;
+  }
+  return false;
+}
+
+function adjustMicrogForMode(mode) {
+  const foundPatch = findGmsCorePatch();
+  if (!foundPatch || !STATE.selectedPatches) return;
 
   if (mode === 'root') {
-    // Mode Root: disable MicroG
     STATE.selectedPatches.delete(foundPatch.name);
-  } else {
-    // Mode Non-Root: enable MicroG
+  } else if (mode === 'non-root') {
     STATE.selectedPatches.add(foundPatch.name);
   }
 }
 
+function requestRootGmsCoreConfirmation(patchName, onConfirmed) {
+  const modal = document.getElementById('rootGmsConfirmModal');
+  const stepEl = document.getElementById('rootGmsConfirmStep');
+  const titleEl = document.getElementById('rootGmsConfirmTitle');
+  const msgEl = document.getElementById('rootGmsConfirmMsg');
+  const btnCancel = document.getElementById('btnRootGmsCancel');
+  const btnProceed = document.getElementById('btnRootGmsProceed');
+  const btnClose = document.getElementById('btnCloseRootGmsConfirm');
+
+  if (!modal || !btnProceed || !btnCancel) return;
+
+  let confirmStep = 1;
+  const closeModal = () => {
+    modal.classList.add('hidden');
+    if (typeof syncPwaHistory === 'function') syncPwaHistory();
+  };
+
+  const renderStep = () => {
+    if (confirmStep === 1) {
+      if (stepEl) stepEl.textContent = 'Konfirmasi 1 dari 2 · Mode Root';
+      if (titleEl) titleEl.textContent = 'Aktifkan GmsCore di Mode Root?';
+      if (msgEl) msgEl.textContent = `Anda memilih mode pemasangan Root. Patch "${patchName}" biasanya tidak diperlukan pada mode Root dan dapat menyebabkan konflik mount atau gagal login Google.`;
+      btnCancel.textContent = 'Batal (Disarankan)';
+      btnProceed.textContent = 'Lanjut konfirmasi';
+      btnProceed.classList.remove('is-danger-confirm');
+    } else {
+      if (stepEl) stepEl.textContent = 'Konfirmasi 2 dari 2 · Peringatan Akhir';
+      if (titleEl) titleEl.textContent = 'Yakin tetap mengaktifkan GmsCore?';
+      if (msgEl) msgEl.textContent = `Mengaktifkan "${patchName}" pada mode Root berisiko membuat aplikasi tidak bisa dipasang atau tidak stabil. Lanjutkan hanya jika Anda benar-benar memahami risikonya.`;
+      btnCancel.textContent = 'Batal';
+      btnProceed.textContent = 'Ya, aktifkan GmsCore';
+      btnProceed.classList.add('is-danger-confirm');
+    }
+  };
+
+  btnCancel.onclick = closeModal;
+  if (btnClose) btnClose.onclick = closeModal;
+  modal.onclick = (event) => { if (event.target === modal) closeModal(); };
+  btnProceed.onclick = () => {
+    if (confirmStep === 1) {
+      confirmStep = 2;
+      renderStep();
+      return;
+    }
+    closeModal();
+    if (typeof onConfirmed === 'function') onConfirmed();
+  };
+
+  renderStep();
+  modal.classList.remove('hidden');
+  if (typeof syncPwaHistory === 'function') syncPwaHistory();
+}
+
 function checkMicrogSmartWarning(patchName, newCheckedState) {
-  const isMicrog = patchName.toLowerCase().includes('microg') || patchName.toLowerCase().includes('gmscore');
-  if (!isMicrog) return;
-
-  const modal = document.getElementById('smartMicrogModal');
-  const title = document.getElementById('microgModalTitle');
-  const msg = document.getElementById('microgModalMsg');
-  const btnFix = document.getElementById('btnMicrogAutoFix');
-  const btnIgnore = document.getElementById('btnMicrogIgnore');
-
-  if (!modal) return;
-
-  if (STATE.targetMode === 'root' && newCheckedState === true) {
-    if (title) title.textContent = 'Peringatan: Mode Root Terpilih';
-    if (msg) msg.textContent = 'Anda sedang menggunakan Mode Root. Patch GmsCore/MicroG biasanya tidak diperlukan untuk perangkat Root dan dapat menyebabkan konflik atau crash. Ingin perbaiki otomatis (uncheck)?';
-    if (btnFix) {
-      btnFix.textContent = 'Perbaiki Otomatis (Uncheck)';
-      btnFix.onclick = () => {
-        STATE.selectedPatches.delete(patchName);
-        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
-        modal.classList.add('hidden');
-      };
-    }
-    if (btnIgnore) {
-      btnIgnore.onclick = () => modal.classList.add('hidden');
-    }
-    modal.classList.remove('hidden');
-  } else if (STATE.targetMode === 'non-root' && newCheckedState === false) {
-    if (title) title.textContent = 'Peringatan: Mode Non-Root Terpilih';
-    if (msg) msg.textContent = 'Anda berada di Mode Non-Root. Tanpa patch GmsCore/MicroG, aplikasi tidak akan bisa login ke Akun Google pada perangkat tanpa root. Ingin centang otomatis kembali?';
-    if (btnFix) {
-      btnFix.textContent = 'Centang Otomatis (Check)';
-      btnFix.onclick = () => {
-        STATE.selectedPatches.add(patchName);
-        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
-        modal.classList.add('hidden');
-      };
-    }
-    if (btnIgnore) {
-      btnIgnore.onclick = () => modal.classList.add('hidden');
-    }
-    modal.classList.remove('hidden');
+  if (!isGmsCorePatchName(patchName)) return;
+  if (STATE.targetMode === 'non-root' && newCheckedState === false) {
+    enforceNonRootGmsCore();
   }
 }
 
@@ -21150,6 +21215,9 @@ function applyPatchPresetData(presetArray) {
       matched++;
     }
   });
+  if (typeof enforceNonRootGmsCore === 'function' && enforceNonRootGmsCore()) {
+    matched = STATE.selectedPatches.size;
+  }
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
@@ -21199,6 +21267,7 @@ function applyCuratedPreset(type) {
     return;
   }
   STATE.selectedPatches = selection;
+  if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
   STATE.activePreset = type;
 
   ['btnPresetBalanced', 'btnPresetMinimal', 'btnPresetPower'].forEach(id => {
@@ -22047,6 +22116,7 @@ function rvxHasBackNavTarget() {
     'modalWizardSourcePicker',
     'patchNotesModal',
     'microgDetailsModal',
+    'rootGmsConfirmModal',
     'smartMicrogModal',
     'infoModal',
     'settingsModal',
@@ -22195,6 +22265,13 @@ window.RVXHandleBackGesture = function() {
   const microgDetailsModal = document.getElementById('microgDetailsModal');
   if (microgDetailsModal && !microgDetailsModal.classList.contains('hidden')) {
     microgDetailsModal.classList.add('hidden');
+    syncPwaHistory();
+    return true;
+  }
+
+  const rootGmsConfirmModal = document.getElementById('rootGmsConfirmModal');
+  if (rootGmsConfirmModal && !rootGmsConfirmModal.classList.contains('hidden')) {
+    rootGmsConfirmModal.classList.add('hidden');
     syncPwaHistory();
     return true;
   }

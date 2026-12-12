@@ -407,64 +407,92 @@ globalThis.RVX_MICROG = {
   formatMicrogDate
 };
 
-function adjustMicrogForMode(mode) {
-  const microgPatchNames = ['gmscore-support', 'microg-support', 'GmsCore Support', 'MicroG Support'];
-  const foundPatch = STATE.patches.find(p =>
-    microgPatchNames.some(m => p.name.toLowerCase().includes('microg') || p.name.toLowerCase().includes('gmscore'))
-  );
+function isGmsCorePatchName(name) {
+  return /\b(gmscore|microg)\b/i.test(String(name || ''));
+}
 
-  if (!foundPatch) return;
+function findGmsCorePatch() {
+  return (STATE.patches || []).find(p => isGmsCorePatchName(p?.name)) || null;
+}
+
+function enforceNonRootGmsCore() {
+  if (STATE.targetMode !== 'non-root') return false;
+  const gmsPatch = findGmsCorePatch();
+  if (!gmsPatch || !STATE.selectedPatches) return false;
+  if (!STATE.selectedPatches.has(gmsPatch.name)) {
+    STATE.selectedPatches.add(gmsPatch.name);
+    return true;
+  }
+  return false;
+}
+
+function adjustMicrogForMode(mode) {
+  const foundPatch = findGmsCorePatch();
+  if (!foundPatch || !STATE.selectedPatches) return;
 
   if (mode === 'root') {
-    // Mode Root: disable MicroG
     STATE.selectedPatches.delete(foundPatch.name);
-  } else {
-    // Mode Non-Root: enable MicroG
+  } else if (mode === 'non-root') {
     STATE.selectedPatches.add(foundPatch.name);
   }
 }
 
+function requestRootGmsCoreConfirmation(patchName, onConfirmed) {
+  const modal = document.getElementById('rootGmsConfirmModal');
+  const stepEl = document.getElementById('rootGmsConfirmStep');
+  const titleEl = document.getElementById('rootGmsConfirmTitle');
+  const msgEl = document.getElementById('rootGmsConfirmMsg');
+  const btnCancel = document.getElementById('btnRootGmsCancel');
+  const btnProceed = document.getElementById('btnRootGmsProceed');
+  const btnClose = document.getElementById('btnCloseRootGmsConfirm');
+
+  if (!modal || !btnProceed || !btnCancel) return;
+
+  let confirmStep = 1;
+  const closeModal = () => {
+    modal.classList.add('hidden');
+    if (typeof syncPwaHistory === 'function') syncPwaHistory();
+  };
+
+  const renderStep = () => {
+    if (confirmStep === 1) {
+      if (stepEl) stepEl.textContent = 'Konfirmasi 1 dari 2 · Mode Root';
+      if (titleEl) titleEl.textContent = 'Aktifkan GmsCore di Mode Root?';
+      if (msgEl) msgEl.textContent = `Anda memilih mode pemasangan Root. Patch "${patchName}" biasanya tidak diperlukan pada mode Root dan dapat menyebabkan konflik mount atau gagal login Google.`;
+      btnCancel.textContent = 'Batal (Disarankan)';
+      btnProceed.textContent = 'Lanjut konfirmasi';
+      btnProceed.classList.remove('is-danger-confirm');
+    } else {
+      if (stepEl) stepEl.textContent = 'Konfirmasi 2 dari 2 · Peringatan Akhir';
+      if (titleEl) titleEl.textContent = 'Yakin tetap mengaktifkan GmsCore?';
+      if (msgEl) msgEl.textContent = `Mengaktifkan "${patchName}" pada mode Root berisiko membuat aplikasi tidak bisa dipasang atau tidak stabil. Lanjutkan hanya jika Anda benar-benar memahami risikonya.`;
+      btnCancel.textContent = 'Batal';
+      btnProceed.textContent = 'Ya, aktifkan GmsCore';
+      btnProceed.classList.add('is-danger-confirm');
+    }
+  };
+
+  btnCancel.onclick = closeModal;
+  if (btnClose) btnClose.onclick = closeModal;
+  modal.onclick = (event) => { if (event.target === modal) closeModal(); };
+  btnProceed.onclick = () => {
+    if (confirmStep === 1) {
+      confirmStep = 2;
+      renderStep();
+      return;
+    }
+    closeModal();
+    if (typeof onConfirmed === 'function') onConfirmed();
+  };
+
+  renderStep();
+  modal.classList.remove('hidden');
+  if (typeof syncPwaHistory === 'function') syncPwaHistory();
+}
+
 function checkMicrogSmartWarning(patchName, newCheckedState) {
-  const isMicrog = patchName.toLowerCase().includes('microg') || patchName.toLowerCase().includes('gmscore');
-  if (!isMicrog) return;
-
-  const modal = document.getElementById('smartMicrogModal');
-  const title = document.getElementById('microgModalTitle');
-  const msg = document.getElementById('microgModalMsg');
-  const btnFix = document.getElementById('btnMicrogAutoFix');
-  const btnIgnore = document.getElementById('btnMicrogIgnore');
-
-  if (!modal) return;
-
-  if (STATE.targetMode === 'root' && newCheckedState === true) {
-    if (title) title.textContent = 'Peringatan: Mode Root Terpilih';
-    if (msg) msg.textContent = 'Anda sedang menggunakan Mode Root. Patch GmsCore/MicroG biasanya tidak diperlukan untuk perangkat Root dan dapat menyebabkan konflik atau crash. Ingin perbaiki otomatis (uncheck)?';
-    if (btnFix) {
-      btnFix.textContent = 'Perbaiki Otomatis (Uncheck)';
-      btnFix.onclick = () => {
-        STATE.selectedPatches.delete(patchName);
-        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
-        modal.classList.add('hidden');
-      };
-    }
-    if (btnIgnore) {
-      btnIgnore.onclick = () => modal.classList.add('hidden');
-    }
-    modal.classList.remove('hidden');
-  } else if (STATE.targetMode === 'non-root' && newCheckedState === false) {
-    if (title) title.textContent = 'Peringatan: Mode Non-Root Terpilih';
-    if (msg) msg.textContent = 'Anda berada di Mode Non-Root. Tanpa patch GmsCore/MicroG, aplikasi tidak akan bisa login ke Akun Google pada perangkat tanpa root. Ingin centang otomatis kembali?';
-    if (btnFix) {
-      btnFix.textContent = 'Centang Otomatis (Check)';
-      btnFix.onclick = () => {
-        STATE.selectedPatches.add(patchName);
-        renderMorphePatchList(STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer');
-        modal.classList.add('hidden');
-      };
-    }
-    if (btnIgnore) {
-      btnIgnore.onclick = () => modal.classList.add('hidden');
-    }
-    modal.classList.remove('hidden');
+  if (!isGmsCorePatchName(patchName)) return;
+  if (STATE.targetMode === 'non-root' && newCheckedState === false) {
+    enforceNonRootGmsCore();
   }
 }

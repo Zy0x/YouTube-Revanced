@@ -122,6 +122,9 @@ function applyPatchPresetData(presetArray) {
       matched++;
     }
   });
+  if (typeof enforceNonRootGmsCore === 'function' && enforceNonRootGmsCore()) {
+    matched = STATE.selectedPatches.size;
+  }
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
@@ -171,6 +174,7 @@ function applyCuratedPreset(type) {
     return;
   }
   STATE.selectedPatches = selection;
+  if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
   STATE.activePreset = type;
 
   ['btnPresetBalanced', 'btnPresetMinimal', 'btnPresetPower'].forEach(id => {

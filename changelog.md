@@ -1,3 +1,6 @@
+## v2.1.86 (2026-12-12)
+- **Proteksi GmsCore untuk Mode Root & Non-root**: Menambahkan dialog **konfirmasi 2 tahap** (`Konfirmasi 1 dari 2` → `Konfirmasi 2 dari 2`) setiap kali pengguna mencoba mengaktifkan patch **GmsCore/MicroG** pada mode **Root**, serta mengunci patch **GmsCore** agar selalu **wajib tercentang** (dengan badge **`Wajib Non-root`**) pada mode **Non-root** di seluruh daftar patch maupun saat memuat preset.
+
 ## v2.1.85 (2026-12-12)
 - **Perbaikan Verifikasi Izin Akses Semua File (Android 11+)**: Memperbaiki bug di mana proses daemon lokal tetap membawa *mount namespace* FUSE lama setelah pengguna mengaktifkan izin **Kelola semua file** (*All Files Access*). Kini aplikasi otomatis mendeteksi perubahan izin pada `onResume` maupun saat tombol izin ditekan, memuat ulang daemon dengan *mount namespace* baru, dan langsung memverifikasi folder **Workspace** & **Output** secara otomatis.
 

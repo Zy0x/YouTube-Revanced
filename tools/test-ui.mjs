@@ -1618,3 +1618,66 @@ test('Step 7 storage step uses padded 18px cards, semantic status pills, active 
   assert.match(read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt'), /restartDaemon\(/);
   assert.match(read('android/app/src/main/java/com/rvext/patcher/MainActivity.kt'), /handleStoragePermissionBecameGranted\(/);
 });
+
+test('GmsCore guard requires 2-step confirmation in Root mode and locks GmsCore enabled in Non-root mode', () => {
+  const microgJs = read('web/js/ui-microg.js');
+  const morpheJs = read('web/js/ui-morphe.js');
+  const html = read('web/index.html');
+  assert.match(html, /id="rootGmsConfirmModal"/);
+  assert.match(morpheJs, /Wajib Non-root/);
+  assert.match(morpheJs, /requestRootGmsCoreConfirmation\(/);
+
+  const makeEl = () => {
+    const classes = new Set(['hidden']);
+    return {
+      textContent: '',
+      onclick: null,
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        contains: c => classes.has(c)
+      }
+    };
+  };
+  const els = new Map([
+    ['rootGmsConfirmModal', makeEl()],
+    ['rootGmsConfirmStep', makeEl()],
+    ['rootGmsConfirmTitle', makeEl()],
+    ['rootGmsConfirmMsg', makeEl()],
+    ['btnRootGmsCancel', makeEl()],
+    ['btnRootGmsProceed', makeEl()],
+    ['btnCloseRootGmsConfirm', makeEl()]
+  ]);
+  const sandbox = {
+    STATE: {
+      targetMode: 'non-root',
+      patches: [{ name: 'GmsCore support' }, { name: 'Hide ads' }],
+      selectedPatches: new Set(['Hide ads'])
+    },
+    window: {},
+    document: { getElementById: id => els.get(id) || null, addEventListener: () => {} }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(microgJs, sandbox);
+
+  // Non-root enforces GmsCore checked
+  assert.equal(sandbox.enforceNonRootGmsCore(), true);
+  assert.equal(sandbox.STATE.selectedPatches.has('GmsCore support'), true);
+
+  // Root requires 2 clicks to confirm
+  sandbox.STATE.targetMode = 'root';
+  let confirmed = 0;
+  sandbox.requestRootGmsCoreConfirmation('GmsCore support', () => { confirmed++; });
+  assert.equal(els.get('rootGmsConfirmModal').classList.contains('hidden'), false);
+  assert.match(els.get('rootGmsConfirmStep').textContent, /1 dari 2/);
+
+  // Click 1 -> moves to step 2, not yet confirmed
+  els.get('btnRootGmsProceed').onclick();
+  assert.equal(confirmed, 0);
+  assert.match(els.get('rootGmsConfirmStep').textContent, /2 dari 2/);
+
+  // Click 2 -> confirms and closes modal
+  els.get('btnRootGmsProceed').onclick();
+  assert.equal(confirmed, 1);
+  assert.equal(els.get('rootGmsConfirmModal').classList.contains('hidden'), true);
+});
