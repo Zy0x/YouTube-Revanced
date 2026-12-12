@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.83
+   Version: 2.1.84
    ========================================================================== */
 
 /* ==========================================================================
@@ -8416,38 +8416,164 @@ button:focus-visible,
 #wizardStep5 .wizard-patch-list { margin-top: 14px; }
 #wizardStep6 .engine-card { border-radius: 18px; }
 #wizardStep6 .wizard-nav-dock { margin-top: 4px; }
-#wizardStep7 > .wizard-pane-scrollable,
+#wizardStep7 .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 14px; }
 #wizardStep8 > .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 18px; }
-#wizardStep7 > .wizard-pane-scrollable > *,
+#wizardStep7 .wizard-pane-scrollable > *,
 #wizardStep8 > .wizard-pane-scrollable > * { flex-shrink: 0; }
 .storage-default-shortcut {
-  display: grid;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  gap: 5px;
-  padding: 16px;
+  padding: 15px 16px;
   text-align: left;
   border: 1px solid var(--rvx-line);
-  border-radius: 10px;
+  border-radius: 18px;
   background: var(--rvx-panel);
   color: var(--rvx-ink);
   cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
-.storage-default-shortcut:hover { border-color: var(--rvx-accent); }
-.storage-default-shortcut strong { font-size: 15px; }
-.storage-default-shortcut span { color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.wizard-storage-card { min-width: 0; padding-block: 2px 18px; border-bottom: 1px solid var(--rvx-line-soft); }
-.wizard-storage-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.wizard-storage-card h3 { font-size: 17px; line-height: 1.4; }
-.wizard-storage-card p { margin: 6px 0 12px; color: var(--rvx-ink-2); font-size: 14px; line-height: 1.5; }
-.storage-choice-state { color: var(--rvx-ink-3); font-size: 12px; text-align: right; }
-.wizard-storage-path { padding: 12px; border-radius: 8px; background: var(--rvx-panel); color: var(--rvx-ink); font: 500 13px/1.6 var(--font-mono); overflow-wrap: anywhere; }
-.wizard-storage-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
-.wizard-storage-card-actions > * { min-height: 44px; }
-.wizard-storage-status { margin: 0; color: var(--rvx-ink-2); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.wizard-storage-manual { border-top: 1px solid var(--rvx-line-soft); }
-.wizard-storage-manual summary { padding-block: 14px; font-size: 14px; color: var(--rvx-ink-2); cursor: pointer; }
-.wizard-storage-manual label { display: grid; gap: 6px; margin-bottom: 12px; color: var(--rvx-ink-2); font-size: 14px; }
-.wizard-storage-manual input { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 16px; }
+.storage-default-shortcut:hover { border-color: color-mix(in srgb, var(--rvx-accent) 55%, var(--rvx-line)); }
+.storage-default-shortcut.is-active {
+  background: color-mix(in srgb, var(--rvx-accent) 11%, var(--rvx-panel));
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, transparent);
+}
+.storage-shortcut-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rvx-accent) 16%, transparent);
+  color: var(--rvx-accent);
+}
+.storage-shortcut-copy { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+.storage-shortcut-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.storage-default-shortcut strong { font-size: 14px; font-weight: 700; color: var(--rvx-ink); line-height: 1.3; }
+.storage-shortcut-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--rvx-accent) 18%, transparent);
+  color: var(--rvx-accent);
+}
+.storage-default-shortcut.is-active .storage-shortcut-badge {
+  background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent);
+  color: var(--m3-success, #34d399);
+}
+.storage-shortcut-sub { color: var(--rvx-ink-2); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.wizard-storage-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wizard-storage-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wizard-storage-card h3 { font-size: 15px; font-weight: 700; color: var(--rvx-ink); line-height: 1.3; margin: 0; }
+.wizard-storage-card p { margin: 0; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.45; }
+.storage-choice-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.06));
+  color: var(--rvx-ink-3);
+}
+.storage-choice-state[data-state="selected"] {
+  background: color-mix(in srgb, var(--rvx-accent) 16%, transparent);
+  color: var(--rvx-accent);
+}
+.storage-choice-state[data-state="verified"] {
+  background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent);
+  color: var(--m3-success, #34d399);
+}
+.wizard-storage-path {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.07));
+  background: var(--rvx-canvas);
+  color: var(--rvx-ink);
+  font: 500 12px/1.55 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.wizard-storage-path.is-empty { color: var(--rvx-ink-3); font-style: italic; }
+.wizard-storage-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.storage-card-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--rvx-line);
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.05));
+  color: var(--rvx-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.storage-card-btn.is-primary {
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, var(--rvx-line));
+  color: var(--rvx-ink);
+}
+.storage-card-btn:hover { border-color: var(--rvx-accent); color: var(--rvx-ink); }
+.wizard-storage-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.07));
+}
+.wizard-storage-banner.is-error {
+  background: color-mix(in srgb, var(--rvx-accent) 12%, var(--rvx-panel));
+  border-color: color-mix(in srgb, var(--rvx-accent) 48%, transparent);
+}
+.wizard-storage-status { margin: 0; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.wizard-storage-banner.is-error .wizard-storage-status { color: var(--rvx-ink); }
+.wizard-storage-manual {
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-panel);
+  overflow: hidden;
+}
+.wizard-storage-manual summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rvx-ink-2);
+  cursor: pointer;
+}
+.wizard-storage-manual summary::-webkit-details-marker { display: none; }
+.wizard-storage-manual[open] summary .engine-disclosure-chevron { transform: rotate(180deg); }
+.wizard-storage-manual-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.07));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wizard-storage-manual label { display: grid; gap: 6px; margin: 0; color: var(--rvx-ink); font-size: 13px; font-weight: 600; }
+.wizard-storage-manual input { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 15px; }
 .review-resources { min-width: 0; }
 .review-resources-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .review-resources-heading h3 { font-size: 17px; line-height: 1.4; }
@@ -10053,28 +10179,38 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </div>
     <div class="wizard-step-pane" id="wizardStep7"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Lokasi penyimpanan</h2> <p class="wizard-pane-desc">Tentukan folder berkas kerja dan folder hasil akhir.</p></div>
      <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
-      <button class="storage-default-shortcut" id="btnWizardDefaultFolders" type="button"><strong>Gunakan folder bawaan</strong> <span>Internal Storage / Rvext / Workspace &amp; Output</span></button>
+      <button class="storage-default-shortcut" id="btnWizardDefaultFolders" type="button">
+       <span class="storage-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5h6l2 2h10v9.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6.5Z"/></svg></span>
+       <span class="storage-shortcut-copy">
+        <span class="storage-shortcut-title-row"><strong>Gunakan folder bawaan</strong><span class="storage-shortcut-badge" id="wizardDefaultFoldersBadge">Rekomendasi</span></span>
+        <span class="storage-shortcut-sub">Internal Storage / Rvext / Workspace &amp; Output</span>
+       </span>
+      </button>
       <section aria-labelledby="wizardWorkspaceTitle" class="wizard-storage-card">
-       <div class="wizard-storage-card-heading"><h3 id="wizardWorkspaceTitle">Workspace</h3> <span class="storage-choice-state" id="wizardWorkspaceState">Belum dipilih</span></div>
+       <div class="wizard-storage-card-heading"><h3 id="wizardWorkspaceTitle">Workspace</h3> <span class="storage-choice-state" data-state="empty" id="wizardWorkspaceState">Belum dipilih</span></div>
        <p>Cache, resource, dan berkas kerja selama proses patch.</p>
-       <div class="wizard-storage-path" dir="ltr" id="wizardWorkspacePath">Belum ada folder</div>
-       <div class="wizard-storage-card-actions"><button class="btn-clean-ghost" id="btnPickWizardWorkspace" type="button">Pilih folder</button> <button class="morphe-subtle-link" data-default-folder="workspace" type="button">Gunakan bawaan</button></div>
+       <div class="wizard-storage-path is-empty" dir="ltr" id="wizardWorkspacePath">Belum ada folder</div>
+       <div class="wizard-storage-card-actions"><button class="storage-card-btn is-primary" id="btnPickWizardWorkspace" type="button">Pilih folder</button> <button class="storage-card-btn" data-default-folder="workspace" type="button">Pakai bawaan</button></div>
       </section>
       <section aria-labelledby="wizardOutputTitle" class="wizard-storage-card">
-       <div class="wizard-storage-card-heading"><h3 id="wizardOutputTitle">Output</h3> <span class="storage-choice-state" id="wizardOutputState">Belum dipilih</span></div>
+       <div class="wizard-storage-card-heading"><h3 id="wizardOutputTitle">Output</h3> <span class="storage-choice-state" data-state="empty" id="wizardOutputState">Belum dipilih</span></div>
        <p>APK dan modul ZIP hasil akhir.</p>
-       <div class="wizard-storage-path" dir="ltr" id="wizardOutputPath">Belum ada folder</div>
-       <div class="wizard-storage-card-actions"><button class="btn-clean-ghost" id="btnPickWizardOutput" type="button">Pilih folder</button> <button class="morphe-subtle-link" data-default-folder="output" type="button">Gunakan bawaan</button></div>
+       <div class="wizard-storage-path is-empty" dir="ltr" id="wizardOutputPath">Belum ada folder</div>
+       <div class="wizard-storage-card-actions"><button class="storage-card-btn is-primary" id="btnPickWizardOutput" type="button">Pilih folder</button> <button class="storage-card-btn" data-default-folder="output" type="button">Pakai bawaan</button></div>
       </section>
-      <p class="wizard-storage-status" id="wizardStorageStatus" role="status"></p>
-      <button class="btn-clean-ghost hidden" id="btnWizardStoragePermission" type="button">Buka izin akses file</button>
+      <div class="wizard-storage-banner" id="wizardStorageBanner">
+       <p class="wizard-storage-status" id="wizardStorageStatus" role="status"></p>
+       <button class="storage-card-btn is-primary hidden" id="btnWizardStoragePermission" type="button">Buka izin akses file</button>
+      </div>
       <details class="wizard-storage-manual" id="wizardStorageManual">
        <summary>
-        Masukkan alamat folder
+        <span>Masukkan alamat folder manual</span><span class="engine-disclosure-chevron" aria-hidden="true">▾</span>
        </summary>
-       <label>Workspace <input autocomplete="off" class="morphe-input" id="wizardWorkspaceManual" placeholder="/storage/emulated/0/Rvext/Workspace" spellcheck="false" type="text"/></label>
-       <label>Output <input autocomplete="off" class="morphe-input" id="wizardOutputManual" placeholder="/storage/emulated/0/Rvext/Output" spellcheck="false" type="text"/></label>
-       <button class="btn-clean-ghost" id="btnApplyWizardStoragePaths" type="button">Gunakan alamat ini</button>
+       <div class="wizard-storage-manual-body">
+        <label>Workspace <input autocomplete="off" class="morphe-input" id="wizardWorkspaceManual" placeholder="/storage/emulated/0/Rvext/Workspace" spellcheck="false" type="text"/></label>
+        <label>Output <input autocomplete="off" class="morphe-input" id="wizardOutputManual" placeholder="/storage/emulated/0/Rvext/Output" spellcheck="false" type="text"/></label>
+        <button class="storage-card-btn is-primary" id="btnApplyWizardStoragePaths" type="button">Gunakan alamat ini</button>
+       </div>
       </details>
      </div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep7BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep7Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep7Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Tinjau pilihan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
@@ -22574,14 +22710,28 @@ function setWizardStorageFolder(kind, folder) {
 }
 
 function renderWizardStorageChoices() {
+  let allDefault = true;
   for (const kind of ['workspace', 'output']) {
     const cap = kind === 'workspace' ? 'Workspace' : 'Output';
     const folder = STATE.wizardStorageDraft?.[kind];
+    const defPath = defaultWizardFolder(kind).path;
+    const isDefault = Boolean(folder && folder.path === defPath);
+    if (!isDefault) allDefault = false;
+    const pathEl = document.getElementById(`wizard${cap}Path`);
+    const stateEl = document.getElementById(`wizard${cap}State`);
     setText(`wizard${cap}Path`, folder?.path || folder?.label || 'Belum ada folder');
-    setText(`wizard${cap}State`, !folder ? 'Belum dipilih' : STATE.wizardStorageValidated ? 'Akses terverifikasi' : 'Dipilih');
+    pathEl?.classList?.toggle('is-empty', !folder);
+    const stateText = !folder ? 'Belum dipilih' : STATE.wizardStorageValidated ? 'Terverifikasi' : 'Dipilih';
+    setText(`wizard${cap}State`, stateText);
+    stateEl?.setAttribute?.('data-state', !folder ? 'empty' : STATE.wizardStorageValidated ? 'verified' : 'selected');
+    const defBtn = typeof document.querySelector === 'function' ? document.querySelector(`[data-default-folder="${kind}"]`) : null;
+    defBtn?.classList?.toggle('hidden', isDefault);
     const manual = document.getElementById(`wizard${cap}Manual`);
     if (manual) manual.value = folder?.path || '';
   }
+  const shortcut = document.getElementById('btnWizardDefaultFolders');
+  shortcut?.classList?.toggle('is-active', allDefault);
+  setText('wizardDefaultFoldersBadge', allDefault ? '✓ Aktif' : 'Rekomendasi');
   document.querySelectorAll('#wizardStep7 button').forEach(button => { button.disabled = STATE.wizardStorageBusy; });
   document.getElementById('wizardStorageManual')?.classList.toggle('hidden', Boolean(window.RVXNativeBridge?.pickStorageDirectory));
   updateWizardNavigationState();
@@ -22593,6 +22743,7 @@ async function renderWizardStorageStep() {
     try { STATE.wizardStorageDraft = JSON.parse(RVX_STORAGE.local.getItem('rvx_wizard_folders') || 'null'); } catch (_) {}
   }
   renderWizardStorageChoices();
+  document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
   setText('wizardStorageStatus', 'Pilih dua folder, atau gunakan pintasan folder bawaan. Akses diperiksa saat Anda melanjutkan.');
   if (!STATE.daemonOnline || STATE.wizardStorageDraft) return;
   const request = ++wizardStorageRequest;
@@ -22659,6 +22810,7 @@ async function validateWizardStorageAndContinue() {
   const key = JSON.stringify(draft);
   renderWizardStorageChoices();
   document.getElementById('btnWizardStoragePermission')?.classList.add('hidden');
+  document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
   setText('wizardStorageStatus', 'Memeriksa lokasi penyimpanan…');
   try {
     if (STATE.daemonOnline && STATE.engineMode === 'local') {
@@ -22686,6 +22838,7 @@ async function validateWizardStorageAndContinue() {
     RVX_STORAGE.local.setItem('rvx_wizard_folders', JSON.stringify(draft));
     goToWizardStep(8);
   } catch (error) {
+    document.getElementById('wizardStorageBanner')?.classList.add('is-error');
     setText('wizardStorageStatus', `Lokasi belum siap: ${error.message}`);
     if (window.RVXNativeBridge?.requestStoragePermission) document.getElementById('btnWizardStoragePermission')?.classList.remove('hidden');
   } finally {
@@ -22836,7 +22989,9 @@ function initWizardFlowUI() {
   document.getElementById('btnWizardStartBuild')?.addEventListener('click', startReviewedBuild);
   document.getElementById('btnWizardDefaultFolders').addEventListener('click', () => {
     for (const kind of ['workspace', 'output']) setWizardStorageFolder(kind, defaultWizardFolder(kind));
-    setText('wizardStorageStatus', 'Folder bawaan dipilih. Folder akan dibuat bila belum ada, setelah akses diperiksa.');
+    document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
+    setText('wizardStorageStatus', 'Folder bawaan dipilih. Folder akan dibuat otomatis saat Anda melanjutkan.');
+    if (typeof showRvxToast === 'function') showRvxToast('Folder bawaan diterapkan.');
   });
   document.querySelectorAll('[data-default-folder]').forEach(button => button.addEventListener('click', () => setWizardStorageFolder(button.dataset.defaultFolder, defaultWizardFolder(button.dataset.defaultFolder))));
   for (const kind of ['workspace', 'output']) document.getElementById(`btnPickWizard${kind === 'workspace' ? 'Workspace' : 'Output'}`).addEventListener('click', () => pickWizardFolder(kind));

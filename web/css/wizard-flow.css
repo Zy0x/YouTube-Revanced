@@ -14,38 +14,164 @@
 #wizardStep5 .wizard-patch-list { margin-top: 14px; }
 #wizardStep6 .engine-card { border-radius: 18px; }
 #wizardStep6 .wizard-nav-dock { margin-top: 4px; }
-#wizardStep7 > .wizard-pane-scrollable,
+#wizardStep7 .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 14px; }
 #wizardStep8 > .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 18px; }
-#wizardStep7 > .wizard-pane-scrollable > *,
+#wizardStep7 .wizard-pane-scrollable > *,
 #wizardStep8 > .wizard-pane-scrollable > * { flex-shrink: 0; }
 .storage-default-shortcut {
-  display: grid;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  gap: 5px;
-  padding: 16px;
+  padding: 15px 16px;
   text-align: left;
   border: 1px solid var(--rvx-line);
-  border-radius: 10px;
+  border-radius: 18px;
   background: var(--rvx-panel);
   color: var(--rvx-ink);
   cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
-.storage-default-shortcut:hover { border-color: var(--rvx-accent); }
-.storage-default-shortcut strong { font-size: 15px; }
-.storage-default-shortcut span { color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.wizard-storage-card { min-width: 0; padding-block: 2px 18px; border-bottom: 1px solid var(--rvx-line-soft); }
-.wizard-storage-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.wizard-storage-card h3 { font-size: 17px; line-height: 1.4; }
-.wizard-storage-card p { margin: 6px 0 12px; color: var(--rvx-ink-2); font-size: 14px; line-height: 1.5; }
-.storage-choice-state { color: var(--rvx-ink-3); font-size: 12px; text-align: right; }
-.wizard-storage-path { padding: 12px; border-radius: 8px; background: var(--rvx-panel); color: var(--rvx-ink); font: 500 13px/1.6 var(--font-mono); overflow-wrap: anywhere; }
-.wizard-storage-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; }
-.wizard-storage-card-actions > * { min-height: 44px; }
-.wizard-storage-status { margin: 0; color: var(--rvx-ink-2); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.wizard-storage-manual { border-top: 1px solid var(--rvx-line-soft); }
-.wizard-storage-manual summary { padding-block: 14px; font-size: 14px; color: var(--rvx-ink-2); cursor: pointer; }
-.wizard-storage-manual label { display: grid; gap: 6px; margin-bottom: 12px; color: var(--rvx-ink-2); font-size: 14px; }
-.wizard-storage-manual input { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 16px; }
+.storage-default-shortcut:hover { border-color: color-mix(in srgb, var(--rvx-accent) 55%, var(--rvx-line)); }
+.storage-default-shortcut.is-active {
+  background: color-mix(in srgb, var(--rvx-accent) 11%, var(--rvx-panel));
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, transparent);
+}
+.storage-shortcut-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rvx-accent) 16%, transparent);
+  color: var(--rvx-accent);
+}
+.storage-shortcut-copy { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+.storage-shortcut-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.storage-default-shortcut strong { font-size: 14px; font-weight: 700; color: var(--rvx-ink); line-height: 1.3; }
+.storage-shortcut-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--rvx-accent) 18%, transparent);
+  color: var(--rvx-accent);
+}
+.storage-default-shortcut.is-active .storage-shortcut-badge {
+  background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent);
+  color: var(--m3-success, #34d399);
+}
+.storage-shortcut-sub { color: var(--rvx-ink-2); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.wizard-storage-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wizard-storage-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wizard-storage-card h3 { font-size: 15px; font-weight: 700; color: var(--rvx-ink); line-height: 1.3; margin: 0; }
+.wizard-storage-card p { margin: 0; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.45; }
+.storage-choice-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.06));
+  color: var(--rvx-ink-3);
+}
+.storage-choice-state[data-state="selected"] {
+  background: color-mix(in srgb, var(--rvx-accent) 16%, transparent);
+  color: var(--rvx-accent);
+}
+.storage-choice-state[data-state="verified"] {
+  background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent);
+  color: var(--m3-success, #34d399);
+}
+.wizard-storage-path {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.07));
+  background: var(--rvx-canvas);
+  color: var(--rvx-ink);
+  font: 500 12px/1.55 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.wizard-storage-path.is-empty { color: var(--rvx-ink-3); font-style: italic; }
+.wizard-storage-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.storage-card-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--rvx-line);
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.05));
+  color: var(--rvx-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.storage-card-btn.is-primary {
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, var(--rvx-line));
+  color: var(--rvx-ink);
+}
+.storage-card-btn:hover { border-color: var(--rvx-accent); color: var(--rvx-ink); }
+.wizard-storage-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.07));
+}
+.wizard-storage-banner.is-error {
+  background: color-mix(in srgb, var(--rvx-accent) 12%, var(--rvx-panel));
+  border-color: color-mix(in srgb, var(--rvx-accent) 48%, transparent);
+}
+.wizard-storage-status { margin: 0; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.wizard-storage-banner.is-error .wizard-storage-status { color: var(--rvx-ink); }
+.wizard-storage-manual {
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-panel);
+  overflow: hidden;
+}
+.wizard-storage-manual summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rvx-ink-2);
+  cursor: pointer;
+}
+.wizard-storage-manual summary::-webkit-details-marker { display: none; }
+.wizard-storage-manual[open] summary .engine-disclosure-chevron { transform: rotate(180deg); }
+.wizard-storage-manual-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.07));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wizard-storage-manual label { display: grid; gap: 6px; margin: 0; color: var(--rvx-ink); font-size: 13px; font-weight: 600; }
+.wizard-storage-manual input { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 15px; }
 .review-resources { min-width: 0; }
 .review-resources-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .review-resources-heading h3 { font-size: 17px; line-height: 1.4; }

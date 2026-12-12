@@ -32,14 +32,28 @@ function setWizardStorageFolder(kind, folder) {
 }
 
 function renderWizardStorageChoices() {
+  let allDefault = true;
   for (const kind of ['workspace', 'output']) {
     const cap = kind === 'workspace' ? 'Workspace' : 'Output';
     const folder = STATE.wizardStorageDraft?.[kind];
+    const defPath = defaultWizardFolder(kind).path;
+    const isDefault = Boolean(folder && folder.path === defPath);
+    if (!isDefault) allDefault = false;
+    const pathEl = document.getElementById(`wizard${cap}Path`);
+    const stateEl = document.getElementById(`wizard${cap}State`);
     setText(`wizard${cap}Path`, folder?.path || folder?.label || 'Belum ada folder');
-    setText(`wizard${cap}State`, !folder ? 'Belum dipilih' : STATE.wizardStorageValidated ? 'Akses terverifikasi' : 'Dipilih');
+    pathEl?.classList?.toggle('is-empty', !folder);
+    const stateText = !folder ? 'Belum dipilih' : STATE.wizardStorageValidated ? 'Terverifikasi' : 'Dipilih';
+    setText(`wizard${cap}State`, stateText);
+    stateEl?.setAttribute?.('data-state', !folder ? 'empty' : STATE.wizardStorageValidated ? 'verified' : 'selected');
+    const defBtn = typeof document.querySelector === 'function' ? document.querySelector(`[data-default-folder="${kind}"]`) : null;
+    defBtn?.classList?.toggle('hidden', isDefault);
     const manual = document.getElementById(`wizard${cap}Manual`);
     if (manual) manual.value = folder?.path || '';
   }
+  const shortcut = document.getElementById('btnWizardDefaultFolders');
+  shortcut?.classList?.toggle('is-active', allDefault);
+  setText('wizardDefaultFoldersBadge', allDefault ? '✓ Aktif' : 'Rekomendasi');
   document.querySelectorAll('#wizardStep7 button').forEach(button => { button.disabled = STATE.wizardStorageBusy; });
   document.getElementById('wizardStorageManual')?.classList.toggle('hidden', Boolean(window.RVXNativeBridge?.pickStorageDirectory));
   updateWizardNavigationState();
@@ -51,6 +65,7 @@ async function renderWizardStorageStep() {
     try { STATE.wizardStorageDraft = JSON.parse(RVX_STORAGE.local.getItem('rvx_wizard_folders') || 'null'); } catch (_) {}
   }
   renderWizardStorageChoices();
+  document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
   setText('wizardStorageStatus', 'Pilih dua folder, atau gunakan pintasan folder bawaan. Akses diperiksa saat Anda melanjutkan.');
   if (!STATE.daemonOnline || STATE.wizardStorageDraft) return;
   const request = ++wizardStorageRequest;
@@ -117,6 +132,7 @@ async function validateWizardStorageAndContinue() {
   const key = JSON.stringify(draft);
   renderWizardStorageChoices();
   document.getElementById('btnWizardStoragePermission')?.classList.add('hidden');
+  document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
   setText('wizardStorageStatus', 'Memeriksa lokasi penyimpanan…');
   try {
     if (STATE.daemonOnline && STATE.engineMode === 'local') {
@@ -144,6 +160,7 @@ async function validateWizardStorageAndContinue() {
     RVX_STORAGE.local.setItem('rvx_wizard_folders', JSON.stringify(draft));
     goToWizardStep(8);
   } catch (error) {
+    document.getElementById('wizardStorageBanner')?.classList.add('is-error');
     setText('wizardStorageStatus', `Lokasi belum siap: ${error.message}`);
     if (window.RVXNativeBridge?.requestStoragePermission) document.getElementById('btnWizardStoragePermission')?.classList.remove('hidden');
   } finally {
@@ -294,7 +311,9 @@ function initWizardFlowUI() {
   document.getElementById('btnWizardStartBuild')?.addEventListener('click', startReviewedBuild);
   document.getElementById('btnWizardDefaultFolders').addEventListener('click', () => {
     for (const kind of ['workspace', 'output']) setWizardStorageFolder(kind, defaultWizardFolder(kind));
-    setText('wizardStorageStatus', 'Folder bawaan dipilih. Folder akan dibuat bila belum ada, setelah akses diperiksa.');
+    document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
+    setText('wizardStorageStatus', 'Folder bawaan dipilih. Folder akan dibuat otomatis saat Anda melanjutkan.');
+    if (typeof showRvxToast === 'function') showRvxToast('Folder bawaan diterapkan.');
   });
   document.querySelectorAll('[data-default-folder]').forEach(button => button.addEventListener('click', () => setWizardStorageFolder(button.dataset.defaultFolder, defaultWizardFolder(button.dataset.defaultFolder))));
   for (const kind of ['workspace', 'output']) document.getElementById(`btnPickWizard${kind === 'workspace' ? 'Workspace' : 'Output'}`).addEventListener('click', () => pickWizardFolder(kind));

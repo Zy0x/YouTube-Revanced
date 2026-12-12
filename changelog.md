@@ -1,3 +1,6 @@
+## v2.1.84 (2026-12-12)
+- **Perapian Halaman Lokasi Penyimpanan (Step 7)**: Memperbaiki kartu **Workspace** dan **Output** menjadi kartu utuh berpadding `16 px` dengan radius `18 px`, memperbarui tombol pintasan **Gunakan folder bawaan** dengan ikon dan badge status aktif (`Rekomendasi` / `✓ Aktif`), mengubah indikator status menjadi badge pill semantik (`Belum dipilih` / `Dipilih` / `Terverifikasi`), meredupkan teks path kosong, menyeragamkan tombol **Pilih folder** dan **Pakai bawaan** ke tombol pill `44 px`, serta membungkus status dan tombol izin file dalam banner peringatan yang jelas.
+
 ## v2.1.83 (2026-12-12)
 - **Desain Grup Datar & Progressive Disclosure Pengaturan Lanjutan (Step 6)**: Menghilangkan border kartu berlapis dengan gaya grouped list datar berpemisah tipis, menambahkan bilah ringkasan konfigurasi aktif + tombol **Atur ulang**, menyembunyikan chip arsitektur CPU saat toggle pemangkasan nonaktif, melipat pengaturan keystore detail dan **Opsi pengembang & debug** dalam disclosure rapi, memperbaiki path keystore agar tidak terpotong (dilengkapi tombol **Salin** `44 px`), menyederhanakan bahasa untuk pengguna umum, serta meluruskan tombol `< Kembali` pada dock bawah agar rata kiri penuh.
 

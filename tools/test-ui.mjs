@@ -1602,3 +1602,16 @@ test('Step 6 advanced settings uses clean grouped layout, progressive disclosure
   assert.match(renderedHtml, /Sinkron otomatis/);
   assert.match(renderedHtml, />✓</);
 });
+
+test('Step 7 storage step uses padded 18px cards, semantic status pills, active default shortcut, and error banner', () => {
+  const html = read('web/index.html');
+  const flowCss = read('web/css/wizard-flow.css');
+  const flowJs = read('web/js/ui-wizard-flow.js');
+  assert.match(html, /id="wizardDefaultFoldersBadge"/);
+  assert.match(html, /id="wizardStorageBanner"/);
+  assert.match(flowCss, /\.wizard-storage-card \{[^}]*padding:\s*16px;[^}]*border-radius:\s*18px;/);
+  assert.match(flowCss, /\.storage-card-btn \{[^}]*min-height:\s*44px/);
+  assert.match(flowCss, /\.storage-choice-state\[data-state="verified"\]/);
+  assert.match(flowJs, /setAttribute\?\.\('data-state'/);
+  assert.match(flowJs, /wizardDefaultFoldersBadge/);
+});
