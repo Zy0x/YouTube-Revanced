@@ -1,3 +1,6 @@
+## v2.1.83 (2026-12-12)
+- **Desain Grup Datar & Progressive Disclosure Pengaturan Lanjutan (Step 6)**: Menghilangkan border kartu berlapis dengan gaya grouped list datar berpemisah tipis, menambahkan bilah ringkasan konfigurasi aktif + tombol **Atur ulang**, menyembunyikan chip arsitektur CPU saat toggle pemangkasan nonaktif, melipat pengaturan keystore detail dan **Opsi pengembang & debug** dalam disclosure rapi, memperbaiki path keystore agar tidak terpotong (dilengkapi tombol **Salin** `44 px`), menyederhanakan bahasa untuk pengguna umum, serta meluruskan tombol `< Kembali` pada dock bawah agar rata kiri penuh.
+
 ## v2.1.82 (2026-12-12)
 - **Perombakan Total Halaman Pengaturan Lanjutan (Step 6)**: Memperbaiki kontras warna teks (judul memakai warna utama dan deskripsi memakai warna sekunder yang nyaman dibaca), menyelaraskan radius kartu `18px`, menambahkan tombol aksi pill `44px` untuk **Cadangkan / Salin Path** dan **Impor Keystore** (otomatis beralih ke mode Kustom saat berkas dipilih), mengganti typo `Auto-Sync Xisr` menjadi `Sinkron otomatis`, mengubah sakelar menjadi pill switch seragam dengan ikon centang `✓` pada chip arsitektur, menyembunyikan opsi khusus Morphe CLI (`--bytecode-mode` dan bundle `.mpp`) saat sumber **Reseam** aktif, serta mengganti seluruh `alert()`/`confirm()` dengan toast aplikasi.
 

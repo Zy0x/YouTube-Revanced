@@ -915,9 +915,9 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-nav-actions .btn-next:only-child { min-width: 0; min-height: 48px; flex: 0 0 auto; justify-content: center; gap: 5px; padding: 0 12px; border-radius: 14px; text-align: center; }
 .wizard-nav-dock:not(.wizard-nav-dock-review):has(> .wizard-nav-hint:empty) .wizard-nav-actions,
-.wizard-nav-dock-no-hint .wizard-nav-actions { flex: 1 1 auto; margin-left: 0; }
+.wizard-nav-dock-no-hint .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; flex: 1 1 auto; margin-left: 0; gap: 8px; }
 .wizard-nav-dock:not(.wizard-nav-dock-review):has(> .wizard-nav-hint:empty) .wizard-nav-actions .btn-next,
-.wizard-nav-dock-no-hint .wizard-nav-actions .btn-next { flex: 1 1 0; }
+.wizard-nav-dock-no-hint .wizard-nav-actions .btn-next { width: 100%; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-copy,
 .wizard-nav-dock:not(.wizard-nav-dock-review) .btn-next:only-child .wizard-next-copy { flex-direction: row; align-items: center; gap: 5px; white-space: nowrap; }
 .wizard-nav-dock:not(.wizard-nav-dock-review) .wizard-next-title { font-size: 12px; line-height: 1; }

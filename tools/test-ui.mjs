@@ -1555,15 +1555,17 @@ test('GitHub patch_log preset JSON loads all patches and options via applyPatchP
   assert.match(read('web/js/ui-patch-options.js'), /option-combo-select/);
 });
 
-test('Step 6 advanced settings uses calm token hierarchy, pill switches, 44px actions, and Reseam-aware sections', () => {
+test('Step 6 advanced settings uses clean grouped layout, progressive disclosure, aligned dock, and Reseam-aware sections', () => {
   const engineJs = read('web/js/ui-morphe-engine.js');
   const selCss = read('web/css/wizard-selection.css');
+  const m3Css = read('web/css/material3.css');
   assert.doesNotMatch(engineJs, /Auto-Sync Xisr/);
   assert.doesNotMatch(engineJs, /\balert\(|\bconfirm\(/);
   assert.match(selCss, /\.engine-subtext \{[^}]*color:\s*var\(--rvx-ink-2\)/);
-  assert.match(selCss, /\.engine-card-header h4 \{[^}]*color:\s*var\(--rvx-ink\)/);
+  assert.match(selCss, /\.engine-section-head h4 \{[^}]*color:\s*var\(--rvx-ink\)/);
   assert.match(selCss, /\.engine-action-btn \{[^}]*min-height:\s*44px/);
   assert.match(selCss, /\.engine-switch \{[^}]*appearance:\s*none/);
+  assert.match(m3Css, /\.wizard-nav-dock-no-hint \.wizard-nav-actions \{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\)/);
 
   let renderedHtml = '';
   const container = {
@@ -1576,7 +1578,7 @@ test('Step 6 advanced settings uses calm token hierarchy, pill switches, 44px ac
       targetMode: 'non-root',
       morpheEngineOptions: {
         keystoreMode: 'persistent',
-        stripLibs: true,
+        stripLibs: false,
         selectedArchs: ['arm64-v8a'],
         bytecodeMode: 'STRIP_FAST',
         signerName: 'Morphe'
@@ -1592,7 +1594,11 @@ test('Step 6 advanced settings uses calm token hierarchy, pill switches, 44px ac
 
   assert.doesNotMatch(renderedHtml, /Mode Kompilasi Bytecode/);
   assert.doesNotMatch(renderedHtml, /Bundle Patch Sekunder/);
-  assert.match(renderedHtml, /03 · Alur Eksekusi/);
+  assert.match(renderedHtml, /engine-summary-bar/);
+  assert.match(renderedHtml, /Pengaturan bawaan aktif/);
+  assert.match(renderedHtml, /engine-arch-panel hidden/);
+  assert.match(renderedHtml, /Kelola keystore &amp; nama penandatangan/);
+  assert.match(renderedHtml, /Opsi pengembang &amp; debug/);
   assert.match(renderedHtml, /Sinkron otomatis/);
   assert.match(renderedHtml, />✓</);
 });
