@@ -760,10 +760,7 @@ function initEventListeners() {
     if (STATE.targetMode) goToWizardStep(5);
   });
 
-  // Wizard Step 5 Handlers
-  document.getElementById('btnWizardStartBuild')?.addEventListener('click', () => {
-    if (updateWizardBuildValidation()) triggerBuildPipeline();
-  });
+  // Wizard Step 5 Handlers (Step 8 Start Build is bound once in initWizardFlowUI)
   document.getElementById('btnWizardRootInstall')?.addEventListener('click', () => {
     document.getElementById('btnHeroHotMount')?.click();
   });

@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.90
+   Version: 2.1.91
    ========================================================================== */
 
 /* ==========================================================================
@@ -8587,17 +8587,82 @@ button:focus-visible,
 }
 .wizard-storage-manual label { display: grid; gap: 6px; margin: 0; color: var(--rvx-ink); font-size: 13px; font-weight: 600; }
 .wizard-storage-manual input { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; font-size: 15px; }
-.review-resources { min-width: 0; }
+.review-compat-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--rvx-line);
+  background: var(--rvx-panel);
+}
+.review-compat-alert.is-danger {
+  background: color-mix(in srgb, var(--rvx-accent) 13%, var(--rvx-panel));
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, transparent);
+}
+.review-compat-alert.is-info {
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.04));
+  border-color: var(--rvx-line);
+}
+.review-compat-copy { display: flex; flex-direction: column; gap: 4px; }
+.review-compat-copy strong { font-size: 14px; font-weight: 700; color: var(--rvx-ink); line-height: 1.35; }
+.review-compat-copy p { margin: 0; font-size: 13px; color: var(--rvx-ink-2); line-height: 1.45; }
+.review-summary-grouped { border-radius: 18px !important; overflow: hidden; }
+.summary-inline-sep { color: var(--rvx-ink-3); margin-inline: 2px; }
+.review-storage-stack { display: flex; flex-direction: column; gap: 4px; }
+.review-storage-tag { color: var(--rvx-ink-3); font-family: inherit; font-weight: 600; font-size: 11px; }
+.review-resources-card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--rvx-line);
+  background: var(--rvx-panel);
+}
 .review-resources-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.review-resources-heading h3 { font-size: 17px; line-height: 1.4; }
+.review-resources-heading h3 { font-size: 15px; font-weight: 700; color: var(--rvx-ink); line-height: 1.35; margin: 0; }
 .review-resources-heading button { min-height: 44px; flex-shrink: 0; }
-.review-resources > p { margin: 6px 0 12px; color: var(--rvx-ink-2); font-size: 14px; line-height: 1.5; }
-.review-resources .download-plan-copy strong { font-size: 14px; }
-.review-resources .download-plan-copy small { font-size: 13px; line-height: 1.5; }
-.review-selected-patches { border-block: 1px solid var(--rvx-line-soft); }
-.review-selected-patches summary { min-height: 48px; padding: 14px 0; color: var(--rvx-ink-2); cursor: pointer; font-size: 14px; }
-.review-selected-patches ul { margin: 0; padding: 0 0 16px 20px; columns: 2 240px; }
-.review-selected-patches li { break-inside: avoid; padding-block: 5px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.review-resources > p { margin: 8px 0 12px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; }
+.review-resources .unknown-size-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--rvx-accent) 45%, var(--rvx-line));
+  background: color-mix(in srgb, var(--rvx-accent) 10%, var(--rvx-canvas));
+  color: var(--rvx-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.review-resources .unknown-size-consent input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 18px; accent-color: var(--rvx-accent); }
+.review-resources .download-plan-copy strong { font-size: 14px; color: var(--rvx-ink); }
+.review-resources .download-plan-copy small { font-size: 13px; line-height: 1.45; color: var(--rvx-ink-2); }
+.review-selected-patches {
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-panel);
+  overflow: hidden;
+}
+.review-selected-patches summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 16px;
+  color: var(--rvx-ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.review-selected-patches summary::-webkit-details-marker { display: none; }
+.review-selected-patches[open] summary .engine-disclosure-chevron { transform: rotate(180deg); }
+.review-selected-patches ul { margin: 0; padding: 12px 16px 16px 32px; border-top: 1px solid var(--rvx-line-soft); columns: 2 220px; }
+.review-selected-patches li { break-inside: avoid; padding-block: 4px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 #wizardStep8 .summary-storage-item .summary-item-value { white-space: normal; overflow: visible; overflow-wrap: break-word; word-break: normal; font: 500 13px/1.6 var(--font-mono); }
 #wizardStep8 .wizard-summary-card { margin: 0; }
 #wizardStep8 .wizard-nav-actions { flex-wrap: wrap; }
@@ -10238,72 +10303,62 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep7Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep7Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Tinjau pilihan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
     </div>
     <!-- PANE 5: BUILD & FINISH -->
-    <div class="wizard-step-pane" id="wizardStep8"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Tinjau pilihan</h2> <p class="wizard-pane-desc">Periksa konfigurasi dan resource yang diperlukan. Unduhan belum dimulai.</p></div>
+    <div class="wizard-step-pane" id="wizardStep8"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Tinjau pilihan</h2> <p class="wizard-pane-desc">Periksa ringkasan konfigurasi dan berkas yang diperlukan sebelum proses patch dimulai.</p></div>
      <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
+      <div class="review-compat-alert hidden" id="reviewCompatAlert" role="alert"></div>
       <div class="wizard-validation-notice hidden" id="wizardValidationNotice" role="alert"> </div>
-      <div class="wizard-summary-card">
+      <div class="wizard-summary-card review-summary-grouped">
        <div class="wizard-summary-grid">
         <div class="summary-item">
-         <span class="summary-item-label">Aplikasi</span>
-         <span class="summary-item-value" id="summaryAppName">YouTube</span>
-         <button aria-label="Ubah aplikasi target" class="summary-edit" data-edit-step="1" type="button">Ubah</button>
-        </div>
-        <div class="summary-item">
-         <span class="summary-item-label">Versi APK</span>
-         <span class="summary-item-value" id="summaryVersion">v21.13.164</span>
+         <span class="summary-item-label">Aplikasi &amp; Versi</span>
+         <span class="summary-item-value"><span id="summaryAppName">YouTube</span> <span class="summary-inline-sep">·</span> <span id="summaryVersion">v21.13.164</span></span>
          <button aria-label="Ubah versi apk" class="summary-edit" data-edit-step="3" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Sumber</span>
-         <span class="summary-item-value" id="summarySource">Anddea RVX</span>
-         <button aria-label="Ubah sumber" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
-        </div>
-        <div class="summary-item">
-         <span class="summary-item-label">Rilis patch</span>
-         <span class="summary-item-value" id="summaryRelease">—</span>
-         <button aria-label="Ubah rilis patch" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
+         <span class="summary-item-label">Sumber &amp; Rilis</span>
+         <span class="summary-item-value"><span id="summarySource">Anddea RVX</span> <span class="summary-inline-sep">·</span> <span id="summaryRelease">—</span></span>
+         <button aria-label="Ubah sumber dan rilis" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
         </div>
         <div class="summary-item">
          <span class="summary-item-label">Cara pemasangan</span>
          <span class="summary-item-value" id="summaryMode">Mode Root</span>
-         <button aria-label="Ubah mode target" class="summary-edit" data-edit-step="4" type="button">Ubah</button>
+         <button aria-label="Ubah cara pemasangan" class="summary-edit" data-edit-step="4" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Patch aktif</span>
+         <span class="summary-item-label">Fitur patch</span>
          <span class="summary-item-value" id="summaryPatchesCount">68 aktif</span>
-         <button aria-label="Ubah jumlah patch terpilih" class="summary-edit" data-edit-step="5" type="button">Ubah</button>
+         <button aria-label="Ubah pilihan patch" class="summary-edit" data-edit-step="5" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-engine-detail">
          <span class="summary-item-label" id="summaryEngineLabel">Mesin Patch</span>
          <span class="summary-item-value" id="summaryEngineConfig">Keystore Persisten • arm64-v8a</span>
-         <button aria-label="Ubah pengaturan mesin" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
+         <button aria-label="Ubah pengaturan lanjutan" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-storage-item">
-         <span class="summary-item-label">Workspace</span>
-         <span class="summary-item-value" id="summaryWorkspacePath">Belum dipilih</span>
-         <button aria-label="Ubah folder Workspace" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
-        </div>
-        <div class="summary-item summary-storage-item">
-         <span class="summary-item-label">Output</span>
-         <span class="summary-item-value" id="summaryOutputPath">Belum dipilih</span>
-         <button aria-label="Ubah folder Output" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
+         <span class="summary-item-label">Lokasi penyimpanan</span>
+         <span class="summary-item-value review-storage-stack">
+          <span><small class="review-storage-tag">Workspace:</small> <span id="summaryWorkspacePath">Belum dipilih</span></span>
+          <span><small class="review-storage-tag">Output:</small> <span id="summaryOutputPath">Belum dipilih</span></span>
+         </span>
+         <button aria-label="Ubah lokasi penyimpanan" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
         </div>
        </div>
       </div>
       <details class="review-selected-patches">
-       <summary id="reviewPatchDetailsLabel">
-        Patch terpilih
+       <summary>
+        <span id="reviewPatchDetailsLabel">Patch terpilih</span>
+        <span class="engine-disclosure-chevron" aria-hidden="true">▾</span>
        </summary>
        <ul id="reviewPatchDetails">
        </ul>
       </details>
-      <section aria-labelledby="reviewResourcesTitle" class="review-resources">
-       <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Resource yang diperlukan</h3> <button class="morphe-subtle-link" id="btnRefreshReviewResources" type="button">Periksa lagi</button></div>
+      <section aria-labelledby="reviewResourcesTitle" class="review-resources review-resources-card">
+       <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Resource yang diperlukan</h3> <button class="storage-card-btn" id="btnRefreshReviewResources" type="button">Periksa lagi</button></div>
        <p id="downloadPlanTotal" role="status">Pemeriksaan belum dimulai</p>
+       <label class="unknown-size-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/> <span>Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.</span></label>
        <div aria-live="polite" class="download-plan-list" id="downloadPlanList"> </div>
        <p class="download-plan-warning hidden" id="downloadPlanWarning" role="status"></p>
       </section>
-      <label class="unknown-size-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/> <span>Saya memahami ada berkas yang ukurannya tidak diberikan server asal.</span></label>
       <section aria-labelledby="browserApkInputTitle" class="browser-apk-input hidden" id="browserApkInputPanel">
        <div><strong id="browserApkInputTitle">APK target</strong> <small id="browserApkInputStatus">Pilih APK yang versinya sesuai dengan konfigurasi.</small></div>
        <label class="btn-clean-ghost browser-apk-picker"><span>Pilih APK</span> <input accept=".apk,application/vnd.android.package-archive" hidden="" id="inputBrowserApk" type="file"/></label>
@@ -20010,7 +20065,10 @@ function renderWizardBuildStep() {
   setText('summaryMode', STATE.targetMode === 'root'
     ? 'Root · Magisk / KernelSU / APatch'
     : STATE.targetMode === 'non-root' ? 'Non-root · APK mandiri' : '—');
-  setText('summaryPatchesCount', `${STATE.selectedPatches.size} aktif`);
+  const customOptCount = typeof patchHasCustomizedOptions === 'function'
+    ? (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name) && patchHasCustomizedOptions(p)).length
+    : 0;
+  setText('summaryPatchesCount', `${STATE.selectedPatches.size} aktif${customOptCount ? ` · ${customOptCount} opsi diatur` : ''}`);
   const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('summaryEngineLabel', isReseamEngine ? 'Mesin Reseam' : 'Mesin Morphe');
   if (typeof getMorpheEngineSummaryText === 'function') {
@@ -20040,6 +20098,17 @@ function updateWizardBuildValidation(message = '') {
     buildButton.title = valid ? '' : !availability.ready ? availability.message : 'Periksa kembali pilihan konfigurasi.';
     buildButton.setAttribute('aria-describedby', 'wizardValidationNotice');
     buildButton.classList.toggle('hidden', !availability.ready);
+    const destEl = buildButton.querySelector('.wizard-next-destination');
+    if (destEl) {
+      const needsConsent = Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
+      destEl.textContent = valid
+        ? 'Unduh resource & buat APK'
+        : needsConsent
+          ? 'Centang persetujuan ukuran berkas dulu'
+          : STATE.wizardReviewLoading
+            ? 'Memeriksa resource…'
+            : 'Periksa catatan di atas dulu';
+    }
   }
   if (!notice) return valid;
   notice.classList.toggle('hidden', valid && !message);
@@ -23156,26 +23225,106 @@ function getWizardReviewHint() {
   return 'Periksa resource sebelum memulai proses.';
 }
 
+function renderWizardReviewCompatAlert() {
+  const box = document.getElementById('reviewCompatAlert');
+  if (!box) return;
+  const gmsPatch = (STATE.patches || []).find(p => RVX_UI.isGms(p.name));
+  const hasSelectedGms = Boolean(gmsPatch && STATE.selectedPatches?.has(gmsPatch.name));
+  const isYoutube = STATE.currentApp?.packageName === 'com.google.android.youtube';
+
+  if (STATE.targetMode === 'root' && hasSelectedGms) {
+    box.className = 'review-compat-alert is-danger';
+    box.innerHTML = `
+      <div class="review-compat-copy">
+        <strong>Konflik Mode Root · Patch GmsCore aktif</strong>
+        <p>Anda memilih pemasangan <b>Root</b>, tetapi patch <b>${escapeHtml(gmsPatch.name)}</b> ikut aktif. Ini dapat menyebabkan gagal mount atau crash.</p>
+      </div>
+      <button type="button" class="storage-card-btn is-primary" id="btnReviewFixRootGms">Matikan GmsCore otomatis</button>
+    `;
+    box.querySelector('#btnReviewFixRootGms')?.addEventListener('click', () => {
+      STATE.selectedPatches.delete(gmsPatch.name);
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      if (typeof renderWizardBuildStep === 'function') renderWizardBuildStep();
+      prepareWizardReview();
+      if (typeof showRvxToast === 'function') showRvxToast('Patch GmsCore dimatikan untuk mode Root.');
+    });
+    return;
+  }
+
+  if (STATE.targetMode === 'non-root' && gmsPatch && !hasSelectedGms) {
+    box.className = 'review-compat-alert is-danger';
+    box.innerHTML = `
+      <div class="review-compat-copy">
+        <strong>Mode Non-root · Patch GmsCore belum aktif</strong>
+        <p>Tanpa <b>${escapeHtml(gmsPatch.name)}</b>, aplikasi Non-root tidak dapat login ke akun Google.</p>
+      </div>
+      <button type="button" class="storage-card-btn is-primary" id="btnReviewEnableNonRootGms">Aktifkan GmsCore</button>
+    `;
+    box.querySelector('#btnReviewEnableNonRootGms')?.addEventListener('click', () => {
+      STATE.selectedPatches.add(gmsPatch.name);
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      if (typeof renderWizardBuildStep === 'function') renderWizardBuildStep();
+      prepareWizardReview();
+      if (typeof showRvxToast === 'function') showRvxToast('Patch GmsCore diaktifkan untuk mode Non-root.');
+    });
+    return;
+  }
+
+  if (STATE.targetMode === 'non-root' && isYoutube && hasSelectedGms && STATE.daemonStatus?.microg_installed === false) {
+    box.className = 'review-compat-alert is-info';
+    box.innerHTML = `
+      <div class="review-compat-copy">
+        <strong>GmsCore belum terpasang di perangkat</strong>
+        <p>Mode Non-root membutuhkan aplikasi GmsCore terpasang terpisah agar dapat login Google.</p>
+      </div>
+      <button type="button" class="storage-card-btn" id="btnReviewInstallGms">Pasang GmsCore</button>
+    `;
+    box.querySelector('#btnReviewInstallGms')?.addEventListener('click', () => {
+      if (typeof openMicrogManagerModal === 'function') openMicrogManagerModal();
+    });
+    return;
+  }
+
+  box.className = 'review-compat-alert hidden';
+  box.innerHTML = '';
+}
+
 function reviewDeviceDependencies() {
   const unsigned = STATE.morpheEngineOptions?.keystoreMode === 'unsigned';
-  const items = [{ label: 'Penandatanganan APK', state: unsigned ? 'not-needed' : 'generated', detail: unsigned ? 'APK tanpa tanda tangan. Tandatangani hasil terlebih dahulu sebelum memasangnya.' : getMorpheEngineSummaryText() }];
-  if (STATE.targetMode === 'non-root' && STATE.patches.some(p => STATE.selectedPatches.has(p.name) && RVX_UI.isGms(p.name))) {
-    items.push({ label: 'GmsCore', state: STATE.daemonStatus?.microg_installed === true ? 'ready' : 'device', detail: 'Diperlukan saat menggunakan APK non-root. Pemasangannya dilakukan terpisah.' });
+  const items = [];
+  if (unsigned) {
+    items.push({ label: 'Penandatanganan APK', state: 'not-needed', detail: 'APK tanpa tanda tangan. Tandatangani hasil terlebih dahulu sebelum memasangnya.' });
   }
-  if (STATE.targetMode === 'root') items.push({ label: 'Magisk / KernelSU / APatch', state: STATE.daemonStatus?.root_available === true ? 'ready' : 'device', detail: 'Diperlukan pada perangkat tempat hasil root dipasang.' });
+  if (STATE.targetMode === 'non-root' && STATE.patches.some(p => STATE.selectedPatches.has(p.name) && RVX_UI.isGms(p.name))) {
+    items.push({ label: 'GmsCore di perangkat', state: STATE.daemonStatus?.microg_installed === true ? 'ready' : 'device', detail: STATE.daemonStatus?.microg_installed === true ? 'Sudah terpasang di perangkat.' : 'Diperlukan saat menggunakan APK Non-root (pasang terpisah).' });
+  }
+  if (STATE.targetMode === 'root') {
+    items.push({ label: 'Magisk / KernelSU / APatch', state: STATE.daemonStatus?.root_available === true ? 'ready' : 'device', detail: STATE.daemonStatus?.root_available === true ? 'Akses root siap untuk pemasangan langsung.' : 'Akses root belum terdeteksi; hasil tetap bisa diekspor sebagai modul ZIP.' });
+  }
   return items;
+}
+
+function formatReviewDownloadSummary(plan) {
+  if (!plan) return 'Ukuran dan cache diperiksa melalui mesin build pada perangkat.';
+  const known = Number(plan.knownDownloadBytes || 0);
+  const unknown = Number(plan.unknownSizeCount || 0);
+  if (known === 0 && unknown === 0) return 'Semua berkas sudah tersedia di cache lokal.';
+  if (known === 0 && unknown > 0) return `${unknown} berkas perlu diunduh (ukuran menyesuaikan server asal).`;
+  if (known > 0 && unknown > 0) return `${formatDownloadBytes(known)} + ${unknown} berkas ukuran dinamis perlu diunduh.`;
+  return `Total unduhan: ${formatDownloadBytes(known)}.`;
 }
 
 function renderWizardResourcePlan(plan) {
   const labels = { ready: 'Tersedia', cached: 'Cache lokal', download: 'Perlu diunduh', required: 'Perlu diunduh', generated: 'Dibuat saat proses', 'not-needed': 'Tidak diperlukan', unavailable: 'Belum tersedia', unverified: 'Tanpa hash sumber', 'native-only': 'Mesin native', device: 'Periksa perangkat', planned: 'Belum diperiksa' };
-  const items = [...(plan?.items || []), ...reviewDeviceDependencies()];
+  const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
+  const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
-    const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran belum diberikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : item.state === 'not-needed' ? 'Tidak digunakan untuk pilihan ini.' : 'Disiapkan pada tahap proses.');
+    const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran menyesuaikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : 'Disiapkan pada tahap proses.');
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
   const unknown = Number(plan?.unknownSizeCount || 0);
   document.getElementById('unknownSizeConsent')?.classList.toggle('hidden', unknown === 0);
-  setText('downloadPlanTotal', plan ? `${formatDownloadBytes(plan.knownDownloadBytes || 0)} unduhan diketahui${unknown ? ` · ${unknown} berkas belum diketahui ukurannya` : ''}` : 'Ukuran dan cache diperiksa melalui mesin build pada perangkat.');
+  setText('downloadPlanTotal', formatReviewDownloadSummary(plan));
   const warning = document.getElementById('downloadPlanWarning');
   warning.textContent = plan?.enoughStorage === false ? 'Ruang penyimpanan tidak cukup. Pilih folder lain atau kosongkan ruang.' : '';
   warning.classList.toggle('hidden', !warning.textContent);
@@ -23194,6 +23343,7 @@ async function prepareWizardReview() {
   for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Belum dipilih');
   setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
+  renderWizardReviewCompatAlert();
   document.getElementById('browserApkInputPanel').classList.toggle('hidden', STATE.engineMode !== 'browser' || !getBuildAvailability().ready);
   document.getElementById('btnRefreshReviewResources').classList.toggle('hidden', !getBuildAvailability().ready);
   setText('downloadPlanTotal', 'Memeriksa resource dan cache…');
@@ -24116,10 +24266,7 @@ function initEventListeners() {
     if (STATE.targetMode) goToWizardStep(5);
   });
 
-  // Wizard Step 5 Handlers
-  document.getElementById('btnWizardStartBuild')?.addEventListener('click', () => {
-    if (updateWizardBuildValidation()) triggerBuildPipeline();
-  });
+  // Wizard Step 5 Handlers (Step 8 Start Build is bound once in initWizardFlowUI)
   document.getElementById('btnWizardRootInstall')?.addEventListener('click', () => {
     document.getElementById('btnHeroHotMount')?.click();
   });

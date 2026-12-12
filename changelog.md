@@ -1,3 +1,6 @@
+## v2.1.91 (2026-12-13)
+- **Perombakan Halaman Tinjau Pilihan (Step 8) & Perbaikan Double-Start Build**: Menghapus listener ganda pada tombol `#btnWizardStartBuild` di `app.js`, menambahkan banner pemeriksaan konflik cerdas (**Mode Root + GmsCore aktif** dengan tombol 1-ketuk *Matikan GmsCore otomatis*, serta **Non-root + GmsCore belum terpasang**), meringkas kartu ringkasan dari 9 baris menjadi 6 grup datar `18 px` tanpa duplikasi, menyembunyikan resource `not-needed` (seperti *Java Runtime* pada Reseam), memindahkan checkbox persetujuan ukuran berkas ke posisi jelas di dalam panel resource, serta menampilkan alasan langsung pada subtitle tombol **Mulai patch** bila belum siap.
+
 ## v2.1.90 (2026-12-13)
 - **Hotfix `selectApp` Draft Restore**: Memperbaiki referensi `foundApp.packageName` saat memulihkan draft pilihan patch di `web/js/api.js`.
 

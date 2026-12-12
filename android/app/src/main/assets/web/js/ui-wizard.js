@@ -878,7 +878,10 @@ function renderWizardBuildStep() {
   setText('summaryMode', STATE.targetMode === 'root'
     ? 'Root · Magisk / KernelSU / APatch'
     : STATE.targetMode === 'non-root' ? 'Non-root · APK mandiri' : '—');
-  setText('summaryPatchesCount', `${STATE.selectedPatches.size} aktif`);
+  const customOptCount = typeof patchHasCustomizedOptions === 'function'
+    ? (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name) && patchHasCustomizedOptions(p)).length
+    : 0;
+  setText('summaryPatchesCount', `${STATE.selectedPatches.size} aktif${customOptCount ? ` · ${customOptCount} opsi diatur` : ''}`);
   const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('summaryEngineLabel', isReseamEngine ? 'Mesin Reseam' : 'Mesin Morphe');
   if (typeof getMorpheEngineSummaryText === 'function') {
@@ -908,6 +911,17 @@ function updateWizardBuildValidation(message = '') {
     buildButton.title = valid ? '' : !availability.ready ? availability.message : 'Periksa kembali pilihan konfigurasi.';
     buildButton.setAttribute('aria-describedby', 'wizardValidationNotice');
     buildButton.classList.toggle('hidden', !availability.ready);
+    const destEl = buildButton.querySelector('.wizard-next-destination');
+    if (destEl) {
+      const needsConsent = Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
+      destEl.textContent = valid
+        ? 'Unduh resource & buat APK'
+        : needsConsent
+          ? 'Centang persetujuan ukuran berkas dulu'
+          : STATE.wizardReviewLoading
+            ? 'Memeriksa resource…'
+            : 'Periksa catatan di atas dulu';
+    }
   }
   if (!notice) return valid;
   notice.classList.toggle('hidden', valid && !message);

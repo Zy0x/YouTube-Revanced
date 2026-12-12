@@ -208,26 +208,106 @@ function getWizardReviewHint() {
   return 'Periksa resource sebelum memulai proses.';
 }
 
+function renderWizardReviewCompatAlert() {
+  const box = document.getElementById('reviewCompatAlert');
+  if (!box) return;
+  const gmsPatch = (STATE.patches || []).find(p => RVX_UI.isGms(p.name));
+  const hasSelectedGms = Boolean(gmsPatch && STATE.selectedPatches?.has(gmsPatch.name));
+  const isYoutube = STATE.currentApp?.packageName === 'com.google.android.youtube';
+
+  if (STATE.targetMode === 'root' && hasSelectedGms) {
+    box.className = 'review-compat-alert is-danger';
+    box.innerHTML = `
+      <div class="review-compat-copy">
+        <strong>Konflik Mode Root · Patch GmsCore aktif</strong>
+        <p>Anda memilih pemasangan <b>Root</b>, tetapi patch <b>${escapeHtml(gmsPatch.name)}</b> ikut aktif. Ini dapat menyebabkan gagal mount atau crash.</p>
+      </div>
+      <button type="button" class="storage-card-btn is-primary" id="btnReviewFixRootGms">Matikan GmsCore otomatis</button>
+    `;
+    box.querySelector('#btnReviewFixRootGms')?.addEventListener('click', () => {
+      STATE.selectedPatches.delete(gmsPatch.name);
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      if (typeof renderWizardBuildStep === 'function') renderWizardBuildStep();
+      prepareWizardReview();
+      if (typeof showRvxToast === 'function') showRvxToast('Patch GmsCore dimatikan untuk mode Root.');
+    });
+    return;
+  }
+
+  if (STATE.targetMode === 'non-root' && gmsPatch && !hasSelectedGms) {
+    box.className = 'review-compat-alert is-danger';
+    box.innerHTML = `
+      <div class="review-compat-copy">
+        <strong>Mode Non-root · Patch GmsCore belum aktif</strong>
+        <p>Tanpa <b>${escapeHtml(gmsPatch.name)}</b>, aplikasi Non-root tidak dapat login ke akun Google.</p>
+      </div>
+      <button type="button" class="storage-card-btn is-primary" id="btnReviewEnableNonRootGms">Aktifkan GmsCore</button>
+    `;
+    box.querySelector('#btnReviewEnableNonRootGms')?.addEventListener('click', () => {
+      STATE.selectedPatches.add(gmsPatch.name);
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      if (typeof renderWizardBuildStep === 'function') renderWizardBuildStep();
+      prepareWizardReview();
+      if (typeof showRvxToast === 'function') showRvxToast('Patch GmsCore diaktifkan untuk mode Non-root.');
+    });
+    return;
+  }
+
+  if (STATE.targetMode === 'non-root' && isYoutube && hasSelectedGms && STATE.daemonStatus?.microg_installed === false) {
+    box.className = 'review-compat-alert is-info';
+    box.innerHTML = `
+      <div class="review-compat-copy">
+        <strong>GmsCore belum terpasang di perangkat</strong>
+        <p>Mode Non-root membutuhkan aplikasi GmsCore terpasang terpisah agar dapat login Google.</p>
+      </div>
+      <button type="button" class="storage-card-btn" id="btnReviewInstallGms">Pasang GmsCore</button>
+    `;
+    box.querySelector('#btnReviewInstallGms')?.addEventListener('click', () => {
+      if (typeof openMicrogManagerModal === 'function') openMicrogManagerModal();
+    });
+    return;
+  }
+
+  box.className = 'review-compat-alert hidden';
+  box.innerHTML = '';
+}
+
 function reviewDeviceDependencies() {
   const unsigned = STATE.morpheEngineOptions?.keystoreMode === 'unsigned';
-  const items = [{ label: 'Penandatanganan APK', state: unsigned ? 'not-needed' : 'generated', detail: unsigned ? 'APK tanpa tanda tangan. Tandatangani hasil terlebih dahulu sebelum memasangnya.' : getMorpheEngineSummaryText() }];
-  if (STATE.targetMode === 'non-root' && STATE.patches.some(p => STATE.selectedPatches.has(p.name) && RVX_UI.isGms(p.name))) {
-    items.push({ label: 'GmsCore', state: STATE.daemonStatus?.microg_installed === true ? 'ready' : 'device', detail: 'Diperlukan saat menggunakan APK non-root. Pemasangannya dilakukan terpisah.' });
+  const items = [];
+  if (unsigned) {
+    items.push({ label: 'Penandatanganan APK', state: 'not-needed', detail: 'APK tanpa tanda tangan. Tandatangani hasil terlebih dahulu sebelum memasangnya.' });
   }
-  if (STATE.targetMode === 'root') items.push({ label: 'Magisk / KernelSU / APatch', state: STATE.daemonStatus?.root_available === true ? 'ready' : 'device', detail: 'Diperlukan pada perangkat tempat hasil root dipasang.' });
+  if (STATE.targetMode === 'non-root' && STATE.patches.some(p => STATE.selectedPatches.has(p.name) && RVX_UI.isGms(p.name))) {
+    items.push({ label: 'GmsCore di perangkat', state: STATE.daemonStatus?.microg_installed === true ? 'ready' : 'device', detail: STATE.daemonStatus?.microg_installed === true ? 'Sudah terpasang di perangkat.' : 'Diperlukan saat menggunakan APK Non-root (pasang terpisah).' });
+  }
+  if (STATE.targetMode === 'root') {
+    items.push({ label: 'Magisk / KernelSU / APatch', state: STATE.daemonStatus?.root_available === true ? 'ready' : 'device', detail: STATE.daemonStatus?.root_available === true ? 'Akses root siap untuk pemasangan langsung.' : 'Akses root belum terdeteksi; hasil tetap bisa diekspor sebagai modul ZIP.' });
+  }
   return items;
+}
+
+function formatReviewDownloadSummary(plan) {
+  if (!plan) return 'Ukuran dan cache diperiksa melalui mesin build pada perangkat.';
+  const known = Number(plan.knownDownloadBytes || 0);
+  const unknown = Number(plan.unknownSizeCount || 0);
+  if (known === 0 && unknown === 0) return 'Semua berkas sudah tersedia di cache lokal.';
+  if (known === 0 && unknown > 0) return `${unknown} berkas perlu diunduh (ukuran menyesuaikan server asal).`;
+  if (known > 0 && unknown > 0) return `${formatDownloadBytes(known)} + ${unknown} berkas ukuran dinamis perlu diunduh.`;
+  return `Total unduhan: ${formatDownloadBytes(known)}.`;
 }
 
 function renderWizardResourcePlan(plan) {
   const labels = { ready: 'Tersedia', cached: 'Cache lokal', download: 'Perlu diunduh', required: 'Perlu diunduh', generated: 'Dibuat saat proses', 'not-needed': 'Tidak diperlukan', unavailable: 'Belum tersedia', unverified: 'Tanpa hash sumber', 'native-only': 'Mesin native', device: 'Periksa perangkat', planned: 'Belum diperiksa' };
-  const items = [...(plan?.items || []), ...reviewDeviceDependencies()];
+  const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
+  const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
-    const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran belum diberikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : item.state === 'not-needed' ? 'Tidak digunakan untuk pilihan ini.' : 'Disiapkan pada tahap proses.');
+    const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran menyesuaikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : 'Disiapkan pada tahap proses.');
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
   const unknown = Number(plan?.unknownSizeCount || 0);
   document.getElementById('unknownSizeConsent')?.classList.toggle('hidden', unknown === 0);
-  setText('downloadPlanTotal', plan ? `${formatDownloadBytes(plan.knownDownloadBytes || 0)} unduhan diketahui${unknown ? ` · ${unknown} berkas belum diketahui ukurannya` : ''}` : 'Ukuran dan cache diperiksa melalui mesin build pada perangkat.');
+  setText('downloadPlanTotal', formatReviewDownloadSummary(plan));
   const warning = document.getElementById('downloadPlanWarning');
   warning.textContent = plan?.enoughStorage === false ? 'Ruang penyimpanan tidak cukup. Pilih folder lain atau kosongkan ruang.' : '';
   warning.classList.toggle('hidden', !warning.textContent);
@@ -246,6 +326,7 @@ async function prepareWizardReview() {
   for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Belum dipilih');
   setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
+  renderWizardReviewCompatAlert();
   document.getElementById('browserApkInputPanel').classList.toggle('hidden', STATE.engineMode !== 'browser' || !getBuildAvailability().ready);
   document.getElementById('btnRefreshReviewResources').classList.toggle('hidden', !getBuildAvailability().ready);
   setText('downloadPlanTotal', 'Memeriksa resource dan cache…');

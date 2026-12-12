@@ -1813,3 +1813,55 @@ test('Patch selection draft auto-saves and restores selected patches and options
   assert.equal(sandbox.STATE.selectedOptions.darkThemeColor, '#FF000000');
   assert.match(read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt'), /restartInProgress/);
 });
+
+test('Step 8 review removes duplicate build listener, detects Root-GmsCore conflict, and filters not-needed resources', () => {
+  assert.doesNotMatch(read('web/app.js'), /getElementById\('btnWizardStartBuild'\)/);
+  assert.match(read('web/index.html'), /id="reviewCompatAlert"/);
+
+  const alertEl = { className: '', innerHTML: '', querySelector: () => null };
+  const planList = { innerHTML: '' };
+  const planWarn = { textContent: '', classList: { toggle() {} } };
+  const unknownConsent = { classList: { toggle() {} } };
+  let totalText = '';
+  const els = new Map([
+    ['reviewCompatAlert', alertEl],
+    ['downloadPlanList', planList],
+    ['downloadPlanWarning', planWarn],
+    ['unknownSizeConsent', unknownConsent]
+  ]);
+  const sandbox = {
+    STATE: {
+      targetMode: 'root',
+      currentApp: { packageName: 'com.google.android.youtube' },
+      patches: [{ name: 'GmsCore support' }, { name: 'Hide ads' }],
+      selectedPatches: new Set(['GmsCore support', 'Hide ads']),
+      morpheEngineOptions: { keystoreMode: 'persistent' },
+      daemonStatus: { root_available: false }
+    },
+    RVX_UI: { isGms: name => /gmscore|microg/i.test(name) },
+    escapeHtml: s => String(s || ''),
+    setText: (id, val) => { if (id === 'downloadPlanTotal') totalText = val; },
+    formatDownloadBytes: b => `${b} B`,
+    renderDownloadPlanItem: (_icon, label, detail, state) => `<div data-label="${label}">${detail}|${state}</div>`,
+    window: {},
+    document: { getElementById: id => els.get(id) || null }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-wizard-flow.js'), sandbox);
+
+  sandbox.renderWizardReviewCompatAlert();
+  assert.match(alertEl.className, /is-danger/);
+  assert.match(alertEl.innerHTML, /Konflik Mode Root/);
+  assert.match(alertEl.innerHTML, /Matikan GmsCore otomatis/);
+
+  sandbox.renderWizardResourcePlan({
+    knownDownloadBytes: 0,
+    unknownSizeCount: 2,
+    items: [
+      { label: 'Bundle patch', state: 'download' },
+      { label: 'Java Runtime', state: 'not-needed' }
+    ]
+  });
+  assert.doesNotMatch(planList.innerHTML, /Java Runtime/);
+  assert.match(totalText, /2 berkas perlu diunduh/);
+});

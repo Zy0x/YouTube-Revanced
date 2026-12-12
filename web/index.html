@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.90" rel="stylesheet"/>
+  <link href="style.css?v=2.1.91" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -260,72 +260,62 @@
       <div class="wizard-nav-dock wizard-nav-dock-no-hint"><div class="wizard-nav-actions"><button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep7Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button> <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizStep7Next" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Lanjut</span><span class="wizard-next-destination">Tinjau pilihan</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button></div></div>
     </div>
     <!-- PANE 5: BUILD & FINISH -->
-    <div class="wizard-step-pane" id="wizardStep8"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Tinjau pilihan</h2> <p class="wizard-pane-desc">Periksa konfigurasi dan resource yang diperlukan. Unduhan belum dimulai.</p></div>
+    <div class="wizard-step-pane" id="wizardStep8"><div class="wizard-pane-header"><h2 class="wizard-pane-title" tabindex="-1">Tinjau pilihan</h2> <p class="wizard-pane-desc">Periksa ringkasan konfigurasi dan berkas yang diperlukan sebelum proses patch dimulai.</p></div>
      <div class="wizard-apps-stage"><div class="wizard-pane-scrollable">
+      <div class="review-compat-alert hidden" id="reviewCompatAlert" role="alert"></div>
       <div class="wizard-validation-notice hidden" id="wizardValidationNotice" role="alert"> </div>
-      <div class="wizard-summary-card">
+      <div class="wizard-summary-card review-summary-grouped">
        <div class="wizard-summary-grid">
         <div class="summary-item">
-         <span class="summary-item-label">Aplikasi</span>
-         <span class="summary-item-value" id="summaryAppName">YouTube</span>
-         <button aria-label="Ubah aplikasi target" class="summary-edit" data-edit-step="1" type="button">Ubah</button>
-        </div>
-        <div class="summary-item">
-         <span class="summary-item-label">Versi APK</span>
-         <span class="summary-item-value" id="summaryVersion">v21.13.164</span>
+         <span class="summary-item-label">Aplikasi &amp; Versi</span>
+         <span class="summary-item-value"><span id="summaryAppName">YouTube</span> <span class="summary-inline-sep">·</span> <span id="summaryVersion">v21.13.164</span></span>
          <button aria-label="Ubah versi apk" class="summary-edit" data-edit-step="3" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Sumber</span>
-         <span class="summary-item-value" id="summarySource">Anddea RVX</span>
-         <button aria-label="Ubah sumber" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
-        </div>
-        <div class="summary-item">
-         <span class="summary-item-label">Rilis patch</span>
-         <span class="summary-item-value" id="summaryRelease">—</span>
-         <button aria-label="Ubah rilis patch" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
+         <span class="summary-item-label">Sumber &amp; Rilis</span>
+         <span class="summary-item-value"><span id="summarySource">Anddea RVX</span> <span class="summary-inline-sep">·</span> <span id="summaryRelease">—</span></span>
+         <button aria-label="Ubah sumber dan rilis" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
         </div>
         <div class="summary-item">
          <span class="summary-item-label">Cara pemasangan</span>
          <span class="summary-item-value" id="summaryMode">Mode Root</span>
-         <button aria-label="Ubah mode target" class="summary-edit" data-edit-step="4" type="button">Ubah</button>
+         <button aria-label="Ubah cara pemasangan" class="summary-edit" data-edit-step="4" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Patch aktif</span>
+         <span class="summary-item-label">Fitur patch</span>
          <span class="summary-item-value" id="summaryPatchesCount">68 aktif</span>
-         <button aria-label="Ubah jumlah patch terpilih" class="summary-edit" data-edit-step="5" type="button">Ubah</button>
+         <button aria-label="Ubah pilihan patch" class="summary-edit" data-edit-step="5" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-engine-detail">
          <span class="summary-item-label" id="summaryEngineLabel">Mesin Patch</span>
          <span class="summary-item-value" id="summaryEngineConfig">Keystore Persisten • arm64-v8a</span>
-         <button aria-label="Ubah pengaturan mesin" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
+         <button aria-label="Ubah pengaturan lanjutan" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-storage-item">
-         <span class="summary-item-label">Workspace</span>
-         <span class="summary-item-value" id="summaryWorkspacePath">Belum dipilih</span>
-         <button aria-label="Ubah folder Workspace" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
-        </div>
-        <div class="summary-item summary-storage-item">
-         <span class="summary-item-label">Output</span>
-         <span class="summary-item-value" id="summaryOutputPath">Belum dipilih</span>
-         <button aria-label="Ubah folder Output" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
+         <span class="summary-item-label">Lokasi penyimpanan</span>
+         <span class="summary-item-value review-storage-stack">
+          <span><small class="review-storage-tag">Workspace:</small> <span id="summaryWorkspacePath">Belum dipilih</span></span>
+          <span><small class="review-storage-tag">Output:</small> <span id="summaryOutputPath">Belum dipilih</span></span>
+         </span>
+         <button aria-label="Ubah lokasi penyimpanan" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
         </div>
        </div>
       </div>
       <details class="review-selected-patches">
-       <summary id="reviewPatchDetailsLabel">
-        Patch terpilih
+       <summary>
+        <span id="reviewPatchDetailsLabel">Patch terpilih</span>
+        <span class="engine-disclosure-chevron" aria-hidden="true">▾</span>
        </summary>
        <ul id="reviewPatchDetails">
        </ul>
       </details>
-      <section aria-labelledby="reviewResourcesTitle" class="review-resources">
-       <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Resource yang diperlukan</h3> <button class="morphe-subtle-link" id="btnRefreshReviewResources" type="button">Periksa lagi</button></div>
+      <section aria-labelledby="reviewResourcesTitle" class="review-resources review-resources-card">
+       <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Resource yang diperlukan</h3> <button class="storage-card-btn" id="btnRefreshReviewResources" type="button">Periksa lagi</button></div>
        <p id="downloadPlanTotal" role="status">Pemeriksaan belum dimulai</p>
+       <label class="unknown-size-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/> <span>Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.</span></label>
        <div aria-live="polite" class="download-plan-list" id="downloadPlanList"> </div>
        <p class="download-plan-warning hidden" id="downloadPlanWarning" role="status"></p>
       </section>
-      <label class="unknown-size-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/> <span>Saya memahami ada berkas yang ukurannya tidak diberikan server asal.</span></label>
       <section aria-labelledby="browserApkInputTitle" class="browser-apk-input hidden" id="browserApkInputPanel">
        <div><strong id="browserApkInputTitle">APK target</strong> <small id="browserApkInputStatus">Pilih APK yang versinya sesuai dengan konfigurasi.</small></div>
        <label class="btn-clean-ghost browser-apk-picker"><span>Pilih APK</span> <input accept=".apk,application/vnd.android.package-archive" hidden="" id="inputBrowserApk" type="file"/></label>
@@ -921,59 +911,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.90">
+  <script src="js/runtime.js?v=2.1.91">
   </script>
-  <script src="js/state.js?v=2.1.90">
+  <script src="js/state.js?v=2.1.91">
   </script>
-  <script src="js/ui-model.js?v=2.1.90">
+  <script src="js/ui-model.js?v=2.1.91">
   </script>
-  <script src="js/artifact-store.js?v=2.1.90">
+  <script src="js/artifact-store.js?v=2.1.91">
   </script>
-  <script src="js/local-engine.js?v=2.1.90">
+  <script src="js/local-engine.js?v=2.1.91">
   </script>
-  <script src="js/api-registry.js?v=2.1.90">
+  <script src="js/api-registry.js?v=2.1.91">
   </script>
-  <script src="js/api-releases.js?v=2.1.90">
+  <script src="js/api-releases.js?v=2.1.91">
   </script>
-  <script src="js/api.js?v=2.1.90">
+  <script src="js/api.js?v=2.1.91">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.90">
+  <script src="js/ui-patch-options.js?v=2.1.91">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.90">
+  <script src="js/ui-storage-consent.js?v=2.1.91">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.90">
+  <script src="js/ui-morphe.js?v=2.1.91">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.90">
+  <script src="js/ui-wizard-apps.js?v=2.1.91">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.90">
+  <script src="js/ui-source-details.js?v=2.1.91">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.90">
+  <script src="js/ui-wizard-sources.js?v=2.1.91">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.90">
+  <script src="js/ui-wizard.js?v=2.1.91">
   </script>
-  <script src="js/ui-microg.js?v=2.1.90">
+  <script src="js/ui-microg.js?v=2.1.91">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.90">
+  <script src="js/ui-morphe-engine.js?v=2.1.91">
   </script>
-  <script src="js/ui-preset.js?v=2.1.90">
+  <script src="js/ui-preset.js?v=2.1.91">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.90">
+  <script src="js/ui-smart-recovery.js?v=2.1.91">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.90">
+  <script src="js/ui-dashboard.js?v=2.1.91">
   </script>
-  <script src="js/ui-tui.js?v=2.1.90">
+  <script src="js/ui-tui.js?v=2.1.91">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.90">
+  <script src="js/ui-navigation.js?v=2.1.91">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.90">
+  <script src="js/ui-workflow.js?v=2.1.91">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.90">
+  <script src="js/ui-dependencies.js?v=2.1.91">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.90">
+  <script src="js/ui-wizard-flow.js?v=2.1.91">
   </script>
-  <script src="js/ui-theme.js?v=2.1.90">
+  <script src="js/ui-theme.js?v=2.1.91">
   </script>
-  <script src="app.js?v=2.1.90">
+  <script src="app.js?v=2.1.91">
   </script>
  </body>
 </html>
