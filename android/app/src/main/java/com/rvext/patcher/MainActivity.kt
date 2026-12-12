@@ -47,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingDirectoryRequest: Pair<String, String>? = null
     private var splashBrandAnimationFinished = false
     private var firstWebPageReady = false
+    private var awaitingStoragePermission = false
+    private var lastKnownStoragePermission = false
 
     private fun hideSplashWhenReady() {
         if (!splashBrandAnimationFinished || !firstWebPageReady || loadingContainer.visibility != View.VISIBLE) return
@@ -122,6 +124,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         daemonManager = DaemonManager(this)
+        lastKnownStoragePermission = hasStoragePermissionNow()
 
         setupLayout()
         setupWebView()
@@ -658,22 +661,61 @@ class MainActivity : AppCompatActivity() {
 
     private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 
+    override fun onResume() {
+        super.onResume()
+        val nowGranted = hasStoragePermissionNow()
+        if (nowGranted && (!lastKnownStoragePermission || awaitingStoragePermission)) {
+            awaitingStoragePermission = false
+            lastKnownStoragePermission = true
+            handleStoragePermissionBecameGranted()
+        } else {
+            lastKnownStoragePermission = nowGranted
+        }
+    }
+
+    private fun hasStoragePermissionNow(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.os.Environment.isExternalStorageManager()
+        } else {
+            checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun handleStoragePermissionBecameGranted() {
+        lifecycleScope.launch {
+            daemonManager.restartDaemon()
+            if (::webView.isInitialized) {
+                webView.evaluateJavascript("window.rvxStoragePermissionUpdated?.(true)", null)
+            }
+        }
+    }
+
     private fun checkStoragePermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (!android.os.Environment.isExternalStorageManager()) {
-                try {
-                    val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                        data = Uri.parse("package:$packageName")
-                    }
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    try {
-                        val intent = Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                        startActivity(intent)
-                    } catch (_: Exception) {}
+            if (android.os.Environment.isExternalStorageManager()) {
+                awaitingStoragePermission = false
+                lastKnownStoragePermission = true
+                handleStoragePermissionBecameGranted()
+                return
+            }
+            awaitingStoragePermission = true
+            try {
+                val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                    data = Uri.parse("package:$packageName")
                 }
+                startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    val intent = Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                    startActivity(intent)
+                } catch (_: Exception) {}
             }
         } else {
+            if (hasStoragePermissionNow()) {
+                handleStoragePermissionBecameGranted()
+                return
+            }
+            awaitingStoragePermission = true
             val permissions = arrayOf(
                 android.Manifest.permission.READ_EXTERNAL_STORAGE,
                 android.Manifest.permission.WRITE_EXTERNAL_STORAGE

@@ -1,11 +1,15 @@
 package com.rvext.patcher
 
 import android.content.Context
+import android.os.Build
+import android.os.Environment
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -31,13 +35,66 @@ class DaemonManager(private val context: Context) {
     val baseUrl: String
         get() = "http://127.0.0.1:$activePort"
 
-    suspend fun startDaemon(): Boolean = withContext(Dispatchers.IO) {
+    private fun hasExternalStoragePermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun storagePermPrefs() = context.getSharedPreferences("daemon-runtime", Context.MODE_PRIVATE)
+
+    private fun requestRemoteDaemonShutdown(port: Int) {
+        try {
+            val tokenFile = File(context.filesDir, ".daemon_token")
+            val token = if (tokenFile.isFile) tokenFile.readText().trim() else ""
+            if (token.isEmpty()) return
+            val emptyBody = "{}".toRequestBody("application/json".toMediaType())
+            val request = Request.Builder()
+                .url("http://127.0.0.1:$port/api/v1/system/shutdown")
+                .header("x-rvx-token", token)
+                .post(emptyBody)
+                .build()
+            httpClient.newCall(request).execute().use { _ -> }
+        } catch (e: Exception) {
+            Log.w(TAG, "Remote daemon shutdown request failed: ${e.message}")
+        }
+    }
+
+    suspend fun restartDaemon(): Boolean = withContext(Dispatchers.IO) {
+        stopDaemon()
+        if (isDaemonAlive(activePort)) {
+            Log.i(TAG, "Requesting graceful shutdown of existing daemon on port $activePort")
+            requestRemoteDaemonShutdown(activePort)
+            val deadline = System.currentTimeMillis() + 3000L
+            while (System.currentTimeMillis() < deadline && isDaemonAlive(activePort)) {
+                kotlinx.coroutines.delay(100)
+            }
+        }
+        startDaemon(forceRestart = false)
+    }
+
+    suspend fun startDaemon(forceRestart: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         try {
             // Refresh the on-disk UI even when this app's helper is already alive.
             extractWebAssets()
+            val hasStoragePerm = hasExternalStoragePermission()
+            val prevStoragePerm = storagePermPrefs().getBoolean("storage_perm_granted", false)
             if (isDaemonAlive()) {
-                Log.i(TAG, "Daemon is already running on port $activePort")
-                return@withContext true
+                val needsFreshNamespace = forceRestart || (hasStoragePerm && !prevStoragePerm)
+                if (!needsFreshNamespace) {
+                    Log.i(TAG, "Daemon is already running on port $activePort")
+                    return@withContext true
+                }
+                Log.i(TAG, "Storage permission changed ($prevStoragePerm -> $hasStoragePerm); restarting daemon for fresh mount namespace")
+                stopDaemon()
+                requestRemoteDaemonShutdown(activePort)
+                val deadline = System.currentTimeMillis() + 3000L
+                while (System.currentTimeMillis() < deadline && isDaemonAlive(activePort)) {
+                    kotlinx.coroutines.delay(100)
+                }
             }
 
             val daemonFile = getDaemonExecutable()
@@ -114,6 +171,7 @@ class DaemonManager(private val context: Context) {
             // Poll until daemon is responsive
             val ready = pollUntilReady(maxWaitMs = 12000)
             if (ready) {
+                storagePermPrefs().edit().putBoolean("storage_perm_granted", hasStoragePerm).apply()
                 Log.i(TAG, "Daemon started successfully and is listening on $baseUrl")
             } else {
                 Log.e(TAG, "Daemon failed to become ready within timeout")

@@ -1614,4 +1614,7 @@ test('Step 7 storage step uses padded 18px cards, semantic status pills, active 
   assert.match(flowCss, /\.storage-choice-state\[data-state="verified"\]/);
   assert.match(flowJs, /setAttribute\?\.\('data-state'/);
   assert.match(flowJs, /wizardDefaultFoldersBadge/);
+  assert.match(flowJs, /window\.rvxStoragePermissionUpdated\s*=/);
+  assert.match(read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt'), /restartDaemon\(/);
+  assert.match(read('android/app/src/main/java/com/rvext/patcher/MainActivity.kt'), /handleStoragePermissionBecameGranted\(/);
 });

@@ -1,3 +1,6 @@
+## v2.1.85 (2026-12-12)
+- **Perbaikan Verifikasi Izin Akses Semua File (Android 11+)**: Memperbaiki bug di mana proses daemon lokal tetap membawa *mount namespace* FUSE lama setelah pengguna mengaktifkan izin **Kelola semua file** (*All Files Access*). Kini aplikasi otomatis mendeteksi perubahan izin pada `onResume` maupun saat tombol izin ditekan, memuat ulang daemon dengan *mount namespace* baru, dan langsung memverifikasi folder **Workspace** & **Output** secara otomatis.
+
 ## v2.1.84 (2026-12-12)
 - **Perapian Halaman Lokasi Penyimpanan (Step 7)**: Memperbaiki kartu **Workspace** dan **Output** menjadi kartu utuh berpadding `16 px` dengan radius `18 px`, memperbarui tombol pintasan **Gunakan folder bawaan** dengan ikon dan badge status aktif (`Rekomendasi` / `✓ Aktif`), mengubah indikator status menjadi badge pill semantik (`Belum dipilih` / `Dipilih` / `Terverifikasi`), meredupkan teks path kosong, menyeragamkan tombol **Pilih folder** dan **Pakai bawaan** ke tombol pill `44 px`, serta membungkus status dan tombol izin file dalam banner peringatan yang jelas.
 

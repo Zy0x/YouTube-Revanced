@@ -125,6 +125,17 @@ window.rvxStorageDirectoryResult = function rvxStorageDirectoryResult(result) {
   setText('wizardStorageStatus', 'Folder dipilih. Akses tulis mesin build akan diperiksa sebelum lanjut.');
 };
 
+window.rvxStoragePermissionUpdated = function rvxStoragePermissionUpdated(granted) {
+  if (!granted) return;
+  document.getElementById('btnWizardStoragePermission')?.classList.add('hidden');
+  document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
+  setText('wizardStorageStatus', 'Izin akses file aktif. Memeriksa lokasi penyimpanan…');
+  if (typeof showRvxToast === 'function') showRvxToast('Izin akses file aktif.');
+  if (STATE.wizardStep === 7 && STATE.wizardStorageDraft?.workspace && STATE.wizardStorageDraft?.output && !STATE.wizardStorageBusy) {
+    validateWizardStorageAndContinue();
+  }
+};
+
 async function validateWizardStorageAndContinue() {
   const draft = STATE.wizardStorageDraft;
   if (STATE.wizardStorageBusy || !draft?.workspace || !draft?.output) return;

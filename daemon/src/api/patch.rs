@@ -204,6 +204,14 @@ pub(crate) async fn get_health(State(state): State<AppState>) -> impl IntoRespon
     }))
 }
 
+pub(crate) async fn shutdown_daemon() -> impl IntoResponse {
+    tokio::spawn(async {
+        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+        std::process::exit(0);
+    });
+    Json(json!({ "status": "restarting" }))
+}
+
 pub(crate) async fn get_app_info(
     axum::extract::Query(query): axum::extract::Query<AppQuery>,
 ) -> impl IntoResponse {
