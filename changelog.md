@@ -1,3 +1,6 @@
+## v2.1.90 (2026-12-13)
+- **Hotfix `selectApp` Draft Restore**: Memperbaiki referensi `foundApp.packageName` saat memulihkan draft pilihan patch di `web/js/api.js`.
+
 ## v2.1.89 (2026-12-13)
 - **Perbaikan Muat Preset JSON, Auto-Save Pilihan Patch, & Anti `Failed to fetch` Saat Restart Daemon**: Memperbaiki `handleSmartOutsideDismiss` agar tidak memblokir klik terprogram (`isTrusted === false`) dari `<input type="file">` dan mengizinkan semua file manager memilih berkas `.json` di `MainActivity.kt`, menambahkan penyimpanan otomatis (*auto-save draft*) pilihan patch & opsi per aplikasi+sumber sehingga tidak hilang saat berpindah halaman atau membuka ulang aplikasi, serta menambahkan guard `restartInProgress` di `DaemonManager.kt` + retry otomatis di validasi lokasi penyimpanan agar tidak pernah muncul `Failed to fetch` saat daemon sedang memuat ulang izin file.
 
