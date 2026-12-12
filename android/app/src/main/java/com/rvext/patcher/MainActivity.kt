@@ -315,8 +315,17 @@ class MainActivity : AppCompatActivity() {
                 filePathCallback?.onReceiveValue(null)
                 filePathCallback = filePathCb
 
-                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                    type = "*/*"
+                val acceptTypes = fileChooserParams?.acceptTypes?.filter { it.isNotBlank() }.orEmpty()
+                val wantsJson = acceptTypes.any { it.contains("json", ignoreCase = true) }
+                val intent = if (wantsJson) {
+                    Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                } else {
+                    fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        type = "*/*"
+                    }
                 }
                 try {
                     filePickerLauncher.launch(intent)
@@ -683,8 +692,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleStoragePermissionBecameGranted() {
         lifecycleScope.launch {
-            daemonManager.restartDaemon()
-            if (::webView.isInitialized) {
+            val ready = daemonManager.restartDaemon()
+            if (ready && ::webView.isInitialized) {
                 webView.evaluateJavascript("window.rvxStoragePermissionUpdated?.(true)", null)
             }
         }

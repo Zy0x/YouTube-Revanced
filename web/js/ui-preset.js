@@ -64,17 +64,67 @@ function exportCurrentPatchPreset() {
   }
 }
 
+function patchSelectionDraftKey(pkgName = STATE.currentApp?.packageName, sourceId = STATE.currentSource) {
+  if (!pkgName || !sourceId) return '';
+  return `rvx_patch_draft_v1:${pkgName}:${sourceId}`;
+}
+
+function savePatchSelectionDraft() {
+  try {
+    const key = patchSelectionDraftKey();
+    if (!key || typeof RVX_STORAGE === 'undefined') return;
+    const payload = {
+      patches: Array.from(STATE.selectedPatches || []),
+      options: STATE.selectedOptions && typeof STATE.selectedOptions === 'object' ? { ...STATE.selectedOptions } : {},
+      activePreset: STATE.activePreset || '',
+      updatedAt: Date.now()
+    };
+    RVX_STORAGE.local.setItem(key, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sourceId = STATE.currentSource) {
+  try {
+    const key = patchSelectionDraftKey(pkgName, sourceId);
+    if (!key || typeof RVX_STORAGE === 'undefined') return false;
+    const raw = RVX_STORAGE.local.getItem(key);
+    if (!raw) return false;
+    const draft = JSON.parse(raw);
+    if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) return false;
+    const availableNames = new Set((STATE.patches || []).map(p => p.name));
+    if (!availableNames.size) return false;
+    STATE.selectedPatches.clear();
+    draft.patches.forEach(name => {
+      if (availableNames.has(name)) STATE.selectedPatches.add(name);
+    });
+    if (draft.options && typeof draft.options === 'object') {
+      STATE.selectedOptions = { ...(STATE.selectedOptions || {}), ...draft.options };
+    }
+    STATE.activePreset = typeof draft.activePreset === 'string' ? draft.activePreset : '';
+    if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
+    if (STATE.selectedPatches.size > 0 && typeof setText === 'function') {
+      setText('presetSelectionStatus', `Pilihan tersimpan dipulihkan · ${STATE.selectedPatches.size} patch aktif`);
+    }
+    return STATE.selectedPatches.size > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
 function triggerImportPatchPreset() {
+  document.getElementById('patchBulkMenu')?.classList.add('hidden');
+  document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
   let fileInput = document.getElementById('inputImportPresetFile');
   if (!fileInput) {
     fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.id = 'inputImportPresetFile';
-    fileInput.accept = '.json,application/json';
+    fileInput.accept = '.json,application/json,text/plain,*/*';
     fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
     fileInput.onchange = handlePresetFileSelected;
   }
+  fileInput.value = '';
   fileInput.click();
 }
 
@@ -125,6 +175,7 @@ function applyPatchPresetData(presetArray) {
   if (typeof enforceNonRootGmsCore === 'function' && enforceNonRootGmsCore()) {
     matched = STATE.selectedPatches.size;
   }
+  savePatchSelectionDraft();
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
@@ -176,6 +227,7 @@ function applyCuratedPreset(type) {
   STATE.selectedPatches = selection;
   if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
   STATE.activePreset = type;
+  savePatchSelectionDraft();
 
   ['btnPresetBalanced', 'btnPresetMinimal', 'btnPresetPower'].forEach(id => {
     const btn = document.getElementById(id);

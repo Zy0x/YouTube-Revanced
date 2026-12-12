@@ -573,6 +573,7 @@ async function savePatchOptionsModal() {
     (patch.options || []).forEach(option => {
       STATE.selectedOptions[option.key] = cloneOptionValue(STATE.patchOptionsDraft[option.key]);
     });
+    if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     const scrollRoot = document.getElementById('wizardPatchesScroll') || document.querySelector('.mode-curation-scroll');
     const scrollTop = scrollRoot?.scrollTop || 0;
     const returnFocusId = STATE.patchOptionsReturnFocusId;

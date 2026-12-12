@@ -734,23 +734,26 @@ function initEventListeners() {
   });
   document.getElementById('btnWizPatchesAll')?.addEventListener('click', () => {
     STATE.patches.forEach(p => STATE.selectedPatches.add(p.name));
+    if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     renderMorphePatchList('wizardPatchCategoriesContainer');
     syncAllSummaries();
     closePatchBulkMenu();
   });
   document.getElementById('btnWizPatchesClear')?.addEventListener('click', () => {
     STATE.selectedPatches.clear();
+    if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
+    if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     renderMorphePatchList('wizardPatchCategoriesContainer');
     syncAllSummaries();
     closePatchBulkMenu();
   });
   document.getElementById('btnWizExportPreset')?.addEventListener('click', () => {
-    if (typeof exportCurrentPatchPreset === 'function') exportCurrentPatchPreset();
     closePatchBulkMenu();
+    if (typeof exportCurrentPatchPreset === 'function') exportCurrentPatchPreset();
   });
   document.getElementById('btnWizImportPreset')?.addEventListener('click', () => {
-    if (typeof triggerImportPatchPreset === 'function') triggerImportPatchPreset();
     closePatchBulkMenu();
+    if (typeof triggerImportPatchPreset === 'function') triggerImportPatchPreset();
   });
   document.getElementById('btnWizStep4Back')?.addEventListener('click', () => goToWizardStep(3));
   document.getElementById('btnWizStep4Next')?.addEventListener('click', () => {

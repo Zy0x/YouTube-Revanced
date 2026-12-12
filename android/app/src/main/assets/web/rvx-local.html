@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.88
+   Version: 2.1.89
    ========================================================================== */
 
 /* ==========================================================================
@@ -14733,6 +14733,9 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
       });
     }
   });
+  if (typeof restorePatchSelectionDraft === 'function') {
+    restorePatchSelectionDraft(app.packageName, STATE.currentSource);
+  }
 
   const wizardIsActive = document.getElementById('screenWizard')?.classList.contains('active');
   if (renderLegacy && !wizardIsActive) {
@@ -15639,6 +15642,7 @@ async function savePatchOptionsModal() {
     (patch.options || []).forEach(option => {
       STATE.selectedOptions[option.key] = cloneOptionValue(STATE.patchOptionsDraft[option.key]);
     });
+    if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     const scrollRoot = document.getElementById('wizardPatchesScroll') || document.querySelector('.mode-curation-scroll');
     const scrollTop = scrollRoot?.scrollTop || 0;
     const returnFocusId = STATE.patchOptionsReturnFocusId;
@@ -16237,6 +16241,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
           STATE.activePreset = '';
           setText('presetSelectionStatus', 'Pilihan kustom');
           STATE.selectedPatches.add(patch.name);
+          if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
           if (isWizardList) renderMorphePatchList(containerId);
           else card.classList.add('selected');
           syncAllSummaries();
@@ -16258,6 +16263,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       if (typeof checkMicrogSmartWarning === 'function') {
         checkMicrogSmartWarning(patch.name, willBeChecked);
       }
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       if (isWizardList) {
         renderMorphePatchList(containerId);
         [...container.querySelectorAll('[data-patch-name]')].find(row => row.dataset.patchName === patch.name)?.focus({ preventScroll: true });
@@ -21216,17 +21222,67 @@ function exportCurrentPatchPreset() {
   }
 }
 
+function patchSelectionDraftKey(pkgName = STATE.currentApp?.packageName, sourceId = STATE.currentSource) {
+  if (!pkgName || !sourceId) return '';
+  return `rvx_patch_draft_v1:${pkgName}:${sourceId}`;
+}
+
+function savePatchSelectionDraft() {
+  try {
+    const key = patchSelectionDraftKey();
+    if (!key || typeof RVX_STORAGE === 'undefined') return;
+    const payload = {
+      patches: Array.from(STATE.selectedPatches || []),
+      options: STATE.selectedOptions && typeof STATE.selectedOptions === 'object' ? { ...STATE.selectedOptions } : {},
+      activePreset: STATE.activePreset || '',
+      updatedAt: Date.now()
+    };
+    RVX_STORAGE.local.setItem(key, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sourceId = STATE.currentSource) {
+  try {
+    const key = patchSelectionDraftKey(pkgName, sourceId);
+    if (!key || typeof RVX_STORAGE === 'undefined') return false;
+    const raw = RVX_STORAGE.local.getItem(key);
+    if (!raw) return false;
+    const draft = JSON.parse(raw);
+    if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) return false;
+    const availableNames = new Set((STATE.patches || []).map(p => p.name));
+    if (!availableNames.size) return false;
+    STATE.selectedPatches.clear();
+    draft.patches.forEach(name => {
+      if (availableNames.has(name)) STATE.selectedPatches.add(name);
+    });
+    if (draft.options && typeof draft.options === 'object') {
+      STATE.selectedOptions = { ...(STATE.selectedOptions || {}), ...draft.options };
+    }
+    STATE.activePreset = typeof draft.activePreset === 'string' ? draft.activePreset : '';
+    if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
+    if (STATE.selectedPatches.size > 0 && typeof setText === 'function') {
+      setText('presetSelectionStatus', `Pilihan tersimpan dipulihkan · ${STATE.selectedPatches.size} patch aktif`);
+    }
+    return STATE.selectedPatches.size > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
 function triggerImportPatchPreset() {
+  document.getElementById('patchBulkMenu')?.classList.add('hidden');
+  document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
   let fileInput = document.getElementById('inputImportPresetFile');
   if (!fileInput) {
     fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.id = 'inputImportPresetFile';
-    fileInput.accept = '.json,application/json';
+    fileInput.accept = '.json,application/json,text/plain,*/*';
     fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
     fileInput.onchange = handlePresetFileSelected;
   }
+  fileInput.value = '';
   fileInput.click();
 }
 
@@ -21277,6 +21333,7 @@ function applyPatchPresetData(presetArray) {
   if (typeof enforceNonRootGmsCore === 'function' && enforceNonRootGmsCore()) {
     matched = STATE.selectedPatches.size;
   }
+  savePatchSelectionDraft();
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
@@ -21328,6 +21385,7 @@ function applyCuratedPreset(type) {
   STATE.selectedPatches = selection;
   if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
   STATE.activePreset = type;
+  savePatchSelectionDraft();
 
   ['btnPresetBalanced', 'btnPresetMinimal', 'btnPresetPower'].forEach(id => {
     const btn = document.getElementById(id);
@@ -22468,6 +22526,9 @@ function closeAllRvxFloatingMenus(exceptMenuId = '') {
 function handleSmartOutsideDismiss(event) {
   const target = event?.target;
   if (!target || typeof target.closest !== 'function') return false;
+  // Never intercept synthetic/programmatic clicks (e.g. hidden <input type="file">.click())
+  if (event.isTrusted === false) return false;
+  if (target.tagName === 'INPUT' && target.type === 'file') return false;
 
   // 1. Capture-phase smart dismiss for open floating menus/popovers:
   //    Tapping outside closes the menu and swallows the tap so elements underneath
@@ -23035,10 +23096,17 @@ async function validateWizardStorageAndContinue() {
   try {
     if (STATE.daemonOnline && STATE.engineMode === 'local') {
       if (!draft.workspace.path || !draft.output.path) throw new Error('Mesin native memerlukan folder pada perangkat yang menjalankan helper. Pilih kembali melalui aplikasi atau WebUI helper.');
-      const response = await fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
+      const putSelection = () => fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
         method: 'PUT', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ workspaceId: 'custom-workspace', outputId: 'custom-output', workspacePath: draft.workspace.path, outputPath: draft.output.path })
       });
+      let response;
+      try {
+        response = await putSelection();
+      } catch (_) {
+        await new Promise(resolve => setTimeout(resolve, 700));
+        response = await putSelection();
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
       if (JSON.stringify(STATE.wizardStorageDraft) !== key) return;
@@ -24022,23 +24090,26 @@ function initEventListeners() {
   });
   document.getElementById('btnWizPatchesAll')?.addEventListener('click', () => {
     STATE.patches.forEach(p => STATE.selectedPatches.add(p.name));
+    if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     renderMorphePatchList('wizardPatchCategoriesContainer');
     syncAllSummaries();
     closePatchBulkMenu();
   });
   document.getElementById('btnWizPatchesClear')?.addEventListener('click', () => {
     STATE.selectedPatches.clear();
+    if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
+    if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     renderMorphePatchList('wizardPatchCategoriesContainer');
     syncAllSummaries();
     closePatchBulkMenu();
   });
   document.getElementById('btnWizExportPreset')?.addEventListener('click', () => {
-    if (typeof exportCurrentPatchPreset === 'function') exportCurrentPatchPreset();
     closePatchBulkMenu();
+    if (typeof exportCurrentPatchPreset === 'function') exportCurrentPatchPreset();
   });
   document.getElementById('btnWizImportPreset')?.addEventListener('click', () => {
-    if (typeof triggerImportPatchPreset === 'function') triggerImportPatchPreset();
     closePatchBulkMenu();
+    if (typeof triggerImportPatchPreset === 'function') triggerImportPatchPreset();
   });
   document.getElementById('btnWizStep4Back')?.addEventListener('click', () => goToWizardStep(3));
   document.getElementById('btnWizStep4Next')?.addEventListener('click', () => {

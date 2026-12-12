@@ -148,10 +148,17 @@ async function validateWizardStorageAndContinue() {
   try {
     if (STATE.daemonOnline && STATE.engineMode === 'local') {
       if (!draft.workspace.path || !draft.output.path) throw new Error('Mesin native memerlukan folder pada perangkat yang menjalankan helper. Pilih kembali melalui aplikasi atau WebUI helper.');
-      const response = await fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
+      const putSelection = () => fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
         method: 'PUT', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ workspaceId: 'custom-workspace', outputId: 'custom-output', workspacePath: draft.workspace.path, outputPath: draft.output.path })
       });
+      let response;
+      try {
+        response = await putSelection();
+      } catch (_) {
+        await new Promise(resolve => setTimeout(resolve, 700));
+        response = await putSelection();
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
       if (JSON.stringify(STATE.wizardStorageDraft) !== key) return;

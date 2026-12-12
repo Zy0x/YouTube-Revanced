@@ -1765,4 +1765,51 @@ test('Smart outside-tap dismiss closes open floating menus and swallows click so
   assert.equal(headerTrigger.getAttribute('aria-expanded'), 'false');
   assert.equal(prevented, true);
   assert.equal(stopped, true);
+
+  // Programmatic file input click (isTrusted: false) must NEVER be blocked
+  headerMenu.classList.remove('hidden');
+  const syntheticHandled = sandbox.handleSmartOutsideDismiss({
+    target: { tagName: 'INPUT', type: 'file', closest: () => null },
+    isTrusted: false,
+    preventDefault: () => { throw new Error('Should not prevent programmatic file input click'); },
+    stopPropagation: () => {}
+  });
+  assert.equal(syntheticHandled, false);
+});
+
+test('Patch selection draft auto-saves and restores selected patches and options per app and source', () => {
+  const store = new Map();
+  const sandbox = {
+    STATE: {
+      currentApp: { packageName: 'com.google.android.youtube' },
+      currentSource: 'anddea',
+      targetMode: 'non-root',
+      patches: [{ name: 'Hide ads' }, { name: 'SponsorBlock' }, { name: 'GmsCore support' }],
+      selectedPatches: new Set(['Hide ads', 'SponsorBlock']),
+      selectedOptions: { darkThemeColor: '#FF000000' },
+      activePreset: ''
+    },
+    RVX_STORAGE: {
+      local: {
+        getItem: k => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v))
+      }
+    },
+    enforceNonRootGmsCore: () => { sandbox.STATE.selectedPatches.add('GmsCore support'); return true; },
+    setText: () => {},
+    document: { addEventListener: () => {}, getElementById: () => null }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-preset.js'), sandbox);
+
+  sandbox.savePatchSelectionDraft();
+  sandbox.STATE.selectedPatches.clear();
+  sandbox.STATE.selectedOptions = {};
+
+  assert.equal(sandbox.restorePatchSelectionDraft('com.google.android.youtube', 'anddea'), true);
+  assert.equal(sandbox.STATE.selectedPatches.has('Hide ads'), true);
+  assert.equal(sandbox.STATE.selectedPatches.has('SponsorBlock'), true);
+  assert.equal(sandbox.STATE.selectedPatches.has('GmsCore support'), true);
+  assert.equal(sandbox.STATE.selectedOptions.darkThemeColor, '#FF000000');
+  assert.match(read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt'), /restartInProgress/);
 });

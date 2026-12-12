@@ -432,6 +432,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
           STATE.activePreset = '';
           setText('presetSelectionStatus', 'Pilihan kustom');
           STATE.selectedPatches.add(patch.name);
+          if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
           if (isWizardList) renderMorphePatchList(containerId);
           else card.classList.add('selected');
           syncAllSummaries();
@@ -453,6 +454,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       if (typeof checkMicrogSmartWarning === 'function') {
         checkMicrogSmartWarning(patch.name, willBeChecked);
       }
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       if (isWizardList) {
         renderMorphePatchList(containerId);
         [...container.querySelectorAll('[data-patch-name]')].find(row => row.dataset.patchName === patch.name)?.focus({ preventScroll: true });

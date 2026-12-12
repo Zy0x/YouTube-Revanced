@@ -1,3 +1,6 @@
+## v2.1.89 (2026-12-13)
+- **Perbaikan Muat Preset JSON, Auto-Save Pilihan Patch, & Anti `Failed to fetch` Saat Restart Daemon**: Memperbaiki `handleSmartOutsideDismiss` agar tidak memblokir klik terprogram (`isTrusted === false`) dari `<input type="file">` dan mengizinkan semua file manager memilih berkas `.json` di `MainActivity.kt`, menambahkan penyimpanan otomatis (*auto-save draft*) pilihan patch & opsi per aplikasi+sumber sehingga tidak hilang saat berpindah halaman atau membuka ulang aplikasi, serta menambahkan guard `restartInProgress` di `DaemonManager.kt` + retry otomatis di validasi lokasi penyimpanan agar tidak pernah muncul `Failed to fetch` saat daemon sedang memuat ulang izin file.
+
 ## v2.1.88 (2026-12-13)
 - **Tutup Cerdas Saat Ketuk di Luar Menu & Overlay**: Menambahkan penutupan cerdas pada fase *capture* untuk seluruh menu mengambang (`•••` header, `Pilihan •••` patch) serta backdrop modal, sehingga ketukan di luar langsung menutup menu/overlay tanpa tidak sengaja menekan atau mengubah toggle patch di belakangnya (dan ikut menutup saat halaman mulai digulir).
 

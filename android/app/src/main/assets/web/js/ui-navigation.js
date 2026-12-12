@@ -362,6 +362,9 @@ function closeAllRvxFloatingMenus(exceptMenuId = '') {
 function handleSmartOutsideDismiss(event) {
   const target = event?.target;
   if (!target || typeof target.closest !== 'function') return false;
+  // Never intercept synthetic/programmatic clicks (e.g. hidden <input type="file">.click())
+  if (event.isTrusted === false) return false;
+  if (target.tagName === 'INPUT' && target.type === 'file') return false;
 
   // 1. Capture-phase smart dismiss for open floating menus/popovers:
   //    Tapping outside closes the menu and swallows the tap so elements underneath

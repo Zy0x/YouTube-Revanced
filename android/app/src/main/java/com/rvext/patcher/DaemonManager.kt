@@ -24,6 +24,7 @@ class DaemonManager(private val context: Context) {
     }
 
     private var process: Process? = null
+    @Volatile private var restartInProgress: Boolean = false
     @Volatile var hasVerifiedRootAccess: Boolean = false
         private set
     @Volatile private var activePort: Int = if (context.packageName.endsWith(".qa")) 8098 else DEFAULT_PORT
@@ -64,16 +65,24 @@ class DaemonManager(private val context: Context) {
     }
 
     suspend fun restartDaemon(): Boolean = withContext(Dispatchers.IO) {
-        stopDaemon()
-        if (isDaemonAlive(activePort)) {
-            Log.i(TAG, "Requesting graceful shutdown of existing daemon on port $activePort")
-            requestRemoteDaemonShutdown(activePort)
-            val deadline = System.currentTimeMillis() + 3000L
-            while (System.currentTimeMillis() < deadline && isDaemonAlive(activePort)) {
-                kotlinx.coroutines.delay(100)
-            }
+        if (restartInProgress) {
+            return@withContext pollUntilReady(maxWaitMs = 8000)
         }
-        startDaemon(forceRestart = false)
+        restartInProgress = true
+        try {
+            stopDaemon()
+            if (isDaemonAlive(activePort)) {
+                Log.i(TAG, "Requesting graceful shutdown of existing daemon on port $activePort")
+                requestRemoteDaemonShutdown(activePort)
+                val deadline = System.currentTimeMillis() + 3000L
+                while (System.currentTimeMillis() < deadline && isDaemonAlive(activePort)) {
+                    kotlinx.coroutines.delay(100)
+                }
+            }
+            startDaemon(forceRestart = false)
+        } finally {
+            restartInProgress = false
+        }
     }
 
     suspend fun startDaemon(forceRestart: Boolean = false): Boolean = withContext(Dispatchers.IO) {

@@ -579,6 +579,9 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
       });
     }
   });
+  if (typeof restorePatchSelectionDraft === 'function') {
+    restorePatchSelectionDraft(app.packageName, STATE.currentSource);
+  }
 
   const wizardIsActive = document.getElementById('screenWizard')?.classList.contains('active');
   if (renderLegacy && !wizardIsActive) {
