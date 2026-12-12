@@ -1554,3 +1554,45 @@ test('GitHub patch_log preset JSON loads all patches and options via applyPatchP
   assert.match(read('web/js/api-registry.js'), /Array\.isArray\(option\.presets\)/);
   assert.match(read('web/js/ui-patch-options.js'), /option-combo-select/);
 });
+
+test('Step 6 advanced settings uses calm token hierarchy, pill switches, 44px actions, and Reseam-aware sections', () => {
+  const engineJs = read('web/js/ui-morphe-engine.js');
+  const selCss = read('web/css/wizard-selection.css');
+  assert.doesNotMatch(engineJs, /Auto-Sync Xisr/);
+  assert.doesNotMatch(engineJs, /\balert\(|\bconfirm\(/);
+  assert.match(selCss, /\.engine-subtext \{[^}]*color:\s*var\(--rvx-ink-2\)/);
+  assert.match(selCss, /\.engine-card-header h4 \{[^}]*color:\s*var\(--rvx-ink\)/);
+  assert.match(selCss, /\.engine-action-btn \{[^}]*min-height:\s*44px/);
+  assert.match(selCss, /\.engine-switch \{[^}]*appearance:\s*none/);
+
+  let renderedHtml = '';
+  const container = {
+    set innerHTML(v) { renderedHtml = v; },
+    get innerHTML() { return renderedHtml; },
+    querySelectorAll() { return []; }
+  };
+  const sandbox = {
+    STATE: {
+      targetMode: 'non-root',
+      morpheEngineOptions: {
+        keystoreMode: 'persistent',
+        stripLibs: true,
+        selectedArchs: ['arm64-v8a'],
+        bytecodeMode: 'STRIP_FAST',
+        signerName: 'Morphe'
+      }
+    },
+    getActivePatchEngine: () => 'reseam',
+    escapeHtml: s => String(s || ''),
+    document: { getElementById: () => null }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(engineJs, sandbox);
+  sandbox.renderMorpheEnginePanel(container);
+
+  assert.doesNotMatch(renderedHtml, /Mode Kompilasi Bytecode/);
+  assert.doesNotMatch(renderedHtml, /Bundle Patch Sekunder/);
+  assert.match(renderedHtml, /03 · Alur Eksekusi/);
+  assert.match(renderedHtml, /Sinkron otomatis/);
+  assert.match(renderedHtml, />✓</);
+});

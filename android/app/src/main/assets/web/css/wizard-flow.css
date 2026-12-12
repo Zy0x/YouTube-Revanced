@@ -12,7 +12,8 @@
 #wizardStep4 .wizard-nav-actions .btn-next { min-width: 0; }
 #wizardStep5 .curation-section-heading { margin-top: 0; }
 #wizardStep5 .wizard-patch-list { margin-top: 14px; }
-#wizardStep6 .engine-card { border-radius: 10px; }
+#wizardStep6 .engine-card { border-radius: 18px; }
+#wizardStep6 .wizard-nav-dock { margin-top: 4px; }
 #wizardStep7 > .wizard-pane-scrollable,
 #wizardStep8 > .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 18px; }
 #wizardStep7 > .wizard-pane-scrollable > *,

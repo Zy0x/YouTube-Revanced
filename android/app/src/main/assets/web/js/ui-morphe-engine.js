@@ -1,11 +1,11 @@
 /* ==========================================================================
-   YouTube RVX — Morphe Engine & CLI Options Manager
-   Version: 2.1.28
+   YouTube RVX — Build Engine & Advanced Options Manager
    Categorized engine configuration separated from application source patches:
      1. Keystore & Digital Signature (Persistent, Custom, Unsigned)
      2. CPU Architecture & Native Library Stripping (--striplibs)
-     3. Bytecode Compilation Mode (--bytecode-mode)
+     3. Bytecode Compilation Mode (--bytecode-mode, Morphe CLI only)
      4. Build Tolerance & Flow Control (--continue-on-error, -f, --disable-purge)
+     5. Root Persistence & Mount Control (Root mode only)
    ========================================================================== */
 
 function saveMorpheEngineOptions() {
@@ -15,11 +15,22 @@ function saveMorpheEngineOptions() {
   syncAllSummaries();
 }
 
+function isReseamEngineActive() {
+  return typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
+}
+
+function notifyEngineToast(message) {
+  if (typeof showRvxToast === 'function') {
+    showRvxToast(message);
+  } else if (typeof showToast === 'function') {
+    showToast(message);
+  }
+}
+
 function getMorpheEngineSummaryText() {
   const opts = STATE.morpheEngineOptions || {};
   const parts = [];
 
-  // 1. Keystore
   if (opts.keystoreMode === 'unsigned') {
     parts.push('Unsigned');
   } else if (opts.keystoreMode === 'custom') {
@@ -28,16 +39,13 @@ function getMorpheEngineSummaryText() {
     parts.push('Keystore Persisten');
   }
 
-  // 2. Arch stripping
   if (opts.stripLibs && Array.isArray(opts.selectedArchs) && opts.selectedArchs.length > 0) {
     parts.push(opts.selectedArchs.join(', '));
   } else {
     parts.push('Universal (Semua Arch)');
   }
 
-  // 3. Bytecode Mode (Morphe CLI only)
-  const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
-  if (!isReseam) {
+  if (!isReseamEngineActive()) {
     parts.push(opts.bytecodeMode || 'STRIP_FAST');
   }
 
@@ -51,39 +59,50 @@ function switchCurateTab(tab) {
 function renderMorpheEnginePanel(container) {
   if (!container) return;
   const opts = STATE.morpheEngineOptions;
-
+  const isReseam = isReseamEngineActive();
   const archs = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
   const selectedArchs = new Set(opts.selectedArchs || ['arm64-v8a']);
 
+  let stepIdx = 0;
+  const nextStepCode = () => String(++stepIdx).padStart(2, '0');
+  const stepKeystore = nextStepCode();
+  const stepArch = nextStepCode();
+  const stepBytecode = isReseam ? null : nextStepCode();
+  const stepResilience = nextStepCode();
+  const stepRoot = STATE.targetMode === 'root' ? nextStepCode() : null;
+
   container.innerHTML = `
     <div class="morphe-engine-layout">
-      <!-- 01: KEYSTORE & SIGNING -->
+      <!-- KEYSTORE & SIGNING -->
       <section class="engine-card" aria-labelledby="headingEngineKeystore">
         <div class="engine-card-header">
-          <span class="engine-step-badge">01 · Penandatanganan Digital</span>
-          <h4 id="headingEngineKeystore">Keystore &amp; Signature</h4>
-          <p class="engine-subtext">Menentukan kunci kriptografis untuk menandatangani APK hasil patch.</p>
+          <span class="engine-step-badge">${stepKeystore} · Penandatanganan Digital</span>
+          <h4 id="headingEngineKeystore">Keystore &amp; Tanda Tangan APK</h4>
+          <p class="engine-subtext">Pilih kunci kriptografis untuk menandatangani APK hasil patch agar pembaruan berikutnya tetap kompatibel.</p>
         </div>
         <div class="engine-radio-group" role="radiogroup" aria-label="Mode Keystore">
           <label class="engine-radio-item ${opts.keystoreMode === 'persistent' ? 'active' : ''}">
             <input type="radio" name="optKeystoreMode" value="persistent" ${opts.keystoreMode === 'persistent' ? 'checked' : ''}>
             <div class="engine-radio-content">
-              <strong>Keystore Persisten (Rekomendasi)</strong>
-              <small>Membuat &amp; memakai kunci lokal yang sama agar update berikutnya dapat langsung ditimpa tanpa uninstall.</small>
+              <div class="engine-radio-title-row">
+                <strong>Keystore Persisten</strong>
+                <span class="engine-inline-pill is-recommended">Rekomendasi</span>
+              </div>
+              <small>Memakai kunci lokal yang sama agar update berikutnya bisa langsung ditimpa tanpa uninstall.</small>
             </div>
           </label>
           <label class="engine-radio-item ${opts.keystoreMode === 'custom' ? 'active' : ''}">
             <input type="radio" name="optKeystoreMode" value="custom" ${opts.keystoreMode === 'custom' ? 'checked' : ''}>
             <div class="engine-radio-content">
               <strong>Keystore Kustom</strong>
-              <small>Gunakan berkas kunci Anda sendiri (.keystore / .jks / .p12).</small>
+              <small>Gunakan berkas kunci Anda sendiri (.keystore, .jks, atau .p12).</small>
             </div>
           </label>
           <label class="engine-radio-item ${opts.keystoreMode === 'unsigned' ? 'active' : ''}">
             <input type="radio" name="optKeystoreMode" value="unsigned" ${opts.keystoreMode === 'unsigned' ? 'checked' : ''}>
             <div class="engine-radio-content">
-              <strong>Unsigned APK (--unsigned)</strong>
-              <small>Menghasilkan APK mentah tanpa tanda tangan (untuk root mount atau ditandatangani manual).</small>
+              <strong>APK Tanpa Tanda Tangan</strong>
+              <small>Menghasilkan APK mentah (--unsigned) untuk root mount atau ditandatangani manual.</small>
             </div>
           </label>
         </div>
@@ -99,50 +118,48 @@ function renderMorpheEnginePanel(container) {
               <input type="text" id="inputEngineKeystoreAlias" class="morphe-input" placeholder="Morphe Key" value="${escapeHtml(opts.keystoreAlias || '')}">
             </div>
             <div class="engine-field-row">
-              <label class="engine-label" for="inputEngineKeystorePass">Keystore Password</label>
+              <label class="engine-label" for="inputEngineKeystorePass">Kata Sandi Keystore</label>
               <input type="password" id="inputEngineKeystorePass" class="morphe-input" placeholder="Opsional jika kosong" value="${escapeHtml(opts.keystorePassword || '')}">
             </div>
           </div>
         </div>
 
-        <div id="enginePersistentKeystoreInfo" class="engine-subpanel ${opts.keystoreMode === 'persistent' ? '' : 'hidden'}" style="margin-top: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
-            <span style="font-size: 0.85rem; color: #a1a1aa;"> Keystore bersama:</span>
-            <span style="font-size: 0.8rem; background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 2px 8px; border-radius: 4px;">Auto-Sync Xisr</span>
+        <div id="enginePersistentKeystoreInfo" class="engine-keystore-box ${opts.keystoreMode === 'persistent' ? '' : 'hidden'}">
+          <div class="engine-keystore-head">
+            <span class="engine-keystore-label">Lokasi keystore bersama</span>
+            <span class="engine-status-pill is-ok">Sinkron otomatis</span>
           </div>
-          <div style="font-family: monospace; font-size: 0.8rem; color: #e4e4e7; background: rgba(0, 0, 0, 0.25); padding: 6px 10px; border-radius: 6px; word-break: break-all;">
-            /sdcard/RVX-Patcher/keystore/morphe.keystore
-          </div>
-          <div style="display: flex; gap: 8px; margin-top: 10px;">
-            <button type="button" id="btnExportKeystore" class="morphe-btn-secondary" style="font-size: 0.8rem; padding: 6px 12px; flex: 1;"> Cadangkan / Ekspor</button>
-            <button type="button" id="btnImportKeystore" class="morphe-btn-secondary" style="font-size: 0.8rem; padding: 6px 12px; flex: 1;"> Impor Keystore</button>
+          <div class="engine-keystore-path" title="/sdcard/RVX-Patcher/keystore/morphe.keystore">/sdcard/RVX-Patcher/keystore/morphe.keystore</div>
+          <div class="engine-action-row">
+            <button type="button" id="btnExportKeystore" class="engine-action-btn">Cadangkan / Salin Path</button>
+            <button type="button" id="btnImportKeystore" class="engine-action-btn">Impor Keystore</button>
           </div>
         </div>
 
-        <div class="engine-field-row" style="margin-top: 12px;">
-          <label class="engine-label" for="inputEngineSignerName">Nama Signer APK (--signer)</label>
+        <div class="engine-field-row engine-field-spaced">
+          <label class="engine-label" for="inputEngineSignerName">Nama Penandatangan APK</label>
           <input type="text" id="inputEngineSignerName" class="morphe-input" placeholder="Morphe" value="${escapeHtml(opts.signerName || 'Morphe')}">
         </div>
       </section>
 
-      <!-- 02: CPU ARCHITECTURE & STRIP LIBS -->
+      <!-- CPU ARCHITECTURE & STRIP LIBS -->
       <section class="engine-card" aria-labelledby="headingEngineArch">
         <div class="engine-card-header">
-          <span class="engine-step-badge">02 · Pustaka Native</span>
-          <h4 id="headingEngineArch">Optimalisasi Arsitektur CPU (--striplibs)</h4>
-          <p class="engine-subtext">Pangkas pustaka .so yang tidak sesuai dengan arsitektur ponsel untuk menghemat ruang memori (~50-60 MB).</p>
+          <span class="engine-step-badge">${stepArch} · Pustaka Native</span>
+          <h4 id="headingEngineArch">Optimalisasi Arsitektur CPU</h4>
+          <p class="engine-subtext">Pangkas pustaka native (.so) yang tidak dipakai perangkat Anda untuk menghemat ukuran APK (~50–60 MB).</p>
         </div>
         <div class="engine-toggle-row">
           <label class="engine-toggle-label" for="toggleEngineStripLibs">
-            <span>Aktifkan pemangkasan arsitektur (--striplibs)</span>
-            <small>Menghapus pustaka CPU lain yang tidak terpilih dari APK akhir.</small>
+            <span>Aktifkan pemangkasan arsitektur</span>
+            <small>Hanya menyertakan pustaka CPU yang dipilih di bawah (--striplibs).</small>
           </label>
           <input type="checkbox" id="toggleEngineStripLibs" class="engine-switch" ${opts.stripLibs ? 'checked' : ''}>
         </div>
         <div id="engineArchChipsContainer" class="engine-chips-wrapper ${opts.stripLibs ? '' : 'disabled'}">
           ${archs.map(arch => `
-            <button type="button" class="engine-chip-btn ${selectedArchs.has(arch) ? 'active' : ''}" data-arch="${arch}">
-              <span class="chip-check">${selectedArchs.has(arch) ? '' : '+'}</span>
+            <button type="button" class="engine-chip-btn ${selectedArchs.has(arch) ? 'active' : ''}" data-arch="${arch}" aria-pressed="${selectedArchs.has(arch) ? 'true' : 'false'}">
+              <span class="chip-check" aria-hidden="true">${selectedArchs.has(arch) ? '✓' : '+'}</span>
               <span>${arch}</span>
               ${arch === 'arm64-v8a' ? '<span class="chip-badge">Umum</span>' : ''}
             </button>
@@ -150,26 +167,30 @@ function renderMorpheEnginePanel(container) {
         </div>
       </section>
 
-      <!-- 03: BYTECODE COMPILER MODE -->
+      ${stepBytecode ? `
+      <!-- BYTECODE COMPILER MODE (Morphe CLI only) -->
       <section class="engine-card" aria-labelledby="headingEngineBytecode">
         <div class="engine-card-header">
-          <span class="engine-step-badge">03 · Kompiler DEX</span>
-          <h4 id="headingEngineBytecode">Mode Kompilasi Bytecode (--bytecode-mode)</h4>
-          <p class="engine-subtext">Algoritma rekompilasi berkas DEX oleh mesin Morphe CLI.</p>
+          <span class="engine-step-badge">${stepBytecode} · Kompiler DEX</span>
+          <h4 id="headingEngineBytecode">Mode Kompilasi Bytecode</h4>
+          <p class="engine-subtext">Pilih strategi rekompilasi berkas DEX untuk mesin Morphe CLI.</p>
         </div>
-        <div class="engine-radio-group" role="radiogroup" aria-label="Bytecode Mode">
+        <div class="engine-radio-group" role="radiogroup" aria-label="Mode Kompilasi Bytecode">
           <label class="engine-radio-item ${opts.bytecodeMode === 'STRIP_FAST' ? 'active' : ''}">
             <input type="radio" name="optBytecodeMode" value="STRIP_FAST" ${opts.bytecodeMode === 'STRIP_FAST' ? 'checked' : ''}>
             <div class="engine-radio-content">
-              <strong>STRIP_FAST (Bawaan &amp; Direkomendasikan)</strong>
-              <small>Kompilasi paralel berkecepatan tinggi dengan stripping kelas termodifikasi.</small>
+              <div class="engine-radio-title-row">
+                <strong>STRIP_FAST</strong>
+                <span class="engine-inline-pill is-recommended">Bawaan</span>
+              </div>
+              <small>Kompilasi paralel cepat dengan stripping kelas termodifikasi.</small>
             </div>
           </label>
           <label class="engine-radio-item ${opts.bytecodeMode === 'STRIP_SAFE' ? 'active' : ''}">
             <input type="radio" name="optBytecodeMode" value="STRIP_SAFE" ${opts.bytecodeMode === 'STRIP_SAFE' ? 'checked' : ''}>
             <div class="engine-radio-content">
               <strong>STRIP_SAFE (Aman / Bertahap)</strong>
-              <small>Metode bertahap untuk APK yang memiliki proteksi kode rumit.</small>
+              <small>Metode bertahap untuk APK dengan proteksi kode yang rumit.</small>
             </div>
           </label>
           <label class="engine-radio-item ${opts.bytecodeMode === 'FULL' ? 'active' : ''}">
@@ -181,64 +202,66 @@ function renderMorpheEnginePanel(container) {
           </label>
         </div>
       </section>
+      ` : ''}
 
-      <!-- 04: BUILD RESILIENCE & DEBUG -->
+      <!-- BUILD RESILIENCE & DEBUG -->
       <section class="engine-card" aria-labelledby="headingEngineResilience">
         <div class="engine-card-header">
-          <span class="engine-step-badge">04 · Alur Eksekusi &amp; Toleransi</span>
+          <span class="engine-step-badge">${stepResilience} · Alur Eksekusi &amp; Toleransi</span>
           <h4 id="headingEngineResilience">Ketahanan Build &amp; Debug</h4>
-          <p class="engine-subtext">Perilaku saat menangani peringatan dan berkas sementara.</p>
+          <p class="engine-subtext">Atur perilaku mesin build saat menemukan peringatan atau berkas sementara.</p>
         </div>
         <div class="engine-toggle-list">
           <div class="engine-toggle-row">
             <label class="engine-toggle-label" for="toggleEngineContinueOnError">
-              <span>Lanjutkan jika ada patch gagal (--continue-on-error)</span>
-              <small>Nonaktif secara bawaan. Jika diaktifkan, APK dapat kehilangan fitur dari patch yang gagal.</small>
+              <span>Lanjutkan jika ada patch gagal</span>
+              <small>Nonaktif secara bawaan. Jika aktif, APK bisa kehilangan fitur dari patch yang gagal.</small>
             </label>
             <input type="checkbox" id="toggleEngineContinueOnError" class="engine-switch" ${opts.continueOnError ? 'checked' : ''}>
           </div>
           <div class="engine-toggle-row">
             <label class="engine-toggle-label" for="toggleEngineForce">
-              <span>Abaikan pengecekan versi APK (-f / --force)</span>
-              <small>Memaksa patching pada versi APK meskipun tidak tercantum resmi dalam rekomendasi sumber.</small>
+              <span>Abaikan cek kompatibilitas versi APK</span>
+              <small>Memaksa patching meski versi APK tidak tercantum resmi di rekomendasi sumber (-f).</small>
             </label>
             <input type="checkbox" id="toggleEngineForce" class="engine-switch" ${opts.force ? 'checked' : ''}>
           </div>
           <div class="engine-toggle-row">
             <label class="engine-toggle-label" for="toggleEngineDisablePurge">
-              <span>Simpan berkas kerja sementara (--disable-purge)</span>
+              <span>Simpan berkas kerja sementara</span>
               <small>Menyimpan berkas DEX dan XML hasil dekompilasi untuk keperluan analitik atau debug.</small>
             </label>
             <input type="checkbox" id="toggleEngineDisablePurge" class="engine-switch" ${opts.disablePurge ? 'checked' : ''}>
           </div>
         </div>
 
-        <!-- Multi-bundle sekunder -->
-        <div class="engine-field-row" style="margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;">
+        ${!isReseam ? `
+        <div class="engine-field-row engine-field-divider">
           <label class="engine-label" for="inputSecondaryBundle">
             <span>Bundle Patch Sekunder (Eksperimental)</span>
-            <small style="display:block; color: #71717a; margin-top: 2px;">Path berkas .mpp tambahan untuk dimuat bersamaan via -p.</small>
+            <small class="engine-field-help">Path berkas .mpp tambahan untuk dimuat bersamaan.</small>
           </label>
           <input type="text" id="inputSecondaryBundle" class="morphe-input" placeholder="/sdcard/.../extra-patches.mpp" value="${escapeHtml(opts.secondaryBundlePath || '')}">
         </div>
+        ` : ''}
       </section>
 
-      <!-- 05: ROOT PERSISTENCE & UMOUNT (Khusus Mode Root) -->
-      ${STATE.targetMode === 'root' ? `
+      ${stepRoot ? `
+      <!-- ROOT PERSISTENCE & UMOUNT (Root mode only) -->
       <section class="engine-card" aria-labelledby="headingEngineRootMount">
         <div class="engine-card-header">
-          <span class="engine-step-badge">05 · Root Persistence</span>
+          <span class="engine-step-badge">${stepRoot} · Root Persistence</span>
           <h4 id="headingEngineRootMount">Manajemen Mount &amp; Boot Script</h4>
-          <p class="engine-subtext">Status aktif bind-mount di sistem dan script boot otomatis Magisk/KSU/APatch.</p>
+          <p class="engine-subtext">Status bind-mount aktif di sistem serta script boot otomatis Magisk, KernelSU, atau APatch.</p>
         </div>
-        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px; margin-top: 8px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <span style="font-size: 0.88rem; color: #e4e4e7;">Dual-Script Boot Persistence:</span>
-            <span id="rootPersistenceBadge" style="font-size: 0.78rem; background: rgba(59, 130, 246, 0.15); color: #60a5fa; padding: 2px 8px; border-radius: 4px;">/data/adb/service.d &amp; post-fs-data.d</span>
+        <div class="engine-keystore-box">
+          <div class="engine-keystore-head">
+            <span class="engine-keystore-label">Status boot persistence</span>
+            <span id="rootPersistenceBadge" class="engine-status-pill is-info">service.d &amp; post-fs-data.d</span>
           </div>
-          <div style="display: flex; gap: 8px;">
-            <button type="button" id="btnTriggerUmount" class="morphe-btn-secondary" style="font-size: 0.82rem; padding: 8px 12px; color: #f87171; border-color: rgba(248, 113, 113, 0.3); flex: 1;"> Lepas Mount (Umount)</button>
-            <button type="button" id="btnCheckMountStatus" class="morphe-btn-secondary" style="font-size: 0.82rem; padding: 8px 12px; flex: 1;"> Cek Status Mount</button>
+          <div class="engine-action-row">
+            <button type="button" id="btnTriggerUmount" class="engine-action-btn is-danger">Lepas Mount (Umount)</button>
+            <button type="button" id="btnCheckMountStatus" class="engine-action-btn">Cek Status Mount</button>
           </div>
         </div>
       </section>
@@ -252,7 +275,6 @@ function renderMorpheEnginePanel(container) {
 function bindMorpheEngineEvents(container) {
   if (!container) return;
 
-  // Keystore mode radio
   container.querySelectorAll('input[name="optKeystoreMode"]').forEach(radio => {
     radio.onchange = () => {
       STATE.morpheEngineOptions.keystoreMode = radio.value;
@@ -268,7 +290,6 @@ function bindMorpheEngineEvents(container) {
     };
   });
 
-  // Custom keystore inputs
   const inputPath = document.getElementById('inputEngineKeystorePath');
   if (inputPath) {
     inputPath.oninput = (e) => {
@@ -298,7 +319,6 @@ function bindMorpheEngineEvents(container) {
     };
   }
 
-  // Strip Libs switch
   const toggleStripLibs = document.getElementById('toggleEngineStripLibs');
   const chipsWrapper = document.getElementById('engineArchChipsContainer');
   if (toggleStripLibs) {
@@ -309,26 +329,26 @@ function bindMorpheEngineEvents(container) {
     };
   }
 
-  // Arch chips
   container.querySelectorAll('.engine-chip-btn').forEach(btn => {
     btn.onclick = () => {
       if (!STATE.morpheEngineOptions.stripLibs) return;
       const arch = btn.dataset.arch;
-      let set = new Set(STATE.morpheEngineOptions.selectedArchs || []);
+      const set = new Set(STATE.morpheEngineOptions.selectedArchs || []);
       if (set.has(arch)) {
         if (set.size > 1) set.delete(arch);
       } else {
         set.add(arch);
       }
       STATE.morpheEngineOptions.selectedArchs = Array.from(set);
-      btn.classList.toggle('active', set.has(arch));
+      const isSelected = set.has(arch);
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
       const checkEl = btn.querySelector('.chip-check');
-      if (checkEl) checkEl.textContent = set.has(arch) ? '' : '+';
+      if (checkEl) checkEl.textContent = isSelected ? '✓' : '+';
       saveMorpheEngineOptions();
     };
   });
 
-  // Bytecode mode radio
   container.querySelectorAll('input[name="optBytecodeMode"]').forEach(radio => {
     radio.onchange = () => {
       STATE.morpheEngineOptions.bytecodeMode = radio.value;
@@ -340,7 +360,6 @@ function bindMorpheEngineEvents(container) {
     };
   });
 
-  // Resilience switches
   const toggleContinue = document.getElementById('toggleEngineContinueOnError');
   if (toggleContinue) {
     toggleContinue.onchange = () => {
@@ -363,7 +382,6 @@ function bindMorpheEngineEvents(container) {
     };
   }
 
-  // Secondary bundle input
   const inputSecondary = document.getElementById('inputSecondaryBundle');
   if (inputSecondary) {
     inputSecondary.oninput = (e) => {
@@ -372,19 +390,21 @@ function bindMorpheEngineEvents(container) {
     };
   }
 
-  // Keystore export / backup
   const btnExportKs = document.getElementById('btnExportKeystore');
   if (btnExportKs) {
-    btnExportKs.onclick = () => {
-      if (typeof showToast === 'function') {
-        showToast('Keystore tersimpan di /sdcard/RVX-Patcher/keystore/morphe.keystore (Aman antar-install)');
-      } else {
-        alert('Keystore tersimpan di /sdcard/RVX-Patcher/keystore/morphe.keystore (Aman antar-install)');
-      }
+    btnExportKs.onclick = async () => {
+      const ksPath = '/sdcard/RVX-Patcher/keystore/morphe.keystore';
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(ksPath);
+          notifyEngineToast('Path keystore disalin ke clipboard.');
+          return;
+        }
+      } catch (_) {}
+      notifyEngineToast(`Keystore tersimpan di ${ksPath}`);
     };
   }
 
-  // Keystore import trigger
   const btnImportKs = document.getElementById('btnImportKeystore');
   if (btnImportKs) {
     btnImportKs.onclick = () => {
@@ -396,40 +416,46 @@ function bindMorpheEngineEvents(container) {
         ksInput.accept = '.keystore,.jks,.p12';
         ksInput.style.display = 'none';
         document.body.appendChild(ksInput);
-        ksInput.onchange = (e) => {
-          const file = e.target.files?.[0];
-          if (file) {
-            STATE.morpheEngineOptions.keystoreMode = 'custom';
-            STATE.morpheEngineOptions.customKeystorePath = file.name;
-            saveMorpheEngineOptions();
-            if (typeof showToast === 'function') {
-              showToast(`Keystore kustom terpilih: ${file.name}`);
-            }
-          }
-        };
       }
+      ksInput.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        STATE.morpheEngineOptions.keystoreMode = 'custom';
+        STATE.morpheEngineOptions.customKeystorePath = file.name;
+        saveMorpheEngineOptions();
+        renderMorpheEnginePanel(container);
+        notifyEngineToast(`Keystore kustom dipilih: ${file.name}`);
+      };
+      ksInput.value = '';
       ksInput.click();
     };
   }
 
-  // Root Mount Umount & Status
   const btnUmount = document.getElementById('btnTriggerUmount');
   if (btnUmount) {
     btnUmount.onclick = async () => {
-      if (!confirm('Apakah Anda yakin ingin melepas seluruh bind-mount root dan membersihkan script boot?')) return;
+      if (btnUmount.dataset.armed !== '1') {
+        btnUmount.dataset.armed = '1';
+        btnUmount.textContent = 'Ketuk lagi untuk konfirmasi';
+        setTimeout(() => {
+          if (btnUmount.dataset.armed === '1') {
+            btnUmount.dataset.armed = '0';
+            btnUmount.textContent = 'Lepas Mount (Umount)';
+          }
+        }, 4000);
+        return;
+      }
+      btnUmount.dataset.armed = '0';
+      btnUmount.textContent = 'Lepas Mount (Umount)';
       try {
         const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/umount`, {
           method: 'POST',
           headers: typeof daemonAuthHeaders === 'function' ? daemonAuthHeaders() : {}
         });
         const data = await res.json();
-        if (data.success) {
-          if (typeof showToast === 'function') showToast(data.message || 'Berhasil melepas mount.');
-        } else {
-          alert(data.error || 'Gagal melepas mount');
-        }
+        notifyEngineToast(data.success ? (data.message || 'Berhasil melepas mount.') : (data.error || 'Gagal melepas mount.'));
       } catch (err) {
-        alert(`Error melepas mount: ${err.message}`);
+        notifyEngineToast(`Gagal melepas mount: ${err.message}`);
       }
     };
   }
@@ -442,21 +468,18 @@ function bindMorpheEngineEvents(container) {
         const data = await res.json();
         const badge = document.getElementById('rootPersistenceBadge');
         if (badge) {
+          badge.classList.remove('is-info', 'is-ok', 'is-danger');
           if (data.is_mounted) {
             badge.textContent = `Aktif (${data.mounted_packages?.join(', ') || 'Mounted'})`;
-            badge.style.background = 'rgba(16, 185, 129, 0.2)';
-            badge.style.color = '#34d399';
+            badge.classList.add('is-ok');
           } else {
-            badge.textContent = 'Tidak Ada Mount Aktif';
-            badge.style.background = 'rgba(239, 68, 68, 0.15)';
-            badge.style.color = '#f87171';
+            badge.textContent = 'Tidak ada mount aktif';
+            badge.classList.add('is-danger');
           }
         }
-        if (typeof showToast === 'function') {
-          showToast(data.is_mounted ? 'Mount terdeteksi aktif pada sistem.' : 'Tidak ada mount aktif saat ini.');
-        }
+        notifyEngineToast(data.is_mounted ? 'Mount terdeteksi aktif pada sistem.' : 'Tidak ada mount aktif saat ini.');
       } catch (err) {
-        alert(`Gagal cek status mount: ${err.message}`);
+        notifyEngineToast(`Gagal memeriksa status mount: ${err.message}`);
       }
     };
   }

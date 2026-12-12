@@ -1,3 +1,6 @@
+## v2.1.82 (2026-12-12)
+- **Perombakan Total Halaman Pengaturan Lanjutan (Step 6)**: Memperbaiki kontras warna teks (judul memakai warna utama dan deskripsi memakai warna sekunder yang nyaman dibaca), menyelaraskan radius kartu `18px`, menambahkan tombol aksi pill `44px` untuk **Cadangkan / Salin Path** dan **Impor Keystore** (otomatis beralih ke mode Kustom saat berkas dipilih), mengganti typo `Auto-Sync Xisr` menjadi `Sinkron otomatis`, mengubah sakelar menjadi pill switch seragam dengan ikon centang `✓` pada chip arsitektur, menyembunyikan opsi khusus Morphe CLI (`--bytecode-mode` dan bundle `.mpp`) saat sumber **Reseam** aktif, serta mengganti seluruh `alert()`/`confirm()` dengan toast aplikasi.
+
 ## v2.1.81 (2026-12-12)
 - **Segarkan Cache Manifest v2 untuk Preset Opsi Reseam**: Menaikkan kunci cache manifest ke `rvx_manifest_cache_v2` agar perangkat yang sebelumnya sudah menyimpan manifest Anddea/Reseam otomatis memuat ulang seluruh daftar `option.presets` sebagai dropdown pilihan / preview visual asli.
 
