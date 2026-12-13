@@ -338,6 +338,7 @@ async function prepareWizardReview() {
   for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Belum dipilih');
   setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
+  if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
   renderWizardReviewCompatAlert();
   document.getElementById('browserApkInputPanel').classList.toggle('hidden', STATE.engineMode !== 'browser' || !getBuildAvailability().ready);
   document.getElementById('btnRefreshReviewResources').classList.toggle('hidden', !getBuildAvailability().ready);

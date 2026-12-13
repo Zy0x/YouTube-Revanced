@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.95
+   Version: 2.1.96
    ========================================================================== */
 
 /* ==========================================================================
@@ -8619,10 +8619,20 @@ button:focus-visible,
   border: 1px solid var(--rvx-line);
   background: var(--rvx-panel);
 }
-.review-resources-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.review-resources-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .review-resources-heading h3 { font-size: 15px; font-weight: 700; color: var(--rvx-ink); line-height: 1.35; margin: 0; }
 .review-resources-heading button { min-height: 44px; flex-shrink: 0; }
-.review-resources > p { margin: 8px 0 12px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; }
+.review-resources > p { margin: 8px 0 0; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; }
+.review-total-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rvx-line);
+}
+.review-total-label { font-size: 12px; font-weight: 600; color: var(--rvx-ink-3); }
+.review-total-footer strong { font-size: 14px; font-weight: 700; color: var(--rvx-ink); line-height: 1.4; }
 #wizardStep8 .wizard-nav-dock-review { display: flex; flex-direction: column; gap: 10px; }
 #wizardStep8 .review-bottom-consent {
   display: flex;
@@ -8752,16 +8762,19 @@ button:focus-visible,
   background: color-mix(in srgb, var(--rvx-accent) 18%, transparent);
   color: var(--rvx-accent);
 }
-#wizardStep8 .wizard-nav-actions { flex-wrap: wrap; }
-#wizardStep8 .wizard-nav-actions .btn-next { min-width: 0; white-space: normal; }
+#wizardStep8 .wizard-nav-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+}
+#wizardStep8 .wizard-nav-actions .btn-back { min-height: 52px; }
+#wizardStep8 .wizard-nav-actions .btn-next { min-width: 0; min-height: 52px; width: 100%; white-space: normal; }
 @media (max-width: 600px) {
   #wizardStep4 .install-mode-grid { grid-template-columns: minmax(0, 1fr); }
   #wizardStep4 .install-mode-card { min-height: 92px; grid-template-columns: 36px minmax(0, 1fr) 20px; align-items: center; padding: 16px; }
   #wizardStep4 .install-mode-copy { min-width: 0; }
   #wizardStep4 .install-mode-copy small { font-size: 14px; line-height: 1.5; }
-  #wizardStep8 .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-block: 6px; }
-  #wizardStep8 .wizard-nav-actions #btnWizardFinish { grid-column: 2; grid-row: 1; min-height: 46px; }
-  #wizardStep8 .wizard-nav-actions #btnWizardStartBuild { grid-column: 1 / -1; grid-row: 2; min-height: 52px; }
 }
 
 
@@ -10451,8 +10464,11 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </details>
       <section aria-labelledby="reviewResourcesTitle" class="review-resources review-resources-card">
        <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Resource yang diperlukan</h3> <button class="storage-card-btn" id="btnRefreshReviewResources" type="button">Periksa lagi</button></div>
-       <p id="downloadPlanTotal" role="status">Pemeriksaan belum dimulai</p>
        <div aria-live="polite" class="download-plan-list" id="downloadPlanList"> </div>
+       <div class="review-total-footer">
+        <span class="review-total-label">Total estimasi ukuran</span>
+        <strong id="downloadPlanTotal" role="status">Pemeriksaan belum dimulai</strong>
+       </div>
        <p class="download-plan-warning hidden" id="downloadPlanWarning" role="status"></p>
       </section>
       <section aria-labelledby="browserApkInputTitle" class="browser-apk-input hidden" id="browserApkInputPanel">
@@ -10463,10 +10479,9 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      <div class="wizard-nav-dock wizard-nav-dock-review">
       <label class="unknown-size-consent review-bottom-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/><span class="unknown-size-consent-copy"><strong>Persetujuan unduhan diperlukan</strong><small>Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.</small></span></label>
       <div class="wizard-nav-actions">
-      <button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep8Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button>
-      <button class="morphe-pill-btn morphe-pill-outline" id="btnWizardFinish" type="button">Simpan konfigurasi</button>
-      <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizardStartBuild" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Mulai patch</span><span class="wizard-next-destination">Unduh resource &amp; buat APK</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button>
-     </div></div>
+       <button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep8Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button>
+       <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizardStartBuild" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Mulai patch</span><span class="wizard-next-destination">Unduh resource &amp; buat APK</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button>
+      </div></div>
     </div>
    </section>
    <!-- SCREEN 1: MORPHE HOME -->
@@ -23497,6 +23512,7 @@ async function prepareWizardReview() {
   for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Belum dipilih');
   setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
+  if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
   renderWizardReviewCompatAlert();
   document.getElementById('browserApkInputPanel').classList.toggle('hidden', STATE.engineMode !== 'browser' || !getBuildAvailability().ready);
   document.getElementById('btnRefreshReviewResources').classList.toggle('hidden', !getBuildAvailability().ready);

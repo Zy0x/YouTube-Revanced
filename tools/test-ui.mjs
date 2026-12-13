@@ -1964,4 +1964,6 @@ test('Step 8 resource plan displays real storedBytes for ready/cached items and 
   assert.match(planList.innerHTML, /15360 KB · Tersedia di perangkat\./);
   assert.match(planList.innerHTML, /8192 KB · Tersedia di perangkat\./);
   assert.match(planList.innerHTML, /143360 KB untuk diunduh\./);
+  assert.match(read('web/index.html'), /id="downloadPlanList"[\s\S]*review-total-footer[\s\S]*id="downloadPlanTotal"/);
+  assert.doesNotMatch(read('web/index.html'), /id="btnWizardFinish"/);
 });

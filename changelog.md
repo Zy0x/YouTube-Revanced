@@ -1,3 +1,6 @@
+## v2.1.96 (2026-12-13)
+- **Total Estimasi Ukuran di Paling Bawah & Dock Step 8 Lebih Ringkas (Tanpa Tombol Simpan Saja)**: Memindahkan ringkasan **Total estimasi ukuran** (`#downloadPlanTotal`) ke footer paling bawah kartu **Resource yang diperlukan**, menghapus tombol redundan **Simpan saja** (`#btnWizardFinish`) sehingga dock bawah cukup menampilkan 1 baris rapi (**`Kembali`** + **`Mulai patch`**), serta menjalankan penyimpanan konfigurasi & opsi patch secara otomatis di latar belakang setiap kali pengguna melangkah dan meninjau pilihan.
+
 ## v2.1.95 (2026-12-13)
 - **Tampilkan Ukuran Nyata Seluruh Resource di Halaman Tinjau Pilihan (Step 8)**: Menampilkan ukuran aktual (`storedBytes` & `downloadBytes`) untuk setiap item termasuk **Metadata kompatibilitas**, **Bundle patch** (lokal maupun unduhan dengan fallback ukuran aset rilis GitHub & `Range: bytes=0-0`), **Mesin Reseam Native / Mesin Morphe**, **Java Runtime**, serta **APK target** (termasuk deteksi ukuran APK dari APKMirror saat belum ada di cache lokal).
 
