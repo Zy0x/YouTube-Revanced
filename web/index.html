@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.98" rel="stylesheet"/>
+  <link href="style.css?v=2.1.99" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -477,20 +477,28 @@
      </ul>
      <p id="buildDependencyDetail" role="status"></p>
     </section>
-    <section aria-labelledby="buildResultTitle" class="build-result-panel hidden" id="buildResultPanel">
-     <div class="progress-panel-head">
-      <span class="result-label">Build selesai</span>
+    <section aria-labelledby="buildResultTitle" class="build-result-panel result-bezel-shell hidden" id="buildResultPanel">
+     <div class="result-bezel-core">
+      <div class="progress-panel-head">
+       <span class="result-label">Signing &amp; Output · Selesai</span>
+       <span class="progress-panel-badge is-ready hidden" id="resultStatsBadge"></span>
+      </div>
+      <h3 id="buildResultTitle">APK siap digunakan</h3>
+      <p id="buildResultDetail"></p>
+      <p class="result-package-note hidden" id="resultPackageNote"></p>
+      <div class="build-result-actions">
+       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultSaveApk" type="button">Simpan APK</button>
+       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultMount" type="button">Pasang APK (Root)</button>
+       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
+       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultZip" type="button">Simpan modul ZIP</button>
+       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultOpenApp" type="button">Buka Aplikasi</button>
+      </div>
+      <div class="result-secondary-row">
+       <button class="result-text-link-btn" id="btnResultToggleLogs" type="button">Lihat log patch</button>
+      </div>
+      <div id="resultActionStatus" role="status"></div>
+      <div class="morphe-alert hidden" id="heroMountAlert" role="alert"></div>
      </div>
-     <h3 id="buildResultTitle">APK siap digunakan</h3>
-     <p id="buildResultDetail"></p>
-     <div class="build-result-actions">
-      <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultSaveApk" type="button">Simpan APK</button>
-      <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultZip" type="button">Simpan modul ZIP</button>
-      <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultMount" type="button">Pasang ke perangkat</button>
-      <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
-     </div>
-     <div id="resultActionStatus" role="status"></div>
-     <div class="morphe-alert hidden" id="heroMountAlert" role="alert"></div>
     </section>
     <section class="build-failure-panel hidden" id="buildFailurePanel" role="alert">
      <div class="progress-panel-head">
@@ -500,6 +508,7 @@
      <p id="buildFailureDetail"></p>
      <div class="build-failure-actions">
       <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pilih APK dari perangkat</span><input accept=".apk,application/vnd.android.package-archive,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
+      <button class="morphe-pill-btn morphe-pill-outline" id="btnFailureToggleLogs" type="button">Lihat log error</button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Ubah konfigurasi</button>
      </div>
     </section>
@@ -560,7 +569,7 @@
       </div>
      </div>
     </div>
-     <div class="morphe-logs-card hidden" id="progressTerminalCard"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log langsung</span></button> <div class="logs-card-right"><span class="logs-count-pill" id="logLineCountPill">0 baris</span> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div></div>
+     <div class="morphe-logs-card hidden" id="progressTerminalCard"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log langsung</span></button> <div class="logs-card-right"><button class="logs-back-result-btn hidden" id="btnLogBackToResult" type="button">← Kembali ke hasil</button> <span class="logs-count-pill" id="logLineCountPill">0 baris</span> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div></div>
      <div aria-live="polite" class="morphe-logs-feed" id="terminalBody" role="log"><div class="structured-logs-list" id="morpheStructuredLogs">
       </div>
       <pre class="sr-only" id="terminalLogs"></pre>
@@ -953,59 +962,77 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.98">
+   <div aria-labelledby="modalInstallBootTitle" aria-modal="true" class="modal-overlay hidden" id="installBootModal" role="dialog"><div class="modal-card morphe-sheet-card boot-install-sheet"><div aria-hidden="true" class="sheet-grab-handle"> </div><div class="modal-header"><h3 class="modal-title" id="modalInstallBootTitle">Pemasangan APK Saat Boot</h3> <button aria-label="Tutup" class="btn-close" id="btnCloseInstallBootModal" type="button">×</button></div>
+    <div class="modal-body">
+     <p class="boot-install-desc" id="installBootDesc">Apakah APK hasil patch ingin dipasang otomatis setiap kali perangkat di-boot (restart) agar langsung siap pakai?</p>
+     <div class="boot-install-options">
+      <button class="boot-option-btn is-recommended" id="btnInstallBootYes" type="button">
+       <span class="boot-option-copy"><strong>Pasang + Aktifkan Saat Boot</strong><small>Bind-mount aktif sekarang dan memasang skrip otomatis (service.d) untuk setiap restart.</small></span>
+       <span class="boot-option-tag">Direkomendasikan</span>
+      </button>
+      <button class="boot-option-btn" id="btnInstallBootSessionOnly" type="button">
+       <span class="boot-option-copy"><strong>Pasang Sesi Ini Saja (Tanpa Boot)</strong><small>Aktif hingga perangkat dimatikan ulang. Cocok untuk uji coba cepat tanpa skrip boot.</small></span>
+      </button>
+      <button class="boot-option-btn is-secondary" id="btnInstallBootZip" type="button">
+       <span class="boot-option-copy"><strong>Simpan Sebagai Modul ZIP Saja</strong><small>Ekspor ZIP flashable untuk dipasang manual lewat Magisk, KernelSU, atau APatch.</small></span>
+      </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script src="js/runtime.js?v=2.1.99">
   </script>
-  <script src="js/state.js?v=2.1.98">
+  <script src="js/state.js?v=2.1.99">
   </script>
-  <script src="js/ui-model.js?v=2.1.98">
+  <script src="js/ui-model.js?v=2.1.99">
   </script>
-  <script src="js/artifact-store.js?v=2.1.98">
+  <script src="js/artifact-store.js?v=2.1.99">
   </script>
-  <script src="js/local-engine.js?v=2.1.98">
+  <script src="js/local-engine.js?v=2.1.99">
   </script>
-  <script src="js/api-registry.js?v=2.1.98">
+  <script src="js/api-registry.js?v=2.1.99">
   </script>
-  <script src="js/api-releases.js?v=2.1.98">
+  <script src="js/api-releases.js?v=2.1.99">
   </script>
-  <script src="js/api.js?v=2.1.98">
+  <script src="js/api.js?v=2.1.99">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.98">
+  <script src="js/ui-patch-options.js?v=2.1.99">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.98">
+  <script src="js/ui-storage-consent.js?v=2.1.99">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.98">
+  <script src="js/ui-morphe.js?v=2.1.99">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.98">
+  <script src="js/ui-wizard-apps.js?v=2.1.99">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.98">
+  <script src="js/ui-source-details.js?v=2.1.99">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.98">
+  <script src="js/ui-wizard-sources.js?v=2.1.99">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.98">
+  <script src="js/ui-wizard.js?v=2.1.99">
   </script>
-  <script src="js/ui-microg.js?v=2.1.98">
+  <script src="js/ui-microg.js?v=2.1.99">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.98">
+  <script src="js/ui-morphe-engine.js?v=2.1.99">
   </script>
-  <script src="js/ui-preset.js?v=2.1.98">
+  <script src="js/ui-preset.js?v=2.1.99">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.98">
+  <script src="js/ui-smart-recovery.js?v=2.1.99">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.98">
+  <script src="js/ui-dashboard.js?v=2.1.99">
   </script>
-  <script src="js/ui-tui.js?v=2.1.98">
+  <script src="js/ui-tui.js?v=2.1.99">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.98">
+  <script src="js/ui-navigation.js?v=2.1.99">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.98">
+  <script src="js/ui-workflow.js?v=2.1.99">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.98">
+  <script src="js/ui-dependencies.js?v=2.1.99">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.98">
+  <script src="js/ui-wizard-flow.js?v=2.1.99">
   </script>
-  <script src="js/ui-theme.js?v=2.1.98">
+  <script src="js/ui-theme.js?v=2.1.99">
   </script>
-  <script src="app.js?v=2.1.98">
+  <script src="app.js?v=2.1.99">
   </script>
  </body>
 </html>

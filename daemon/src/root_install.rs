@@ -5,17 +5,55 @@ use std::process::Stdio;
 use tokio::process::Command;
 static INSTALL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-pub fn installer_present() -> bool {
-    cfg!(target_os = "android")
-        && [
-            "/system/bin/su",
-            "/data/adb/ap/bin/su",
-            "/data/adb/ksu/bin/su",
-            "/data/adb/magisk/su",
-            "/debug_ramdisk/su",
-        ]
+const SU_CANDIDATES: &[&str] = &[
+    "/system/bin/su",
+    "/system/xbin/su",
+    "/system_ext/bin/su",
+    "/sbin/su",
+    "/data/adb/ap/bin/su",
+    "/data/adb/ksu/bin/su",
+    "/data/adb/magisk/su",
+    "/debug_ramdisk/su",
+];
+
+fn find_su_binary() -> Option<PathBuf> {
+    if let Some(found) = SU_CANDIDATES
         .iter()
-        .any(|path| Path::new(path).is_file())
+        .map(Path::new)
+        .find(|path| path.is_file())
+    {
+        return Some(found.to_path_buf());
+    }
+    if let Some(path_env) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_env) {
+            let candidate = dir.join("su");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+pub fn installer_present() -> bool {
+    cfg!(target_os = "android") && find_su_binary().is_some()
+}
+
+fn in_global_mount_namespace() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        return matches!(
+            (
+                std::fs::read_link("/proc/self/ns/mnt"),
+                std::fs::read_link("/proc/1/ns/mnt")
+            ),
+            (Ok(self_ns), Ok(init_ns)) if self_ns == init_ns
+        );
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        false
+    }
 }
 
 fn quote(text: &str) -> String {
@@ -26,24 +64,22 @@ pub async fn root_command(script: &str) -> Result<String, String> {
     if !cfg!(target_os = "android") {
         return Err("Pemasangan root hanya tersedia pada Android".into());
     }
-    let mut command = if crate::api::storage::runtime_has_root_access() {
-        let mut c = Command::new("/system/bin/nsenter");
-        c.args(["-t", "1", "-m", "--", "/system/bin/sh", "-c", script]);
+    let mut command = if crate::api::storage::runtime_has_root_access()
+        && in_global_mount_namespace()
+    {
+        let mut c = Command::new("/system/bin/sh");
+        c.args(["-c", script]);
         c
-    } else {
-        let su = [
-            "/system/bin/su",
-            "/data/adb/ap/bin/su",
-            "/data/adb/ksu/bin/su",
-            "/data/adb/magisk/su",
-            "/debug_ramdisk/su",
-        ]
-        .into_iter()
-        .find(|path| Path::new(path).is_file())
-            .ok_or("Akses root belum tersedia untuk aplikasi ini. Pada APatch atau KernelSU, izinkan RVext Patcher di halaman Superuser, lalu buka ulang aplikasi.")?;
+    } else if let Some(su) = find_su_binary() {
         let mut c = Command::new(su);
         c.args(["-M", "-c", script]);
         c
+    } else if crate::api::storage::runtime_has_root_access() {
+        let mut c = Command::new("/system/bin/sh");
+        c.args(["-c", script]);
+        c
+    } else {
+        return Err("Akses root belum tersedia untuk aplikasi ini. Pada APatch atau KernelSU, izinkan RVext Patcher di halaman Superuser, lalu buka ulang aplikasi.".into());
     };
     let output = tokio::time::timeout(
         std::time::Duration::from_secs(90),
@@ -71,7 +107,11 @@ pub async fn root_command(script: &str) -> Result<String, String> {
     Ok(text)
 }
 
-pub async fn install(state: &AppState, input: &str) -> Result<serde_json::Value, String> {
+pub async fn install(
+    state: &AppState,
+    input: &str,
+    install_on_boot: bool,
+) -> Result<serde_json::Value, String> {
     let _guard = INSTALL_LOCK.lock().await;
     if state.is_patching() {
         return Err("Tunggu proses patch selesai sebelum memasang hasil".into());
@@ -118,15 +158,20 @@ pub async fn install(state: &AppState, input: &str) -> Result<serde_json::Value,
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::api::storage::storage_defaults(state).0);
     let original = crate::apk::cache_path(&workspace.join("cache"), package, &identity.version);
-    let check_original = original.clone();
-    let expected_package = identity.package.clone();
-    let expected_version = identity.version.clone();
-    tokio::task::spawn_blocking(move || {
-        crate::apk::validate_target(&check_original, &expected_package, &expected_version)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| format!("APK asli untuk pemasangan root belum siap: {}", e))?;
+    let original_path_str = if original.is_file() {
+        let check_original = original.clone();
+        let expected_package = identity.package.clone();
+        let expected_version = identity.version.clone();
+        tokio::task::spawn_blocking(move || {
+            crate::apk::validate_target(&check_original, &expected_package, &expected_version)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("APK asli untuk pemasangan root belum siap: {}", e))?;
+        original.to_string_lossy().to_string()
+    } else {
+        String::new()
+    };
     let module = if package == "com.google.android.youtube" {
         "/data/adb/modules/YouTube-RVX".to_string()
     } else {
@@ -141,26 +186,27 @@ set -eu
 PKG={pkg}
 VERSION={version}
 APK={installed}
-exec 9>"${{APK%/app/*}}/.rvx-mount.lock"
-flock -x 9
-N=0
-until [ "$(getprop sys.boot_completed)" = 1 ]; do
-  N=$((N + 1)); [ "$N" -lt 120 ] || exit 1; sleep 2
-done
-[ -f "$APK" ] || exit 1
-CURRENT=$(dumpsys package "$PKG" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-[ "$CURRENT" = "$VERSION" ] || {{ echo 'Versi APK terpasang berubah; patch perlu dibangun ulang'; exit 1; }}
-PATHS=$(pm path "$PKG" | sed -n 's/^package://p')
-[ "$(printf '%s\n' "$PATHS" | wc -l)" -eq 1 ] || {{ echo 'Pemasangan split tidak dapat di-mount'; exit 1; }}
-TARGET=$PATHS
-[ -f "$TARGET" ] || exit 1
-chcon u:object_r:apk_data_file:s0 "$APK"
-if [ "$(stat -c '%d:%i' "$APK")" != "$(stat -c '%d:%i' "$TARGET")" ]; then
-  mount -o bind "$APK" "$TARGET"
-fi
-[ "$(stat -c '%d:%i' "$APK")" = "$(stat -c '%d:%i' "$TARGET")" ] || {{ echo 'Mount tidak terverifikasi'; exit 1; }}
-am force-stop "$PKG"
-echo "ROOT_INSTALL_VERIFIED|$PKG|$VERSION|$TARGET"
+(
+  flock -x 9
+  N=0
+  until [ "$(getprop sys.boot_completed)" = 1 ]; do
+    N=$((N + 1)); [ "$N" -lt 120 ] || exit 1; sleep 2
+  done
+  [ -f "$APK" ] || exit 1
+  CURRENT=$(dumpsys package "$PKG" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
+  [ "$CURRENT" = "$VERSION" ] || {{ echo 'Versi APK terpasang berubah; patch perlu dibangun ulang'; exit 1; }}
+  PATHS=$(pm path "$PKG" | sed -n 's/^package://p')
+  [ "$(printf '%s\n' "$PATHS" | wc -l)" -eq 1 ] || {{ echo 'Pemasangan split tidak dapat di-mount'; exit 1; }}
+  TARGET=$PATHS
+  [ -f "$TARGET" ] || exit 1
+  chcon u:object_r:apk_data_file:s0 "$APK"
+  if [ "$(stat -c '%d:%i' "$APK")" != "$(stat -c '%d:%i' "$TARGET")" ]; then
+    mount -o bind "$APK" "$TARGET"
+  fi
+  [ "$(stat -c '%d:%i' "$APK")" = "$(stat -c '%d:%i' "$TARGET")" ] || {{ echo 'Mount tidak terverifikasi'; exit 1; }}
+  am force-stop "$PKG"
+  echo "ROOT_INSTALL_VERIFIED|$PKG|$VERSION|$TARGET"
+) 9>"${{APK%/app/*}}/.rvx-mount.lock"
 "#,
         pkg = quote(package),
         version = quote(&identity.version),
@@ -185,9 +231,13 @@ ORIGINAL={original}
 CURRENT=$(dumpsys package "$PKG" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
 COUNT=$(pm path "$PKG" | grep -c '^package:' || true)
 if [ "$CURRENT" != '{version}' ] || [ "$COUNT" != 1 ]; then
+ [ -n "$ORIGINAL" ] && [ -f "$ORIGINAL" ] || {{ echo "APK dasar $PKG versi {version} tidak ditemukan di cache (terpasang: $CURRENT)"; exit 1; }}
  echo 'Menyiapkan APK dasar yang sesuai sebelum mount root'
- SIZE=$(stat -c %s "$ORIGINAL")
- INSTALLED=$(pm install -r -d -S "$SIZE" < "$ORIGINAL" 2>&1) || {{ printf '%s\n' "$INSTALLED" >&2; exit 1; }}
+ TMP_BASE=/data/local/tmp/rvx-stock-base.apk
+ cp "$ORIGINAL" "$TMP_BASE"
+ chmod 644 "$TMP_BASE"
+ INSTALLED=$(pm install -r -d "$TMP_BASE" 2>&1) || {{ rm -f "$TMP_BASE"; printf '%s\n' "$INSTALLED" >&2; exit 1; }}
+ rm -f "$TMP_BASE"
  printf '%s\n' "$INSTALLED" | grep -qx Success || {{ printf '%s\n' "$INSTALLED" >&2; exit 1; }}
 fi
 mkdir -p "$MOD/app" "$MOD/rvx-backup" /data/adb/service.d
@@ -212,17 +262,23 @@ if [ ! -f "$MOD/module.prop" ]; then
  printf '%s\n' 'id=rvx_patcher_{module_id}' 'name=RVext Patcher - {package}' 'version={version}' 'versionCode=1' 'author=RVext Patcher' 'description=APK hasil patch lokal' > "$MOD/module.prop"
 fi
 touch "$MOD/skip_mount"
-rm -f "$MOD/disable"
-printf '#!/system/bin/sh\nexec /system/bin/sh %s/service.sh\n' "$MOD" > /data/adb/service.d/mount_{package}.sh
-chmod 755 /data/adb/service.d/mount_{package}.sh
+if [ "{install_on_boot}" = "1" ]; then
+ rm -f "$MOD/disable"
+ printf '#!/system/bin/sh\nexec /system/bin/sh %s/service.sh\n' "$MOD" > /data/adb/service.d/mount_{package}.sh
+ chmod 755 /data/adb/service.d/mount_{package}.sh
+else
+ rm -f /data/adb/service.d/mount_{package}.sh
+ touch "$MOD/disable"
+fi
 "#,
         module = quote(&module),
         source = quote(&apk.to_string_lossy()),
-        original = quote(&original.to_string_lossy()),
+        original = quote(&original_path_str),
         service = quote(&service_file.to_string_lossy()),
         module_id = package.replace('.', "_"),
         package = package,
-        version = identity.version
+        version = identity.version,
+        install_on_boot = if install_on_boot { "1" } else { "0" }
     );
     let text = root_command(&script).await?;
     if !text.contains(&format!(
@@ -232,7 +288,20 @@ chmod 755 /data/adb/service.d/mount_{package}.sh
         return Err("Sesi root berakhir tanpa bukti pemasangan".into());
     }
     state.log(text.trim());
-    let result = serde_json::json!({"success":true,"verified":true,"package":package,"version":identity.version,"module":module,"message":"APK terpasang melalui root dan mount telah diverifikasi"});
+    let summary_msg = if install_on_boot {
+        "APK terpasang melalui root, diverifikasi, dan aktif otomatis saat boot"
+    } else {
+        "APK terpasang melalui root dan diverifikasi untuk sesi ini (tanpa skrip boot)"
+    };
+    let result = serde_json::json!({
+        "success": true,
+        "verified": true,
+        "install_on_boot": install_on_boot,
+        "package": package,
+        "version": identity.version,
+        "module": module,
+        "message": summary_msg
+    });
     let record = state.modpath.join("config/root-install.json");
     tokio::fs::create_dir_all(record.parent().unwrap())
         .await

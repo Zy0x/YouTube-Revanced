@@ -433,6 +433,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun launchApp(packageName: String): Boolean {
+            return try {
+                val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun isRootAvailable(): Boolean {
             return daemonManager.hasVerifiedRootAccess
         }
@@ -451,7 +463,7 @@ class MainActivity : AppCompatActivity() {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(this@MainActivity, "Memasang langsung dengan hak root...", Toast.LENGTH_SHORT).show()
                     }
-                    val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/magisk/su", "su")
+                    val suCandidates = arrayOf("/system/bin/su", "/system/xbin/su", "/system_ext/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "su")
                     val suBin = suCandidates.firstOrNull { bin ->
                         try {
                             val p = ProcessBuilder(bin, "-c", "id").start()
@@ -532,7 +544,7 @@ class MainActivity : AppCompatActivity() {
                             true
                         }
                     } catch (_: Exception) {
-                        val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/magisk/su", "su")
+                        val suCandidates = arrayOf("/system/bin/su", "/system/xbin/su", "/system_ext/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "su")
                         val suBin = suCandidates.firstOrNull { File(it).exists() } ?: "su"
                         val opCmd = if (isMove) "mv -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}" else "cp -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}"
                         val proc = ProcessBuilder(suBin, "-c", opCmd).start()

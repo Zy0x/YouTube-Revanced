@@ -2039,5 +2039,18 @@ test('Reseam Android bridge force flag, ANSI stripping, and redesigned #screenPr
   assert.match(html, /id="progressTerminalCard"/);
   const depSrc = read('web/js/ui-dependencies.js');
   assert.match(depSrc, /showProgressTerminalAfterResourcesReady/);
+  assert.match(depSrc, /setProgressFocusStage/);
   assert.match(morpheSrc, /reconcileBuildFromDaemonStatus/);
+  assert.match(html, /id="installBootModal"/);
+  assert.match(html, /id="btnInstallBootYes"/);
+  assert.match(html, /id="btnInstallBootSessionOnly"/);
+  assert.match(html, /id="btnResultToggleLogs"/);
+  assert.match(html, /id="btnResultOpenApp"/);
+  assert.match(read('web/app.js'), /install_on_boot/);
+
+  // Verify ui-dependencies.js parses cleanly and exercises single-stage transitions
+  new vm.Script(depSrc, { filename: 'web/js/ui-dependencies.js' });
+  new vm.Script(morpheSrc, { filename: 'web/js/ui-morphe.js' });
+  new vm.Script(read('web/js/ui-workflow.js'), { filename: 'web/js/ui-workflow.js' });
+  new vm.Script(read('web/app.js'), { filename: 'web/app.js' });
 });

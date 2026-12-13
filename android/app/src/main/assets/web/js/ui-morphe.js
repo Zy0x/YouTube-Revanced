@@ -786,7 +786,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
           if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
           window.RVXNativeBridge?.setKeepScreenOn?.(false);
           STATE.lastOutputApkPath = lb.path;
-          finishBuildSession({ path: lb.path });
+          finishBuildSession({ path: lb.path, outputPackage: lb.output_package || '' });
           setLocalBuildProgress(100, 'APK selesai dan siap digunakan');
           appendTerminalLog(`Hasil akhir terverifikasi: ${lb.path}`, 'I');
           closeBuildWatchers();
@@ -841,9 +841,10 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         return;
       }
       if (line.startsWith('OUTPUT_FILE|')) {
-        const [, path, sizeRaw] = line.split('|');
+        const [, path, sizeRaw, outPkg = ''] = line.split('|');
         const size = Number(sizeRaw || 0);
         STATE.lastOutputApkPath = path;
+        if (outPkg && STATE.buildSession) STATE.buildSession.outputPackage = outPkg;
         if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
         setLocalBuildProgress(99, `Hasil ${formatDownloadBytes(size)} disimpan ke ${path}`);
         appendTerminalLog(`Hasil akhir: ${path} (${formatDownloadBytes(size)})`, 'I');
@@ -867,7 +868,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
 
       if (line.includes('Patching process completed successfully')) {
         window.RVXNativeBridge?.setKeepScreenOn?.(false);
-        finishBuildSession({ path: STATE.lastOutputApkPath });
+        finishBuildSession({ path: STATE.lastOutputApkPath, outputPackage: STATE.buildSession?.outputPackage || '' });
         setLocalBuildProgress(100, STATE.buildSession.status === 'succeeded' ? 'APK selesai dan siap digunakan' : 'Hasil belum dapat diverifikasi');
         if (STATE.eventSource) STATE.eventSource.close();
       } else if (line.includes('Patching failed') && STATE.buildSession.status === 'running') {

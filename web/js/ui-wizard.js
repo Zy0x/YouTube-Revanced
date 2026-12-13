@@ -778,7 +778,7 @@ function renderModeWorkspaceState() {
   setText('wizardModeHelpText', needsGms
     ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
     : isRoot
-      ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+      ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
           ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
           : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
       : isYoutube
@@ -794,7 +794,7 @@ function updateModeSwitcherUI() {
   const rootDescription = cardRoot?.querySelector('small');
   const nonRootDescription = cardNonRoot?.querySelector('small');
   if (rootDescription) {
-    rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+    rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
       ? 'Akses root belum terdeteksi; tetap bisa ekspor modul ZIP.'
       : 'Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.';
   }

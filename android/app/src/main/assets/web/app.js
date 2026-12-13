@@ -417,11 +417,14 @@ function initEventListeners() {
   });
 
   // Post-Patch Mount & Export ZIP
-  document.getElementById('btnHeroHotMount')?.addEventListener('click', async () => {
+  async function executeRootMountWithBootOption(installOnBoot = true) {
     if (!hasCurrentBuildResult()) return;
+    document.getElementById('installBootModal')?.classList.add('hidden');
     const alertBox = document.getElementById('heroMountAlert');
     if (alertBox) {
-      alertBox.textContent = 'Memasang hasil ke perangkat…';
+      alertBox.textContent = installOnBoot
+        ? 'Memasang hasil ke perangkat dan menyiapkan skrip boot…'
+        : 'Memasang hasil ke perangkat untuk sesi ini (tanpa skrip boot)…';
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
@@ -429,12 +432,18 @@ function initEventListeners() {
       if (STATE.daemonStatus?.is_android !== true || !(STATE.daemonStatus?.root_available || STATE.daemonStatus?.root_installer_available)) throw new Error('Pengelola root tidak tersedia.');
       const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/mount`, {
         method: 'POST', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ apk_path: STATE.buildSession.path })
+        body: JSON.stringify({ apk_path: STATE.buildSession.path, install_on_boot: Boolean(installOnBoot) })
       });
       const data = await res.json();
       if (res.ok && data.verified === true) {
+        if (data.package && STATE.buildSession) {
+          STATE.buildSession.outputPackage = data.package;
+          document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !window.RVXNativeBridge?.launchApp);
+        }
         if (alertBox) {
-          alertBox.textContent = 'Hasil berhasil dipasang. Aplikasi dimulai ulang.';
+          alertBox.textContent = data.message || (installOnBoot
+            ? 'APK terpasang melalui root dan aktif otomatis saat boot.'
+            : 'APK terpasang melalui root untuk sesi ini.');
           alertBox.className = 'morphe-alert text-success';
         }
       } else {
@@ -446,6 +455,17 @@ function initEventListeners() {
         alertBox.className = 'morphe-alert text-danger';
       }
     }
+  }
+
+  document.getElementById('btnHeroHotMount')?.addEventListener('click', () => executeRootMountWithBootOption(true));
+  document.getElementById('btnCloseInstallBootModal')?.addEventListener('click', () => {
+    document.getElementById('installBootModal')?.classList.add('hidden');
+  });
+  document.getElementById('btnInstallBootYes')?.addEventListener('click', () => executeRootMountWithBootOption(true));
+  document.getElementById('btnInstallBootSessionOnly')?.addEventListener('click', () => executeRootMountWithBootOption(false));
+  document.getElementById('btnInstallBootZip')?.addEventListener('click', () => {
+    document.getElementById('installBootModal')?.classList.add('hidden');
+    document.getElementById('btnHeroExportZip')?.click();
   });
 
   document.getElementById('btnHeroExportZip')?.addEventListener('click', async () => {
@@ -457,11 +477,15 @@ function initEventListeners() {
       alertBox.classList.remove('hidden');
     }
     try {
-      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/export-zip`, { method: 'POST', headers: daemonAuthHeaders() });
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/export-zip`, {
+        method: 'POST',
+        headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ apk_path: STATE.buildSession?.path || '' })
+      });
       const data = await res.json();
       if (res.ok) {
         if (alertBox) {
-          alertBox.textContent = `Disimpan di: ${data.path || '/sdcard/Download/YouTube-RVX-Flashable.zip'}`;
+          alertBox.textContent = `Modul ZIP disimpan: ${data.path || '/sdcard/Rvext/Output/RVX-MultiApp-Flashable.zip'}`;
           alertBox.className = 'morphe-alert text-success';
         }
       } else {

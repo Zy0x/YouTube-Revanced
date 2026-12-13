@@ -47,18 +47,42 @@ function renderBuildDependencies() {
       badge.textContent = 'Memeriksa';
     }
   }
-  if (STATE.buildSession?.resourcesAllReady) {
-    document.getElementById('buildDependencyPanel')?.classList.add('hidden');
-  } else {
-    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+}
+
+function setProgressFocusStage(stage) {
+  const safeStage = ['resources', 'patch', 'result', 'failure'].includes(stage) ? stage : 'resources';
+  if (STATE.buildSession) STATE.buildSession.activeStageView = safeStage;
+  const screen = document.getElementById('screenProgress');
+  if (screen) screen.dataset.stageView = safeStage;
+
+  const depPanel = document.getElementById('buildDependencyPanel');
+  const logCard = document.getElementById('progressTerminalCard');
+  const resultPanel = document.getElementById('buildResultPanel');
+  const failurePanel = document.getElementById('buildFailurePanel');
+  const backResultBtn = document.getElementById('btnLogBackToResult');
+
+  const showDeps = safeStage === 'resources' || (safeStage === 'failure' && !STATE.buildSession?.resourcesAllReady);
+  depPanel?.classList.toggle('hidden', !showDeps);
+  logCard?.classList.toggle('hidden', safeStage !== 'patch');
+  resultPanel?.classList.toggle('hidden', safeStage !== 'result');
+  failurePanel?.classList.toggle('hidden', safeStage !== 'failure');
+
+  const status = STATE.buildSession?.status;
+  if (backResultBtn) {
+    const canReturn = ['succeeded', 'failed', 'cancelled'].includes(status);
+    backResultBtn.classList.toggle('hidden', !(safeStage === 'patch' && canReturn));
+    backResultBtn.textContent = status === 'succeeded' ? '← Kembali ke hasil' : '← Kembali ke ringkasan';
   }
 }
 
 function showProgressTerminalAfterResourcesReady() {
   if (!STATE.buildSession) STATE.buildSession = {};
   STATE.buildSession.resourcesAllReady = true;
-  document.getElementById('buildDependencyPanel')?.classList.add('hidden');
-  document.getElementById('progressTerminalCard')?.classList.remove('hidden');
+  if (STATE.buildSession.status === 'running') {
+    setProgressFocusStage('patch');
+  } else {
+    document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  }
 }
 
 function resetBuildDependencies() {
@@ -76,13 +100,13 @@ function resetBuildDependencies() {
       ? 'Memverifikasi APK asli, mesin Reseam, dan bundle sebelum patching dimulai.'
       : 'Memverifikasi APK asli, Java, mesin Morphe, dan bundle sebelum patching dimulai.'
   );
-  document.getElementById('progressTerminalCard')?.classList.add('hidden');
   document.getElementById('progressTelemetryRow')?.classList.add('hidden');
   setText('telemetryAppliedCount', '0');
   setText('telemetrySkippedCount', '0');
   setText('telemetryFailedCount', '0');
   setBuildPhaseStepper('resources');
   renderBuildDependencies();
+  setProgressFocusStage('resources');
 }
 
 function processDependencyEvent(line) {
@@ -143,8 +167,7 @@ function processDependencyEvent(line) {
     if (diagnosis.dependency) STATE.buildSession.resources[diagnosis.dependency] = 'failed';
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
-    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
-    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
+    setProgressFocusStage('failure');
     setText('buildDependencyTitle', 'Resource belum siap');
     setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');

@@ -514,7 +514,12 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
             .await
             .map(|m| m.len())
             .unwrap_or(0);
-        state.log(format!("OUTPUT_FILE|{}|{}", exported.display(), out_bytes));
+        state.log(format!(
+            "OUTPUT_FILE|{}|{}|{}",
+            exported.display(),
+            out_bytes,
+            identity.package
+        ));
         (exported, out_bytes)
     } else {
         let download_dir = Path::new("/sdcard/Download");
@@ -532,15 +537,17 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
             .map(|m| m.len())
             .unwrap_or(0);
         state.log(format!(
-            "OUTPUT_FILE|{}|{}",
+            "OUTPUT_FILE|{}|{}|{}",
             output_apk.display(),
-            out_bytes
+            out_bytes,
+            identity.package
         ));
         (output_apk, out_bytes)
     };
     *state.last_build.write().await = Some(serde_json::json!({
         "status": "succeeded",
         "package": req.package_name,
+        "output_package": identity.package,
         "version": req.target_version,
         "path": final_output.0.to_string_lossy().to_string(),
         "bytes": final_output.1,

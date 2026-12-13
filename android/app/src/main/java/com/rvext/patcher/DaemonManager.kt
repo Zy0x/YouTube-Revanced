@@ -132,24 +132,44 @@ class DaemonManager(private val context: Context) {
             builder.environment()["RVX_RESEAM_ANDROID_HOST_TOKEN"] = reseamHostToken
             builder.redirectErrorStream(true)
 
-            val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "/debug_ramdisk/su", "su")
+            val suCandidates = arrayOf(
+                "/system/bin/su",
+                "/system/xbin/su",
+                "/system_ext/bin/su",
+                "/sbin/su",
+                "/data/adb/ap/bin/su",
+                "/data/adb/ksu/bin/su",
+                "/data/adb/magisk/su",
+                "/debug_ramdisk/su",
+                "su"
+            )
+            var suSupportsMountMaster = false
             val workingSu = if (!BuildConfig.PREFER_ROOT) null else suCandidates.firstOrNull { bin ->
                 try {
-                    val p = ProcessBuilder(bin, "-c", "id").start()
-                    val out = p.inputStream.bufferedReader().readText()
-                    p.waitFor()
-                    out.contains("uid=0")
+                    val masterProc = ProcessBuilder(bin, "-M", "-c", "id").start()
+                    val masterOut = masterProc.inputStream.bufferedReader().readText()
+                    masterProc.waitFor()
+                    if (masterOut.contains("uid=0")) {
+                        suSupportsMountMaster = true
+                        true
+                    } else {
+                        val p = ProcessBuilder(bin, "-c", "id").start()
+                        val out = p.inputStream.bufferedReader().readText()
+                        p.waitFor()
+                        out.contains("uid=0")
+                    }
                 } catch (_: Exception) {
                     false
                 }
             }
 
             val proc = if (workingSu != null) {
-                Log.i(TAG, "Root available ($workingSu). Spawning daemon via root shell.")
+                Log.i(TAG, "Root available ($workingSu, mountMaster=$suSupportsMountMaster). Spawning daemon via root shell.")
                 val modPath = workingDir.absolutePath
                 val cleanStale = "for p in /proc/[0-9]*; do [ -r \"\$p/cmdline\" ] || continue; set -- \$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null); case \"\$1:\$2:\$3\" in */librvx_daemon.so:--modpath:$modPath) kill \"\${p#/proc/}\" 2>/dev/null || true ;; esac; done"
                 val suCmd = "$cleanStale; sleep 0.2; export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
-                ProcessBuilder(workingSu, "-c", suCmd)
+                val suArgs = if (suSupportsMountMaster) arrayOf(workingSu, "-M", "-c", suCmd) else arrayOf(workingSu, "-c", suCmd)
+                ProcessBuilder(*suArgs)
                     .directory(workingDir)
                     .redirectErrorStream(true)
                     .start()

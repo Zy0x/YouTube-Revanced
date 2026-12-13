@@ -470,7 +470,7 @@ pub(crate) async fn mount_apps(
             Json(json!({"error":"Pilih satu APK hasil build yang akan dipasang"})),
         );
     };
-    match crate::root_install::install(&state, &path).await {
+    match crate::root_install::install(&state, &path, payload.install_on_boot).await {
         Ok(result) => (StatusCode::OK, Json(result)),
         Err(error) => (
             StatusCode::PRECONDITION_FAILED,
@@ -499,27 +499,11 @@ pub(crate) async fn get_mount_status(State(state): State<AppState>) -> impl Into
     }
 }
 
-pub(crate) async fn export_zip(State(state): State<AppState>) -> impl IntoResponse {
-    let app_dir = state.modpath.join("app");
-    let mut has_apk = false;
-    if app_dir.exists() {
-        if let Ok(mut entries) = tokio::fs::read_dir(&app_dir).await {
-            while let Ok(Some(entry)) = entries.next_entry().await {
-                if entry.path().extension().map_or(false, |ext| ext == "apk") {
-                    has_apk = true;
-                    break;
-                }
-            }
-        }
-    }
-
-    if !has_apk {
-        return (
-            StatusCode::NOT_FOUND,
-            Json(json!({ "error": "No patched APK found in app directory. Please patch first." })),
-        );
-    }
-
+pub(crate) async fn export_zip(
+    State(state): State<AppState>,
+    body: axum::body::Bytes,
+) -> impl IntoResponse {
+    let payload: InstallRootRequest = serde_json::from_slice(&body).unwrap_or_default();
     let selection = read_storage_selection(&state).await;
     let output_dir = selection
         .as_ref()
@@ -533,12 +517,119 @@ pub(crate) async fn export_zip(State(state): State<AppState>) -> impl IntoRespon
             Json(json!({"error": error})),
         );
     }
-    let export_path = output_dir.join("RVX-MultiApp-Flashable.zip");
 
-    match crate::cli::run_pack(state.modpath.clone(), Some(export_path.clone())).await {
+    let mut source_apk: Option<PathBuf> = payload
+        .apk_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "apk"));
+    if source_apk.is_none() {
+        if let Some(last) = state.last_build.read().await.as_ref() {
+            if let Some(p) = last
+                .get("path")
+                .and_then(Value::as_str)
+                .map(PathBuf::from)
+                .filter(|p| p.is_file())
+            {
+                source_apk = Some(p);
+            }
+        }
+    }
+    let app_dir = state.modpath.join("app");
+    if source_apk.is_none() && app_dir.exists() {
+        if let Ok(mut entries) = tokio::fs::read_dir(&app_dir).await {
+            while let Ok(Some(entry)) = entries.next_entry().await {
+                let p = entry.path();
+                if p.extension().is_some_and(|ext| ext == "apk") {
+                    source_apk = Some(p);
+                    break;
+                }
+            }
+        }
+    }
+
+    let Some(apk_file) = source_apk else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(
+                json!({ "error": "APK hasil patch belum ditemukan. Jalankan patch terlebih dahulu." }),
+            ),
+        );
+    };
+
+    let stage_root = state.modpath.join("tmp/zip-export");
+    let _ = tokio::fs::remove_dir_all(&stage_root).await;
+    let pack_source = if state.modpath.join("META-INF").is_dir()
+        && app_dir.join("YouTubeRevanced.apk").is_file()
+    {
+        state.modpath.clone()
+    } else {
+        let meta_dir = stage_root.join("META-INF/com/google/android");
+        let stage_app = stage_root.join("app");
+        if let Err(e) = tokio::fs::create_dir_all(&meta_dir).await {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": e.to_string() })),
+            );
+        }
+        if let Err(e) = tokio::fs::create_dir_all(&stage_app).await {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": e.to_string() })),
+            );
+        }
+        let candidate_apk = apk_file.clone();
+        let identity = tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&candidate_apk))
+            .await
+            .ok()
+            .and_then(Result::ok);
+        let pkg = identity
+            .as_ref()
+            .map(|i| i.package.as_str())
+            .unwrap_or("com.google.android.youtube");
+        let ver = identity
+            .as_ref()
+            .map(|i| i.version.as_str())
+            .unwrap_or("patched");
+        let update_binary = "#!/sbin/sh\numask 022\nOUTFD=$2\nZIPFILE=$3\nmount /data 2>/dev/null\n[ -f /data/adb/magisk/util_functions.sh ] || exit 1\n. /data/adb/magisk/util_functions.sh\ninstall_module\nexit 0\n";
+        let module_prop = format!(
+            "id=rvx_patcher_{}\nname=RVext Patcher ({})\nversion={}\nversionCode=1\nauthor=RVext Patcher\ndescription=Modul flashable hasil patch lokal RVext Patcher\n",
+            pkg.replace('.', "_"),
+            pkg,
+            ver
+        );
+        let customize_sh = format!(
+            "#!/system/bin/sh\nSKIPUNZIP=0\nPKGNAME={}\nVER={}\nui_print \"- Memasang modul RVext ($PKGNAME $VER)\"\nAPK=\"$MODPATH/app/YouTubeRevanced.apk\"\nif [ -f \"$APK\" ]; then\n  chmod 644 \"$APK\"\n  TARGET=$(pm path \"$PKGNAME\" 2>/dev/null | sed -n 's/^package://p' | head -n 1)\n  if [ -n \"$TARGET\" ]; then\n    chcon u:object_r:apk_data_file:s0 \"$APK\" 2>/dev/null || true\n    mount -o bind \"$APK\" \"$TARGET\" 2>/dev/null || true\n    am force-stop \"$PKGNAME\" 2>/dev/null || true\n  else\n    ui_print \"- Modul siap; aktif saat boot atau pasang manual bila non-root\"\n  fi\nfi\n",
+            pkg, ver
+        );
+        let service_sh = format!(
+            "#!/system/bin/sh\nMODPATH=${{0%/*}}\nPKGNAME={}\nAPK=\"$MODPATH/app/YouTubeRevanced.apk\"\nwhile [ \"$(getprop sys.boot_completed)\" != \"1\" ]; do sleep 2; done\n[ -f \"$APK\" ] || exit 0\nTARGET=$(pm path \"$PKGNAME\" 2>/dev/null | sed -n 's/^package://p' | head -n 1)\n[ -n \"$TARGET\" ] || exit 0\nchcon u:object_r:apk_data_file:s0 \"$APK\" 2>/dev/null || true\nmount -o bind \"$APK\" \"$TARGET\" 2>/dev/null || true\nam force-stop \"$PKGNAME\" 2>/dev/null || true\n",
+            pkg
+        );
+        let _ = tokio::fs::write(meta_dir.join("update-binary"), update_binary).await;
+        let _ = tokio::fs::write(meta_dir.join("updater-script"), "#MAGISK\n").await;
+        let _ = tokio::fs::write(stage_root.join("module.prop"), module_prop).await;
+        let _ = tokio::fs::write(stage_root.join("customize.sh"), customize_sh).await;
+        let _ = tokio::fs::write(stage_root.join("service.sh"), service_sh).await;
+        if let Err(e) = tokio::fs::copy(&apk_file, stage_app.join("YouTubeRevanced.apk")).await {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Gagal menyalin APK ke paket ZIP: {}", e) })),
+            );
+        }
+        stage_root.clone()
+    };
+
+    let export_path = output_dir.join("RVX-MultiApp-Flashable.zip");
+    let pack_res = crate::cli::run_pack(pack_source, Some(export_path.clone())).await;
+    let _ = tokio::fs::remove_dir_all(&stage_root).await;
+
+    match pack_res {
         Ok(_) => {
             state.log(format!(
-                "💾 Native Rust pack complete: {}",
+                "Modul ZIP siap flash dibuat: {}",
                 export_path.display()
             ));
             (
@@ -550,7 +641,7 @@ pub(crate) async fn export_zip(State(state): State<AppState>) -> impl IntoRespon
             )
         }
         Err(e) => {
-            state.log(format!("❌ Native Rust pack failed: {}", e));
+            state.log(format!("✗ Gagal membuat ZIP modul: {}", e));
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("Pack failed: {}", e) })),
@@ -559,9 +650,16 @@ pub(crate) async fn export_zip(State(state): State<AppState>) -> impl IntoRespon
     }
 }
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, Default)]
 pub(crate) struct InstallRootRequest {
+    #[serde(default)]
     pub apk_path: Option<String>,
+    #[serde(default = "default_install_on_boot")]
+    pub install_on_boot: bool,
+}
+
+fn default_install_on_boot() -> bool {
+    true
 }
 
 pub(crate) async fn install_root(

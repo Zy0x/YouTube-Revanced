@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.98
+   Version: 2.1.99
    ========================================================================== */
 
 /* ==========================================================================
@@ -9047,8 +9047,112 @@ button:focus-visible,
   color: #f87171;
 }
 
-#screenProgress .build-result-panel {
-  border-color: color-mix(in srgb, var(--rvx-positive) 45%, var(--rvx-line));
+#screenProgress .build-result-panel.result-bezel-shell {
+  padding: 6px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--rvx-canvas-raised, var(--rvx-panel)) 60%, #ffffff 4%);
+  border: 1px solid color-mix(in srgb, var(--rvx-positive) 35%, var(--rvx-line));
+}
+#screenProgress .result-bezel-core {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--rvx-canvas-raised, var(--rvx-panel));
+  border: 1px solid color-mix(in srgb, #ffffff 8%, var(--rvx-line));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#screenProgress .result-package-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rvx-panel) 80%, #ffffff 3%);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--rvx-ink-2);
+}
+#screenProgress .build-result-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+#screenProgress .build-result-actions .morphe-pill-btn {
+  min-height: 48px;
+  width: 100%;
+  justify-content: center;
+}
+#screenProgress .result-secondary-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+#screenProgress .result-text-link-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--rvx-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#screenProgress .logs-back-result-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rvx-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--rvx-accent) 14%, transparent);
+  color: var(--rvx-accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.boot-install-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--rvx-ink-2);
+}
+.boot-install-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.boot-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--rvx-line);
+  background: var(--rvx-panel);
+  color: var(--rvx-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1), border-color 220ms ease;
+}
+.boot-option-btn:active { transform: scale(0.98); }
+.boot-option-btn.is-recommended {
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, var(--rvx-line));
+  background: color-mix(in srgb, var(--rvx-accent) 12%, var(--rvx-panel));
+}
+.boot-option-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.boot-option-copy strong { font-size: 14px; font-weight: 700; color: var(--rvx-ink); }
+.boot-option-copy small { font-size: 12px; line-height: 1.45; color: var(--rvx-ink-2); }
+.boot-option-tag {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--rvx-accent);
+  color: #1c100d;
 }
 #screenProgress .build-failure-panel {
   border-color: color-mix(in srgb, #f87171 45%, var(--rvx-line));
@@ -9065,21 +9169,32 @@ button:focus-visible,
   min-height: 240px;
 }
 #screenProgress .logs-card-tabs {
-  padding: 10px 14px;
+  padding: 10px 12px;
+  gap: 8px;
+}
+#screenProgress .logs-tab-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 11px;
+  font-size: 13px;
 }
 #screenProgress .logs-card-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 #screenProgress .logs-count-pill {
-  padding: 3px 9px;
+  padding: 4px 9px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
   background: var(--rvx-panel);
   color: var(--rvx-ink-2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 #screenProgress .morphe-logs-feed {
   max-height: min(460px, 54dvh);
@@ -10979,20 +11094,28 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      </ul>
      <p id="buildDependencyDetail" role="status"></p>
     </section>
-    <section aria-labelledby="buildResultTitle" class="build-result-panel hidden" id="buildResultPanel">
-     <div class="progress-panel-head">
-      <span class="result-label">Build selesai</span>
+    <section aria-labelledby="buildResultTitle" class="build-result-panel result-bezel-shell hidden" id="buildResultPanel">
+     <div class="result-bezel-core">
+      <div class="progress-panel-head">
+       <span class="result-label">Signing &amp; Output · Selesai</span>
+       <span class="progress-panel-badge is-ready hidden" id="resultStatsBadge"></span>
+      </div>
+      <h3 id="buildResultTitle">APK siap digunakan</h3>
+      <p id="buildResultDetail"></p>
+      <p class="result-package-note hidden" id="resultPackageNote"></p>
+      <div class="build-result-actions">
+       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultSaveApk" type="button">Simpan APK</button>
+       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultMount" type="button">Pasang APK (Root)</button>
+       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
+       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultZip" type="button">Simpan modul ZIP</button>
+       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultOpenApp" type="button">Buka Aplikasi</button>
+      </div>
+      <div class="result-secondary-row">
+       <button class="result-text-link-btn" id="btnResultToggleLogs" type="button">Lihat log patch</button>
+      </div>
+      <div id="resultActionStatus" role="status"></div>
+      <div class="morphe-alert hidden" id="heroMountAlert" role="alert"></div>
      </div>
-     <h3 id="buildResultTitle">APK siap digunakan</h3>
-     <p id="buildResultDetail"></p>
-     <div class="build-result-actions">
-      <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultSaveApk" type="button">Simpan APK</button>
-      <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultZip" type="button">Simpan modul ZIP</button>
-      <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultMount" type="button">Pasang ke perangkat</button>
-      <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
-     </div>
-     <div id="resultActionStatus" role="status"></div>
-     <div class="morphe-alert hidden" id="heroMountAlert" role="alert"></div>
     </section>
     <section class="build-failure-panel hidden" id="buildFailurePanel" role="alert">
      <div class="progress-panel-head">
@@ -11002,6 +11125,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      <p id="buildFailureDetail"></p>
      <div class="build-failure-actions">
       <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pilih APK dari perangkat</span><input accept=".apk,application/vnd.android.package-archive,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
+      <button class="morphe-pill-btn morphe-pill-outline" id="btnFailureToggleLogs" type="button">Lihat log error</button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Ubah konfigurasi</button>
      </div>
     </section>
@@ -11062,7 +11186,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </div>
      </div>
     </div>
-     <div class="morphe-logs-card hidden" id="progressTerminalCard"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log langsung</span></button> <div class="logs-card-right"><span class="logs-count-pill" id="logLineCountPill">0 baris</span> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div></div>
+     <div class="morphe-logs-card hidden" id="progressTerminalCard"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log langsung</span></button> <div class="logs-card-right"><button class="logs-back-result-btn hidden" id="btnLogBackToResult" type="button">← Kembali ke hasil</button> <span class="logs-count-pill" id="logLineCountPill">0 baris</span> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div></div>
      <div aria-live="polite" class="morphe-logs-feed" id="terminalBody" role="log"><div class="structured-logs-list" id="morpheStructuredLogs">
       </div>
       <pre class="sr-only" id="terminalLogs"></pre>
@@ -11452,6 +11576,24 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      </div>
      <div class="morphe-alert hidden" id="fileOpAlert" role="alert"> </div>
      <div class="morphe-version-actions"><button class="morphe-pill-btn morphe-pill-sky btn-block" id="btnExecuteFileOp" type="button">Eksekusi Operasi Berkas</button></div>
+    </div>
+   </div>
+  </div>
+   <div aria-labelledby="modalInstallBootTitle" aria-modal="true" class="modal-overlay hidden" id="installBootModal" role="dialog"><div class="modal-card morphe-sheet-card boot-install-sheet"><div aria-hidden="true" class="sheet-grab-handle"> </div><div class="modal-header"><h3 class="modal-title" id="modalInstallBootTitle">Pemasangan APK Saat Boot</h3> <button aria-label="Tutup" class="btn-close" id="btnCloseInstallBootModal" type="button">×</button></div>
+    <div class="modal-body">
+     <p class="boot-install-desc" id="installBootDesc">Apakah APK hasil patch ingin dipasang otomatis setiap kali perangkat di-boot (restart) agar langsung siap pakai?</p>
+     <div class="boot-install-options">
+      <button class="boot-option-btn is-recommended" id="btnInstallBootYes" type="button">
+       <span class="boot-option-copy"><strong>Pasang + Aktifkan Saat Boot</strong><small>Bind-mount aktif sekarang dan memasang skrip otomatis (service.d) untuk setiap restart.</small></span>
+       <span class="boot-option-tag">Direkomendasikan</span>
+      </button>
+      <button class="boot-option-btn" id="btnInstallBootSessionOnly" type="button">
+       <span class="boot-option-copy"><strong>Pasang Sesi Ini Saja (Tanpa Boot)</strong><small>Aktif hingga perangkat dimatikan ulang. Cocok untuk uji coba cepat tanpa skrip boot.</small></span>
+      </button>
+      <button class="boot-option-btn is-secondary" id="btnInstallBootZip" type="button">
+       <span class="boot-option-copy"><strong>Simpan Sebagai Modul ZIP Saja</strong><small>Ekspor ZIP flashable untuk dipasang manual lewat Magisk, KernelSU, atau APatch.</small></span>
+      </button>
+     </div>
     </div>
    </div>
   </div>
@@ -17151,7 +17293,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
           if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
           window.RVXNativeBridge?.setKeepScreenOn?.(false);
           STATE.lastOutputApkPath = lb.path;
-          finishBuildSession({ path: lb.path });
+          finishBuildSession({ path: lb.path, outputPackage: lb.output_package || '' });
           setLocalBuildProgress(100, 'APK selesai dan siap digunakan');
           appendTerminalLog(`Hasil akhir terverifikasi: ${lb.path}`, 'I');
           closeBuildWatchers();
@@ -17206,9 +17348,10 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         return;
       }
       if (line.startsWith('OUTPUT_FILE|')) {
-        const [, path, sizeRaw] = line.split('|');
+        const [, path, sizeRaw, outPkg = ''] = line.split('|');
         const size = Number(sizeRaw || 0);
         STATE.lastOutputApkPath = path;
+        if (outPkg && STATE.buildSession) STATE.buildSession.outputPackage = outPkg;
         if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
         setLocalBuildProgress(99, `Hasil ${formatDownloadBytes(size)} disimpan ke ${path}`);
         appendTerminalLog(`Hasil akhir: ${path} (${formatDownloadBytes(size)})`, 'I');
@@ -17232,7 +17375,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
 
       if (line.includes('Patching process completed successfully')) {
         window.RVXNativeBridge?.setKeepScreenOn?.(false);
-        finishBuildSession({ path: STATE.lastOutputApkPath });
+        finishBuildSession({ path: STATE.lastOutputApkPath, outputPackage: STATE.buildSession?.outputPackage || '' });
         setLocalBuildProgress(100, STATE.buildSession.status === 'succeeded' ? 'APK selesai dan siap digunakan' : 'Hasil belum dapat diverifikasi');
         if (STATE.eventSource) STATE.eventSource.close();
       } else if (line.includes('Patching failed') && STATE.buildSession.status === 'running') {
@@ -20664,7 +20807,7 @@ function renderModeWorkspaceState() {
   setText('wizardModeHelpText', needsGms
     ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
     : isRoot
-      ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+      ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
           ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
           : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
       : isYoutube
@@ -20680,7 +20823,7 @@ function updateModeSwitcherUI() {
   const rootDescription = cardRoot?.querySelector('small');
   const nonRootDescription = cardNonRoot?.querySelector('small');
   if (rootDescription) {
-    rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available === false
+    rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
       ? 'Akses root belum terdeteksi; tetap bisa ekspor modul ZIP.'
       : 'Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.';
   }
@@ -23488,7 +23631,13 @@ function beginBuildSession() {
   const terminal = document.getElementById('morpheStructuredLogs');
   if (terminal) terminal.innerHTML = '';
   setText('terminalLogs', '');
-  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false, patchStats: { applied: 0, skipped: 0, failed: 0, total: 0 } };
+  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', outputPackage: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false, resourcesAllReady: false, activeStageView: 'resources', patchStats: { applied: 0, skipped: 0, failed: 0, total: 0 } };
+  const heroAlert = document.getElementById('heroMountAlert');
+  if (heroAlert) {
+    heroAlert.textContent = '';
+    heroAlert.className = 'morphe-alert hidden';
+  }
+  setText('resultActionStatus', '');
   const appLabel = STATE.currentApp?.name || STATE.currentApp?.pkg || 'Aplikasi';
   const versionLabel = STATE.currentVersion ? `v${STATE.currentVersion}` : 'Auto';
   const modeLabel = STATE.targetMode === 'root' ? 'Root' : 'Non-root';
@@ -23500,13 +23649,18 @@ function beginBuildSession() {
   return true;
 }
 
-function finishBuildSession({ path = '', blob = null } = {}) {
+function finishBuildSession({ path = '', blob = null, outputPackage = '' } = {}) {
   if (STATE.buildSession?.status !== 'running') return;
   if (!path && !blob) {
     failBuildSession('Proses berakhir tanpa berkas hasil yang terverifikasi.');
     return;
   }
-  Object.assign(STATE.buildSession, { status: 'succeeded', path, blob });
+  Object.assign(STATE.buildSession, {
+    status: 'succeeded',
+    path,
+    blob,
+    outputPackage: outputPackage || STATE.buildSession.outputPackage || ''
+  });
   STATE.lastOutputApkPath = path;
   renderBuildResult();
 }
@@ -23523,22 +23677,58 @@ function renderBuildResult() {
   const session = STATE.buildSession || {};
   const running = session.status === 'running';
   document.getElementById('postPatchHeroCard')?.classList.add('hidden');
-  document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
-  document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
-  if (['succeeded', 'failed', 'cancelled'].includes(session.status)) {
-    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
-    if (session.status === 'succeeded') document.getElementById('buildDependencyPanel')?.classList.add('hidden');
-  }
   const hashNote = session.bundleHash
     ? ` (SHA-256 bundle: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'terverifikasi sumber' : 'dicatat lokal'})`
     : '';
   setText('buildResultDetail', session.path ? `${session.path}${hashNote}` : 'APK siap disimpan ke perangkat Anda.');
   setText('buildFailureDetail', session.error || '');
+
+  const stats = session.patchStats || {};
+  const statsBadge = document.getElementById('resultStatsBadge');
+  if (statsBadge) {
+    if (result && (stats.applied || stats.skipped || stats.failed)) {
+      statsBadge.textContent = `✓ ${stats.applied || 0} · ↷ ${stats.skipped || 0} · ✗ ${stats.failed || 0}`;
+      statsBadge.classList.remove('hidden');
+    } else {
+      statsBadge.classList.add('hidden');
+    }
+  }
+
   const root = STATE.daemonStatus?.is_android === true && (STATE.daemonStatus?.root_available === true || STATE.daemonStatus?.root_installer_available === true);
   ['btnResultMount', 'btnWizardRootInstall'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && root && session.path && STATE.targetMode === 'root')));
   ['btnResultZip', 'btnWizardSaveFile'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && session.path)));
   document.getElementById('btnResultSaveApk')?.classList.toggle('hidden', !(result && session.blob));
   document.getElementById('btnResultInstallApk')?.classList.toggle('hidden', !(result && session.path && window.RVXNativeBridge?.installApk && STATE.targetMode === 'non-root'));
+
+  const pkgNote = document.getElementById('resultPackageNote');
+  if (pkgNote) {
+    if (result && session.path) {
+      pkgNote.textContent = STATE.targetMode === 'root'
+        ? 'Mode Root · Anda dapat memilih pemasangan langsung atau aktif otomatis saat boot.'
+        : 'Mode Non-root · APK terpisah dipasang ke sistem Android & otomatis tetap tersedia setelah restart.';
+      pkgNote.classList.remove('hidden');
+    } else {
+      pkgNote.classList.add('hidden');
+    }
+  }
+
+  const targetPkg = session.outputPackage || (STATE.targetMode === 'root' ? (STATE.currentApp?.packageName || '') : '');
+  const canLaunch = Boolean(result && targetPkg && window.RVXNativeBridge?.launchApp);
+  document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !canLaunch);
+
+  if (typeof setProgressFocusStage === 'function') {
+    if (result) {
+      setProgressFocusStage('result');
+    } else if (['failed', 'cancelled'].includes(session.status)) {
+      setProgressFocusStage('failure');
+    } else if (running) {
+      setProgressFocusStage(session.resourcesAllReady ? 'patch' : 'resources');
+    }
+  } else {
+    document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
+    document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
+  }
+
   const back = document.getElementById('btnProgressBackHome');
   if (back) {
     back.querySelector('span').textContent = running ? (STATE.engineMode === 'browser' ? 'Batalkan proses' : 'Proses sedang berjalan') : 'Kembali ke konfigurasi';
@@ -23630,11 +23820,52 @@ function initWorkflowUI() {
   });
   document.getElementById('btnResultInstallApk')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path || !window.RVXNativeBridge?.installApk) return;
-    try { window.RVXNativeBridge.installApk(STATE.buildSession.path); }
-    catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+    try {
+      window.RVXNativeBridge.installApk(STATE.buildSession.path);
+      const alertBox = document.getElementById('heroMountAlert');
+      if (alertBox) {
+        alertBox.textContent = 'Pemasang sistem Android dibuka. APK non-root terpisah akan tetap tersedia setelah restart.';
+        alertBox.className = 'morphe-alert';
+        alertBox.classList.remove('hidden');
+      }
+    } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+  });
+  document.getElementById('btnResultOpenApp')?.addEventListener('click', () => {
+    const pkg = STATE.buildSession?.outputPackage || (STATE.targetMode === 'root' ? STATE.currentApp?.packageName : '');
+    if (!pkg || !window.RVXNativeBridge?.launchApp) return;
+    const launched = window.RVXNativeBridge.launchApp(pkg);
+    if (!launched) showRvxToast(`Aplikasi ${pkg} belum terpasang di perangkat.`);
+  });
+  document.getElementById('btnResultToggleLogs')?.addEventListener('click', () => {
+    if (typeof setProgressFocusStage === 'function') setProgressFocusStage('patch');
+  });
+  document.getElementById('btnFailureToggleLogs')?.addEventListener('click', () => {
+    if (typeof setProgressFocusStage === 'function') setProgressFocusStage('patch');
+  });
+  document.getElementById('btnLogBackToResult')?.addEventListener('click', () => {
+    if (typeof setProgressFocusStage !== 'function') return;
+    if (hasCurrentBuildResult()) setProgressFocusStage('result');
+    else if (['failed', 'cancelled'].includes(STATE.buildSession?.status)) setProgressFocusStage('failure');
+  });
+  document.querySelectorAll('#progressPhaseStepper [data-phase-step]').forEach(stepBtn => {
+    stepBtn.addEventListener('click', () => {
+      if (typeof setProgressFocusStage !== 'function') return;
+      const status = STATE.buildSession?.status;
+      if (!['succeeded', 'failed', 'cancelled'].includes(status)) return;
+      const key = stepBtn.getAttribute('data-phase-step');
+      if (key === 'patch') setProgressFocusStage('patch');
+      else if (key === 'sign' || key === 'output') {
+        setProgressFocusStage(status === 'succeeded' ? 'result' : 'failure');
+      }
+    });
   });
   document.getElementById('btnResultZip')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroExportZip')?.click(); });
-  document.getElementById('btnResultMount')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroHotMount')?.click(); });
+  document.getElementById('btnResultMount')?.addEventListener('click', () => {
+    if (!hasCurrentBuildResult()) return;
+    const modal = document.getElementById('installBootModal');
+    if (modal) modal.classList.remove('hidden');
+    else document.getElementById('btnHeroHotMount')?.click();
+  });
   document.getElementById('btnRetryBuild')?.addEventListener('click', () => { goToWizardStep(8); switchScreen('wizard'); });
   document.getElementById('inputImportLocalStockApk')?.addEventListener('change', async event => {
     const file = event.target.files?.[0];
@@ -23763,18 +23994,42 @@ function renderBuildDependencies() {
       badge.textContent = 'Memeriksa';
     }
   }
-  if (STATE.buildSession?.resourcesAllReady) {
-    document.getElementById('buildDependencyPanel')?.classList.add('hidden');
-  } else {
-    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+}
+
+function setProgressFocusStage(stage) {
+  const safeStage = ['resources', 'patch', 'result', 'failure'].includes(stage) ? stage : 'resources';
+  if (STATE.buildSession) STATE.buildSession.activeStageView = safeStage;
+  const screen = document.getElementById('screenProgress');
+  if (screen) screen.dataset.stageView = safeStage;
+
+  const depPanel = document.getElementById('buildDependencyPanel');
+  const logCard = document.getElementById('progressTerminalCard');
+  const resultPanel = document.getElementById('buildResultPanel');
+  const failurePanel = document.getElementById('buildFailurePanel');
+  const backResultBtn = document.getElementById('btnLogBackToResult');
+
+  const showDeps = safeStage === 'resources' || (safeStage === 'failure' && !STATE.buildSession?.resourcesAllReady);
+  depPanel?.classList.toggle('hidden', !showDeps);
+  logCard?.classList.toggle('hidden', safeStage !== 'patch');
+  resultPanel?.classList.toggle('hidden', safeStage !== 'result');
+  failurePanel?.classList.toggle('hidden', safeStage !== 'failure');
+
+  const status = STATE.buildSession?.status;
+  if (backResultBtn) {
+    const canReturn = ['succeeded', 'failed', 'cancelled'].includes(status);
+    backResultBtn.classList.toggle('hidden', !(safeStage === 'patch' && canReturn));
+    backResultBtn.textContent = status === 'succeeded' ? '← Kembali ke hasil' : '← Kembali ke ringkasan';
   }
 }
 
 function showProgressTerminalAfterResourcesReady() {
   if (!STATE.buildSession) STATE.buildSession = {};
   STATE.buildSession.resourcesAllReady = true;
-  document.getElementById('buildDependencyPanel')?.classList.add('hidden');
-  document.getElementById('progressTerminalCard')?.classList.remove('hidden');
+  if (STATE.buildSession.status === 'running') {
+    setProgressFocusStage('patch');
+  } else {
+    document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  }
 }
 
 function resetBuildDependencies() {
@@ -23792,13 +24047,13 @@ function resetBuildDependencies() {
       ? 'Memverifikasi APK asli, mesin Reseam, dan bundle sebelum patching dimulai.'
       : 'Memverifikasi APK asli, Java, mesin Morphe, dan bundle sebelum patching dimulai.'
   );
-  document.getElementById('progressTerminalCard')?.classList.add('hidden');
   document.getElementById('progressTelemetryRow')?.classList.add('hidden');
   setText('telemetryAppliedCount', '0');
   setText('telemetrySkippedCount', '0');
   setText('telemetryFailedCount', '0');
   setBuildPhaseStepper('resources');
   renderBuildDependencies();
+  setProgressFocusStage('resources');
 }
 
 function processDependencyEvent(line) {
@@ -23859,8 +24114,7 @@ function processDependencyEvent(line) {
     if (diagnosis.dependency) STATE.buildSession.resources[diagnosis.dependency] = 'failed';
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
-    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
-    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
+    setProgressFocusStage('failure');
     setText('buildDependencyTitle', 'Resource belum siap');
     setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');
@@ -24795,11 +25049,14 @@ function initEventListeners() {
   });
 
   // Post-Patch Mount & Export ZIP
-  document.getElementById('btnHeroHotMount')?.addEventListener('click', async () => {
+  async function executeRootMountWithBootOption(installOnBoot = true) {
     if (!hasCurrentBuildResult()) return;
+    document.getElementById('installBootModal')?.classList.add('hidden');
     const alertBox = document.getElementById('heroMountAlert');
     if (alertBox) {
-      alertBox.textContent = 'Memasang hasil ke perangkat…';
+      alertBox.textContent = installOnBoot
+        ? 'Memasang hasil ke perangkat dan menyiapkan skrip boot…'
+        : 'Memasang hasil ke perangkat untuk sesi ini (tanpa skrip boot)…';
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
@@ -24807,12 +25064,18 @@ function initEventListeners() {
       if (STATE.daemonStatus?.is_android !== true || !(STATE.daemonStatus?.root_available || STATE.daemonStatus?.root_installer_available)) throw new Error('Pengelola root tidak tersedia.');
       const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/mount`, {
         method: 'POST', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ apk_path: STATE.buildSession.path })
+        body: JSON.stringify({ apk_path: STATE.buildSession.path, install_on_boot: Boolean(installOnBoot) })
       });
       const data = await res.json();
       if (res.ok && data.verified === true) {
+        if (data.package && STATE.buildSession) {
+          STATE.buildSession.outputPackage = data.package;
+          document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !window.RVXNativeBridge?.launchApp);
+        }
         if (alertBox) {
-          alertBox.textContent = 'Hasil berhasil dipasang. Aplikasi dimulai ulang.';
+          alertBox.textContent = data.message || (installOnBoot
+            ? 'APK terpasang melalui root dan aktif otomatis saat boot.'
+            : 'APK terpasang melalui root untuk sesi ini.');
           alertBox.className = 'morphe-alert text-success';
         }
       } else {
@@ -24824,6 +25087,17 @@ function initEventListeners() {
         alertBox.className = 'morphe-alert text-danger';
       }
     }
+  }
+
+  document.getElementById('btnHeroHotMount')?.addEventListener('click', () => executeRootMountWithBootOption(true));
+  document.getElementById('btnCloseInstallBootModal')?.addEventListener('click', () => {
+    document.getElementById('installBootModal')?.classList.add('hidden');
+  });
+  document.getElementById('btnInstallBootYes')?.addEventListener('click', () => executeRootMountWithBootOption(true));
+  document.getElementById('btnInstallBootSessionOnly')?.addEventListener('click', () => executeRootMountWithBootOption(false));
+  document.getElementById('btnInstallBootZip')?.addEventListener('click', () => {
+    document.getElementById('installBootModal')?.classList.add('hidden');
+    document.getElementById('btnHeroExportZip')?.click();
   });
 
   document.getElementById('btnHeroExportZip')?.addEventListener('click', async () => {
@@ -24835,11 +25109,15 @@ function initEventListeners() {
       alertBox.classList.remove('hidden');
     }
     try {
-      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/export-zip`, { method: 'POST', headers: daemonAuthHeaders() });
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/export-zip`, {
+        method: 'POST',
+        headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ apk_path: STATE.buildSession?.path || '' })
+      });
       const data = await res.json();
       if (res.ok) {
         if (alertBox) {
-          alertBox.textContent = `Disimpan di: ${data.path || '/sdcard/Download/YouTube-RVX-Flashable.zip'}`;
+          alertBox.textContent = `Modul ZIP disimpan: ${data.path || '/sdcard/Rvext/Output/RVX-MultiApp-Flashable.zip'}`;
           alertBox.className = 'morphe-alert text-success';
         }
       } else {

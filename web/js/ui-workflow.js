@@ -10,7 +10,13 @@ function beginBuildSession() {
   const terminal = document.getElementById('morpheStructuredLogs');
   if (terminal) terminal.innerHTML = '';
   setText('terminalLogs', '');
-  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false, patchStats: { applied: 0, skipped: 0, failed: 0, total: 0 } };
+  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', outputPackage: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false, resourcesAllReady: false, activeStageView: 'resources', patchStats: { applied: 0, skipped: 0, failed: 0, total: 0 } };
+  const heroAlert = document.getElementById('heroMountAlert');
+  if (heroAlert) {
+    heroAlert.textContent = '';
+    heroAlert.className = 'morphe-alert hidden';
+  }
+  setText('resultActionStatus', '');
   const appLabel = STATE.currentApp?.name || STATE.currentApp?.pkg || 'Aplikasi';
   const versionLabel = STATE.currentVersion ? `v${STATE.currentVersion}` : 'Auto';
   const modeLabel = STATE.targetMode === 'root' ? 'Root' : 'Non-root';
@@ -22,13 +28,18 @@ function beginBuildSession() {
   return true;
 }
 
-function finishBuildSession({ path = '', blob = null } = {}) {
+function finishBuildSession({ path = '', blob = null, outputPackage = '' } = {}) {
   if (STATE.buildSession?.status !== 'running') return;
   if (!path && !blob) {
     failBuildSession('Proses berakhir tanpa berkas hasil yang terverifikasi.');
     return;
   }
-  Object.assign(STATE.buildSession, { status: 'succeeded', path, blob });
+  Object.assign(STATE.buildSession, {
+    status: 'succeeded',
+    path,
+    blob,
+    outputPackage: outputPackage || STATE.buildSession.outputPackage || ''
+  });
   STATE.lastOutputApkPath = path;
   renderBuildResult();
 }
@@ -45,22 +56,58 @@ function renderBuildResult() {
   const session = STATE.buildSession || {};
   const running = session.status === 'running';
   document.getElementById('postPatchHeroCard')?.classList.add('hidden');
-  document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
-  document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
-  if (['succeeded', 'failed', 'cancelled'].includes(session.status)) {
-    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
-    if (session.status === 'succeeded') document.getElementById('buildDependencyPanel')?.classList.add('hidden');
-  }
   const hashNote = session.bundleHash
     ? ` (SHA-256 bundle: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'terverifikasi sumber' : 'dicatat lokal'})`
     : '';
   setText('buildResultDetail', session.path ? `${session.path}${hashNote}` : 'APK siap disimpan ke perangkat Anda.');
   setText('buildFailureDetail', session.error || '');
+
+  const stats = session.patchStats || {};
+  const statsBadge = document.getElementById('resultStatsBadge');
+  if (statsBadge) {
+    if (result && (stats.applied || stats.skipped || stats.failed)) {
+      statsBadge.textContent = `✓ ${stats.applied || 0} · ↷ ${stats.skipped || 0} · ✗ ${stats.failed || 0}`;
+      statsBadge.classList.remove('hidden');
+    } else {
+      statsBadge.classList.add('hidden');
+    }
+  }
+
   const root = STATE.daemonStatus?.is_android === true && (STATE.daemonStatus?.root_available === true || STATE.daemonStatus?.root_installer_available === true);
   ['btnResultMount', 'btnWizardRootInstall'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && root && session.path && STATE.targetMode === 'root')));
   ['btnResultZip', 'btnWizardSaveFile'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && session.path)));
   document.getElementById('btnResultSaveApk')?.classList.toggle('hidden', !(result && session.blob));
   document.getElementById('btnResultInstallApk')?.classList.toggle('hidden', !(result && session.path && window.RVXNativeBridge?.installApk && STATE.targetMode === 'non-root'));
+
+  const pkgNote = document.getElementById('resultPackageNote');
+  if (pkgNote) {
+    if (result && session.path) {
+      pkgNote.textContent = STATE.targetMode === 'root'
+        ? 'Mode Root · Anda dapat memilih pemasangan langsung atau aktif otomatis saat boot.'
+        : 'Mode Non-root · APK terpisah dipasang ke sistem Android & otomatis tetap tersedia setelah restart.';
+      pkgNote.classList.remove('hidden');
+    } else {
+      pkgNote.classList.add('hidden');
+    }
+  }
+
+  const targetPkg = session.outputPackage || (STATE.targetMode === 'root' ? (STATE.currentApp?.packageName || '') : '');
+  const canLaunch = Boolean(result && targetPkg && window.RVXNativeBridge?.launchApp);
+  document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !canLaunch);
+
+  if (typeof setProgressFocusStage === 'function') {
+    if (result) {
+      setProgressFocusStage('result');
+    } else if (['failed', 'cancelled'].includes(session.status)) {
+      setProgressFocusStage('failure');
+    } else if (running) {
+      setProgressFocusStage(session.resourcesAllReady ? 'patch' : 'resources');
+    }
+  } else {
+    document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
+    document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
+  }
+
   const back = document.getElementById('btnProgressBackHome');
   if (back) {
     back.querySelector('span').textContent = running ? (STATE.engineMode === 'browser' ? 'Batalkan proses' : 'Proses sedang berjalan') : 'Kembali ke konfigurasi';
@@ -152,11 +199,52 @@ function initWorkflowUI() {
   });
   document.getElementById('btnResultInstallApk')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path || !window.RVXNativeBridge?.installApk) return;
-    try { window.RVXNativeBridge.installApk(STATE.buildSession.path); }
-    catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+    try {
+      window.RVXNativeBridge.installApk(STATE.buildSession.path);
+      const alertBox = document.getElementById('heroMountAlert');
+      if (alertBox) {
+        alertBox.textContent = 'Pemasang sistem Android dibuka. APK non-root terpisah akan tetap tersedia setelah restart.';
+        alertBox.className = 'morphe-alert';
+        alertBox.classList.remove('hidden');
+      }
+    } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+  });
+  document.getElementById('btnResultOpenApp')?.addEventListener('click', () => {
+    const pkg = STATE.buildSession?.outputPackage || (STATE.targetMode === 'root' ? STATE.currentApp?.packageName : '');
+    if (!pkg || !window.RVXNativeBridge?.launchApp) return;
+    const launched = window.RVXNativeBridge.launchApp(pkg);
+    if (!launched) showRvxToast(`Aplikasi ${pkg} belum terpasang di perangkat.`);
+  });
+  document.getElementById('btnResultToggleLogs')?.addEventListener('click', () => {
+    if (typeof setProgressFocusStage === 'function') setProgressFocusStage('patch');
+  });
+  document.getElementById('btnFailureToggleLogs')?.addEventListener('click', () => {
+    if (typeof setProgressFocusStage === 'function') setProgressFocusStage('patch');
+  });
+  document.getElementById('btnLogBackToResult')?.addEventListener('click', () => {
+    if (typeof setProgressFocusStage !== 'function') return;
+    if (hasCurrentBuildResult()) setProgressFocusStage('result');
+    else if (['failed', 'cancelled'].includes(STATE.buildSession?.status)) setProgressFocusStage('failure');
+  });
+  document.querySelectorAll('#progressPhaseStepper [data-phase-step]').forEach(stepBtn => {
+    stepBtn.addEventListener('click', () => {
+      if (typeof setProgressFocusStage !== 'function') return;
+      const status = STATE.buildSession?.status;
+      if (!['succeeded', 'failed', 'cancelled'].includes(status)) return;
+      const key = stepBtn.getAttribute('data-phase-step');
+      if (key === 'patch') setProgressFocusStage('patch');
+      else if (key === 'sign' || key === 'output') {
+        setProgressFocusStage(status === 'succeeded' ? 'result' : 'failure');
+      }
+    });
   });
   document.getElementById('btnResultZip')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroExportZip')?.click(); });
-  document.getElementById('btnResultMount')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroHotMount')?.click(); });
+  document.getElementById('btnResultMount')?.addEventListener('click', () => {
+    if (!hasCurrentBuildResult()) return;
+    const modal = document.getElementById('installBootModal');
+    if (modal) modal.classList.remove('hidden');
+    else document.getElementById('btnHeroHotMount')?.click();
+  });
   document.getElementById('btnRetryBuild')?.addEventListener('click', () => { goToWizardStep(8); switchScreen('wizard'); });
   document.getElementById('inputImportLocalStockApk')?.addEventListener('change', async event => {
     const file = event.target.files?.[0];

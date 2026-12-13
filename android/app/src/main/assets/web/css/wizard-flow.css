@@ -634,8 +634,112 @@
   color: #f87171;
 }
 
-#screenProgress .build-result-panel {
-  border-color: color-mix(in srgb, var(--rvx-positive) 45%, var(--rvx-line));
+#screenProgress .build-result-panel.result-bezel-shell {
+  padding: 6px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--rvx-canvas-raised, var(--rvx-panel)) 60%, #ffffff 4%);
+  border: 1px solid color-mix(in srgb, var(--rvx-positive) 35%, var(--rvx-line));
+}
+#screenProgress .result-bezel-core {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--rvx-canvas-raised, var(--rvx-panel));
+  border: 1px solid color-mix(in srgb, #ffffff 8%, var(--rvx-line));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#screenProgress .result-package-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rvx-panel) 80%, #ffffff 3%);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--rvx-ink-2);
+}
+#screenProgress .build-result-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+#screenProgress .build-result-actions .morphe-pill-btn {
+  min-height: 48px;
+  width: 100%;
+  justify-content: center;
+}
+#screenProgress .result-secondary-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+#screenProgress .result-text-link-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--rvx-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#screenProgress .logs-back-result-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rvx-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--rvx-accent) 14%, transparent);
+  color: var(--rvx-accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.boot-install-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--rvx-ink-2);
+}
+.boot-install-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.boot-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--rvx-line);
+  background: var(--rvx-panel);
+  color: var(--rvx-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1), border-color 220ms ease;
+}
+.boot-option-btn:active { transform: scale(0.98); }
+.boot-option-btn.is-recommended {
+  border-color: color-mix(in srgb, var(--rvx-accent) 55%, var(--rvx-line));
+  background: color-mix(in srgb, var(--rvx-accent) 12%, var(--rvx-panel));
+}
+.boot-option-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.boot-option-copy strong { font-size: 14px; font-weight: 700; color: var(--rvx-ink); }
+.boot-option-copy small { font-size: 12px; line-height: 1.45; color: var(--rvx-ink-2); }
+.boot-option-tag {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--rvx-accent);
+  color: #1c100d;
 }
 #screenProgress .build-failure-panel {
   border-color: color-mix(in srgb, #f87171 45%, var(--rvx-line));
@@ -652,21 +756,32 @@
   min-height: 240px;
 }
 #screenProgress .logs-card-tabs {
-  padding: 10px 14px;
+  padding: 10px 12px;
+  gap: 8px;
+}
+#screenProgress .logs-tab-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 11px;
+  font-size: 13px;
 }
 #screenProgress .logs-card-right {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 #screenProgress .logs-count-pill {
-  padding: 3px 9px;
+  padding: 4px 9px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
   background: var(--rvx-panel);
   color: var(--rvx-ink-2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 #screenProgress .morphe-logs-feed {
   max-height: min(460px, 54dvh);
