@@ -6,7 +6,7 @@ use crate::patcher::PatchRequest;
 use crate::state::AppState;
 use crate::utils::get_java_binary_in;
 use axum::{
-    extract::State,
+    extract::{Multipart, State},
     http::{header, StatusCode},
     response::{IntoResponse, Json, Response},
 };
@@ -256,7 +256,7 @@ pub(crate) async fn create_download_plan(
             if apk_local.is_some() {
                 None
             } else {
-                crate::apkmirror::probe_apkmirror_apk_size(
+                crate::apkmirror::probe_remote_apk_size(
                     &state.client,
                     &request.package_name,
                     &request.target_version,
@@ -484,7 +484,7 @@ pub(crate) async fn download_stock_apk(
     let target_clone = target_file.clone();
 
     tokio::spawn(async move {
-        match crate::apkmirror::scrape_and_download_apkmirror(
+        match crate::apkmirror::download_stock_apk_multi_source(
             &state_clone,
             &pkg,
             &ver,
@@ -508,6 +508,145 @@ pub(crate) async fn download_stock_apk(
             "status": "downloading",
             "targetPath": target_file.to_string_lossy(),
             "message": "Unduhan APK dimulai di latar belakang"
+        })),
+    )
+        .into_response()
+}
+
+pub(crate) async fn import_local_apk(
+    State(state): State<AppState>,
+    mut multipart: Multipart,
+) -> Response {
+    let (workspace, _) = storage_defaults(&state);
+    let cache = workspace.join("cache");
+    if let Err(err) = tokio::fs::create_dir_all(&cache).await {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error": format!("Gagal menyiapkan folder cache: {}", err)})),
+        )
+            .into_response();
+    }
+    let mut expected_pkg = String::new();
+    let mut expected_ver = String::new();
+    let mut saved_part: Option<PathBuf> = None;
+
+    while let Ok(Some(mut field)) = multipart.next_field().await {
+        let name = field.name().unwrap_or_default().to_string();
+        if name == "packageName" {
+            expected_pkg = field.text().await.unwrap_or_default().trim().to_string();
+        } else if name == "targetVersion" {
+            expected_ver = field.text().await.unwrap_or_default().trim().to_string();
+        } else if name == "file" {
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let part = cache.join(format!("import-{}.apk.part", stamp));
+            let mut out = match tokio::fs::File::create(&part).await {
+                Ok(f) => f,
+                Err(err) => {
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(
+                            json!({"error": format!("Gagal menyimpan berkas sementara: {}", err)}),
+                        ),
+                    )
+                        .into_response();
+                }
+            };
+            while let Ok(Some(chunk)) = field.chunk().await {
+                if let Err(err) = tokio::io::AsyncWriteExt::write_all(&mut out, &chunk).await {
+                    let _ = tokio::fs::remove_file(&part).await;
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({"error": format!("Gagal menulis berkas APK: {}", err)})),
+                    )
+                        .into_response();
+                }
+            }
+            let _ = tokio::io::AsyncWriteExt::flush(&mut out).await;
+            saved_part = Some(part);
+        }
+    }
+
+    let Some(part_path) = saved_part else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": "Berkas APK tidak ditemukan dalam unggahan."})),
+        )
+            .into_response();
+    };
+
+    let inspect_path = part_path.clone();
+    let identity =
+        match tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&inspect_path)).await {
+            Ok(Ok(id)) => id,
+            Ok(Err(err)) => {
+                let _ = tokio::fs::remove_file(&part_path).await;
+                return (StatusCode::BAD_REQUEST, Json(json!({"error": err}))).into_response();
+            }
+            Err(err) => {
+                let _ = tokio::fs::remove_file(&part_path).await;
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"error": err.to_string()})),
+                )
+                    .into_response();
+            }
+        };
+
+    if !expected_pkg.is_empty() && identity.package != expected_pkg {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "error": format!(
+                    "APK berisi paket {}, bukan {} yang dipilih.",
+                    identity.package, expected_pkg
+                )
+            })),
+        )
+            .into_response();
+    }
+    if !expected_ver.is_empty() && identity.version != expected_ver {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "error": format!(
+                    "APK berisi versi {}, sedangkan pilihan Anda {}.",
+                    identity.version, expected_ver
+                )
+            })),
+        )
+            .into_response();
+    }
+
+    let final_path = crate::apk::cache_path(&cache, &identity.package, &identity.version);
+    #[cfg(windows)]
+    if final_path.exists() {
+        let _ = tokio::fs::remove_file(&final_path).await;
+    }
+    if let Err(err) = tokio::fs::rename(&part_path, &final_path).await {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error": format!("Gagal menyimpan APK ke cache: {}", err)})),
+        )
+            .into_response();
+    }
+    let size = tokio::fs::metadata(&final_path)
+        .await
+        .map(|m| m.len())
+        .unwrap_or(0);
+    (
+        StatusCode::OK,
+        Json(json!({
+            "status": "cached",
+            "packageName": identity.package,
+            "version": identity.version,
+            "path": final_path.to_string_lossy(),
+            "size": size
         })),
     )
         .into_response()

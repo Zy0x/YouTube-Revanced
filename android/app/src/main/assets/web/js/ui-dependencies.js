@@ -82,11 +82,11 @@ function processDependencyEvent(line) {
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
     setText('buildDependencyTitle', 'Resource belum siap');
-    setText('buildDependencyDetail', diagnosis.message);
+    setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');
+    document.getElementById('btnImportLocalStockApk')?.classList.toggle('hidden', !(diagnosis.dependency === 'apk' && STATE.daemonOnline && STATE.engineMode === 'local'));
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     STATE.eventSource?.close();
-    openSmartRecoveryModal({ error: issue });
     return true;
   }
   return false;

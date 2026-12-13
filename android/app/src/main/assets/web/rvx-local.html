@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.96
+   Version: 2.1.97
    ========================================================================== */
 
 /* ==========================================================================
@@ -4125,9 +4125,7 @@ select option {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8422,6 +8420,8 @@ button:focus-visible,
 .build-dependency-panel li[data-state="ready"] strong { color: var(--rvx-positive); }
 .build-dependency-panel li[data-state="failed"] strong { color: var(--rvx-accent); }
 .build-dependency-panel p { color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.build-failure-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.build-failure-actions > * { min-height: 44px; cursor: pointer; }
 .recovery-precise-message { font-size: 14px; line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
 #wizardStep4 .install-mode-section { border: 0; padding: 0; }
 #wizardStep4 .wizard-nav-actions .btn-next { min-width: 0; }
@@ -10615,7 +10615,10 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     <section class="build-failure-panel hidden" id="buildFailurePanel" role="alert">
      <h3>Proses belum selesai</h3>
      <p id="buildFailureDetail"></p>
-     <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Periksa konfigurasi</button>
+     <div class="build-failure-actions">
+      <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pilih APK dari perangkat</span><input accept=".apk,application/vnd.android.package-archive,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
+      <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Periksa konfigurasi</button>
+     </div>
     </section>
     <div class="morphe-complete-banner hidden" id="postPatchHeroCard">
      <div class="complete-banner-top">
@@ -16786,9 +16789,6 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         failBuildSession(line);
         setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
         if (STATE.eventSource) STATE.eventSource.close();
-        if (typeof openSmartRecoveryModal === 'function') {
-          openSmartRecoveryModal({ error: line });
-        }
       }
     }).then(() => {
       if (STATE.buildSession.status === 'running') failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
@@ -16805,9 +16805,6 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
     appendTerminalLog(`Failed to start patching: ${err.message}`, '!');
     failBuildSession(err.message);
     setText('progressStatusSub', 'Gagal memulai proses');
-    if (typeof openSmartRecoveryModal === 'function') {
-      openSmartRecoveryModal({ error: err.message });
-    }
   }
 }
 
@@ -23027,6 +23024,35 @@ function initWorkflowUI() {
   document.getElementById('btnResultZip')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroExportZip')?.click(); });
   document.getElementById('btnResultMount')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroHotMount')?.click(); });
   document.getElementById('btnRetryBuild')?.addEventListener('click', () => { goToWizardStep(8); switchScreen('wizard'); });
+  document.getElementById('inputImportLocalStockApk')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !STATE.daemonOnline) return;
+    const btn = document.getElementById('btnImportLocalStockApk');
+    const label = btn?.querySelector('span');
+    if (label) label.textContent = 'Menyimpan APK ke cache…';
+    try {
+      const form = new FormData();
+      form.append('packageName', STATE.currentApp?.packageName || '');
+      form.append('targetVersion', STATE.currentVersion || '');
+      form.append('file', file, file.name);
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/downloads/import-apk`, {
+        method: 'POST',
+        headers: daemonAuthHeaders(),
+        body: form
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (typeof showRvxToast === 'function') showRvxToast(`APK v${data.version} tersimpan di cache! Siap dipatch.`);
+      if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
+      switchScreen('wizard');
+      goToWizardStep(8);
+    } catch (error) {
+      if (typeof showRvxToast === 'function') showRvxToast(`Gagal memuat APK: ${error.message}`);
+    } finally {
+      if (label) label.textContent = 'Pilih APK dari perangkat';
+    }
+  });
   document.getElementById('homeAppSearch')?.addEventListener('input', event => {
     STATE.homeAppQuery = event.target.value.trim().toLowerCase();
     renderAppCardsWithConfigStatus();
@@ -23160,11 +23186,11 @@ function processDependencyEvent(line) {
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
     setText('buildDependencyTitle', 'Resource belum siap');
-    setText('buildDependencyDetail', diagnosis.message);
+    setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');
+    document.getElementById('btnImportLocalStockApk')?.classList.toggle('hidden', !(diagnosis.dependency === 'apk' && STATE.daemonOnline && STATE.engineMode === 'local'));
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     STATE.eventSource?.close();
-    openSmartRecoveryModal({ error: issue });
     return true;
   }
   return false;

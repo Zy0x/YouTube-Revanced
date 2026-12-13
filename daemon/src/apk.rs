@@ -215,6 +215,8 @@ pub async fn find_local_stock(
     let mut candidates = vec![
         cache_path(build_dir, package_name, version),
         build_dir.join(format!("{}-{}.apk", alias, version)),
+        PathBuf::from("/sdcard/Rvext/Workspace/cache")
+            .join(format!("{}-{}.apk", package_name, version)),
     ];
     if let Some(path) = input.filter(|path| !path.is_empty()) {
         candidates.push(PathBuf::from(path));
@@ -296,27 +298,23 @@ pub async fn locate_or_download_stock(
         return Ok(target);
     }
     state.log("DEPENDENCY_STATUS|apk|downloading|APK yang sesuai belum tersedia; mencari unduhan versi yang dipilih");
-    let mut reasons = Vec::new();
-    for attempt in 1..=2 {
-        if attempt > 1 {
-            state.log("DEPENDENCY_STATUS|apk|retrying|Mengulang persiapan APK dari sumber unduhan");
-        }
-        match crate::apkmirror::scrape_and_download_apkmirror(state, package_name, version, &target)
-            .await
-        {
-            Ok(path) => match validate_target(&path, package_name, version) {
-                Ok(()) => return Ok(path),
-                Err(error) => reasons.push(error),
-            },
-            Err(error) => reasons.push(error),
-        }
+    match crate::apkmirror::download_stock_apk_multi_source(state, package_name, version, &target)
+        .await
+    {
+        Ok(path) => match validate_target(&path, package_name, version) {
+            Ok(()) => return Ok(path),
+            Err(error) => {
+                return Err(format!(
+                    "APK asli {} v{} gagal diverifikasi: {}. Pilih berkas APK universal dari perangkat atau coba versi lain.",
+                    package_name, version, error
+                ));
+            }
+        },
+        Err(error) => Err(format!(
+            "APK asli {} v{} belum dapat diunduh otomatis ({}). Anda dapat langsung memilih berkas APK dari perangkat atau memilih versi yang tersedia di repositori.",
+            package_name, version, error
+        )),
     }
-    Err(format!(
-        "APK asli {} v{} belum dapat disiapkan. {}. Versi tidak diganti otomatis; periksa koneksi atau sediakan APK universal yang sesuai.",
-        package_name,
-        version,
-        reasons.join("; ")
-    ))
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ use axum::{
 };
 use serde_json::json;
 
-use downloads::{create_download_plan, download_stock_apk};
+use downloads::{create_download_plan, download_stock_apk, import_local_apk};
 use patch::{
     export_zip, get_app_info, get_health, get_mount_status, get_status, get_youtube_info,
     install_jre, install_root, mount_apps, shutdown_daemon, start_patch, stream_logs, umount_apps,
@@ -43,6 +43,10 @@ pub fn router(state: AppState) -> Router {
         .route("/storage/clean-cache", post(clean_storage_cache))
         .route("/downloads/plan", post(create_download_plan))
         .route("/downloads/stock-apk", post(download_stock_apk))
+        .route(
+            "/downloads/import-apk",
+            post(import_local_apk).layer(DefaultBodyLimit::max(512 * 1024 * 1024)),
+        )
         .route("/setup/install-jre", post(install_jre))
         .route(
             "/assets/upload",

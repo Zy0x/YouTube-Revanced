@@ -1966,4 +1966,7 @@ test('Step 8 resource plan displays real storedBytes for ready/cached items and 
   assert.match(planList.innerHTML, /143360 KB untuk diunduh\./);
   assert.match(read('web/index.html'), /id="downloadPlanList"[\s\S]*review-total-footer[\s\S]*id="downloadPlanTotal"/);
   assert.doesNotMatch(read('web/index.html'), /id="btnWizardFinish"/);
+  assert.match(read('web/index.html'), /id="btnImportLocalStockApk"/);
+  assert.doesNotMatch(read('web/js/ui-dependencies.js'), /openSmartRecoveryModal/);
+  assert.doesNotMatch(read('web/css/smart-recovery.css'), /backdrop-filter:\s*blur/);
 });

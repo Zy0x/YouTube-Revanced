@@ -131,6 +131,35 @@ function initWorkflowUI() {
   document.getElementById('btnResultZip')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroExportZip')?.click(); });
   document.getElementById('btnResultMount')?.addEventListener('click', () => { if (hasCurrentBuildResult()) document.getElementById('btnHeroHotMount')?.click(); });
   document.getElementById('btnRetryBuild')?.addEventListener('click', () => { goToWizardStep(8); switchScreen('wizard'); });
+  document.getElementById('inputImportLocalStockApk')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !STATE.daemonOnline) return;
+    const btn = document.getElementById('btnImportLocalStockApk');
+    const label = btn?.querySelector('span');
+    if (label) label.textContent = 'Menyimpan APK ke cache…';
+    try {
+      const form = new FormData();
+      form.append('packageName', STATE.currentApp?.packageName || '');
+      form.append('targetVersion', STATE.currentVersion || '');
+      form.append('file', file, file.name);
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/downloads/import-apk`, {
+        method: 'POST',
+        headers: daemonAuthHeaders(),
+        body: form
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (typeof showRvxToast === 'function') showRvxToast(`APK v${data.version} tersimpan di cache! Siap dipatch.`);
+      if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
+      switchScreen('wizard');
+      goToWizardStep(8);
+    } catch (error) {
+      if (typeof showRvxToast === 'function') showRvxToast(`Gagal memuat APK: ${error.message}`);
+    } finally {
+      if (label) label.textContent = 'Pilih APK dari perangkat';
+    }
+  });
   document.getElementById('homeAppSearch')?.addEventListener('input', event => {
     STATE.homeAppQuery = event.target.value.trim().toLowerCase();
     renderAppCardsWithConfigStatus();

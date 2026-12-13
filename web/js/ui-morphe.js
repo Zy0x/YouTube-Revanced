@@ -809,9 +809,6 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         failBuildSession(line);
         setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
         if (STATE.eventSource) STATE.eventSource.close();
-        if (typeof openSmartRecoveryModal === 'function') {
-          openSmartRecoveryModal({ error: line });
-        }
       }
     }).then(() => {
       if (STATE.buildSession.status === 'running') failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
@@ -828,9 +825,6 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
     appendTerminalLog(`Failed to start patching: ${err.message}`, '!');
     failBuildSession(err.message);
     setText('progressStatusSub', 'Gagal memulai proses');
-    if (typeof openSmartRecoveryModal === 'function') {
-      openSmartRecoveryModal({ error: err.message });
-    }
   }
 }
 

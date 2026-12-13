@@ -38,20 +38,14 @@ pub async fn scrape_and_download_apkmirror(
     version: &str,
     target_file: &Path,
 ) -> Result<PathBuf, String> {
-    let (org_slug, app_slug) = match package_name {
-        "com.google.android.youtube" => ("google-inc", "youtube"),
-        "com.google.android.apps.youtube.music" => ("google-inc", "youtube-music"),
-        "com.twitter.android" => ("x-corp", "twitter"),
-        "com.reddit.frontpage" => ("redditinc", "reddit"),
-        _ => {
-            return Err(format!(
-                "Sumber APK otomatis belum dikonfigurasi untuk {}",
-                package_name
-            ))
-        }
-    };
+    let (org_slug, app_slug) = apkmirror_slugs(package_name).ok_or_else(|| {
+        format!(
+            "Sumber APKMirror belum memiliki pemetaan slug untuk {}",
+            package_name
+        )
+    })?;
 
-    let v_slug = version.replace('.', "-");
+    let v_slug = version.trim().trim_start_matches('v').replace('.', "-");
     let initial_url = format!(
         "https://www.apkmirror.com/apk/{}/{}/{}-{}-release/",
         org_slug, app_slug, app_slug, v_slug
@@ -225,8 +219,267 @@ fn apkmirror_slugs(package_name: &str) -> Option<(&'static str, &'static str)> {
         "com.google.android.apps.youtube.music" => Some(("google-inc", "youtube-music")),
         "com.twitter.android" => Some(("x-corp", "twitter")),
         "com.reddit.frontpage" => Some(("redditinc", "reddit")),
+        "com.instagram.android" => Some(("instagram", "instagram-instagram")),
+        "com.instagram.barcelona" => Some(("instagram", "threads-an-instagram-app")),
+        "com.zhiliaoapp.musically" => Some(("tiktok-pte-ltd", "tik-tok-including-musical-ly")),
+        "com.ss.android.ugc.trill" => Some(("tiktok-pte-ltd", "tik-tok")),
+        "com.spotify.music" => Some(("spotify-ltd", "spotify-music")),
+        "com.facebook.katana" => Some(("facebook-2", "facebook")),
+        "com.facebook.orca" => Some(("facebook-2", "messenger")),
+        "tv.twitch.android.app" => Some(("twitch-interactive-inc", "twitch")),
+        "org.telegram.messenger" => Some(("telegram-fz-llc", "telegram")),
+        "com.google.android.inputmethod.latin" => Some(("google-inc", "gboard")),
+        "com.lemon.lvoverseas" => Some(("bytedance-pte-ltd", "capcut")),
+        "com.strava" => Some(("strava-inc", "strava-running-and-cycling-gps")),
+        "com.duolingo" => Some(("duolingo", "duolingo-duolingo")),
+        "com.google.android.apps.photos" => Some(("google-inc", "photos")),
+        "com.adobe.lrmobile" => Some(("adobe", "lightroom")),
+        "com.soundcloud.android" => Some(("soundcloud", "soundcloud-soundcloud")),
         _ => None,
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteApkMatch {
+    pub url: String,
+    pub size: Option<u64>,
+    pub version: String,
+    pub source_name: &'static str,
+}
+
+fn normalize_ver(version: &str) -> String {
+    version.trim().trim_start_matches('v').to_lowercase()
+}
+
+pub(crate) fn parse_aptoide_meta(
+    value: &serde_json::Value,
+) -> Option<(String, String, Option<u64>)> {
+    let file = value.get("data")?.get("file")?;
+    let ver = file.get("vername")?.as_str()?.trim().to_string();
+    let path = file.get("path")?.as_str()?.trim().to_string();
+    if ver.is_empty() || path.is_empty() || !path.starts_with("https://") {
+        return None;
+    }
+    let size = file
+        .get("filesize")
+        .and_then(|v| v.as_u64())
+        .filter(|&n| n > 0);
+    Some((ver, path, size))
+}
+
+pub async fn resolve_aptoide_apk(
+    client: &reqwest::Client,
+    package_name: &str,
+    target_version: &str,
+) -> Option<RemoteApkMatch> {
+    let want = normalize_ver(target_version);
+    if want.is_empty() {
+        return None;
+    }
+    let meta_url = format!(
+        "https://ws75.aptoide.com/api/7/app/getMeta/package_name={}",
+        package_name
+    );
+    if let Ok(res) = client
+        .get(&meta_url)
+        .timeout(std::time::Duration::from_secs(8))
+        .header("User-Agent", USER_AGENT)
+        .send()
+        .await
+    {
+        if res.status().is_success() {
+            if let Ok(json) = res.json::<serde_json::Value>().await {
+                if let Some((ver, path, size)) = parse_aptoide_meta(&json) {
+                    if normalize_ver(&ver) == want {
+                        return Some(RemoteApkMatch {
+                            url: path,
+                            size,
+                            version: ver,
+                            source_name: "Aptoide",
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    let versions_url = format!(
+        "https://ws75.aptoide.com/api/7/app/getVersions/package_name={}/limit=50",
+        package_name
+    );
+    let res = client
+        .get(&versions_url)
+        .timeout(std::time::Duration::from_secs(8))
+        .header("User-Agent", USER_AGENT)
+        .send()
+        .await
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let json = res.json::<serde_json::Value>().await.ok()?;
+    let list = json.get("list")?.as_array()?;
+    let matched_id = list.iter().find_map(|item| {
+        let ver = item.get("file")?.get("vername")?.as_str()?;
+        if normalize_ver(ver) == want {
+            item.get("id")?.as_u64()
+        } else {
+            None
+        }
+    })?;
+
+    let by_id_url = format!(
+        "https://ws75.aptoide.com/api/7/app/getMeta/app_id={}",
+        matched_id
+    );
+    let meta_res = client
+        .get(&by_id_url)
+        .timeout(std::time::Duration::from_secs(8))
+        .header("User-Agent", USER_AGENT)
+        .send()
+        .await
+        .ok()?;
+    if !meta_res.status().is_success() {
+        return None;
+    }
+    let meta_json = meta_res.json::<serde_json::Value>().await.ok()?;
+    let (ver, path, size) = parse_aptoide_meta(&meta_json)?;
+    Some(RemoteApkMatch {
+        url: path,
+        size,
+        version: ver,
+        source_name: "Aptoide",
+    })
+}
+
+async fn download_direct_apk_url(
+    state: &AppState,
+    url: &str,
+    source_name: &str,
+    package_name: &str,
+    version: &str,
+    target_file: &Path,
+) -> Result<PathBuf, String> {
+    state.log(format!(
+        "⬇️ Mengunduh Stock APK {} v{} dari {}...",
+        package_name, version, source_name
+    ));
+    let res = state
+        .client
+        .get(url)
+        .timeout(std::time::Duration::from_secs(600))
+        .header("User-Agent", USER_AGENT)
+        .send()
+        .await
+        .map_err(|e| format!("Gagal mengunduh dari {}: {}", source_name, e))?;
+    if !res.status().is_success() {
+        return Err(format!(
+            "{} mengembalikan HTTP {}",
+            source_name,
+            res.status()
+        ));
+    }
+    let total_size = res.content_length().unwrap_or(0);
+    let mut stream = res.bytes_stream();
+    let part = target_file.with_extension("apk.source.part");
+    let mut file = tokio::fs::File::create(&part)
+        .await
+        .map_err(|e| format!("Gagal membuat berkas target: {}", e))?;
+
+    let mut downloaded: u64 = 0;
+    let mut last_reported: u64 = 0;
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(|e| format!("Unduhan terputus: {}", e))?;
+        file.write_all(&chunk)
+            .await
+            .map_err(|e| format!("Gagal menulis berkas APK: {}", e))?;
+        downloaded += chunk.len() as u64;
+        if total_size > 0 && downloaded - last_reported >= 12 * 1024 * 1024 {
+            let pct = (downloaded * 100) / total_size;
+            state.log(format!(
+                "  Mengunduh APK ({}): {}% ({} MB / {} MB)",
+                source_name,
+                pct,
+                downloaded / (1024 * 1024),
+                total_size / (1024 * 1024)
+            ));
+            last_reported = downloaded;
+        }
+    }
+    file.flush().await.map_err(|e| e.to_string())?;
+    drop(file);
+    if downloaded == 0 || (total_size > 0 && downloaded != total_size) {
+        let _ = tokio::fs::remove_file(&part).await;
+        return Err(format!(
+            "Unduhan APK dari {} terpotong: {} dari {} byte",
+            source_name, downloaded, total_size
+        ));
+    }
+    if let Err(err) = crate::apk::validate_target(&part, package_name, version) {
+        let _ = tokio::fs::remove_file(&part).await;
+        return Err(err);
+    }
+    #[cfg(windows)]
+    if target_file.exists() {
+        tokio::fs::remove_file(target_file)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    tokio::fs::rename(&part, target_file)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(target_file.to_path_buf())
+}
+
+pub async fn download_stock_apk_multi_source(
+    state: &AppState,
+    package_name: &str,
+    version: &str,
+    target_file: &Path,
+) -> Result<PathBuf, String> {
+    let mut errors = Vec::new();
+    state.log(format!(
+        "🔍 Memeriksa repositori Aptoide untuk {} v{}...",
+        package_name, version
+    ));
+    if let Some(matched) = resolve_aptoide_apk(&state.client, package_name, version).await {
+        match download_direct_apk_url(
+            state,
+            &matched.url,
+            matched.source_name,
+            package_name,
+            version,
+            target_file,
+        )
+        .await
+        {
+            Ok(path) => return Ok(path),
+            Err(err) => errors.push(format!("Aptoide: {}", err)),
+        }
+    } else {
+        errors.push(format!("Aptoide belum memiliki versi {}", version));
+    }
+
+    match scrape_and_download_apkmirror(state, package_name, version, target_file).await {
+        Ok(path) => Ok(path),
+        Err(err) => {
+            errors.push(format!("APKMirror: {}", err));
+            Err(errors.join("; "))
+        }
+    }
+}
+
+pub async fn probe_remote_apk_size(
+    client: &reqwest::Client,
+    package_name: &str,
+    version: &str,
+) -> Option<u64> {
+    if let Some(matched) = resolve_aptoide_apk(client, package_name, version).await {
+        if matched.size.is_some() {
+            return matched.size;
+        }
+    }
+    probe_apkmirror_apk_size(client, package_name, version).await
 }
 
 pub(crate) fn parse_apkmirror_size_from_html(html: &str) -> Option<u64> {
@@ -318,7 +571,7 @@ pub async fn probe_apkmirror_apk_size(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_apkmirror_size_from_html;
+    use super::{apkmirror_slugs, parse_apkmirror_size_from_html, parse_aptoide_meta};
 
     #[test]
     fn parses_apkmirror_variant_size_from_html() {
@@ -331,5 +584,29 @@ mod tests {
         let release_html = r#"<a href="/apk/google-inc/youtube/youtube-20-12-46-release/youtube-20-12-46-android-apk-download/">APK</a><span class="infoSlide-value">138.4 MB</span>"#;
         let parsed = parse_apkmirror_size_from_html(release_html).unwrap();
         assert!(parsed > 140_000_000 && parsed < 150_000_000);
+    }
+
+    #[test]
+    fn parses_aptoide_meta_and_extended_slugs() {
+        let sample = serde_json::json!({
+            "data": {
+                "file": {
+                    "vername": "20.26.46",
+                    "filesize": 163647804_u64,
+                    "path": "https://pool.apk.aptoide.com/appstv/youtube.apk"
+                }
+            }
+        });
+        assert_eq!(
+            parse_aptoide_meta(&sample),
+            Some((
+                "20.26.46".to_string(),
+                "https://pool.apk.aptoide.com/appstv/youtube.apk".to_string(),
+                Some(163_647_804)
+            ))
+        );
+        assert!(apkmirror_slugs("com.instagram.android").is_some());
+        assert!(apkmirror_slugs("com.spotify.music").is_some());
+        assert!(apkmirror_slugs("com.zhiliaoapp.musically").is_some());
     }
 }
