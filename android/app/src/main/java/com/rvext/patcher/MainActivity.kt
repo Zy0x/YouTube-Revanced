@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import org.json.JSONObject
+import rikka.shizuku.Shizuku
 
 class MainActivity : AppCompatActivity() {
 
@@ -49,6 +50,19 @@ class MainActivity : AppCompatActivity() {
     private var firstWebPageReady = false
     private var awaitingStoragePermission = false
     private var lastKnownStoragePermission = false
+
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode != InstallCapabilities.SHIZUKU_PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
+        val granted = grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                val payload = JSONObject()
+                    .put("granted", granted)
+                    .put("capabilities", InstallCapabilities.collect(this, daemonManager.hasVerifiedRootAccess, ""))
+                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:shizuku_permission', { detail: $payload }));", null)
+            }
+        }
+    }
 
     private fun hideSplashWhenReady() {
         if (!splashBrandAnimationFinished || !firstWebPageReady || loadingContainer.visibility != View.VISIBLE) return
@@ -125,6 +139,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         daemonManager = DaemonManager(this)
         lastKnownStoragePermission = hasStoragePermissionNow()
+        try {
+            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+        } catch (_: Throwable) {}
 
         setupLayout()
         setupWebView()
@@ -379,6 +396,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        try {
+            Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+        } catch (_: Throwable) {}
         daemonManager.stopDaemon()
     }
 
@@ -441,6 +461,122 @@ class MainActivity : AppCompatActivity() {
                 true
             } catch (_: Exception) {
                 false
+            }
+        }
+
+        @JavascriptInterface
+        fun getInstallCapabilities(targetPackage: String): String {
+            return InstallCapabilities.collect(
+                this@MainActivity,
+                daemonManager.hasVerifiedRootAccess,
+                targetPackage,
+            ).toString()
+        }
+
+        @JavascriptInterface
+        fun requestShizukuPermission(): Boolean {
+            return try {
+                if (!InstallCapabilities.isShizukuRunning()) {
+                    val shizukuIntent = packageManager.getLaunchIntentForPackage(InstallCapabilities.SHIZUKU_PACKAGE)
+                    if (shizukuIntent != null) {
+                        shizukuIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(shizukuIntent)
+                    } else {
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "Layanan Shizuku belum berjalan atau belum terpasang.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    false
+                } else if (InstallCapabilities.isShizukuGranted()) {
+                    val payload = JSONObject()
+                        .put("granted", true)
+                        .put("capabilities", InstallCapabilities.collect(this@MainActivity, daemonManager.hasVerifiedRootAccess, ""))
+                    runOnUiThread {
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:shizuku_permission', { detail: $payload }));", null)
+                        }
+                    }
+                    true
+                } else {
+                    Shizuku.requestPermission(InstallCapabilities.SHIZUKU_PERMISSION_REQUEST_CODE)
+                    true
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun installApkSmart(filePath: String, targetPackage: String, preferredMethod: String) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val file = try {
+                    File(filePath).canonicalFile
+                } catch (_: Exception) {
+                    null
+                }
+                if (file == null || !file.isFile || !file.name.endsWith(".apk", ignoreCase = true) || !isAllowedUserPath(file)) {
+                    val err = JSONObject()
+                        .put("ok", false)
+                        .put("method", preferredMethod)
+                        .put("message", "File APK tidak ditemukan atau berada di lokasi yang tidak diizinkan.")
+                    withContext(Dispatchers.Main) {
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $err }));", null)
+                        }
+                    }
+                    return@launch
+                }
+
+                val method = preferredMethod.trim().lowercase()
+                val shizukuReady = InstallCapabilities.isShizukuGranted()
+                val suReady = InstallCapabilities.findSuBinary() != null
+                val chosen = when {
+                    method == "shizuku" && shizukuReady -> "shizuku"
+                    method == "root" && suReady -> "root"
+                    method == "system" -> "system"
+                    method.isEmpty() && shizukuReady -> "shizuku"
+                    method.isEmpty() && suReady -> "root"
+                    else -> "system"
+                }
+
+                if (chosen == "system") {
+                    installApk(file.absolutePath)
+                    val detail = JSONObject()
+                        .put("ok", true)
+                        .put("method", "system")
+                        .put("opened", true)
+                        .put("package", targetPackage)
+                    withContext(Dispatchers.Main) {
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $detail }));", null)
+                        }
+                    }
+                    return@launch
+                }
+
+                val (ok, msg) = if (chosen == "shizuku") {
+                    InstallCapabilities.installViaShizuku(file, targetPackage)
+                } else {
+                    InstallCapabilities.installViaRootShell(file, targetPackage)
+                }
+
+                val caps = InstallCapabilities.collect(this@MainActivity, daemonManager.hasVerifiedRootAccess, targetPackage)
+                val detail = JSONObject()
+                    .put("ok", ok)
+                    .put("method", chosen)
+                    .put("package", targetPackage)
+                    .put("message", msg)
+                    .put("capabilities", caps)
+
+                withContext(Dispatchers.Main) {
+                    if (!ok) {
+                        installApk(file.absolutePath)
+                        detail.put("fallbackOpened", true)
+                    }
+                    if (::webView.isInitialized) {
+                        webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $detail }));", null)
+                    }
+                }
             }
         }
 
@@ -691,6 +827,10 @@ class MainActivity : AppCompatActivity() {
             handleStoragePermissionBecameGranted()
         } else {
             lastKnownStoragePermission = nowGranted
+        }
+        if (::webView.isInitialized && firstWebPageReady) {
+            val caps = InstallCapabilities.collect(this, daemonManager.hasVerifiedRootAccess, "")
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:app_resumed', { detail: $caps }));", null)
         }
     }
 

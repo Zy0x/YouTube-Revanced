@@ -671,7 +671,9 @@
 }
 #screenProgress .result-secondary-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 6px 14px;
   padding-top: 4px;
 }
 #screenProgress .result-text-link-btn {

@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.99
+   Version: 2.2.0
    ========================================================================== */
 
 /* ==========================================================================
@@ -9084,7 +9084,9 @@ button:focus-visible,
 }
 #screenProgress .result-secondary-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 6px 14px;
   padding-top: 4px;
 }
 #screenProgress .result-text-link-btn {
@@ -11107,10 +11109,12 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
        <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultSaveApk" type="button">Simpan APK</button>
        <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultMount" type="button">Pasang APK (Root)</button>
        <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
+       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultShizukuSetup" type="button">Izinkan Shizuku</button>
        <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultZip" type="button">Simpan modul ZIP</button>
        <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultOpenApp" type="button">Buka Aplikasi</button>
       </div>
       <div class="result-secondary-row">
+       <button class="result-text-link-btn hidden" id="btnResultSystemInstaller" type="button">Gunakan pemasang standar Android</button>
        <button class="result-text-link-btn" id="btnResultToggleLogs" type="button">Lihat log patch</button>
       </div>
       <div id="resultActionStatus" role="status"></div>
@@ -20804,15 +20808,21 @@ function renderModeWorkspaceState() {
   const needsGms = STATE.targetMode === 'non-root' && isYoutube && hasSelectedGms;
   document.getElementById('wizardModeHelp')?.classList.toggle('hidden', !hasMode);
   document.getElementById('btnCheckModeMicrog')?.classList.toggle('hidden', !needsGms);
+  const nativeCaps = typeof window !== 'undefined' && typeof window.RVXNativeBridge?.getInstallCapabilities === 'function'
+    ? (() => { try { return JSON.parse(window.RVXNativeBridge.getInstallCapabilities('') || '{}'); } catch (_) { return {}; } })()
+    : {};
+  const shizukuReadyNote = nativeCaps.shizukuRunning
+    ? (nativeCaps.shizukuPermissionGranted ? ' (Shizuku aktif untuk pasang instan)' : ' (Shizuku terdeteksi)')
+    : '';
   setText('wizardModeHelpText', needsGms
-    ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
+    ? `GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root${shizukuReadyNote}.`
     : isRoot
       ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
           ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
           : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
       : isYoutube
-        ? 'Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root.'
-        : 'APK dipasang sebagai aplikasi terpisah melalui pemasang Android; akses root tidak diperlukan.');
+        ? `Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root${shizukuReadyNote}.`
+        : `APK dipasang sebagai aplikasi terpisah melalui pemasang Android tanpa modul tambahan${shizukuReadyNote}.`);
 }
 
 function updateModeSwitcherUI() {
@@ -23672,6 +23682,54 @@ function failBuildSession(message, status = 'failed') {
   renderBuildResult();
 }
 
+function readInstallCapabilities(targetPkg) {
+  const pkg = String(targetPkg || '').trim();
+  const rootFallback = STATE.daemonStatus?.is_android === true && (STATE.daemonStatus?.root_available === true || STATE.daemonStatus?.root_installer_available === true);
+  const bridge = typeof window !== 'undefined' ? window.RVXNativeBridge : null;
+  let caps = null;
+  if (typeof bridge?.getInstallCapabilities === 'function') {
+    try {
+      caps = JSON.parse(bridge.getInstallCapabilities(pkg) || '{}');
+    } catch (_) {
+      caps = null;
+    }
+  }
+  const targetInstalled = typeof caps?.targetInstalled === 'boolean'
+    ? caps.targetInstalled
+    : Boolean(pkg && bridge?.isPackageInstalled?.(pkg));
+  return {
+    isAndroid: caps?.isAndroid ?? Boolean(STATE.daemonStatus?.is_android || bridge?.isNativeWrapper?.()),
+    rootAvailable: Boolean(caps?.rootAvailable ?? rootFallback),
+    rootManager: String(caps?.rootManager || ''),
+    shizukuInstalled: Boolean(caps?.shizukuInstalled),
+    shizukuRunning: Boolean(caps?.shizukuRunning),
+    shizukuPermissionGranted: Boolean(caps?.shizukuPermissionGranted),
+    gmsCoreInstalled: typeof caps?.gmsCoreInstalled === 'boolean' ? caps.gmsCoreInstalled : STATE.daemonStatus?.microg_installed === true,
+    targetPackage: pkg,
+    targetInstalled,
+    targetVersion: String(caps?.targetVersion || ''),
+  };
+}
+
+function setResultButtonState(id, { visible, primary = false, label = null }) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.classList.toggle('hidden', !visible);
+  btn.classList.toggle('morphe-pill-sky', Boolean(primary));
+  btn.classList.toggle('morphe-pill-outline', !primary);
+  if (typeof label === 'string') btn.textContent = label;
+}
+
+function resolveNonRootInstallPlan(caps) {
+  if (caps.shizukuRunning && caps.shizukuPermissionGranted) {
+    return { method: 'shizuku', installLabel: 'Pasang Instan (Shizuku)', reinstallLabel: 'Pasang Ulang (Shizuku)', hasSilent: true };
+  }
+  if (caps.rootAvailable) {
+    return { method: 'root', installLabel: 'Pasang Instan (Root)', reinstallLabel: 'Pasang Ulang (Root)', hasSilent: true };
+  }
+  return { method: 'system', installLabel: 'Pasang APK', reinstallLabel: 'Pasang Ulang APK', hasSilent: false };
+}
+
 function renderBuildResult() {
   const result = hasCurrentBuildResult();
   const session = STATE.buildSession || {};
@@ -23694,27 +23752,91 @@ function renderBuildResult() {
     }
   }
 
-  const root = STATE.daemonStatus?.is_android === true && (STATE.daemonStatus?.root_available === true || STATE.daemonStatus?.root_installer_available === true);
-  ['btnResultMount', 'btnWizardRootInstall'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && root && session.path && STATE.targetMode === 'root')));
-  ['btnResultZip', 'btnWizardSaveFile'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !(result && session.path)));
-  document.getElementById('btnResultSaveApk')?.classList.toggle('hidden', !(result && session.blob));
-  document.getElementById('btnResultInstallApk')?.classList.toggle('hidden', !(result && session.path && window.RVXNativeBridge?.installApk && STATE.targetMode === 'non-root'));
-
+  const isRootMode = STATE.targetMode === 'root';
+  const targetPkg = session.outputPackage || (isRootMode ? (STATE.currentApp?.packageName || '') : '');
+  const caps = readInstallCapabilities(targetPkg);
+  const hasRoot = STATE.daemonStatus?.is_android === true && (STATE.daemonStatus?.root_available === true || STATE.daemonStatus?.root_installer_available === true || caps.rootAvailable);
+  const canLaunch = Boolean(result && targetPkg && window.RVXNativeBridge?.launchApp);
+  const canInstallNative = Boolean(result && session.path && (window.RVXNativeBridge?.installApkSmart || window.RVXNativeBridge?.installApk));
   const pkgNote = document.getElementById('resultPackageNote');
-  if (pkgNote) {
-    if (result && session.path) {
-      pkgNote.textContent = STATE.targetMode === 'root'
-        ? 'Mode Root · Anda dapat memilih pemasangan langsung atau aktif otomatis saat boot.'
-        : 'Mode Non-root · APK terpisah dipasang ke sistem Android & otomatis tetap tersedia setelah restart.';
-      pkgNote.classList.remove('hidden');
+
+  if (!result || !session.path) {
+    ['btnResultSaveApk', 'btnResultMount', 'btnResultInstallApk', 'btnResultShizukuSetup', 'btnResultZip', 'btnResultOpenApp', 'btnResultSystemInstaller']
+      .forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    document.getElementById('btnResultSaveApk')?.classList.toggle('hidden', !(result && session.blob));
+    pkgNote?.classList.add('hidden');
+  } else if (isRootMode) {
+    setResultButtonState('btnResultSaveApk', { visible: Boolean(session.blob), primary: false });
+    setResultButtonState('btnResultInstallApk', { visible: false });
+    setResultButtonState('btnResultShizukuSetup', { visible: false });
+    document.getElementById('btnResultSystemInstaller')?.classList.add('hidden');
+    document.getElementById('btnWizardRootInstall')?.classList.toggle('hidden', !hasRoot);
+    document.getElementById('btnWizardSaveFile')?.classList.remove('hidden');
+
+    if (hasRoot) {
+      const mounted = session.rootMounted === true;
+      setResultButtonState('btnResultMount', { visible: true, primary: !mounted, label: mounted ? 'Pasang Ulang (Root)' : 'Pasang APK (Root)' });
+      setResultButtonState('btnResultZip', { visible: true, primary: false, label: 'Simpan modul ZIP' });
+      setResultButtonState('btnResultOpenApp', { visible: canLaunch && (mounted || caps.targetInstalled), primary: mounted && canLaunch, label: 'Buka Aplikasi' });
+      if (pkgNote) {
+        pkgNote.textContent = mounted
+          ? `Bind-mount Root aktif (${caps.rootManager || 'Root'}). Aplikasi hasil patch siap dibuka.`
+          : `Mode Root (${caps.rootManager || 'Root'}) · Pasang langsung (bind-mount) atau ekspor modul ZIP.`;
+        pkgNote.classList.remove('hidden');
+      }
     } else {
-      pkgNote.classList.add('hidden');
+      setResultButtonState('btnResultMount', { visible: false });
+      setResultButtonState('btnResultZip', { visible: true, primary: true, label: 'Simpan modul ZIP' });
+      setResultButtonState('btnResultOpenApp', { visible: false });
+      if (pkgNote) {
+        pkgNote.textContent = 'Akses root tidak terdeteksi di perangkat ini. Simpan modul ZIP untuk dipasang lewat Magisk, KernelSU, atau APatch.';
+        pkgNote.classList.remove('hidden');
+      }
+    }
+  } else {
+    // Non-root mode: clean install + open flow, never show Root module ZIP actions.
+    document.getElementById('btnWizardRootInstall')?.classList.add('hidden');
+    document.getElementById('btnWizardSaveFile')?.classList.add('hidden');
+    setResultButtonState('btnResultMount', { visible: false });
+    setResultButtonState('btnResultZip', { visible: false });
+
+    const plan = resolveNonRootInstallPlan(caps);
+    const installed = canInstallNative ? caps.targetInstalled : false;
+    const shizukuNeedsAuth = caps.shizukuRunning && !caps.shizukuPermissionGranted;
+    const shizukuNeedsStart = !caps.shizukuRunning && caps.shizukuInstalled;
+
+    setResultButtonState('btnResultSaveApk', { visible: Boolean(session.blob && !canInstallNative), primary: !canInstallNative });
+    setResultButtonState('btnResultInstallApk', {
+      visible: canInstallNative,
+      primary: !installed,
+      label: installed ? plan.reinstallLabel : plan.installLabel,
+    });
+    setResultButtonState('btnResultOpenApp', {
+      visible: canLaunch && installed,
+      primary: installed && canLaunch,
+      label: 'Buka Aplikasi',
+    });
+    setResultButtonState('btnResultShizukuSetup', {
+      visible: canInstallNative && !installed && !plan.hasSilent && (shizukuNeedsAuth || shizukuNeedsStart),
+      primary: false,
+      label: shizukuNeedsAuth ? 'Izinkan Shizuku (Pasang Instan)' : 'Buka Shizuku',
+    });
+    document.getElementById('btnResultSystemInstaller')?.classList.toggle('hidden', !(canInstallNative && plan.hasSilent && window.RVXNativeBridge?.installApk));
+
+    if (pkgNote) {
+      if (installed) {
+        const verSuffix = caps.targetVersion ? ` v${caps.targetVersion}` : '';
+        pkgNote.textContent = `Terpasang di perangkat (${targetPkg}${verSuffix}) · Siap dibuka tanpa modul tambahan.`;
+      } else if (plan.method === 'shizuku') {
+        pkgNote.textContent = 'Mode Non-root · Shizuku aktif — pasang APK terpisah langsung tanpa dialog konfirmasi sistem.';
+      } else if (plan.method === 'root') {
+        pkgNote.textContent = `Mode Non-root · Akses ${caps.rootManager || 'Root'} terdeteksi — APK terpisah dapat dipasang instan tanpa modul.`;
+      } else {
+        pkgNote.textContent = 'Mode Non-root · APK terpisah dipasang ke sistem Android tanpa modul tambahan.';
+      }
+      pkgNote.classList.remove('hidden');
     }
   }
-
-  const targetPkg = session.outputPackage || (STATE.targetMode === 'root' ? (STATE.currentApp?.packageName || '') : '');
-  const canLaunch = Boolean(result && targetPkg && window.RVXNativeBridge?.launchApp);
-  document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !canLaunch);
 
   if (typeof setProgressFocusStage === 'function') {
     if (result) {
@@ -23818,17 +23940,62 @@ function initWorkflowUI() {
     try { await rvxSaveBlob(STATE.buildSession.blob, `rvx-${STATE.currentApp?.alias || 'app'}-${STATE.currentVersion}.apk`, 'application/vnd.android.package-archive'); }
     catch (error) { showRvxToast(`Berkas belum disimpan: ${error.message}`); }
   });
+  function setInstallFeedback(message, tone = '') {
+    const alertBox = document.getElementById('heroMountAlert');
+    if (!alertBox) return;
+    alertBox.textContent = message;
+    alertBox.className = tone ? `morphe-alert ${tone}` : 'morphe-alert';
+    alertBox.classList.remove('hidden');
+  }
+
   document.getElementById('btnResultInstallApk')?.addEventListener('click', () => {
+    if (!hasCurrentBuildResult() || !STATE.buildSession.path) return;
+    const targetPkg = STATE.buildSession.outputPackage || '';
+    const caps = readInstallCapabilities(targetPkg);
+    const plan = resolveNonRootInstallPlan(caps);
+    try {
+      if (plan.hasSilent && typeof window.RVXNativeBridge?.installApkSmart === 'function') {
+        const btn = document.getElementById('btnResultInstallApk');
+        if (btn) btn.disabled = true;
+        setInstallFeedback(plan.method === 'shizuku' ? 'Memasang APK instan via Shizuku…' : 'Memasang APK instan via akses root…');
+        window.RVXNativeBridge.installApkSmart(STATE.buildSession.path, targetPkg, plan.method);
+        return;
+      }
+      if (window.RVXNativeBridge?.installApk) {
+        window.RVXNativeBridge.installApk(STATE.buildSession.path);
+        setInstallFeedback('Pemasang sistem Android dibuka. Setelah selesai, tekan Buka Aplikasi.');
+      }
+    } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+  });
+  document.getElementById('btnResultSystemInstaller')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path || !window.RVXNativeBridge?.installApk) return;
     try {
       window.RVXNativeBridge.installApk(STATE.buildSession.path);
-      const alertBox = document.getElementById('heroMountAlert');
-      if (alertBox) {
-        alertBox.textContent = 'Pemasang sistem Android dibuka. APK non-root terpisah akan tetap tersedia setelah restart.';
-        alertBox.className = 'morphe-alert';
-        alertBox.classList.remove('hidden');
-      }
+      setInstallFeedback('Pemasang standar Android dibuka.');
     } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+  });
+  document.getElementById('btnResultShizukuSetup')?.addEventListener('click', () => {
+    window.RVXNativeBridge?.requestShizukuPermission?.();
+  });
+  window.addEventListener('rvx:smart_install_result', event => {
+    const btn = document.getElementById('btnResultInstallApk');
+    if (btn) btn.disabled = false;
+    const detail = event?.detail || {};
+    if (detail.ok && detail.method !== 'system') {
+      setInstallFeedback(detail.message || 'APK berhasil dipasang.', 'text-success');
+    } else if (!detail.ok && detail.fallbackOpened) {
+      setInstallFeedback(`Pasang instan belum tersedia (${detail.message || 'dialihkan'}). Pemasang Android dibuka.`, '');
+    } else if (!detail.ok && detail.message) {
+      setInstallFeedback(`Pemasangan gagal: ${detail.message}`, 'text-danger');
+    }
+    renderBuildResult();
+  });
+  window.addEventListener('rvx:shizuku_permission', event => {
+    if (event?.detail?.granted) showRvxToast('Izin Shizuku aktif. Siap pasang instan!');
+    if (hasCurrentBuildResult()) renderBuildResult();
+  });
+  window.addEventListener('rvx:app_resumed', () => {
+    if (hasCurrentBuildResult()) renderBuildResult();
   });
   document.getElementById('btnResultOpenApp')?.addEventListener('click', () => {
     const pkg = STATE.buildSession?.outputPackage || (STATE.targetMode === 'root' ? STATE.currentApp?.packageName : '');
@@ -25068,10 +25235,11 @@ function initEventListeners() {
       });
       const data = await res.json();
       if (res.ok && data.verified === true) {
-        if (data.package && STATE.buildSession) {
-          STATE.buildSession.outputPackage = data.package;
-          document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !window.RVXNativeBridge?.launchApp);
+        if (STATE.buildSession) {
+          STATE.buildSession.rootMounted = true;
+          if (data.package) STATE.buildSession.outputPackage = data.package;
         }
+        renderBuildResult();
         if (alertBox) {
           alertBox.textContent = data.message || (installOnBoot
             ? 'APK terpasang melalui root dan aktif otomatis saat boot.'

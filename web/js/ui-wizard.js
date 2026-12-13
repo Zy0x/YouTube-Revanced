@@ -775,15 +775,21 @@ function renderModeWorkspaceState() {
   const needsGms = STATE.targetMode === 'non-root' && isYoutube && hasSelectedGms;
   document.getElementById('wizardModeHelp')?.classList.toggle('hidden', !hasMode);
   document.getElementById('btnCheckModeMicrog')?.classList.toggle('hidden', !needsGms);
+  const nativeCaps = typeof window !== 'undefined' && typeof window.RVXNativeBridge?.getInstallCapabilities === 'function'
+    ? (() => { try { return JSON.parse(window.RVXNativeBridge.getInstallCapabilities('') || '{}'); } catch (_) { return {}; } })()
+    : {};
+  const shizukuReadyNote = nativeCaps.shizukuRunning
+    ? (nativeCaps.shizukuPermissionGranted ? ' (Shizuku aktif untuk pasang instan)' : ' (Shizuku terdeteksi)')
+    : '';
   setText('wizardModeHelpText', needsGms
-    ? 'GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root.'
+    ? `GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root${shizukuReadyNote}.`
     : isRoot
       ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
           ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
           : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
       : isYoutube
-        ? 'Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root.'
-        : 'APK dipasang sebagai aplikasi terpisah melalui pemasang Android; akses root tidak diperlukan.');
+        ? `Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root${shizukuReadyNote}.`
+        : `APK dipasang sebagai aplikasi terpisah melalui pemasang Android tanpa modul tambahan${shizukuReadyNote}.`);
 }
 
 function updateModeSwitcherUI() {

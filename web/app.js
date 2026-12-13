@@ -436,10 +436,11 @@ function initEventListeners() {
       });
       const data = await res.json();
       if (res.ok && data.verified === true) {
-        if (data.package && STATE.buildSession) {
-          STATE.buildSession.outputPackage = data.package;
-          document.getElementById('btnResultOpenApp')?.classList.toggle('hidden', !window.RVXNativeBridge?.launchApp);
+        if (STATE.buildSession) {
+          STATE.buildSession.rootMounted = true;
+          if (data.package) STATE.buildSession.outputPackage = data.package;
         }
+        renderBuildResult();
         if (alertBox) {
           alertBox.textContent = data.message || (installOnBoot
             ? 'APK terpasang melalui root dan aktif otomatis saat boot.'

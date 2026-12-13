@@ -198,9 +198,14 @@ APK={installed}
   PATHS=$(pm path "$PKG" | sed -n 's/^package://p')
   [ "$(printf '%s\n' "$PATHS" | wc -l)" -eq 1 ] || {{ echo 'Pemasangan split tidak dapat di-mount'; exit 1; }}
   TARGET=$PATHS
-  [ -f "$TARGET" ] || exit 1
-  chcon u:object_r:apk_data_file:s0 "$APK"
-  if [ "$(stat -c '%d:%i' "$APK")" != "$(stat -c '%d:%i' "$TARGET")" ]; then
+  APK_ID=$(stat -c '%d:%i' "$APK" 2>/dev/null || echo APK_MISSING)
+  TARGET_ID=$(stat -c '%d:%i' "$TARGET" 2>/dev/null || echo TARGET_UNLINKED)
+  if [ "$APK_ID" != "$TARGET_ID" ]; then
+    while grep -Fq " $TARGET " /proc/mounts 2>/dev/null; do
+      umount "$TARGET" 2>/dev/null || umount -l "$TARGET" 2>/dev/null || break
+    done
+    [ -f "$TARGET" ] || exit 1
+    chcon u:object_r:apk_data_file:s0 "$APK"
     mount -o bind "$APK" "$TARGET"
   fi
   [ "$(stat -c '%d:%i' "$APK")" = "$(stat -c '%d:%i' "$TARGET")" ] || {{ echo 'Mount tidak terverifikasi'; exit 1; }}
@@ -230,6 +235,12 @@ PKG={package}
 ORIGINAL={original}
 CURRENT=$(dumpsys package "$PKG" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
 COUNT=$(pm path "$PKG" | grep -c '^package:' || true)
+EXISTING_TARGET=$(pm path "$PKG" | sed -n 's/^package://p' | head -n 1 || true)
+if [ -n "$EXISTING_TARGET" ]; then
+ while grep -Fq " $EXISTING_TARGET " /proc/mounts 2>/dev/null; do
+  umount "$EXISTING_TARGET" 2>/dev/null || umount -l "$EXISTING_TARGET" 2>/dev/null || break
+ done
+fi
 if [ "$CURRENT" != '{version}' ] || [ "$COUNT" != 1 ]; then
  [ -n "$ORIGINAL" ] && [ -f "$ORIGINAL" ] || {{ echo "APK dasar $PKG versi {version} tidak ditemukan di cache (terpasang: $CURRENT)"; exit 1; }}
  echo 'Menyiapkan APK dasar yang sesuai sebelum mount root'

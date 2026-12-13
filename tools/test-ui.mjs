@@ -2054,3 +2054,138 @@ test('Reseam Android bridge force flag, ANSI stripping, and redesigned #screenPr
   new vm.Script(read('web/js/ui-workflow.js'), { filename: 'web/js/ui-workflow.js' });
   new vm.Script(read('web/app.js'), { filename: 'web/app.js' });
 });
+
+test('smart Non-root and Root result flow adapts to Shizuku, Root, and installed state without leaking module ZIP to Non-root', () => {
+  const workflowSrc = read('web/js/ui-workflow.js');
+  const html = read('web/index.html');
+  assert.match(html, /id="btnResultShizukuSetup"/);
+  assert.match(html, /id="btnResultSystemInstaller"/);
+
+  const mkEl = () => {
+    const classes = new Set();
+    return {
+      textContent: '',
+      disabled: false,
+      dataset: {},
+      classList: {
+        add: (...c) => c.forEach(x => classes.add(x)),
+        remove: (...c) => c.forEach(x => classes.delete(x)),
+        toggle: (c, force) => {
+          if (force === undefined) classes.has(c) ? classes.delete(c) : classes.add(c);
+          else if (force) classes.add(c);
+          else classes.delete(c);
+        },
+        contains: c => classes.has(c),
+      },
+      querySelector: () => ({ textContent: '' }),
+    };
+  };
+
+  const ids = [
+    'postPatchHeroCard', 'buildResultDetail', 'buildFailureDetail', 'resultStatsBadge',
+    'btnResultMount', 'btnWizardRootInstall', 'btnResultZip', 'btnWizardSaveFile',
+    'btnResultSaveApk', 'btnResultInstallApk', 'btnResultShizukuSetup', 'btnResultOpenApp',
+    'btnResultSystemInstaller', 'resultPackageNote', 'btnProgressBackHome', 'screenProgress',
+    'progressStateBadgeText'
+  ];
+  const els = new Map(ids.map(id => [id, mkEl()]));
+
+  let caps = {
+    isAndroid: true,
+    rootAvailable: false,
+    rootManager: '',
+    shizukuInstalled: false,
+    shizukuRunning: false,
+    shizukuPermissionGranted: false,
+    gmsCoreInstalled: true,
+    targetPackage: 'anddea.youtube',
+    targetInstalled: false,
+    targetVersion: ''
+  };
+
+  const sandbox = {
+    STATE: {
+      targetMode: 'non-root',
+      engineMode: 'local',
+      currentApp: { packageName: 'com.google.android.youtube' },
+      daemonStatus: { is_android: true, root_available: false, root_installer_available: false, microg_installed: true },
+      buildSession: {
+        status: 'succeeded',
+        path: '/sdcard/Rvext/Output/YouTube-NonRoot.apk',
+        outputPackage: 'anddea.youtube',
+        patchStats: { applied: 222, skipped: 0, failed: 0 },
+        rootMounted: false
+      }
+    },
+    window: {
+      RVXNativeBridge: {
+        installApk() {},
+        installApkSmart() {},
+        launchApp() { return true; },
+        getInstallCapabilities: () => JSON.stringify(caps),
+      }
+    },
+    document: { getElementById: id => els.get(id) || null },
+    hasCurrentBuildResult: () => sandbox.STATE.buildSession.status === 'succeeded' && Boolean(sandbox.STATE.buildSession.path),
+    setText: (id, txt) => { const el = els.get(id); if (el) el.textContent = txt; },
+    setProgressFocusStage: () => {},
+  };
+
+  vm.createContext(sandbox);
+  const start = workflowSrc.indexOf('function readInstallCapabilities');
+  const end = workflowSrc.indexOf('function getBuildAvailability');
+  vm.runInContext(workflowSrc.slice(start, end), sandbox);
+
+  // 1. Non-root standard (no Shizuku, no Root, not installed) -> NO ZIP button, Pasang APK primary, Buka hidden
+  sandbox.renderBuildResult();
+  assert.equal(els.get('btnResultZip').classList.contains('hidden'), true);
+  assert.equal(els.get('btnResultMount').classList.contains('hidden'), true);
+  assert.equal(els.get('btnResultInstallApk').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultInstallApk').classList.contains('morphe-pill-sky'), true);
+  assert.equal(els.get('btnResultInstallApk').textContent, 'Pasang APK');
+  assert.equal(els.get('btnResultOpenApp').classList.contains('hidden'), true);
+  assert.equal(els.get('btnResultShizukuSetup').classList.contains('hidden'), true);
+
+  // 2. Non-root with Shizuku running but unpermitted -> shows Izinkan Shizuku prompt
+  caps = { ...caps, shizukuInstalled: true, shizukuRunning: true, shizukuPermissionGranted: false };
+  sandbox.renderBuildResult();
+  assert.equal(els.get('btnResultShizukuSetup').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultShizukuSetup').textContent, 'Izinkan Shizuku (Pasang Instan)');
+
+  // 3. Non-root with Shizuku granted -> Pasang Instan (Shizuku) primary + system fallback link, still NO ZIP
+  caps = { ...caps, shizukuPermissionGranted: true };
+  sandbox.renderBuildResult();
+  assert.equal(els.get('btnResultInstallApk').textContent, 'Pasang Instan (Shizuku)');
+  assert.equal(els.get('btnResultInstallApk').classList.contains('morphe-pill-sky'), true);
+  assert.equal(els.get('btnResultSystemInstaller').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultZip').classList.contains('hidden'), true);
+
+  // 4. Non-root after package becomes installed -> Buka Aplikasi promoted to primary, Install demoted
+  caps = { ...caps, targetInstalled: true, targetVersion: '21.13.164' };
+  sandbox.renderBuildResult();
+  assert.equal(els.get('btnResultOpenApp').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultOpenApp').classList.contains('morphe-pill-sky'), true);
+  assert.equal(els.get('btnResultInstallApk').classList.contains('morphe-pill-outline'), true);
+  assert.equal(els.get('btnResultInstallApk').textContent, 'Pasang Ulang (Shizuku)');
+
+  // 5. Root mode when Root is unavailable -> Pasang APK (Root) hidden, Simpan modul ZIP promoted to primary
+  sandbox.STATE.targetMode = 'root';
+  sandbox.STATE.buildSession.outputPackage = 'com.google.android.youtube';
+  caps = { ...caps, rootAvailable: false, targetInstalled: true };
+  sandbox.renderBuildResult();
+  assert.equal(els.get('btnResultMount').classList.contains('hidden'), true);
+  assert.equal(els.get('btnResultZip').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultZip').classList.contains('morphe-pill-sky'), true);
+
+  // 6. Root mode when Root is available and mounted -> Buka Aplikasi primary, Pasang Ulang (Root) + ZIP secondary
+  sandbox.STATE.daemonStatus.root_available = true;
+  sandbox.STATE.daemonStatus.root_installer_available = true;
+  sandbox.STATE.buildSession.rootMounted = true;
+  caps = { ...caps, rootAvailable: true, rootManager: 'Magisk' };
+  sandbox.renderBuildResult();
+  assert.equal(els.get('btnResultOpenApp').classList.contains('morphe-pill-sky'), true);
+  assert.equal(els.get('btnResultMount').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultMount').classList.contains('morphe-pill-outline'), true);
+  assert.equal(els.get('btnResultMount').textContent, 'Pasang Ulang (Root)');
+  assert.equal(els.get('btnResultZip').classList.contains('hidden'), false);
+});
