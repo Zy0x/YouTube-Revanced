@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.91
+   Version: 2.1.92
    ========================================================================== */
 
 /* ==========================================================================
@@ -8429,10 +8429,10 @@ button:focus-visible,
 #wizardStep5 .wizard-patch-list { margin-top: 14px; }
 #wizardStep6 .engine-card { border-radius: 18px; }
 #wizardStep6 .wizard-nav-dock { margin-top: 4px; }
-#wizardStep7 .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 14px; }
-#wizardStep8 > .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 18px; }
+#wizardStep7 .wizard-pane-scrollable,
+#wizardStep8 .wizard-pane-scrollable { display: flex; flex-direction: column; gap: 14px; padding-bottom: 56px; }
 #wizardStep7 .wizard-pane-scrollable > *,
-#wizardStep8 > .wizard-pane-scrollable > * { flex-shrink: 0; }
+#wizardStep8 .wizard-pane-scrollable > * { flex-shrink: 0; }
 .storage-default-shortcut {
   display: flex;
   align-items: center;
@@ -8663,8 +8663,75 @@ button:focus-visible,
 .review-selected-patches[open] summary .engine-disclosure-chevron { transform: rotate(180deg); }
 .review-selected-patches ul { margin: 0; padding: 12px 16px 16px 32px; border-top: 1px solid var(--rvx-line-soft); columns: 2 220px; }
 .review-selected-patches li { break-inside: avoid; padding-block: 4px; color: var(--rvx-ink-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-#wizardStep8 .summary-storage-item .summary-item-value { white-space: normal; overflow: visible; overflow-wrap: break-word; word-break: normal; font: 500 13px/1.6 var(--font-mono); }
-#wizardStep8 .wizard-summary-card { margin: 0; }
+#wizardStep8 .wizard-summary-card {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-panel);
+  overflow: hidden;
+}
+#wizardStep8 .wizard-summary-grid { display: flex; flex-direction: column; gap: 0; }
+#wizardStep8 .summary-item,
+#wizardStep8 .summary-item[style] {
+  display: flex !important;
+  flex-direction: row !important;
+  grid-template-columns: none !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 0;
+  background: transparent;
+}
+#wizardStep8 .summary-item + .summary-item { border-top: 1px solid var(--rvx-line-soft); }
+#wizardStep8 .summary-item-copy { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+#wizardStep8 .summary-item-label { font-size: 12px; font-weight: 600; color: var(--rvx-ink-3); text-align: left; }
+#wizardStep8 .summary-item-value { font-size: 14px; font-weight: 600; color: var(--rvx-ink); text-align: left; line-height: 1.4; overflow-wrap: anywhere; }
+#wizardStep8 .summary-storage-item .summary-item-value { font: 500 12px/1.55 var(--font-mono); color: var(--rvx-ink-2); }
+#wizardStep8 .summary-edit {
+  width: auto !important;
+  min-width: 60px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rvx-line-soft);
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.04));
+  color: var(--rvx-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+#wizardStep8 .download-plan-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rvx-line-soft);
+}
+#wizardStep8 .download-plan-item:first-child { border-top: 0; padding-top: 4px; }
+#wizardStep8 .download-plan-icon { display: none; }
+#wizardStep8 .download-plan-copy { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+#wizardStep8 .download-plan-state {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.06));
+  color: var(--rvx-ink-2);
+}
+#wizardStep8 .download-plan-state.is-cached {
+  background: color-mix(in srgb, var(--m3-success, #34d399) 18%, transparent);
+  color: var(--m3-success, #34d399);
+}
+#wizardStep8 .download-plan-state.is-download {
+  background: color-mix(in srgb, var(--rvx-accent) 18%, transparent);
+  color: var(--rvx-accent);
+}
 #wizardStep8 .wizard-nav-actions { flex-wrap: wrap; }
 #wizardStep8 .wizard-nav-actions .btn-next { min-width: 0; white-space: normal; }
 @media (max-width: 600px) {
@@ -8672,11 +8739,9 @@ button:focus-visible,
   #wizardStep4 .install-mode-card { min-height: 92px; grid-template-columns: 36px minmax(0, 1fr) 20px; align-items: center; padding: 16px; }
   #wizardStep4 .install-mode-copy { min-width: 0; }
   #wizardStep4 .install-mode-copy small { font-size: 14px; line-height: 1.5; }
-  #wizardStep8 .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding-block: 12px; }
-  #wizardStep8 .wizard-nav-actions #btnWizardFinish { grid-column: 2; grid-row: 1; }
-  #wizardStep8 .wizard-nav-actions #btnWizardStartBuild { grid-column: 1 / -1; grid-row: 2; min-height: 48px; }
-  #wizardStep8 .download-plan-item { grid-template-columns: 18px minmax(0, 1fr); }
-  #wizardStep8 .download-plan-state { grid-column: 2; justify-self: start; white-space: normal; }
+  #wizardStep8 .wizard-nav-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding-block: 6px; }
+  #wizardStep8 .wizard-nav-actions #btnWizardFinish { grid-column: 2; grid-row: 1; min-height: 46px; }
+  #wizardStep8 .wizard-nav-actions #btnWizardStartBuild { grid-column: 1 / -1; grid-row: 2; min-height: 52px; }
 }
 
 
@@ -10310,36 +10375,48 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <div class="wizard-summary-card review-summary-grouped">
        <div class="wizard-summary-grid">
         <div class="summary-item">
-         <span class="summary-item-label">Aplikasi &amp; Versi</span>
-         <span class="summary-item-value"><span id="summaryAppName">YouTube</span> <span class="summary-inline-sep">·</span> <span id="summaryVersion">v21.13.164</span></span>
+         <div class="summary-item-copy">
+          <span class="summary-item-label">Aplikasi &amp; Versi</span>
+          <span class="summary-item-value"><span id="summaryAppName">YouTube</span> <span class="summary-inline-sep">·</span> <span id="summaryVersion">v21.13.164</span></span>
+         </div>
          <button aria-label="Ubah versi apk" class="summary-edit" data-edit-step="3" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Sumber &amp; Rilis</span>
-         <span class="summary-item-value"><span id="summarySource">Anddea RVX</span> <span class="summary-inline-sep">·</span> <span id="summaryRelease">—</span></span>
+         <div class="summary-item-copy">
+          <span class="summary-item-label">Sumber &amp; Rilis</span>
+          <span class="summary-item-value"><span id="summarySource">Anddea RVX</span> <span class="summary-inline-sep">·</span> <span id="summaryRelease">—</span></span>
+         </div>
          <button aria-label="Ubah sumber dan rilis" class="summary-edit" data-edit-step="2" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Cara pemasangan</span>
-         <span class="summary-item-value" id="summaryMode">Mode Root</span>
+         <div class="summary-item-copy">
+          <span class="summary-item-label">Cara pemasangan</span>
+          <span class="summary-item-value" id="summaryMode">Mode Root</span>
+         </div>
          <button aria-label="Ubah cara pemasangan" class="summary-edit" data-edit-step="4" type="button">Ubah</button>
         </div>
         <div class="summary-item">
-         <span class="summary-item-label">Fitur patch</span>
-         <span class="summary-item-value" id="summaryPatchesCount">68 aktif</span>
+         <div class="summary-item-copy">
+          <span class="summary-item-label">Fitur patch</span>
+          <span class="summary-item-value" id="summaryPatchesCount">68 aktif</span>
+         </div>
          <button aria-label="Ubah pilihan patch" class="summary-edit" data-edit-step="5" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-engine-detail">
-         <span class="summary-item-label" id="summaryEngineLabel">Mesin Patch</span>
-         <span class="summary-item-value" id="summaryEngineConfig">Keystore Persisten • arm64-v8a</span>
+         <div class="summary-item-copy">
+          <span class="summary-item-label" id="summaryEngineLabel">Mesin Patch</span>
+          <span class="summary-item-value" id="summaryEngineConfig">Keystore Persisten • arm64-v8a</span>
+         </div>
          <button aria-label="Ubah pengaturan lanjutan" class="summary-edit" data-edit-step="6" type="button">Ubah</button>
         </div>
         <div class="summary-item summary-storage-item">
-         <span class="summary-item-label">Lokasi penyimpanan</span>
-         <span class="summary-item-value review-storage-stack">
-          <span><small class="review-storage-tag">Workspace:</small> <span id="summaryWorkspacePath">Belum dipilih</span></span>
-          <span><small class="review-storage-tag">Output:</small> <span id="summaryOutputPath">Belum dipilih</span></span>
-         </span>
+         <div class="summary-item-copy">
+          <span class="summary-item-label">Lokasi penyimpanan</span>
+          <span class="summary-item-value review-storage-stack">
+           <span><small class="review-storage-tag">Workspace:</small> <span id="summaryWorkspacePath">Belum dipilih</span></span>
+           <span><small class="review-storage-tag">Output:</small> <span id="summaryOutputPath">Belum dipilih</span></span>
+          </span>
+         </div>
          <button aria-label="Ubah lokasi penyimpanan" class="summary-edit" data-edit-step="7" type="button">Ubah</button>
         </div>
        </div>
@@ -20111,7 +20188,9 @@ function updateWizardBuildValidation(message = '') {
     }
   }
   if (!notice) return valid;
-  notice.classList.toggle('hidden', valid && !message);
+  const onlyNeedsUnknownConsent = configValid && availability.ready && !STATE.wizardReviewLoading && !STATE.wizardReviewError
+    && Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
+  notice.classList.toggle('hidden', (valid || onlyNeedsUnknownConsent) && !message);
   const save = document.getElementById('btnWizardFinish');
   if (save) {
     save.disabled = !configValid;

@@ -924,7 +924,9 @@ function updateWizardBuildValidation(message = '') {
     }
   }
   if (!notice) return valid;
-  notice.classList.toggle('hidden', valid && !message);
+  const onlyNeedsUnknownConsent = configValid && availability.ready && !STATE.wizardReviewLoading && !STATE.wizardReviewError
+    && Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
+  notice.classList.toggle('hidden', (valid || onlyNeedsUnknownConsent) && !message);
   const save = document.getElementById('btnWizardFinish');
   if (save) {
     save.disabled = !configValid;

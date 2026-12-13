@@ -1,3 +1,6 @@
+## v2.1.92 (2026-12-13)
+- **Rombak Total Tata Letak Halaman Tinjau Pilihan (Step 8)**: Memperbaiki selector `#wizardStep8 .wizard-pane-scrollable` sehingga jarak vertikal antar bagian lapang dan tidak saling menempel, mengganti baris ringkasan 3-kolom sempit rata kanan menjadi baris 2-kolom rata kiri (`summary-item-copy`: label di atas nilai yang utuh + tombol pill `Ubah` `44 px` di kanan), merapikan daftar **Resource yang diperlukan** dengan badge status pill semantik (`Tersedia` / `Perlu diunduh`) tanpa titik dekoratif berlebih, serta menghilangkan kotak peringatan duplikat ketika yang tersisa hanya persetujuan ukuran berkas.
+
 ## v2.1.91 (2026-12-13)
 - **Perombakan Halaman Tinjau Pilihan (Step 8) & Perbaikan Double-Start Build**: Menghapus listener ganda pada tombol `#btnWizardStartBuild` di `app.js`, menambahkan banner pemeriksaan konflik cerdas (**Mode Root + GmsCore aktif** dengan tombol 1-ketuk *Matikan GmsCore otomatis*, serta **Non-root + GmsCore belum terpasang**), meringkas kartu ringkasan dari 9 baris menjadi 6 grup datar `18 px` tanpa duplikasi, menyembunyikan resource `not-needed` (seperti *Java Runtime* pada Reseam), memindahkan checkbox persetujuan ukuran berkas ke posisi jelas di dalam panel resource, serta menampilkan alasan langsung pada subtitle tombol **Mulai patch** bila belum siap.
 
