@@ -10,12 +10,18 @@
 .build-dependency-panel ul { list-style: none; margin: 12px 0 8px; padding: 0; }
 .build-dependency-panel li {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rvx-line-soft);
+  font-size: 13.5px;
+}
+.build-dependency-panel li .dep-row-main {
+  display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--rvx-line-soft);
-  font-size: 13.5px;
 }
 .build-dependency-panel li:last-child { border-bottom: 0; padding-bottom: 2px; }
 .build-dependency-panel li .dep-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
@@ -33,10 +39,35 @@
 .build-dependency-panel li[data-state="downloading"] .dep-dot,
 .build-dependency-panel li[data-state="checking"] .dep-dot,
 .build-dependency-panel li[data-state="preparing"] .dep-dot { background: var(--morphe-sky, var(--rvx-accent)); opacity: 1; }
-.build-dependency-panel li strong { color: var(--rvx-ink-2); font-size: 12.5px; font-weight: 600; text-align: right; white-space: nowrap; }
+.build-dependency-panel li strong { color: var(--rvx-ink-2); font-size: 12px; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.build-dependency-panel li[data-state="downloading"] strong { color: var(--morphe-sky, var(--rvx-accent)); }
 .build-dependency-panel li[data-state="ready"] strong { color: var(--rvx-positive); }
 .build-dependency-panel li[data-state="failed"] strong,
 .build-dependency-panel li[data-state="invalid"] strong { color: var(--rvx-accent); }
+.build-dependency-panel li .dep-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rvx-line) 75%, transparent);
+  overflow: hidden;
+}
+.build-dependency-panel li .dep-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--morphe-sky, var(--rvx-accent));
+  transition: width 0.18s ease;
+}
+.build-dependency-panel li[data-state="ready"] .dep-progress-fill { background: var(--rvx-positive); }
+.build-dependency-panel li[data-state="failed"] .dep-progress-fill,
+.build-dependency-panel li[data-state="invalid"] .dep-progress-fill { background: var(--rvx-accent); }
+.build-dependency-panel li .dep-progress-fill.is-indeterminate {
+  animation: depIndeterminate 1.1s infinite ease-in-out;
+  transform-origin: left center;
+}
+@keyframes depIndeterminate {
+  0% { transform: translateX(-60%); }
+  100% { transform: translateX(250%); }
+}
 .build-dependency-panel p { color: var(--rvx-ink-2); font-size: 12.5px; line-height: 1.5; margin: 4px 0 0; overflow-wrap: anywhere; }
 .build-failure-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .build-failure-actions > * { min-height: 44px; cursor: pointer; }

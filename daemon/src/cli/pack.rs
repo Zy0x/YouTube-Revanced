@@ -24,6 +24,7 @@ pub async fn run_pack(modpath: PathBuf, output: Option<PathBuf>) -> anyhow::Resu
     // Essential items to include in module ZIP
     let items_to_pack = [
         "module.prop",
+        "skip_mount",
         "customize.sh",
         "service.sh",
         "action.sh",

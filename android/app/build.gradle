@@ -3,10 +3,11 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-def sharedSigningFile = new File('F:/AutoGram/.toolchains/signing/rvx-patcher/signing.properties')
+def centralSigningFile = new File('E:/Data/GitHub/_Signing/rvx-patcher/signing.properties')
+def sharedSigningFile = new File('F:/Dev/toolchains/signing/rvx-patcher/signing.properties')
 def userSigningFile = new File(System.getProperty('user.home'), '.android/rvx-patcher/signing.properties')
 def envSigningDir = System.getenv('RVX_SIGNING_DIR')
-def releaseSigningFile = envSigningDir ? new File(envSigningDir, 'signing.properties') : (sharedSigningFile.exists() ? sharedSigningFile : userSigningFile)
+def releaseSigningFile = envSigningDir ? new File(envSigningDir, 'signing.properties') : (centralSigningFile.exists() ? centralSigningFile : (sharedSigningFile.exists() ? sharedSigningFile : userSigningFile))
 def releaseSigning = new Properties()
 if (releaseSigningFile.exists()) {
     releaseSigningFile.withInputStream { releaseSigning.load(it) }
@@ -20,8 +21,8 @@ android {
         applicationId providers.gradleProperty('rvxApplicationId').getOrElse('com.rvext.patcher')
         minSdk 26
         targetSdk 34
-        versionCode 20261257
-        versionName "2.2.1"
+        versionCode 20261258
+        versionName "2.2.2"
         manifestPlaceholders = [appLabel: providers.gradleProperty('rvxAppLabel').getOrElse('RVext Patcher')]
         buildConfigField 'boolean', 'PREFER_ROOT', providers.gradleProperty('rvxPreferRoot').getOrElse('true').toBoolean().toString()
 
@@ -33,7 +34,10 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(releaseSigning.getProperty('storeFile', new File(releaseSigningFile.parentFile, 'release.p12').absolutePath))
+            def rawStore = releaseSigning.getProperty('storeFile', '')
+            def configuredStore = rawStore ? new File(rawStore) : null
+            def siblingStore = new File(releaseSigningFile.parentFile, 'release.p12')
+            storeFile (configuredStore != null && configuredStore.exists() ? configuredStore : siblingStore)
             storePassword releaseSigning.getProperty('storePassword')
             keyAlias releaseSigning.getProperty('keyAlias', 'rvx-patcher')
             keyPassword releaseSigning.getProperty('keyPassword')

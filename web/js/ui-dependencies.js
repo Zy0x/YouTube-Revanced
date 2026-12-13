@@ -20,6 +20,16 @@ function setBuildPhaseStepper(stage) {
   });
 }
 
+function formatDependencyBytes(bytes) {
+  if (typeof formatDownloadBytes === 'function') return formatDownloadBytes(bytes);
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+
 function renderBuildDependencies() {
   const list = document.getElementById('buildDependencyList');
   if (!list) return;
@@ -29,9 +39,29 @@ function renderBuildDependencies() {
     : { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch' };
   const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang', invalid: 'Bermasalah', ready: 'Terverifikasi', failed: 'Gagal' };
   const rows = Object.entries(labels);
+  const progressMap = STATE.buildSession?.downloadProgress || {};
   list.innerHTML = rows.map(([key, label]) => {
     const phase = STATE.buildSession?.resources?.[key] || 'waiting';
-    return `<li data-state="${escapeHtml(phase)}"><span class="dep-label"><span class="dep-dot" aria-hidden="true"></span>${label}</span><strong>${states[phase] || phase}</strong></li>`;
+    const prog = progressMap[key];
+    const received = Number(prog?.received || 0);
+    const total = Number(prog?.total || 0);
+    const hasProgressBar = phase === 'downloading' || (prog && (received > 0 || total > 0));
+    const knownPct = total > 0 ? Math.min(100, Math.max(0, Math.round((received / total) * 100))) : 0;
+    const fillPct = phase === 'ready' ? 100 : knownPct;
+    const isIndeterminate = phase === 'downloading' && total <= 0;
+
+    let statusText = states[phase] || phase;
+    if (phase === 'downloading') {
+      if (received > 0 && total > 0) statusText = `${knownPct}% · ${formatDependencyBytes(received)} / ${formatDependencyBytes(total)}`;
+      else if (received > 0) statusText = `Mengunduh · ${formatDependencyBytes(received)}`;
+    } else if (phase === 'ready' && prog && received > 0) {
+      statusText = `Terverifikasi · ${formatDependencyBytes(total || received)}`;
+    }
+
+    const barHtml = hasProgressBar
+      ? `<div class="dep-progress-track" aria-hidden="true"><div class="dep-progress-fill${isIndeterminate ? ' is-indeterminate' : ''}" style="width:${isIndeterminate ? 40 : fillPct}%"></div></div>`
+      : '';
+    return `<li data-state="${escapeHtml(phase)}" data-dep="${escapeHtml(key)}"><div class="dep-row-main"><span class="dep-label"><span class="dep-dot" aria-hidden="true"></span>${label}</span><strong>${escapeHtml(statusText)}</strong></div>${barHtml}</li>`;
   }).join('');
   const badge = document.getElementById('buildDependencyBadge');
   if (badge) {
@@ -47,6 +77,21 @@ function renderBuildDependencies() {
       badge.textContent = 'Memeriksa';
     }
   }
+}
+
+function updateDependencyDownloadProgress(label, received, total) {
+  const key = label === 'jre' ? 'java' : label;
+  if (!key || !STATE.buildSession) return;
+  STATE.buildSession.resources ||= {};
+  STATE.buildSession.downloadProgress ||= {};
+  if (STATE.buildSession.resources[key] !== 'ready') {
+    STATE.buildSession.resources[key] = 'downloading';
+  }
+  STATE.buildSession.downloadProgress[key] = {
+    received: Math.max(0, Number(received || 0)),
+    total: Math.max(0, Number(total || 0))
+  };
+  renderBuildDependencies();
 }
 
 function setProgressFocusStage(stage) {
@@ -89,6 +134,7 @@ function resetBuildDependencies() {
   STATE.buildSession.phase = 'preparing';
   STATE.buildSession.resourcesAllReady = false;
   STATE.buildSession.resources = {};
+  STATE.buildSession.downloadProgress = {};
   STATE.buildSession.patchStats = { applied: 0, skipped: 0, failed: 0, total: 0 };
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('progressProcessTitle', 'Memeriksa kesiapan source');

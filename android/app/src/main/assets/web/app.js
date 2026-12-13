@@ -486,7 +486,7 @@ function initEventListeners() {
       const data = await res.json();
       if (res.ok) {
         if (alertBox) {
-          alertBox.textContent = `Modul ZIP disimpan: ${data.path || '/sdcard/Rvext/Output/RVX-MultiApp-Flashable.zip'}`;
+          alertBox.textContent = `Modul ZIP disimpan: ${data.path || 'Folder Output'}`;
           alertBox.className = 'morphe-alert text-success';
         }
       } else {

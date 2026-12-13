@@ -237,7 +237,8 @@ pub async fn scrape_and_download_apkmirror(
         .map_err(|e| format!("Gagal membuat berkas target: {}", e))?;
 
     let mut downloaded: u64 = 0;
-    let mut last_reported = 0;
+    let mut last_progress = 0;
+    state.log(format!("DOWNLOAD_PROGRESS|apk|0|{}", total_size));
 
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res.map_err(|e| format!("Stream read error: {}", e))?;
@@ -246,17 +247,14 @@ pub async fn scrape_and_download_apkmirror(
             .map_err(|e| format!("Write error: {}", e))?;
         downloaded += chunk.len() as u64;
 
-        if total_size > 0 && downloaded - last_reported > 15 * 1024 * 1024 {
-            let pct = (downloaded * 100) / total_size;
-            state.log(format!(
-                "  Mengunduh: {}% ({} MB / {} MB)",
-                pct,
-                downloaded / (1024 * 1024),
-                total_size / (1024 * 1024)
-            ));
-            last_reported = downloaded;
+        if downloaded.saturating_sub(last_progress) >= (total_size / 100).max(256 * 1024)
+            || (total_size > 0 && downloaded >= total_size)
+        {
+            state.log(format!("DOWNLOAD_PROGRESS|apk|{}|{}", downloaded, total_size));
+            last_progress = downloaded;
         }
     }
+    state.log(format!("DOWNLOAD_PROGRESS|apk|{}|{}", downloaded, total_size));
 
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
@@ -453,25 +451,22 @@ async fn download_direct_apk_url(
         .map_err(|e| format!("Gagal membuat berkas target: {}", e))?;
 
     let mut downloaded: u64 = 0;
-    let mut last_reported: u64 = 0;
+    let mut last_progress: u64 = 0;
+    state.log(format!("DOWNLOAD_PROGRESS|apk|0|{}", total_size));
     while let Some(chunk_res) = stream.next().await {
         let chunk = chunk_res.map_err(|e| format!("Unduhan terputus: {}", e))?;
         file.write_all(&chunk)
             .await
             .map_err(|e| format!("Gagal menulis berkas APK: {}", e))?;
         downloaded += chunk.len() as u64;
-        if total_size > 0 && downloaded - last_reported >= 12 * 1024 * 1024 {
-            let pct = (downloaded * 100) / total_size;
-            state.log(format!(
-                "  Mengunduh APK ({}): {}% ({} MB / {} MB)",
-                source_name,
-                pct,
-                downloaded / (1024 * 1024),
-                total_size / (1024 * 1024)
-            ));
-            last_reported = downloaded;
+        if downloaded.saturating_sub(last_progress) >= (total_size / 100).max(256 * 1024)
+            || (total_size > 0 && downloaded >= total_size)
+        {
+            state.log(format!("DOWNLOAD_PROGRESS|apk|{}|{}", downloaded, total_size));
+            last_progress = downloaded;
         }
     }
+    state.log(format!("DOWNLOAD_PROGRESS|apk|{}|{}", downloaded, total_size));
     file.flush().await.map_err(|e| e.to_string())?;
     drop(file);
     if downloaded == 0 || (total_size > 0 && downloaded != total_size) {

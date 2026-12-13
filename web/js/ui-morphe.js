@@ -833,10 +833,14 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
       if (typeof processPatchTelemetryEvent === 'function' && processPatchTelemetryEvent(line)) return;
       const download = parseDownloadProgress(line);
       if (download) {
+        if (typeof updateDependencyDownloadProgress === 'function') {
+          updateDependencyDownloadProgress(download.label, download.received, download.total);
+        }
         const ranges = { apk: [1, 10], jre: [10, 20], cli: [20, 30], bundle: [30, 35] };
         const [start, end] = ranges[download.label] || [1, 10];
         const fraction = download.total > 0 ? download.received / download.total : 0;
-        setLocalBuildProgress(start + ((end - start) * fraction), `Mengunduh ${download.label} · ${formatDownloadBytes(download.received)}${download.total > 0 ? ` / ${formatDownloadBytes(download.total)}` : ''}`);
+        const pctLabel = download.total > 0 ? ` (${Math.min(100, Math.round(fraction * 100))}%)` : '';
+        setLocalBuildProgress(start + ((end - start) * fraction), `Mengunduh ${download.label}${pctLabel} · ${formatDownloadBytes(download.received)}${download.total > 0 ? ` / ${formatDownloadBytes(download.total)}` : ''}`);
         setText('telemetryIoVal', formatDownloadBytes(download.received));
         return;
       }

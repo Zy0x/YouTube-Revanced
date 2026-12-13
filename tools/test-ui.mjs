@@ -1535,6 +1535,7 @@ test('GitHub patch_log preset JSON loads all patches and options via applyPatchP
     syncAllSummaries: () => {},
     updateWizardNavigationState: () => {},
     setText: () => {},
+    appendTerminalLog: () => {},
     document: { addEventListener: () => {}, getElementById: () => null },
     showToast: msg => { toastMsg = msg; },
     alert: msg => { throw new Error(`Unexpected alert: ${msg}`); }
@@ -1797,6 +1798,7 @@ test('Patch selection draft auto-saves and restores selected patches and options
     },
     enforceNonRootGmsCore: () => { sandbox.STATE.selectedPatches.add('GmsCore support'); return true; },
     setText: () => {},
+    appendTerminalLog: () => {},
     document: { addEventListener: () => {}, getElementById: () => null }
   };
   vm.createContext(sandbox);
@@ -1895,6 +1897,7 @@ test('Auto-save persists imported preset options, survives Step 4 mode switch, a
     },
     enforceNonRootGmsCore: () => { sandbox.STATE.selectedPatches.add('GmsCore support'); return true; },
     setText: () => {},
+    appendTerminalLog: () => {},
     document: { addEventListener: () => {}, getElementById: () => null },
     window: { addEventListener: () => {} }
   };
@@ -1942,6 +1945,7 @@ test('Step 8 resource plan displays real storedBytes for ready/cached items and 
     RVX_UI: { isGms: () => false },
     escapeHtml: s => String(s || ''),
     setText: () => {},
+    appendTerminalLog: () => {},
     formatDownloadBytes: b => `${Math.round(b / 1024)} KB`,
     renderDownloadPlanItem: (_icon, label, detail, state) => `<div data-label="${label}">${detail}|${state}</div>`,
     window: {},
@@ -2308,6 +2312,7 @@ test('Step 8 auto-recovers daemon connection after startup restart and highlight
     },
     escapeHtml: s => String(s || ''),
     setText: () => {},
+    appendTerminalLog: () => {},
     formatDownloadBytes: b => `${Math.round(b / (1024 * 1024))} MB`,
     renderDownloadPlanItem: (_i, l, d, s) => `<div>${l}:${d}:${s}</div>`,
     savePatchSelectionDraft: () => {}
@@ -2332,4 +2337,53 @@ test('Step 8 auto-recovers daemon connection after startup restart and highlight
   assert.equal(sandbox.updateWizardBuildValidation(), true);
   assert.equal(buildBtn.disabled, false);
   assert.equal(destEl.textContent, 'Unduh resource & buat APK');
+});
+
+test('Dependency panel displays per-item progress bar, percentage, and byte counters during APK and dependency downloads', () => {
+  const depsSrc = read('web/js/ui-dependencies.js');
+  const apkMirrorSrc = read('daemon/src/apkmirror.rs');
+  assert.match(apkMirrorSrc, /DOWNLOAD_PROGRESS\|apk\|/);
+  assert.match(depsSrc, /function updateDependencyDownloadProgress/);
+
+  const depList = { innerHTML: '' };
+  const depBadge = { textContent: '', classList: { remove() {}, add() {} } };
+  const els = new Map([
+    ['buildDependencyList', depList],
+    ['buildDependencyBadge', depBadge]
+  ]);
+  const sandbox = {
+    STATE: {
+      buildSession: {
+        phase: 'preparing',
+        resourcesAllReady: false,
+        resources: { apk: 'waiting', java: 'waiting', cli: 'waiting', bundle: 'waiting' },
+        downloadProgress: {}
+      }
+    },
+    getActivePatchEngine: () => 'morphe',
+    formatDownloadBytes: b => `${(b / (1024 * 1024)).toFixed(1)} MB`,
+    escapeHtml: s => String(s || ''),
+    setText: () => {},
+    appendTerminalLog: () => {},
+    document: {
+      getElementById: id => els.get(id) || null,
+      querySelectorAll: () => []
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(depsSrc, sandbox);
+
+  sandbox.updateDependencyDownloadProgress('apk', 50 * 1024 * 1024, 100 * 1024 * 1024);
+  assert.match(depList.innerHTML, /data-dep="apk"/);
+  assert.match(depList.innerHTML, /50% · 50\.0 MB \/ 100\.0 MB/);
+  assert.match(depList.innerHTML, /style="width:50%"/);
+
+  sandbox.updateDependencyDownloadProgress('jre', 20 * 1024 * 1024, 0);
+  assert.match(depList.innerHTML, /data-dep="java"/);
+  assert.match(depList.innerHTML, /Mengunduh · 20\.0 MB/);
+  assert.match(depList.innerHTML, /is-indeterminate/);
+
+  sandbox.processDependencyEvent('DEPENDENCY_STATUS|apk|ready|APK asli siap dipakai');
+  assert.match(depList.innerHTML, /Terverifikasi · 100\.0 MB/);
+  assert.match(depList.innerHTML, /style="width:100%"/);
 });
