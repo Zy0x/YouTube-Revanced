@@ -1865,6 +1865,7 @@ test('Step 8 review removes duplicate build listener, detects Root-GmsCore confl
   assert.doesNotMatch(planList.innerHTML, /Java Runtime/);
   assert.match(totalText, /2 berkas perlu diunduh/);
   assert.match(read('web/index.html'), /class="summary-item-copy"/);
+  assert.match(read('web/index.html'), /wizard-nav-dock-review[\s\S]*review-bottom-consent/);
   assert.match(read('web/css/wizard-flow.css'), /#wizardStep8 \.wizard-pane-scrollable/);
   assert.match(read('web/js/ui-wizard.js'), /onlyNeedsUnknownConsent/);
 });

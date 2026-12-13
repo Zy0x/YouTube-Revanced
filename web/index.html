@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.92" rel="stylesheet"/>
+  <link href="style.css?v=2.1.93" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -324,7 +324,6 @@
       <section aria-labelledby="reviewResourcesTitle" class="review-resources review-resources-card">
        <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Resource yang diperlukan</h3> <button class="storage-card-btn" id="btnRefreshReviewResources" type="button">Periksa lagi</button></div>
        <p id="downloadPlanTotal" role="status">Pemeriksaan belum dimulai</p>
-       <label class="unknown-size-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/> <span>Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.</span></label>
        <div aria-live="polite" class="download-plan-list" id="downloadPlanList"> </div>
        <p class="download-plan-warning hidden" id="downloadPlanWarning" role="status"></p>
       </section>
@@ -333,7 +332,9 @@
        <label class="btn-clean-ghost browser-apk-picker"><span>Pilih APK</span> <input accept=".apk,application/vnd.android.package-archive" hidden="" id="inputBrowserApk" type="file"/></label>
       </section>
      </div><button aria-hidden="true" aria-label="Kembali ke atas" class="wizard-back-to-top-fab" id="btnWizardStep8BackToTop" tabindex="-1" title="Kembali ke atas" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
-     <div class="wizard-nav-dock wizard-nav-dock-review"><div class="wizard-nav-actions">
+     <div class="wizard-nav-dock wizard-nav-dock-review">
+      <label class="unknown-size-consent review-bottom-consent hidden" id="unknownSizeConsent"><input id="checkUnknownSizeConsent" type="checkbox"/><span class="unknown-size-consent-copy"><strong>Persetujuan unduhan diperlukan</strong><small>Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.</small></span></label>
+      <div class="wizard-nav-actions">
       <button class="morphe-pill-btn morphe-pill-outline btn-back" id="btnWizStep8Back" type="button"><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg><span>Kembali</span></button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnWizardFinish" type="button">Simpan konfigurasi</button>
       <button class="morphe-pill-btn morphe-pill-sky btn-next" id="btnWizardStartBuild" type="button"><span class="wizard-next-copy"><span class="wizard-next-title">Mulai patch</span><span class="wizard-next-destination">Unduh resource &amp; buat APK</span></span><svg aria-hidden="true" class="wizard-nav-icon" viewBox="0 0 24 24"><path d="M4 12h16m0 0-7-7m7 7-7 7"/></svg></button>
@@ -923,59 +924,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.92">
+  <script src="js/runtime.js?v=2.1.93">
   </script>
-  <script src="js/state.js?v=2.1.92">
+  <script src="js/state.js?v=2.1.93">
   </script>
-  <script src="js/ui-model.js?v=2.1.92">
+  <script src="js/ui-model.js?v=2.1.93">
   </script>
-  <script src="js/artifact-store.js?v=2.1.92">
+  <script src="js/artifact-store.js?v=2.1.93">
   </script>
-  <script src="js/local-engine.js?v=2.1.92">
+  <script src="js/local-engine.js?v=2.1.93">
   </script>
-  <script src="js/api-registry.js?v=2.1.92">
+  <script src="js/api-registry.js?v=2.1.93">
   </script>
-  <script src="js/api-releases.js?v=2.1.92">
+  <script src="js/api-releases.js?v=2.1.93">
   </script>
-  <script src="js/api.js?v=2.1.92">
+  <script src="js/api.js?v=2.1.93">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.92">
+  <script src="js/ui-patch-options.js?v=2.1.93">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.92">
+  <script src="js/ui-storage-consent.js?v=2.1.93">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.92">
+  <script src="js/ui-morphe.js?v=2.1.93">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.92">
+  <script src="js/ui-wizard-apps.js?v=2.1.93">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.92">
+  <script src="js/ui-source-details.js?v=2.1.93">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.92">
+  <script src="js/ui-wizard-sources.js?v=2.1.93">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.92">
+  <script src="js/ui-wizard.js?v=2.1.93">
   </script>
-  <script src="js/ui-microg.js?v=2.1.92">
+  <script src="js/ui-microg.js?v=2.1.93">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.92">
+  <script src="js/ui-morphe-engine.js?v=2.1.93">
   </script>
-  <script src="js/ui-preset.js?v=2.1.92">
+  <script src="js/ui-preset.js?v=2.1.93">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.92">
+  <script src="js/ui-smart-recovery.js?v=2.1.93">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.92">
+  <script src="js/ui-dashboard.js?v=2.1.93">
   </script>
-  <script src="js/ui-tui.js?v=2.1.92">
+  <script src="js/ui-tui.js?v=2.1.93">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.92">
+  <script src="js/ui-navigation.js?v=2.1.93">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.92">
+  <script src="js/ui-workflow.js?v=2.1.93">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.92">
+  <script src="js/ui-dependencies.js?v=2.1.93">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.92">
+  <script src="js/ui-wizard-flow.js?v=2.1.93">
   </script>
-  <script src="js/ui-theme.js?v=2.1.92">
+  <script src="js/ui-theme.js?v=2.1.93">
   </script>
-  <script src="app.js?v=2.1.92">
+  <script src="app.js?v=2.1.93">
   </script>
  </body>
 </html>

@@ -1,3 +1,6 @@
+## v2.1.93 (2026-12-13)
+- **Kotak Persetujuan Unduhan di Paling Bawah & Lebih Mencolok (Step 8)**: Memindahkan kotak centang **Saya setuju mengunduh berkas...** (`#unknownSizeConsent`) ke panel dock paling bawah tepat di atas tombol **Mulai patch**, dengan bingkai aksen tebal, judul tegas (*Persetujuan unduhan diperlukan*), kotak centang `22 px` yang mudah ditekan, serta transisi warna hijau konfirmasi saat dicentang sehingga selalu terlihat tanpa perlu menggulir dan tidak terlewat.
+
 ## v2.1.92 (2026-12-13)
 - **Rombak Total Tata Letak Halaman Tinjau Pilihan (Step 8)**: Memperbaiki selector `#wizardStep8 .wizard-pane-scrollable` sehingga jarak vertikal antar bagian lapang dan tidak saling menempel, mengganti baris ringkasan 3-kolom sempit rata kanan menjadi baris 2-kolom rata kiri (`summary-item-copy`: label di atas nilai yang utuh + tombol pill `Ubah` `44 px` di kanan), merapikan daftar **Resource yang diperlukan** dengan badge status pill semantik (`Tersedia` / `Perlu diunduh`) tanpa titik dekoratif berlebih, serta menghilangkan kotak peringatan duplikat ketika yang tersisa hanya persetujuan ukuran berkas.
 
