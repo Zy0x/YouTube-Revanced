@@ -69,25 +69,38 @@ function patchSelectionDraftKey(pkgName = STATE.currentApp?.packageName, sourceI
   return `rvx_patch_draft_v1:${pkgName}:${sourceId}`;
 }
 
+function patchSelectionAppFallbackKey(pkgName = STATE.currentApp?.packageName) {
+  if (!pkgName) return '';
+  return `rvx_patch_draft_v1:${pkgName}`;
+}
+
 function savePatchSelectionDraft() {
   try {
     const key = patchSelectionDraftKey();
     if (!key || typeof RVX_STORAGE === 'undefined') return;
+    const patches = Array.from(STATE.selectedPatches || []);
+    const options = STATE.selectedOptions && typeof STATE.selectedOptions === 'object' ? { ...STATE.selectedOptions } : {};
+    if (patches.length === 0 && Object.keys(options).length === 0) return;
     const payload = {
-      patches: Array.from(STATE.selectedPatches || []),
-      options: STATE.selectedOptions && typeof STATE.selectedOptions === 'object' ? { ...STATE.selectedOptions } : {},
+      patches,
+      options,
       activePreset: STATE.activePreset || '',
       updatedAt: Date.now()
     };
-    RVX_STORAGE.local.setItem(key, JSON.stringify(payload));
+    const serialized = JSON.stringify(payload);
+    RVX_STORAGE.local.setItem(key, serialized);
+    const fallbackKey = patchSelectionAppFallbackKey();
+    if (fallbackKey) RVX_STORAGE.local.setItem(fallbackKey, serialized);
   } catch (_) {}
 }
 
 function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sourceId = STATE.currentSource) {
   try {
-    const key = patchSelectionDraftKey(pkgName, sourceId);
-    if (!key || typeof RVX_STORAGE === 'undefined') return false;
-    const raw = RVX_STORAGE.local.getItem(key);
+    if (typeof RVX_STORAGE === 'undefined') return false;
+    const primaryKey = patchSelectionDraftKey(pkgName, sourceId);
+    const fallbackKey = patchSelectionAppFallbackKey(pkgName);
+    const raw = (primaryKey && RVX_STORAGE.local.getItem(primaryKey))
+      || (fallbackKey && RVX_STORAGE.local.getItem(fallbackKey));
     if (!raw) return false;
     const draft = JSON.parse(raw);
     if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) return false;
@@ -100,10 +113,10 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     if (draft.options && typeof draft.options === 'object') {
       STATE.selectedOptions = { ...(STATE.selectedOptions || {}), ...draft.options };
     }
-    STATE.activePreset = typeof draft.activePreset === 'string' ? draft.activePreset : '';
+    STATE.activePreset = '';
     if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
     if (STATE.selectedPatches.size > 0 && typeof setText === 'function') {
-      setText('presetSelectionStatus', `Pilihan tersimpan dipulihkan · ${STATE.selectedPatches.size} patch aktif`);
+      setText('presetSelectionStatus', `Pilihan tersimpan dimuat otomatis · ${STATE.selectedPatches.size} patch aktif`);
     }
     return STATE.selectedPatches.size > 0;
   } catch (_) {
@@ -175,7 +188,6 @@ function applyPatchPresetData(presetArray) {
   if (typeof enforceNonRootGmsCore === 'function' && enforceNonRootGmsCore()) {
     matched = STATE.selectedPatches.size;
   }
-  savePatchSelectionDraft();
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
@@ -185,6 +197,7 @@ function applyPatchPresetData(presetArray) {
       }
     });
   }
+  savePatchSelectionDraft();
 
   document.getElementById('patchBulkMenu')?.classList.add('hidden');
   document.getElementById('btnPatchBulkMenu')?.setAttribute('aria-expanded', 'false');
@@ -261,3 +274,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnPresetMinimal')?.addEventListener('click', () => applyCuratedPreset('minimal'));
   document.getElementById('btnPresetPower')?.addEventListener('click', () => applyCuratedPreset('power'));
 });
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', () => {
+    if (STATE.selectedPatches?.size > 0) savePatchSelectionDraft();
+  });
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && STATE.selectedPatches?.size > 0) {
+      savePatchSelectionDraft();
+    }
+  });
+}

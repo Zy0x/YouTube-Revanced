@@ -1869,3 +1869,61 @@ test('Step 8 review removes duplicate build listener, detects Root-GmsCore confl
   assert.match(read('web/css/wizard-flow.css'), /#wizardStep8 \.wizard-pane-scrollable/);
   assert.match(read('web/js/ui-wizard.js'), /onlyNeedsUnknownConsent/);
 });
+
+test('Auto-save persists imported preset options, survives Step 4 mode switch, and restores on app reopen', () => {
+  const store = new Map();
+  const sandbox = {
+    STATE: {
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      currentSource: 'anddea',
+      targetMode: 'non-root',
+      patches: [
+        { name: 'Hide ads' },
+        { name: 'SponsorBlock' },
+        { name: 'GmsCore support' },
+        { name: 'Theme' }
+      ],
+      selectedPatches: new Set(),
+      selectedOptions: {},
+      activePreset: 'balanced'
+    },
+    RVX_STORAGE: {
+      local: {
+        getItem: k => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v))
+      }
+    },
+    enforceNonRootGmsCore: () => { sandbox.STATE.selectedPatches.add('GmsCore support'); return true; },
+    setText: () => {},
+    document: { addEventListener: () => {}, getElementById: () => null },
+    window: { addEventListener: () => {} }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-preset.js'), sandbox);
+
+  // Import preset JSON with custom options -> both patches AND options must be saved in draft.
+  sandbox.applyPatchPresetData([
+    {
+      pkgName: 'com.google.android.youtube',
+      patches: ['Hide ads', 'Theme'],
+      options: [{ key: 'darkThemeBackgroundColor', value: '#FF000000' }]
+    }
+  ]);
+
+  // Simulate closing and reopening the app (even with a different source fork for the same app).
+  sandbox.STATE.selectedPatches.clear();
+  sandbox.STATE.selectedOptions = {};
+  sandbox.STATE.activePreset = '';
+  const restored = sandbox.restorePatchSelectionDraft('com.google.android.youtube', 'anddea-fork');
+  assert.equal(restored, true);
+  assert.equal(sandbox.STATE.selectedPatches.has('Hide ads'), true);
+  assert.equal(sandbox.STATE.selectedPatches.has('Theme'), true);
+  assert.equal(sandbox.STATE.selectedOptions.darkThemeBackgroundColor, '#FF000000');
+  assert.equal(sandbox.STATE.activePreset, '');
+
+  // Verify Step 5 exit auto-saves and Step 4 setTargetMode does not overwrite non-empty selection.
+  const wizardSrc = read('web/js/ui-wizard.js');
+  assert.match(wizardSrc, /previousStep === 5[\s\S]*savePatchSelectionDraft\(\)/);
+  assert.match(wizardSrc, /if \(!STATE\.selectedPatches\.size && STATE\.activePreset\)/);
+  assert.match(wizardSrc, /const restored = typeof restorePatchSelectionDraft === 'function' && restorePatchSelectionDraft\(\)/);
+});

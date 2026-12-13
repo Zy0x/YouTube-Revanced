@@ -108,6 +108,9 @@ function mountWizardPatchSelectionPages() {
 function goToWizardStep(step) {
   if (step < 1 || step > 8) return;
   const previousStep = STATE.wizardStep;
+  if ((previousStep === 5 || step >= 6) && STATE.selectedPatches?.size > 0 && typeof savePatchSelectionDraft === 'function') {
+    savePatchSelectionDraft();
+  }
   if (step === 2) mountWizardPatchSelectionPages();
   if (step !== 2) {
     document.getElementById('modalWizardSourcePicker')?.classList.add('hidden');
@@ -191,8 +194,11 @@ function goToWizardStep(step) {
       renderWizardModeAndPatchesStep();
       break;
     case 5:
-      if (!STATE.selectedPatches.size && STATE.patches?.length && typeof applyCuratedPreset === 'function') {
-        applyCuratedPreset('balanced');
+      if (!STATE.selectedPatches.size && STATE.patches?.length) {
+        const restored = typeof restorePatchSelectionDraft === 'function' && restorePatchSelectionDraft();
+        if (!restored && typeof applyCuratedPreset === 'function') {
+          applyCuratedPreset('balanced');
+        }
       }
       renderWizardModeAndPatchesStep();
       break;
@@ -818,7 +824,13 @@ function setTargetMode(mode) {
   RVX_STORAGE.local.setItem('rvx_target_mode', STATE.targetMode);
   updateModeSwitcherUI();
   adjustMicrogForMode(STATE.targetMode);
-  if (STATE.activePreset) STATE.selectedPatches = RVX_UI.preset(STATE.patches, STATE.activePreset, STATE.targetMode);
+  if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
+  if (!STATE.selectedPatches.size && STATE.activePreset) {
+    STATE.selectedPatches = RVX_UI.preset(STATE.patches, STATE.activePreset, STATE.targetMode);
+  }
+  if (STATE.selectedPatches.size > 0 && typeof savePatchSelectionDraft === 'function') {
+    savePatchSelectionDraft();
+  }
   renderModeWorkspaceState();
 
   if (STATE.wizardStep === 5) {

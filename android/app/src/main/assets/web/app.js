@@ -733,6 +733,7 @@ function initEventListeners() {
     closePatchBulkMenu();
   });
   document.getElementById('btnWizPatchesAll')?.addEventListener('click', () => {
+    STATE.activePreset = '';
     STATE.patches.forEach(p => STATE.selectedPatches.add(p.name));
     if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     renderMorphePatchList('wizardPatchCategoriesContainer');
@@ -740,6 +741,7 @@ function initEventListeners() {
     closePatchBulkMenu();
   });
   document.getElementById('btnWizPatchesClear')?.addEventListener('click', () => {
+    STATE.activePreset = '';
     STATE.selectedPatches.clear();
     if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
     if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();

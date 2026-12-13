@@ -1,3 +1,6 @@
+## v2.1.94 (2026-12-13)
+- **Simpan & Muat Otomatis Pilihan Patch + Opsi Lintas Sesi**: Memperbaiki seluruh alur penyimpanan otomatis sehingga pilihan patch dan seluruh opsi kustom langsung tersimpan saat menekan **Lanjut · Pengaturan lanjutan**, saat memuat preset JSON (kini opsi ikut tersimpan setelah diterapkan), saat mengubah opsi/toggle, maupun saat aplikasi ditutup (`pagehide` / `visibilitychange`). Saat membuka ulang RVext Patcher, pemilihan mode **Root / Non-root** di Langkah 4 tidak lagi menimpa pilihan yang sudah dipulihkan, dan Langkah 5 otomatis memulihkan pilihan tersimpan (termasuk fallback per aplikasi) sebelum memakai bawaan.
+
 ## v2.1.93 (2026-12-13)
 - **Kotak Persetujuan Unduhan di Paling Bawah & Lebih Mencolok (Step 8)**: Memindahkan kotak centang **Saya setuju mengunduh berkas...** (`#unknownSizeConsent`) ke panel dock paling bawah tepat di atas tombol **Mulai patch**, dengan bingkai aksen tebal, judul tegas (*Persetujuan unduhan diperlukan*), kotak centang `22 px` yang mudah ditekan, serta transisi warna hijau konfirmasi saat dicentang sehingga selalu terlihat tanpa perlu menggulir dan tidak terlewat.
 
