@@ -125,12 +125,15 @@ window.rvxStorageDirectoryResult = function rvxStorageDirectoryResult(result) {
   setText('wizardStorageStatus', 'Folder dipilih. Akses tulis mesin build akan diperiksa sebelum lanjut.');
 };
 
-window.rvxStoragePermissionUpdated = function rvxStoragePermissionUpdated(granted) {
+window.rvxStoragePermissionUpdated = async function rvxStoragePermissionUpdated(granted) {
   if (!granted) return;
   document.getElementById('btnWizardStoragePermission')?.classList.add('hidden');
   document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
   setText('wizardStorageStatus', 'Izin akses file aktif. Memeriksa lokasi penyimpanan…');
   if (typeof showRvxToast === 'function') showRvxToast('Izin akses file aktif.');
+  if (window.RVX_RUNTIME?.allowsNativeBridge && typeof checkDaemonStatus === 'function') {
+    await checkDaemonStatus();
+  }
   if (STATE.wizardStep === 7 && STATE.wizardStorageDraft?.workspace && STATE.wizardStorageDraft?.output && !STATE.wizardStorageBusy) {
     validateWizardStorageAndContinue();
   }
@@ -146,6 +149,9 @@ async function validateWizardStorageAndContinue() {
   document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
   setText('wizardStorageStatus', 'Memeriksa lokasi penyimpanan…');
   try {
+    if ((!STATE.daemonOnline || STATE.engineMode !== 'local') && window.RVX_RUNTIME?.allowsNativeBridge && typeof checkDaemonStatus === 'function') {
+      await checkDaemonStatus();
+    }
     if (STATE.daemonOnline && STATE.engineMode === 'local') {
       if (!draft.workspace.path || !draft.output.path) throw new Error('Mesin native memerlukan folder pada perangkat yang menjalankan helper. Pilih kembali melalui aplikasi atau WebUI helper.');
       const putSelection = () => fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
@@ -318,7 +324,20 @@ function renderWizardResourcePlan(plan) {
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
   const unknown = Number(plan?.unknownSizeCount || 0);
-  document.getElementById('unknownSizeConsent')?.classList.toggle('hidden', unknown === 0);
+  const consentBox = document.getElementById('unknownSizeConsent');
+  if (consentBox) {
+    consentBox.classList.toggle('hidden', unknown === 0);
+    const consentCopy = consentBox.querySelector?.('.unknown-size-consent-copy small');
+    if (consentCopy) {
+      const unknownLabels = planItems
+        .filter(item => ['download', 'required'].includes(item.state) && (item.downloadBytes == null || Number(item.downloadBytes) <= 0))
+        .map(item => item.label)
+        .filter(Boolean);
+      consentCopy.textContent = unknownLabels.length
+        ? `Saya setuju mengunduh ${unknownLabels.join(', ')} yang ukurannya belum dicantumkan oleh server asal.`
+        : 'Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.';
+    }
+  }
   setText('downloadPlanTotal', formatReviewDownloadSummary(plan));
   const warning = document.getElementById('downloadPlanWarning');
   warning.textContent = plan?.enoughStorage === false ? 'Ruang penyimpanan tidak cukup. Pilih folder lain atau kosongkan ruang.' : '';
@@ -346,6 +365,13 @@ async function prepareWizardReview() {
   document.getElementById('downloadPlanList').innerHTML = '';
   updateWizardBuildValidation();
   try {
+    if ((!STATE.daemonOnline || STATE.engineMode !== 'local') && window.RVX_RUNTIME?.allowsNativeBridge && typeof checkDaemonStatus === 'function') {
+      await checkDaemonStatus();
+      if (request !== wizardReviewRequest || STATE.wizardStep !== 8 || key !== wizardReviewIdentity()) return;
+      document.getElementById('browserApkInputPanel').classList.toggle('hidden', STATE.engineMode !== 'browser' || !getBuildAvailability().ready);
+      document.getElementById('btnRefreshReviewResources').classList.toggle('hidden', !getBuildAvailability().ready);
+      updateWizardBuildValidation();
+    }
     if (!getBuildAvailability().ready) {
       const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
       const items = [
@@ -362,6 +388,23 @@ async function prepareWizardReview() {
     }
     let plan;
     if (STATE.engineMode === 'local') {
+      if (!STATE.wizardStorageValidated && STATE.wizardStorageDraft?.workspace?.path && STATE.wizardStorageDraft?.output?.path) {
+        const selRes = await fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
+          method: 'PUT',
+          headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            workspaceId: 'custom-workspace',
+            outputId: 'custom-output',
+            workspacePath: STATE.wizardStorageDraft.workspace.path,
+            outputPath: STATE.wizardStorageDraft.output.path
+          })
+        });
+        const selData = await selRes.json().catch(() => ({}));
+        if (selRes.ok) {
+          STATE.storageSelection = selData.selection;
+          STATE.wizardStorageValidated = true;
+        }
+      }
       if (!STATE.wizardStorageValidated) throw new Error('Pilih dan periksa Workspace serta Output pada tahap 7 terlebih dahulu.');
       const response = await fetch(`${STATE.daemonUrl}/api/v1/downloads/plan`, {
         method: 'POST', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(createLocalPatchPayload())

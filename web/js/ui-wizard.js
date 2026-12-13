@@ -930,12 +930,13 @@ function updateWizardBuildValidation(message = '') {
     buildButton.setAttribute('aria-describedby', 'wizardValidationNotice');
     buildButton.classList.toggle('hidden', !availability.ready);
     const destEl = buildButton.querySelector('.wizard-next-destination');
+    const needsConsent = Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
+    document.getElementById('unknownSizeConsent')?.classList.toggle('is-needs-consent', Boolean(configValid && availability.ready && !STATE.wizardReviewLoading && needsConsent));
     if (destEl) {
-      const needsConsent = Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
       destEl.textContent = valid
         ? 'Unduh resource & buat APK'
         : needsConsent
-          ? 'Centang persetujuan ukuran berkas dulu'
+          ? 'Setujui unduhan di atas dulu'
           : STATE.wizardReviewLoading
             ? 'Memeriksa resource…'
             : 'Periksa catatan di atas dulu';

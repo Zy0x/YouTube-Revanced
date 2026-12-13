@@ -2189,3 +2189,147 @@ test('smart Non-root and Root result flow adapts to Shizuku, Root, and installed
   assert.equal(els.get('btnResultMount').textContent, 'Pasang Ulang (Root)');
   assert.equal(els.get('btnResultZip').classList.contains('hidden'), false);
 });
+
+test('Step 8 auto-recovers daemon connection after startup restart and highlights unknown-size consent clearly', async () => {
+  const apiSrc = read('web/js/api.js');
+  const flowSrc = read('web/js/ui-wizard-flow.js');
+  const wizardSrc = read('web/js/ui-wizard.js');
+  const daemonMgrSrc = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+
+  assert.match(daemonMgrSrc, /waitForDaemonExit\(/);
+  assert.match(daemonMgrSrc, /killStaleDaemonProcesses\(/);
+  assert.match(apiSrc, /const timeouts = \[2200, 3000, 3500\]/);
+  assert.match(flowSrc, /window\.rvxStoragePermissionUpdated = async function/);
+  assert.match(flowSrc, /if \(\(!STATE\.daemonOnline \|\| STATE\.engineMode !== 'local'\) && window\.RVX_RUNTIME\?\.allowsNativeBridge && typeof checkDaemonStatus === 'function'\)/);
+  assert.match(wizardSrc, /Setujui unduhan di atas dulu/);
+  assert.match(wizardSrc, /is-needs-consent/);
+
+  const consentSmall = { textContent: '' };
+  const consentClasses = new Set(['hidden']);
+  const consentBox = {
+    classList: {
+      toggle: (cls, force) => { if (force === undefined) consentClasses.has(cls) ? consentClasses.delete(cls) : consentClasses.add(cls); else if (force) consentClasses.add(cls); else consentClasses.delete(cls); },
+      add: cls => consentClasses.add(cls),
+      remove: cls => consentClasses.delete(cls),
+      contains: cls => consentClasses.has(cls)
+    },
+    querySelector: sel => (sel === '.unknown-size-consent-copy small' ? consentSmall : null)
+  };
+  const checkbox = { checked: false };
+  const destEl = { textContent: '' };
+  const buildBtn = {
+    disabled: false,
+    title: '',
+    classList: { toggle() {} },
+    setAttribute() {},
+    querySelector: sel => (sel === '.wizard-next-destination' ? destEl : null)
+  };
+  const noticeClasses = new Set(['hidden']);
+  const notice = { textContent: '', classList: { toggle: (cls, f) => f ? noticeClasses.add(cls) : noticeClasses.delete(cls) } };
+  const planList = { innerHTML: '' };
+  const planWarn = { textContent: '', classList: { toggle() {} } };
+  const refreshBtn = { classList: { toggle() {} } };
+  const browserPanel = { classList: { toggle() {} } };
+  const patchDetails = { innerHTML: '' };
+  const compatAlert = { className: '', innerHTML: '', querySelector: () => null };
+  const els = new Map([
+    ['unknownSizeConsent', consentBox],
+    ['checkUnknownSizeConsent', checkbox],
+    ['btnWizardStartBuild', buildBtn],
+    ['wizardValidationNotice', notice],
+    ['downloadPlanList', planList],
+    ['downloadPlanWarning', planWarn],
+    ['btnRefreshReviewResources', refreshBtn],
+    ['browserApkInputPanel', browserPanel],
+    ['reviewPatchDetails', patchDetails],
+    ['reviewCompatAlert', compatAlert]
+  ]);
+  const calls = [];
+  const sandbox = {
+    STATE: {
+      wizardStep: 8,
+      daemonOnline: false,
+      daemonUrl: '',
+      engineMode: 'browser',
+      wizardStorageValidated: false,
+      wizardStorageDraft: {
+        workspace: { type: 'path', path: '/storage/emulated/0/Rvext/Workspace' },
+        output: { type: 'path', path: '/storage/emulated/0/Rvext/Output' }
+      },
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      currentSource: 'morphe',
+      sources: [{ id: 'morphe', bundleStatus: 'ready', repository: 'MorpheApp/morphe-patches' }],
+      patchTag: 'v2.6.0-dev.13',
+      currentVersion: '21.49.127',
+      targetMode: 'non-root',
+      patches: [{ name: 'GmsCore support' }],
+      selectedPatches: new Set(['GmsCore support']),
+      buildSession: { status: 'idle' }
+    },
+    window: { RVX_RUNTIME: { allowsNativeBridge: true } },
+    document: { getElementById: id => els.get(id) || null, querySelectorAll: () => [] },
+    RVX_UI: {
+      buildKey: () => 'yt|morphe|v2.6.0-dev.13|21.49.127|non-root|GmsCore support|/storage/emulated/0/Rvext/Workspace|/storage/emulated/0/Rvext/Output',
+      isGms: name => name === 'GmsCore support',
+      canStartDownload: (plan, opts) => Boolean(plan && (!(Number(plan.unknownSizeCount) > 0) || opts?.acceptedUnknown))
+    },
+    RVX_STORAGE: { local: { setItem() {}, getItem: () => null } },
+    checkDaemonStatus: async () => {
+      calls.push('checkDaemonStatus');
+      sandbox.STATE.daemonOnline = true;
+      sandbox.STATE.engineMode = 'local';
+      return true;
+    },
+    getBuildAvailability: () => ({
+      ready: sandbox.STATE.daemonOnline && sandbox.STATE.engineMode === 'local',
+      message: sandbox.STATE.daemonOnline ? '' : 'Build belum tersedia di browser ini.'
+    }),
+    createLocalPatchPayload: () => ({ package_name: 'com.google.android.youtube' }),
+    daemonAuthHeaders: (extra = {}) => extra,
+    getSelectedSourceRelease: () => ({ tag_name: 'v2.6.0-dev.13' }),
+    fetch: async url => {
+      calls.push(url);
+      if (url.endsWith('/api/v1/storage/selection')) {
+        return { ok: true, json: async () => ({ selection: { workspaceId: 'custom-workspace' } }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          planId: 'plan-fresh',
+          expiresAt: Math.floor(Date.now() / 1000) + 600,
+          unknownSizeCount: 1,
+          knownDownloadBytes: 24 * 1024 * 1024,
+          items: [
+            { id: 'bundle', label: 'Bundle patch', state: 'download', downloadBytes: 24 * 1024 * 1024 },
+            { id: 'apk', label: 'APK com.google.android.youtube', state: 'required', downloadBytes: null }
+          ]
+        })
+      };
+    },
+    escapeHtml: s => String(s || ''),
+    setText: () => {},
+    formatDownloadBytes: b => `${Math.round(b / (1024 * 1024))} MB`,
+    renderDownloadPlanItem: (_i, l, d, s) => `<div>${l}:${d}:${s}</div>`,
+    savePatchSelectionDraft: () => {}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-wizard-flow.js'), sandbox);
+  const startIdx = wizardSrc.indexOf('function updateWizardBuildValidation');
+  const endIdx = wizardSrc.indexOf('function persistWizardConfiguration');
+  vm.runInContext(wizardSrc.slice(startIdx, endIdx), sandbox);
+
+  await sandbox.prepareWizardReview();
+  assert.equal(calls[0], 'checkDaemonStatus');
+  assert.equal(calls[1], '/api/v1/storage/selection');
+  assert.equal(calls[2], '/api/v1/downloads/plan');
+  assert.equal(sandbox.STATE.wizardStorageValidated, true);
+  assert.equal(buildBtn.disabled, true);
+  assert.equal(destEl.textContent, 'Setujui unduhan di atas dulu');
+  assert.equal(consentClasses.has('is-needs-consent'), true);
+  assert.match(consentSmall.textContent, /APK com\.google\.android\.youtube/);
+
+  checkbox.checked = true;
+  assert.equal(sandbox.updateWizardBuildValidation(), true);
+  assert.equal(buildBtn.disabled, false);
+  assert.equal(destEl.textContent, 'Unduh resource & buat APK');
+});

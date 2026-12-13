@@ -65,6 +65,55 @@ class DaemonManager(private val context: Context) {
         }
     }
 
+    private fun findWorkingSu(): Pair<String, Boolean>? {
+        if (!BuildConfig.PREFER_ROOT) return null
+        val suCandidates = arrayOf(
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/system_ext/bin/su",
+            "/sbin/su",
+            "/data/adb/ap/bin/su",
+            "/data/adb/ksu/bin/su",
+            "/data/adb/magisk/su",
+            "/debug_ramdisk/su",
+            "su"
+        )
+        for (bin in suCandidates) {
+            try {
+                val masterProc = ProcessBuilder(bin, "-M", "-c", "id").start()
+                val masterOut = masterProc.inputStream.bufferedReader().readText()
+                masterProc.waitFor()
+                if (masterOut.contains("uid=0")) return bin to true
+                val p = ProcessBuilder(bin, "-c", "id").start()
+                val out = p.inputStream.bufferedReader().readText()
+                p.waitFor()
+                if (out.contains("uid=0")) return bin to false
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
+    private suspend fun waitForDaemonExit(port: Int, maxWaitMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + maxWaitMs
+        while (System.currentTimeMillis() < deadline) {
+            if (!isDaemonAlive(port)) return true
+            kotlinx.coroutines.delay(120)
+        }
+        return !isDaemonAlive(port)
+    }
+
+    private fun killStaleDaemonProcesses(workingSu: Pair<String, Boolean>?, modPath: String) {
+        val killCmd = "for p in /proc/[0-9]*; do [ -r \"\$p/cmdline\" ] || continue; set -- \$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null); case \"\$1:\$2:\$3\" in */librvx_daemon.so:--modpath:$modPath) kill -9 \"\${p#/proc/}\" 2>/dev/null || kill \"\${p#/proc/}\" 2>/dev/null || true ;; esac; done"
+        try {
+            if (workingSu != null) {
+                val args = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", killCmd) else arrayOf(workingSu.first, "-c", killCmd)
+                ProcessBuilder(*args).start().waitFor(2, TimeUnit.SECONDS)
+            } else {
+                ProcessBuilder("sh", "-c", killCmd).start().waitFor(2, TimeUnit.SECONDS)
+            }
+        } catch (_: Exception) {}
+    }
+
     suspend fun restartDaemon(): Boolean = withContext(Dispatchers.IO) {
         if (restartInProgress) {
             return@withContext pollUntilReady(maxWaitMs = 8000)
@@ -75,12 +124,12 @@ class DaemonManager(private val context: Context) {
             if (isDaemonAlive(activePort)) {
                 Log.i(TAG, "Requesting graceful shutdown of existing daemon on port $activePort")
                 requestRemoteDaemonShutdown(activePort)
-                val deadline = System.currentTimeMillis() + 3000L
-                while (System.currentTimeMillis() < deadline && isDaemonAlive(activePort)) {
-                    kotlinx.coroutines.delay(100)
+                if (!waitForDaemonExit(activePort, 3000L)) {
+                    killStaleDaemonProcesses(findWorkingSu(), context.filesDir.absolutePath)
+                    waitForDaemonExit(activePort, 1500L)
                 }
             }
-            startDaemon(forceRestart = false)
+            startDaemon(forceRestart = true)
         } finally {
             restartInProgress = false
         }
@@ -92,6 +141,7 @@ class DaemonManager(private val context: Context) {
             extractWebAssets()
             val hasStoragePerm = hasExternalStoragePermission()
             val prevStoragePerm = storagePermPrefs().getBoolean("storage_perm_granted", false)
+            val workingSu = findWorkingSu()
             if (isDaemonAlive()) {
                 val needsFreshNamespace = forceRestart || (hasStoragePerm && !prevStoragePerm)
                 if (!needsFreshNamespace) {
@@ -101,9 +151,9 @@ class DaemonManager(private val context: Context) {
                 Log.i(TAG, "Storage permission changed ($prevStoragePerm -> $hasStoragePerm); restarting daemon for fresh mount namespace")
                 stopDaemon()
                 requestRemoteDaemonShutdown(activePort)
-                val deadline = System.currentTimeMillis() + 3000L
-                while (System.currentTimeMillis() < deadline && isDaemonAlive(activePort)) {
-                    kotlinx.coroutines.delay(100)
+                if (!waitForDaemonExit(activePort, 3000L)) {
+                    killStaleDaemonProcesses(workingSu, context.filesDir.absolutePath)
+                    waitForDaemonExit(activePort, 1500L)
                 }
             }
 
@@ -132,43 +182,11 @@ class DaemonManager(private val context: Context) {
             builder.environment()["RVX_RESEAM_ANDROID_HOST_TOKEN"] = reseamHostToken
             builder.redirectErrorStream(true)
 
-            val suCandidates = arrayOf(
-                "/system/bin/su",
-                "/system/xbin/su",
-                "/system_ext/bin/su",
-                "/sbin/su",
-                "/data/adb/ap/bin/su",
-                "/data/adb/ksu/bin/su",
-                "/data/adb/magisk/su",
-                "/debug_ramdisk/su",
-                "su"
-            )
-            var suSupportsMountMaster = false
-            val workingSu = if (!BuildConfig.PREFER_ROOT) null else suCandidates.firstOrNull { bin ->
-                try {
-                    val masterProc = ProcessBuilder(bin, "-M", "-c", "id").start()
-                    val masterOut = masterProc.inputStream.bufferedReader().readText()
-                    masterProc.waitFor()
-                    if (masterOut.contains("uid=0")) {
-                        suSupportsMountMaster = true
-                        true
-                    } else {
-                        val p = ProcessBuilder(bin, "-c", "id").start()
-                        val out = p.inputStream.bufferedReader().readText()
-                        p.waitFor()
-                        out.contains("uid=0")
-                    }
-                } catch (_: Exception) {
-                    false
-                }
-            }
-
             val proc = if (workingSu != null) {
-                Log.i(TAG, "Root available ($workingSu, mountMaster=$suSupportsMountMaster). Spawning daemon via root shell.")
+                Log.i(TAG, "Root available (${workingSu.first}, mountMaster=${workingSu.second}). Spawning daemon via root shell.")
                 val modPath = workingDir.absolutePath
-                val cleanStale = "for p in /proc/[0-9]*; do [ -r \"\$p/cmdline\" ] || continue; set -- \$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null); case \"\$1:\$2:\$3\" in */librvx_daemon.so:--modpath:$modPath) kill \"\${p#/proc/}\" 2>/dev/null || true ;; esac; done"
-                val suCmd = "$cleanStale; sleep 0.2; export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
-                val suArgs = if (suSupportsMountMaster) arrayOf(workingSu, "-M", "-c", suCmd) else arrayOf(workingSu, "-c", suCmd)
+                val suCmd = "export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
+                val suArgs = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", suCmd) else arrayOf(workingSu.first, "-c", suCmd)
                 ProcessBuilder(*suArgs)
                     .directory(workingDir)
                     .redirectErrorStream(true)

@@ -766,30 +766,40 @@ async function checkDaemonStatus() {
     return false;
   }
 
-  try {
-    // Root WebUI talks only to its own origin. Hosted pages and file:// pages
-    // never scan loopback ports or request a native session.
-    const res = await fetch('/api/v1/system/status', { signal: rvxTimeoutSignal(1600) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (!data || data.web_runtime !== 'local-daemon') throw new Error('Bukan RVX Root WebUI');
-    STATE.daemonOnline = true;
-    STATE.daemonUrl = '';
-    STATE.daemonVersion = data.daemon_version || '2.1.30';
-    STATE.daemonStatus = data;
-    STATE.deviceAccessMode = data.access_mode || 'root-integrated';
-    await ensureDaemonSession('');
-    setEngineMode('local');
-    return true;
-  } catch (_) {
-    STATE.daemonOnline = false;
-    STATE.daemonUrl = '';
-    STATE.daemonStatus = null;
-    STATE.deviceAccessMode = 'root-helper-unavailable';
-    setEngineMode('browser');
-    try { STATE.portableEngineManifest = await RVX_LOCAL_ENGINE.loadManifest(); } catch (_) { STATE.portableEngineManifest = null; }
-    return false;
+  // Retry transient startup/restart delays before falling back to browser mode so a
+  // fresh install or storage-permission daemon restart never leaves Step 8 stuck offline.
+  const timeouts = [2200, 3000, 3500];
+  for (let attempt = 0; attempt < timeouts.length; attempt++) {
+    try {
+      // Root WebUI talks only to its own origin. Hosted pages and file:// pages
+      // never scan loopback ports or request a native session.
+      const res = await fetch('/api/v1/system/status', { signal: rvxTimeoutSignal(timeouts[attempt]) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || data.web_runtime !== 'local-daemon') throw new Error('Bukan RVX Root WebUI');
+      STATE.daemonOnline = true;
+      STATE.daemonUrl = '';
+      STATE.daemonVersion = data.daemon_version || '2.2.1';
+      STATE.daemonStatus = data;
+      STATE.deviceAccessMode = data.access_mode || 'root-integrated';
+      await ensureDaemonSession('');
+      setEngineMode('local');
+      if (typeof renderRuntimeAvailability === 'function') renderRuntimeAvailability();
+      return true;
+    } catch (_) {
+      if (attempt < timeouts.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 450));
+      }
+    }
   }
+  STATE.daemonOnline = false;
+  STATE.daemonUrl = '';
+  STATE.daemonStatus = null;
+  STATE.deviceAccessMode = 'root-helper-unavailable';
+  setEngineMode('browser');
+  try { STATE.portableEngineManifest = await RVX_LOCAL_ENGINE.loadManifest(); } catch (_) { STATE.portableEngineManifest = null; }
+  if (typeof renderRuntimeAvailability === 'function') renderRuntimeAvailability();
+  return false;
 }
 
 async function loadDaemonSessionInfo() {

@@ -279,6 +279,11 @@
 #wizardStep8 .unknown-size-consent-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #wizardStep8 .unknown-size-consent-copy strong { font-size: 13px; font-weight: 700; color: var(--rvx-accent); line-height: 1.3; }
 #wizardStep8 .unknown-size-consent-copy small { font-size: 12.5px; line-height: 1.4; color: var(--rvx-ink); }
+#wizardStep8 .review-bottom-consent.is-needs-consent:not(:has(input:checked)) {
+  border-color: var(--rvx-accent);
+  background: color-mix(in srgb, var(--rvx-accent) 22%, var(--rvx-panel));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rvx-accent) 28%, transparent);
+}
 #wizardStep8 .review-bottom-consent:has(input:checked) {
   border-color: color-mix(in srgb, var(--m3-success, #34d399) 62%, var(--rvx-line));
   background: color-mix(in srgb, var(--m3-success, #34d399) 12%, var(--rvx-panel));
