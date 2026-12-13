@@ -1927,3 +1927,41 @@ test('Auto-save persists imported preset options, survives Step 4 mode switch, a
   assert.match(wizardSrc, /if \(!STATE\.selectedPatches\.size && STATE\.activePreset\)/);
   assert.match(wizardSrc, /const restored = typeof restorePatchSelectionDraft === 'function' && restorePatchSelectionDraft\(\)/);
 });
+
+test('Step 8 resource plan displays real storedBytes for ready/cached items and downloadBytes for downloads', () => {
+  const planList = { innerHTML: '' };
+  const planWarn = { textContent: '', classList: { toggle() {} } };
+  const unknownConsent = { classList: { toggle() {} } };
+  const els = new Map([
+    ['downloadPlanList', planList],
+    ['downloadPlanWarning', planWarn],
+    ['unknownSizeConsent', unknownConsent]
+  ]);
+  const sandbox = {
+    STATE: { targetMode: 'non-root', currentApp: { packageName: 'com.google.android.youtube' }, patches: [], selectedPatches: new Set() },
+    RVX_UI: { isGms: () => false },
+    escapeHtml: s => String(s || ''),
+    setText: () => {},
+    formatDownloadBytes: b => `${Math.round(b / 1024)} KB`,
+    renderDownloadPlanItem: (_icon, label, detail, state) => `<div data-label="${label}">${detail}|${state}</div>`,
+    window: {},
+    document: { getElementById: id => els.get(id) || null }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/js/ui-wizard-flow.js'), sandbox);
+
+  sandbox.renderWizardResourcePlan({
+    knownDownloadBytes: 140 * 1024 * 1024,
+    unknownSizeCount: 0,
+    items: [
+      { id: 'metadata', label: 'Metadata kompatibilitas', state: 'ready', storedBytes: 256 * 1024, downloadBytes: 0 },
+      { id: 'cli', label: 'Mesin Reseam Native', state: 'ready', storedBytes: 15 * 1024 * 1024, downloadBytes: 0 },
+      { id: 'bundle', label: 'Bundle patch', state: 'cached', storedBytes: 8 * 1024 * 1024, downloadBytes: 0 },
+      { id: 'apk', label: 'APK com.google.android.youtube', state: 'required', storedBytes: null, downloadBytes: 140 * 1024 * 1024 }
+    ]
+  });
+  assert.match(planList.innerHTML, /256 KB · Tersedia di memori & cache\./);
+  assert.match(planList.innerHTML, /15360 KB · Tersedia di perangkat\./);
+  assert.match(planList.innerHTML, /8192 KB · Tersedia di perangkat\./);
+  assert.match(planList.innerHTML, /143360 KB untuk diunduh\./);
+});

@@ -1,3 +1,6 @@
+## v2.1.95 (2026-12-13)
+- **Tampilkan Ukuran Nyata Seluruh Resource di Halaman Tinjau Pilihan (Step 8)**: Menampilkan ukuran aktual (`storedBytes` & `downloadBytes`) untuk setiap item termasuk **Metadata kompatibilitas**, **Bundle patch** (lokal maupun unduhan dengan fallback ukuran aset rilis GitHub & `Range: bytes=0-0`), **Mesin Reseam Native / Mesin Morphe**, **Java Runtime**, serta **APK target** (termasuk deteksi ukuran APK dari APKMirror saat belum ada di cache lokal).
+
 ## v2.1.94 (2026-12-13)
 - **Simpan & Muat Otomatis Pilihan Patch + Opsi Lintas Sesi**: Memperbaiki seluruh alur penyimpanan otomatis sehingga pilihan patch dan seluruh opsi kustom langsung tersimpan saat menekan **Lanjut · Pengaturan lanjutan**, saat memuat preset JSON (kini opsi ikut tersimpan setelah diterapkan), saat mengubah opsi/toggle, maupun saat aplikasi ditutup (`pagehide` / `visibilitychange`). Saat membuka ulang RVext Patcher, pemilihan mode **Root / Non-root** di Langkah 4 tidak lagi menimpa pilihan yang sudah dipulihkan, dan Langkah 5 otomatis memulihkan pilihan tersimpan (termasuk fallback per aplikasi) sebelum memakai bawaan.
 

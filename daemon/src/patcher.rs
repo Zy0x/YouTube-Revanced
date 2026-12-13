@@ -52,7 +52,11 @@ pub struct PatchRequest {
     #[serde(default)]
     pub patch_bundle_url: Option<String>,
     #[serde(default)]
+    pub patch_bundle_size: Option<u64>,
+    #[serde(default)]
     pub manifest_url: Option<String>,
+    #[serde(default)]
+    pub manifest_bytes: Option<u64>,
     #[serde(default)]
     pub patch_bundle_sha256: Option<String>,
     #[serde(default)]

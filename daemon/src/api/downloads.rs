@@ -15,17 +15,53 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 async fn remote_content_length(client: &reqwest::Client, url: &str) -> Option<u64> {
-    let response = client.head(url).send().await.ok()?;
+    if let Ok(response) = client
+        .head(url)
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+    {
+        if response.status().is_success() {
+            if let Some(len) = response
+                .headers()
+                .get(header::CONTENT_LENGTH)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.parse::<u64>().ok())
+                .filter(|&n| n > 0)
+            {
+                return Some(len);
+            }
+        }
+    }
+
+    // Fallback for servers/CDNs that reject HEAD or omit Content-Length on HEAD.
+    let response = client
+        .get(url)
+        .header(header::RANGE, "bytes=0-0")
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+        .ok()?;
     if !response.status().is_success() {
         return None;
     }
+    if let Some(range) = response
+        .headers()
+        .get(header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(total) = range.rsplit('/').next().and_then(|s| s.parse::<u64>().ok()) {
+            if total > 0 {
+                return Some(total);
+            }
+        }
+    }
     response
         .headers()
-        .get(header::CONTENT_LENGTH)?
-        .to_str()
-        .ok()?
-        .parse()
-        .ok()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|&n| n > 0)
 }
 
 pub(crate) async fn create_download_plan(
@@ -186,7 +222,7 @@ pub(crate) async fn create_download_plan(
     )
     .await;
 
-    let (bundle_size, cli_size, jre_size) = tokio::join!(
+    let (bundle_size, cli_size, jre_size, remote_apk_size) = tokio::join!(
         async {
             if bundle_cached {
                 tokio::fs::metadata(&bundle_path)
@@ -194,7 +230,10 @@ pub(crate) async fn create_download_plan(
                     .ok()
                     .map(|m| m.len())
             } else {
-                remote_content_length(&state.client, bundle_url).await
+                match remote_content_length(&state.client, bundle_url).await {
+                    Some(size) => Some(size),
+                    None => request.patch_bundle_size.filter(|&n| n > 0),
+                }
             }
         },
         async {
@@ -213,11 +252,24 @@ pub(crate) async fn create_download_plan(
                 remote_content_length(&state.client, crate::jre::JRE_DOWNLOAD_URL).await
             }
         },
+        async {
+            if apk_local.is_some() {
+                None
+            } else {
+                crate::apkmirror::probe_apkmirror_apk_size(
+                    &state.client,
+                    &request.package_name,
+                    &request.target_version,
+                )
+                .await
+            }
+        },
     );
     let apk_size = match apk_local.as_ref() {
         Some(path) => tokio::fs::metadata(path).await.ok().map(|m| m.len()),
         None => None,
     };
+    let metadata_size = request.manifest_bytes.filter(|&n| n > 0).unwrap_or(0);
     let jre_home = java
         .as_ref()
         .and_then(|path| path.parent())
@@ -249,7 +301,7 @@ pub(crate) async fn create_download_plan(
         })
     };
     let mut items = vec![
-        json!({"id":"metadata", "label":"Metadata kompatibilitas", "state":"ready", "downloadBytes":0, "storedBytes":0, "destination":"Memori sesi", "sizeSource":"manifest"}),
+        json!({"id":"metadata", "label":"Metadata kompatibilitas", "state":"ready", "downloadBytes":0, "storedBytes": metadata_size, "destination":"Memori sesi", "sizeSource":"manifest"}),
         item(
             "bundle",
             "Bundle patch",
@@ -313,7 +365,11 @@ pub(crate) async fn create_download_plan(
             } else {
                 "required"
             },
-            if apk_local.is_some() { Some(0) } else { None },
+            if apk_local.is_some() {
+                Some(0)
+            } else {
+                remote_apk_size
+            },
             apk_size,
             apk_local.as_deref().unwrap_or(&cache),
             apk_local.is_none(),

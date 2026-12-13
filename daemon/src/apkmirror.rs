@@ -218,3 +218,118 @@ pub async fn scrape_and_download_apkmirror(
         .map_err(|e| e.to_string())?;
     Ok(target_file.to_path_buf())
 }
+
+fn apkmirror_slugs(package_name: &str) -> Option<(&'static str, &'static str)> {
+    match package_name {
+        "com.google.android.youtube" => Some(("google-inc", "youtube")),
+        "com.google.android.apps.youtube.music" => Some(("google-inc", "youtube-music")),
+        "com.twitter.android" => Some(("x-corp", "twitter")),
+        "com.reddit.frontpage" => Some(("redditinc", "reddit")),
+        _ => None,
+    }
+}
+
+pub(crate) fn parse_apkmirror_size_from_html(html: &str) -> Option<u64> {
+    // First prefer exact "(149,422,080 bytes)" when present on variant pages.
+    if let Some(bytes_pos) = html.find(" bytes)") {
+        let slice = &html[..bytes_pos];
+        if let Some(open_pos) = slice.rfind('(') {
+            let digits: String = slice[open_pos + 1..]
+                .chars()
+                .filter(|ch| ch.is_ascii_digit())
+                .collect();
+            if let Ok(parsed) = digits.parse::<u64>() {
+                if parsed >= 100_000 {
+                    return Some(parsed);
+                }
+            }
+        }
+    }
+
+    // Fallback: parse size near the first APK variant link (e.g. "142.5 MB" or "54.12 MB").
+    let search_slice = html
+        .find("-android-apk-download/")
+        .or_else(|| html.find("-apk-download/"))
+        .map(|pos| {
+            let end = (pos + 2500).min(html.len());
+            &html[pos..end]
+        })
+        .unwrap_or(html);
+
+    for (unit, multiplier) in [
+        (" GB", 1024.0_f64 * 1024.0 * 1024.0),
+        (" MB", 1024.0 * 1024.0),
+        (" KB", 1024.0),
+    ] {
+        let mut offset = 0;
+        while let Some(idx) = search_slice[offset..].find(unit) {
+            let abs = offset + idx;
+            let prefix = search_slice[..abs].trim_end();
+            let num_start = prefix
+                .rfind(|c: char| !(c.is_ascii_digit() || c == '.'))
+                .map(|i| i + 1)
+                .unwrap_or(0);
+            if let Ok(val) = prefix[num_start..].parse::<f64>() {
+                if val > 0.0 && val < 4096.0 {
+                    let bytes = (val * multiplier).round() as u64;
+                    if bytes >= 500_000 {
+                        return Some(bytes);
+                    }
+                }
+            }
+            offset = abs + unit.len();
+        }
+    }
+    None
+}
+
+pub async fn probe_apkmirror_apk_size(
+    client: &reqwest::Client,
+    package_name: &str,
+    version: &str,
+) -> Option<u64> {
+    let (org_slug, app_slug) = apkmirror_slugs(package_name)?;
+    let clean_ver = version.trim().trim_start_matches('v');
+    if clean_ver.is_empty() {
+        return None;
+    }
+    let v_slug = clean_ver.replace('.', "-");
+    let release_url = format!(
+        "https://www.apkmirror.com/apk/{}/{}/{}-{}-release/",
+        org_slug, app_slug, app_slug, v_slug
+    );
+    let res = client
+        .get(&release_url)
+        .timeout(std::time::Duration::from_secs(6))
+        .header("User-Agent", USER_AGENT)
+        .header(
+            "Accept",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        )
+        .send()
+        .await
+        .ok()?;
+    if !res.status().is_success() {
+        return None;
+    }
+    let html = res.text().await.ok()?;
+    parse_apkmirror_size_from_html(&html)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_apkmirror_size_from_html;
+
+    #[test]
+    fn parses_apkmirror_variant_size_from_html() {
+        let variant_html = r#"<div class="appspec-value">142.5 MB (149,422,080 bytes)</div>"#;
+        assert_eq!(
+            parse_apkmirror_size_from_html(variant_html),
+            Some(149_422_080)
+        );
+
+        let release_html = r#"<a href="/apk/google-inc/youtube/youtube-20-12-46-release/youtube-20-12-46-android-apk-download/">APK</a><span class="infoSlide-value">138.4 MB</span>"#;
+        let parsed = parse_apkmirror_size_from_html(release_html).unwrap();
+        assert!(parsed > 140_000_000 && parsed < 150_000_000);
+    }
+}

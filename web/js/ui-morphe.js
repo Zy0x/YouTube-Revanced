@@ -590,9 +590,13 @@ function createLocalPatchPayload() {
     bundle_format: bundleFormat,
     reseam_public_key: reseamPublicKey,
     patch_bundle_url: bundleUrl,
+    patch_bundle_size: Number(selectedAsset?.size) > 0 ? Number(selectedAsset.size) : null,
     patch_bundle_sha256: nativeMpp.sha256 || null,
     source_commit: activeRelease?.sourceCommit || null,
     manifest_sha256: activeRelease?.manifestSha256 || null,
+    manifest_bytes: Array.isArray(STATE.allManifestPatches) && STATE.allManifestPatches.length
+      ? new Blob([JSON.stringify(STATE.allManifestPatches)]).size
+      : null,
     // Compatibility metadata was already verified during release selection.
     // Engine only consumes the downloaded bundle, so do not re-fetch manifest.
     manifest_url: null,

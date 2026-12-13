@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.94
+   Version: 2.1.95
    ========================================================================== */
 
 /* ==========================================================================
@@ -16552,9 +16552,13 @@ function createLocalPatchPayload() {
     bundle_format: bundleFormat,
     reseam_public_key: reseamPublicKey,
     patch_bundle_url: bundleUrl,
+    patch_bundle_size: Number(selectedAsset?.size) > 0 ? Number(selectedAsset.size) : null,
     patch_bundle_sha256: nativeMpp.sha256 || null,
     source_commit: activeRelease?.sourceCommit || null,
     manifest_sha256: activeRelease?.manifestSha256 || null,
+    manifest_bytes: Array.isArray(STATE.allManifestPatches) && STATE.allManifestPatches.length
+      ? new Blob([JSON.stringify(STATE.allManifestPatches)]).size
+      : null,
     // Compatibility metadata was already verified during release selection.
     // Engine only consumes the downloaded bundle, so do not re-fetch manifest.
     manifest_url: null,
@@ -23457,7 +23461,19 @@ function renderWizardResourcePlan(plan) {
   const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
   const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
-    const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran menyesuaikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : 'Disiapkan pada tahap proses.');
+    const storedBytes = Number(item.storedBytes || 0);
+    const downloadBytes = item.downloadBytes == null ? null : Number(item.downloadBytes);
+    const detail = item.detail || (
+      ['cached', 'ready'].includes(item.state)
+        ? (storedBytes > 0
+            ? `${formatDownloadBytes(storedBytes)} · ${item.id === 'metadata' ? 'Tersedia di memori & cache.' : 'Tersedia di perangkat.'}`
+            : 'Menggunakan berkas yang sudah tersedia.')
+        : ['download', 'required'].includes(item.state)
+          ? (downloadBytes != null && downloadBytes > 0
+              ? `${formatDownloadBytes(downloadBytes)} untuk diunduh.`
+              : 'Ukuran belum dicantumkan server asal.')
+          : 'Disiapkan pada tahap proses.'
+    );
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
   const unknown = Number(plan?.unknownSizeCount || 0);

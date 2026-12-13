@@ -302,7 +302,19 @@ function renderWizardResourcePlan(plan) {
   const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
   const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
-    const detail = item.detail || (['cached', 'ready'].includes(item.state) ? 'Menggunakan berkas yang sudah tersedia.' : ['download', 'required'].includes(item.state) ? item.downloadBytes == null ? 'Ukuran menyesuaikan server asal.' : `${formatDownloadBytes(item.downloadBytes)} untuk diunduh.` : 'Disiapkan pada tahap proses.');
+    const storedBytes = Number(item.storedBytes || 0);
+    const downloadBytes = item.downloadBytes == null ? null : Number(item.downloadBytes);
+    const detail = item.detail || (
+      ['cached', 'ready'].includes(item.state)
+        ? (storedBytes > 0
+            ? `${formatDownloadBytes(storedBytes)} · ${item.id === 'metadata' ? 'Tersedia di memori & cache.' : 'Tersedia di perangkat.'}`
+            : 'Menggunakan berkas yang sudah tersedia.')
+        : ['download', 'required'].includes(item.state)
+          ? (downloadBytes != null && downloadBytes > 0
+              ? `${formatDownloadBytes(downloadBytes)} untuk diunduh.`
+              : 'Ukuran belum dicantumkan server asal.')
+          : 'Disiapkan pada tahap proses.'
+    );
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
   const unknown = Number(plan?.unknownSizeCount || 0);
