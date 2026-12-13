@@ -781,17 +781,17 @@ button:focus-visible,
 .morphe-home-greeting { max-width: none; margin: 0 0 18px; text-align: left; font-size: 26px; }
 .dashboard-top-nav { min-height: 68px; margin-bottom: 24px; }
 .morphe-home-center { padding: 0; }
-.build-result-panel, .build-failure-panel { flex: 0 0 auto; padding: 20px; margin-bottom: 20px; background: var(--rvx-canvas-raised); border: 1px solid var(--rvx-line); border-radius: var(--rvx-radius); }
-.result-label { font-size: 12px; color: var(--rvx-positive); }
-.build-result-panel h3, .build-failure-panel h3 { margin: 5px 0 8px; font-size: 20px; font-weight: 600; }
-.build-result-panel p, .build-failure-panel p { font-size: 13px; line-height: 1.6; color: var(--rvx-ink-2); overflow-wrap: anywhere; }
-.build-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.build-failure-panel button { margin-top: 16px; padding-inline: 16px; }
-.morphe-logs-card { box-shadow: none; border-radius: var(--rvx-radius); }
-.morphe-log-row { font-size: 13px; }
+.build-result-panel, .build-failure-panel { flex: 0 0 auto; padding: 18px; margin-bottom: 0; background: var(--rvx-canvas-raised); border: 1px solid var(--rvx-line); border-radius: 18px; }
+.result-label { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--rvx-positive); }
+.build-result-panel h3, .build-failure-panel h3 { margin: 4px 0 6px; font-size: 19px; font-weight: 700; }
+.build-result-panel p, .build-failure-panel p { font-size: 13px; line-height: 1.55; color: var(--rvx-ink-2); overflow-wrap: anywhere; }
+.build-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.build-failure-panel button { margin-top: 0; padding-inline: 16px; }
+.morphe-logs-card { box-shadow: none; border-radius: 18px; }
+.morphe-log-row { font-size: 12.5px; }
 .progress-blue-pill { background: var(--rvx-panel); color: var(--rvx-ink-2); }
-.progress-yt-title { font-size: 26px; }
-.progress-yt-status { font-size: 14px; }
+.progress-yt-title { font-size: 20px; }
+.progress-yt-status { font-size: 13.5px; }
 .engine-card { background: var(--rvx-canvas-raised); box-shadow: none; }
 .engine-subtext, .engine-radio-content small, .engine-field-help { font-size: 13px; line-height: 1.55; }
 @media (min-width: 900px) {

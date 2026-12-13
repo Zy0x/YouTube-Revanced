@@ -10,7 +10,13 @@ function beginBuildSession() {
   const terminal = document.getElementById('morpheStructuredLogs');
   if (terminal) terminal.innerHTML = '';
   setText('terminalLogs', '');
-  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false };
+  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false, patchStats: { applied: 0, skipped: 0, failed: 0, total: 0 } };
+  const appLabel = STATE.currentApp?.name || STATE.currentApp?.pkg || 'Aplikasi';
+  const versionLabel = STATE.currentVersion ? `v${STATE.currentVersion}` : 'Auto';
+  const modeLabel = STATE.targetMode === 'root' ? 'Root' : 'Non-root';
+  const engineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
+  setText('progressTargetMeta', `${appLabel} ${versionLabel} · ${modeLabel} · ${engineLabel}`);
+  setText('logLineCountPill', '0 baris');
   if (typeof resetBuildDependencies === 'function') resetBuildDependencies();
   renderBuildResult();
   return true;
@@ -41,6 +47,10 @@ function renderBuildResult() {
   document.getElementById('postPatchHeroCard')?.classList.add('hidden');
   document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
   document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
+  if (['succeeded', 'failed', 'cancelled'].includes(session.status)) {
+    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
+    if (session.status === 'succeeded') document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  }
   const hashNote = session.bundleHash
     ? ` (SHA-256 bundle: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'terverifikasi sumber' : 'dicatat lokal'})`
     : '';
@@ -58,6 +68,23 @@ function renderBuildResult() {
   }
   const status = document.getElementById('screenProgress');
   if (status) status.dataset.buildState = session.status || 'idle';
+  const badgeText = document.getElementById('progressStateBadgeText');
+  if (badgeText) {
+    badgeText.textContent = session.status === 'succeeded'
+      ? 'Selesai'
+      : (session.status === 'failed' || session.status === 'cancelled'
+        ? 'Gagal'
+        : (running ? (STATE.buildSession?.phase === 'patching' ? 'Berjalan' : 'Menyiapkan') : 'Siap'));
+  }
+  if (session.status === 'succeeded' && typeof setBuildPhaseStepper === 'function') {
+    setBuildPhaseStepper('done');
+  } else if ((session.status === 'failed' || session.status === 'cancelled') && typeof setBuildPhaseStepper === 'function') {
+    const failedStageEl = document.querySelector('#progressPhaseStepper .progress-phase-step.is-active');
+    if (failedStageEl) {
+      failedStageEl.classList.remove('is-active');
+      failedStageEl.classList.add('is-failed');
+    }
+  }
 }
 
 async function cancelBuildSession() {

@@ -24,6 +24,7 @@ class DaemonManager(private val context: Context) {
     }
 
     private var process: Process? = null
+    private val reseamHostServer by lazy { ReseamHostServer(context.applicationContext) }
     @Volatile private var restartInProgress: Boolean = false
     @Volatile var hasVerifiedRootAccess: Boolean = false
         private set
@@ -112,6 +113,7 @@ class DaemonManager(private val context: Context) {
                 return@withContext false
             }
 
+            val (reseamHostUrl, reseamHostToken) = reseamHostServer.ensureStarted()
             val workingDir = context.filesDir
             val builder = ProcessBuilder(
                 daemonFile.absolutePath,
@@ -126,6 +128,8 @@ class DaemonManager(private val context: Context) {
             builder.environment()["MODPATH"] = workingDir.absolutePath
             builder.environment()["HOME"] = workingDir.absolutePath
             builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
+            builder.environment()["RVX_RESEAM_ANDROID_HOST_URL"] = reseamHostUrl
+            builder.environment()["RVX_RESEAM_ANDROID_HOST_TOKEN"] = reseamHostToken
             builder.redirectErrorStream(true)
 
             val suCandidates = arrayOf("/system/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "/debug_ramdisk/su", "su")
@@ -144,7 +148,7 @@ class DaemonManager(private val context: Context) {
                 Log.i(TAG, "Root available ($workingSu). Spawning daemon via root shell.")
                 val modPath = workingDir.absolutePath
                 val cleanStale = "for p in /proc/[0-9]*; do [ -r \"\$p/cmdline\" ] || continue; set -- \$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null); case \"\$1:\$2:\$3\" in */librvx_daemon.so:--modpath:$modPath) kill \"\${p#/proc/}\" 2>/dev/null || true ;; esac; done"
-                val suCmd = "$cleanStale; sleep 0.2; export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
+                val suCmd = "$cleanStale; sleep 0.2; export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
                 ProcessBuilder(workingSu, "-c", suCmd)
                     .directory(workingDir)
                     .redirectErrorStream(true)

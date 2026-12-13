@@ -1,4 +1,25 @@
 /* Structured preparation events are separate from actual patch execution. */
+function setBuildPhaseStepper(stage) {
+  const order = ['resources', 'patch', 'sign', 'output'];
+  const activeIdx = order.indexOf(stage);
+  document.querySelectorAll('#progressPhaseStepper [data-phase-step]').forEach(el => {
+    const key = el.getAttribute('data-phase-step');
+    const idx = order.indexOf(key);
+    el.classList.remove('is-pending', 'is-active', 'is-done', 'is-failed');
+    if (stage === 'failed') {
+      el.classList.add(idx === activeIdx || (activeIdx < 0 && idx === 0) ? 'is-failed' : 'is-pending');
+    } else if (stage === 'done') {
+      el.classList.add('is-done');
+    } else if (activeIdx >= 0) {
+      if (idx < activeIdx) el.classList.add('is-done');
+      else if (idx === activeIdx) el.classList.add('is-active');
+      else el.classList.add('is-pending');
+    } else {
+      el.classList.add('is-pending');
+    }
+  });
+}
+
 function renderBuildDependencies() {
   const list = document.getElementById('buildDependencyList');
   if (!list) return;
@@ -6,26 +27,61 @@ function renderBuildDependencies() {
   const labels = isReseam
     ? { apk: 'APK asli', cli: 'Mesin Reseam', bundle: 'Bundle patch' }
     : { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch' };
-  const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang unduhan', invalid: 'Perlu diperbaiki', ready: 'Terverifikasi', failed: 'Belum siap' };
-  list.innerHTML = Object.entries(labels).map(([key, label]) => {
+  const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang', invalid: 'Bermasalah', ready: 'Terverifikasi', failed: 'Gagal' };
+  const rows = Object.entries(labels);
+  list.innerHTML = rows.map(([key, label]) => {
     const phase = STATE.buildSession?.resources?.[key] || 'waiting';
-    return `<li data-state="${escapeHtml(phase)}"><span>${label}</span><strong>${states[phase] || phase}</strong></li>`;
+    return `<li data-state="${escapeHtml(phase)}"><span class="dep-label"><span class="dep-dot" aria-hidden="true"></span>${label}</span><strong>${states[phase] || phase}</strong></li>`;
   }).join('');
-  document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+  const badge = document.getElementById('buildDependencyBadge');
+  if (badge) {
+    const values = rows.map(([k]) => STATE.buildSession?.resources?.[k] || 'waiting');
+    badge.classList.remove('is-ready', 'is-error');
+    if (values.some(v => v === 'failed' || v === 'invalid')) {
+      badge.textContent = 'Terhenti';
+      badge.classList.add('is-error');
+    } else if (values.every(v => v === 'ready')) {
+      badge.textContent = 'Semua siap';
+      badge.classList.add('is-ready');
+    } else {
+      badge.textContent = 'Memeriksa';
+    }
+  }
+  if (STATE.buildSession?.resourcesAllReady) {
+    document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  } else {
+    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+  }
+}
+
+function showProgressTerminalAfterResourcesReady() {
+  if (!STATE.buildSession) STATE.buildSession = {};
+  STATE.buildSession.resourcesAllReady = true;
+  document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  document.getElementById('progressTerminalCard')?.classList.remove('hidden');
 }
 
 function resetBuildDependencies() {
   STATE.buildSession.phase = 'preparing';
+  STATE.buildSession.resourcesAllReady = false;
   STATE.buildSession.resources = {};
+  STATE.buildSession.patchStats = { applied: 0, skipped: 0, failed: 0, total: 0 };
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
-  setText('progressProcessTitle', 'Menyiapkan resource');
+  setText('progressProcessTitle', 'Memeriksa kesiapan source');
+  setText('progressStateBadgeText', 'Memeriksa');
   setText('buildDependencyTitle', 'Kesiapan resource');
   setText(
     'buildDependencyDetail',
     isReseam
-      ? 'Patch dimulai setelah APK, mesin Reseam, dan bundle lolos pemeriksaan.'
-      : 'Patch dimulai setelah APK, Java, mesin, dan bundle lolos pemeriksaan.'
+      ? 'Memverifikasi APK asli, mesin Reseam, dan bundle sebelum patching dimulai.'
+      : 'Memverifikasi APK asli, Java, mesin Morphe, dan bundle sebelum patching dimulai.'
   );
+  document.getElementById('progressTerminalCard')?.classList.add('hidden');
+  document.getElementById('progressTelemetryRow')?.classList.add('hidden');
+  setText('telemetryAppliedCount', '0');
+  setText('telemetrySkippedCount', '0');
+  setText('telemetryFailedCount', '0');
+  setBuildPhaseStepper('resources');
   renderBuildDependencies();
 }
 
@@ -62,14 +118,19 @@ function processDependencyEvent(line) {
   }
   if (line.startsWith('DEPENDENCIES_READY|')) {
     STATE.buildSession.phase = 'prepared';
+    showProgressTerminalAfterResourcesReady();
     setLocalBuildProgress(35, 'Seluruh resource terverifikasi');
-    setText('progressProcessTitle', 'Resource siap');
+    setText('progressProcessTitle', 'Menyiapkan mesin patch');
     setText('buildDependencyDetail', 'Seluruh resource lolos pemeriksaan. Mesin build siap dijalankan.');
+    setBuildPhaseStepper('patch');
     return true;
   }
   if (line.startsWith('PIPELINE_STAGE|patch|')) {
     STATE.buildSession.phase = 'patching';
-    setText('progressProcessTitle', 'Proses patch');
+    showProgressTerminalAfterResourcesReady();
+    setText('progressProcessTitle', 'Menerapkan patch');
+    setText('progressStateBadgeText', 'Berjalan');
+    setBuildPhaseStepper('patch');
     setLocalBuildProgress(40, 'Menerapkan fitur patch');
     return true;
   }
@@ -77,10 +138,13 @@ function processDependencyEvent(line) {
     let issue;
     try { issue = JSON.parse(line.slice(17)); } catch (_) { issue = { message: line }; }
     const diagnosis = RVX_UI.failureDiagnosis(issue);
+    STATE.buildSession.resourcesAllReady = false;
     STATE.buildSession.resources ||= {};
     if (diagnosis.dependency) STATE.buildSession.resources[diagnosis.dependency] = 'failed';
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
+    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
     setText('buildDependencyTitle', 'Resource belum siap');
     setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');

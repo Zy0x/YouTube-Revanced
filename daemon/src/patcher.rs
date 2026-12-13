@@ -160,28 +160,39 @@ fn validate_patched_identity(
 
 pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
     state.set_patching(true);
-    state.log("🚀 =================================================");
+    {
+        *state.last_build.write().await = Some(serde_json::json!({
+            "status": "running",
+            "package": req.package_name,
+            "version": req.target_version,
+            "path": "",
+            "bytes": 0,
+            "error": ""
+        }));
+    }
+    let mode_label = if req.is_root { "Root" } else { "Non-root" };
     state.log(format!(
-        "🚀 Starting On-Device RVX Patching Process ({})",
-        req.package_name
+        "Memulai proses patch {} v{} ({}, sumber: {} {})",
+        req.package_name, req.target_version, mode_label, req.patch_source, req.patch_tag
     ));
-    state.log(format!("  Target Package : {}", req.package_name));
-    state.log(format!("  Target Version : {}", req.target_version));
-    state.log(format!("  Patch Source   : {}", req.patch_source));
-    state.log(format!("  Patch Tag      : {}", req.patch_tag));
-    state.log(format!("  Root Mode      : {}", req.is_root));
-    state.log("🚀 =================================================");
 
     if let Err(e) = run_pipeline(&state, &req).await {
         if e.starts_with("DEPENDENCY_ERROR|") {
             state.log(&e);
         }
-        state.log(format!("❌ Patching failed with error: {}", e));
+        {
+            *state.last_build.write().await = Some(serde_json::json!({
+                "status": "failed",
+                "package": req.package_name,
+                "version": req.target_version,
+                "path": "",
+                "bytes": 0,
+                "error": e
+            }));
+        }
+        state.log(format!("✗ Patching failed with error: {}", e));
     } else {
-        state.log("🎉 =================================================");
-        state.log("🎉 Patching process completed successfully! 🎬");
-        state.log("🎉 You can now Hot-Mount or Save Flashable ZIP.");
-        state.log("🎉 =================================================");
+        state.log("✓ Patching process completed successfully!");
     }
 
     state.set_patching(false);
@@ -444,7 +455,10 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         .await
         .map_err(|e| format!("Validasi hasil tidak selesai: {}", e))?
         .map_err(|e| format!("APK hasil patch tidak valid: {}", e))?;
-    validate_patched_identity(&identity, req)?;
+    if let Err(err) = validate_patched_identity(&identity, req) {
+        let _ = tokio::fs::remove_file(&output_apk).await;
+        return Err(err);
+    }
     tokio::fs::rename(&output_apk, &published_output)
         .await
         .map_err(|e| format!("Hasil tervalidasi tidak dapat disimpan: {}", e))?;
@@ -484,8 +498,8 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state.log(format!("BUILD_PROVENANCE|{}", provenance_path.display()));
     }
 
-    state.log(format!("✅ Output APK generated: {}", output_apk.display()));
-    if req.is_root {
+    state.log(format!("✓ Output APK generated: {}", output_apk.display()));
+    let final_output = if req.is_root {
         let exported = output_root.join(&final_name);
         tokio::fs::copy(&output_apk, &exported).await.map_err(|e| {
             format!(
@@ -496,34 +510,42 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         })?;
         let exported_provenance = exported.with_extension("provenance.json");
         let _ = tokio::fs::copy(&provenance_path, exported_provenance).await;
-        state.log(format!(
-            "OUTPUT_FILE|{}|{}",
-            exported.display(),
-            tokio::fs::metadata(&exported)
-                .await
-                .map(|m| m.len())
-                .unwrap_or(0)
-        ));
+        let out_bytes = tokio::fs::metadata(&exported)
+            .await
+            .map(|m| m.len())
+            .unwrap_or(0);
+        state.log(format!("OUTPUT_FILE|{}|{}", exported.display(), out_bytes));
+        (exported, out_bytes)
     } else {
         let download_dir = Path::new("/sdcard/Download");
         if download_dir.exists() && download_dir.is_dir() {
             let dest = download_dir.join(&final_name);
             if tokio::fs::copy(&output_apk, &dest).await.is_ok() {
                 state.log(format!(
-                    "📥 APK disalin ke folder Download: {}",
+                    "APK disalin ke folder Download: {}",
                     dest.display()
                 ));
             }
         }
+        let out_bytes = tokio::fs::metadata(&output_apk)
+            .await
+            .map(|m| m.len())
+            .unwrap_or(0);
         state.log(format!(
             "OUTPUT_FILE|{}|{}",
             output_apk.display(),
-            tokio::fs::metadata(&output_apk)
-                .await
-                .map(|m| m.len())
-                .unwrap_or(0)
+            out_bytes
         ));
-    }
+        (output_apk, out_bytes)
+    };
+    *state.last_build.write().await = Some(serde_json::json!({
+        "status": "succeeded",
+        "package": req.package_name,
+        "version": req.target_version,
+        "path": final_output.0.to_string_lossy().to_string(),
+        "bytes": final_output.1,
+        "error": ""
+    }));
     Ok(())
 }
 

@@ -76,6 +76,7 @@ pub(crate) fn resolve_reseam_binary(state: &AppState) -> Option<PathBuf> {
 pub(crate) fn reseam_command(binary: &Path) -> tokio::process::Command {
     #[allow(unused_mut)]
     let mut cmd = android_exec_command(binary);
+    cmd.env("NO_COLOR", "1");
     #[cfg(unix)]
     if let Some(native) = std::env::var_os("RVX_NATIVE_LIBDIR") {
         let mut libs = vec![PathBuf::from(native)];
@@ -353,6 +354,361 @@ pub(crate) fn build_reseam_patch_args(
     (args, keystore_password)
 }
 
+pub(crate) fn build_android_host_payload(
+    req: &PatchRequest,
+    bundle_path: &Path,
+    stock_apk: &Path,
+    output_apk: &Path,
+    persistent_identity: Option<(&Path, &Path)>,
+) -> serde_json::Value {
+    let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
+    let mut bundle_paths = vec![bundle_path.to_string_lossy().to_string()];
+    if let Some(sec_path) = &engine_opts.secondary_bundle_path {
+        let trimmed = sec_path.trim();
+        if !trimmed.is_empty() {
+            bundle_paths.push(trimmed.to_string());
+        }
+    }
+
+    let mut trust_keys = Vec::new();
+    if let Some(pub_key) = req
+        .reseam_public_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        trust_keys.push(pub_key.to_string());
+    }
+
+    let ks_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
+    let mut keystore_path = String::new();
+    let mut keystore_password = String::new();
+    let mut signing_key_path = String::new();
+    let mut signing_cert_path = String::new();
+
+    if ks_mode == "custom" {
+        if let Some(custom_path) = &engine_opts.custom_keystore_path {
+            let trimmed = custom_path.trim();
+            if !trimmed.is_empty() {
+                keystore_path = trimmed.to_string();
+                keystore_password = engine_opts.keystore_password.clone().unwrap_or_default();
+            }
+        }
+    } else if ks_mode != "ephemeral" {
+        if let Some((pk8, der)) = persistent_identity {
+            signing_key_path = pk8.to_string_lossy().to_string();
+            signing_cert_path = der.to_string_lossy().to_string();
+        }
+    }
+
+    let enable_patches: Vec<String> = req
+        .included_patches
+        .iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let disable_patches: Vec<String> = req
+        .excluded_patches
+        .iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let preset = if !enable_patches.is_empty() {
+        "none"
+    } else {
+        "recommended"
+    };
+
+    let options: Vec<ReseamOptionEntry> = if !req.reseam_options.is_empty() {
+        req.reseam_options.clone()
+    } else {
+        let mut flat: Vec<_> = req.options.iter().collect();
+        flat.sort_by(|a, b| a.0.cmp(b.0));
+        flat.into_iter()
+            .filter_map(|(compound, value)| {
+                compound
+                    .rsplit_once('.')
+                    .map(|(patch, key)| ReseamOptionEntry {
+                        patch: patch.to_string(),
+                        key: key.to_string(),
+                        value: value.clone(),
+                    })
+            })
+            .collect()
+    };
+
+    let abis: Vec<String> = engine_opts
+        .strip_libs
+        .iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    serde_json::json!({
+        "apkPath": stock_apk.to_string_lossy().to_string(),
+        "splitPaths": [],
+        "bundlePaths": bundle_paths,
+        "trustKeys": trust_keys,
+        "preset": preset,
+        "enablePatches": enable_patches,
+        "disablePatches": disable_patches,
+        "options": options,
+        "ignoreVersions": engine_opts.force == Some(true),
+        "leaveOutFailed": engine_opts.continue_on_error == Some(true),
+        "isMount": req.is_root,
+        "abis": abis,
+        "keystorePath": keystore_path,
+        "keystorePassword": keystore_password,
+        "signingKeyPath": signing_key_path,
+        "signingCertPath": signing_cert_path,
+        "outputPath": output_apk.to_string_lossy().to_string(),
+    })
+}
+
+fn phase_progress_pct(phase: &str) -> u8 {
+    match phase {
+        "OPEN_APK" => 42,
+        "LOAD_BUNDLES" => 46,
+        "VALIDATE_PATCHES" => 52,
+        "APPLY_PATCHES" => 55,
+        "WRITE_UNSIGNED_ARTIFACTS" => 86,
+        "LOAD_SIGNING_KEY" => 90,
+        "REWRITE_OUTPUT" => 93,
+        "SIGN_ARTIFACTS" => 96,
+        _ => 50,
+    }
+}
+
+#[cfg(unix)]
+fn ensure_world_readable_file(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mode = meta.permissions().mode();
+        if (mode & 0o444) != 0o444 {
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode | 0o444));
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn ensure_world_readable_file(_path: &Path) {}
+
+async fn execute_reseam_via_android_host(
+    state: &AppState,
+    host_url: &str,
+    host_token: &str,
+    req: &PatchRequest,
+    bundle_path: &Path,
+    stock_apk: &Path,
+    output_apk: &Path,
+    persistent_identity: Option<(&Path, &Path)>,
+) -> Result<(), String> {
+    use futures_util::StreamExt;
+
+    ensure_world_readable_file(bundle_path);
+    ensure_world_readable_file(stock_apk);
+    if let Some((pk8, der)) = persistent_identity {
+        ensure_world_readable_file(pk8);
+        ensure_world_readable_file(der);
+    }
+
+    let payload =
+        build_android_host_payload(req, bundle_path, stock_apk, output_apk, persistent_identity);
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("Gagal menyiapkan HTTP bridge Reseam: {}", e))?;
+
+    let endpoint = format!("{}/reseam/patch", host_url.trim_end_matches('/'));
+    let resp = client
+        .post(&endpoint)
+        .header("X-RVX-Host-Token", host_token)
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("Gagal menghubungi Reseam Android host: {}", e))?;
+
+    if !resp.status().is_success() {
+        let code = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!(
+            "Reseam Android host mengembalikan HTTP {}: {}",
+            code, body
+        ));
+    }
+
+    let total_selected = req.included_patches.len().max(1);
+    let mut completed: usize = 0;
+    let mut buf: Vec<u8> = Vec::new();
+    let mut stream = resp.bytes_stream();
+    let mut done_received = false;
+
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(|e| format!("Aliran progres Reseam terputus: {}", e))?;
+        buf.extend_from_slice(&chunk);
+
+        while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+            let line_bytes: Vec<u8> = buf.drain(..=pos).collect();
+            let line = String::from_utf8_lossy(&line_bytes).trim().to_string();
+            if line.is_empty() {
+                continue;
+            }
+            let event: serde_json::Value = match serde_json::from_str(&line) {
+                Ok(v) => v,
+                Err(_) => {
+                    state.log(line);
+                    continue;
+                }
+            };
+            let ev_type = event.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            match ev_type {
+                "event" => {
+                    let kind = event.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+                    match kind {
+                        "phase" => {
+                            let phase = event.get("phase").and_then(|v| v.as_str()).unwrap_or("");
+                            let label =
+                                event.get("label").and_then(|v| v.as_str()).unwrap_or(phase);
+                            let pct = phase_progress_pct(phase);
+                            state.log(format!("PATCH_PROGRESS|phase|{}|{}|{}", phase, label, pct));
+                            state.log(format!("⚙️ {}", label));
+                        }
+                        "patch_started" => {
+                            let id = event.get("id").and_then(|v| v.as_str()).unwrap_or("patch");
+                            state.log(format!(
+                                "PATCH_PROGRESS|patch_start|{}|{}|{}",
+                                id, completed, total_selected
+                            ));
+                        }
+                        "patch_finished" => {
+                            completed = completed.saturating_add(1);
+                            let id = event.get("id").and_then(|v| v.as_str()).unwrap_or("patch");
+                            let status = event
+                                .get("status")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("applied");
+                            let reason = event.get("reason").and_then(|v| v.as_str()).unwrap_or("");
+                            let done_clamped = completed.min(total_selected);
+                            let pct = 55 + ((done_clamped * 30) / total_selected);
+                            state.log(format!(
+                                "PATCH_PROGRESS|patch_done|{}|{}|{}|{}|{}",
+                                id,
+                                status,
+                                completed,
+                                total_selected,
+                                pct.min(85)
+                            ));
+                            match status {
+                                "applied" => state.log(format!("✓ {} diterapkan", id)),
+                                "skipped" | "unmountable" => {
+                                    if reason.is_empty() {
+                                        state.log(format!("↷ {} ({})", id, status));
+                                    } else {
+                                        state.log(format!("↷ {} ({}: {})", id, status, reason));
+                                    }
+                                }
+                                "failed" => state.log(format!("✗ {} gagal: {}", id, reason)),
+                                _ => state.log(format!("• {} ({})", id, status)),
+                            }
+                        }
+                        "patch_log" => {
+                            let level = event
+                                .get("level")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("INFO");
+                            if level.eq_ignore_ascii_case("DEBUG") {
+                                continue;
+                            }
+                            let id = event.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                            let msg = event.get("message").and_then(|v| v.as_str()).unwrap_or("");
+                            if !msg.is_empty() {
+                                if id.is_empty() {
+                                    state.log(format!("[{}] {}", level, msg));
+                                } else {
+                                    state.log(format!("[{}] {}: {}", level, id, msg));
+                                }
+                            }
+                        }
+                        "patches_reverted" => {
+                            let count = event
+                                .get("patches")
+                                .and_then(|v| v.as_array())
+                                .map(|a| a.len())
+                                .unwrap_or(0);
+                            if count > 0 {
+                                state
+                                    .log(format!("↺ Mengatur ulang {} patch bergantung...", count));
+                            }
+                        }
+                        "info" => {
+                            let msg = event.get("message").and_then(|v| v.as_str()).unwrap_or("");
+                            if !msg.is_empty() {
+                                state.log(msg);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                "done" => {
+                    done_received = true;
+                    let produced_path = event
+                        .get("outputPath")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if !produced_path.is_empty() {
+                        let produced = Path::new(produced_path);
+                        if produced != output_apk && produced.exists() {
+                            tokio::fs::copy(produced, output_apk).await.map_err(|e| {
+                                format!(
+                                    "Gagal menyalin APK hasil Reseam ke {}: {}",
+                                    output_apk.display(),
+                                    e
+                                )
+                            })?;
+                            let _ = tokio::fs::remove_file(produced).await;
+                        }
+                    }
+                    let applied = event.get("applied").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let skipped = event.get("skipped").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let failed = event.get("failed").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let duration_ms = event
+                        .get("totalDurationMs")
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
+                    state.log(format!(
+                        "PATCH_PROGRESS|summary|{}|{}|{}|{}",
+                        applied, skipped, failed, duration_ms
+                    ));
+                    state.log(format!(
+                        "✅ Reseam selesai: {} diterapkan, {} dilewati, {} gagal ({:.1} detik)",
+                        applied,
+                        skipped,
+                        failed,
+                        (duration_ms as f64) / 1000.0
+                    ));
+                }
+                "error" => {
+                    let problem = event
+                        .get("problem")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("SdkError");
+                    let message = event
+                        .get("message")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Unknown Reseam failure");
+                    return Err(format!("Reseam ({}): {}", problem, message));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if !done_received {
+        return Err("Reseam Android host berhenti sebelum menyelesaikan output APK.".to_string());
+    }
+    Ok(())
+}
+
 pub(crate) async fn execute_reseam_patch(
     state: &AppState,
     reseam_bin: &Path,
@@ -376,6 +732,30 @@ pub(crate) async fn execute_reseam_patch(
     let identity_refs = persistent_identity
         .as_ref()
         .map(|(pk8, der)| (pk8.as_path(), der.as_path()));
+
+    if let (Ok(host_url), Ok(host_token)) = (
+        std::env::var("RVX_RESEAM_ANDROID_HOST_URL"),
+        std::env::var("RVX_RESEAM_ANDROID_HOST_TOKEN"),
+    ) {
+        let trimmed_url = host_url.trim();
+        let trimmed_token = host_token.trim();
+        if !trimmed_url.is_empty() && !trimmed_token.is_empty() {
+            state.log("PIPELINE_STAGE|patch|Menerapkan fitur patch dengan mesin native Reseam");
+            state.log("⚡ Executing Reseam Android host bridge...");
+            return execute_reseam_via_android_host(
+                state,
+                trimmed_url,
+                trimmed_token,
+                req,
+                bundle_path,
+                stock_apk,
+                output_apk,
+                identity_refs,
+            )
+            .await;
+        }
+    }
+
     let (args, keystore_pass) =
         build_reseam_patch_args(req, bundle_path, stock_apk, output_apk, identity_refs);
 
@@ -491,5 +871,20 @@ mod tests {
         assert!(args
             .windows(2)
             .any(|w| w == ["--option", "app.morphe.patches.all.custom.items=b"]));
+
+        let host_payload = build_android_host_payload(
+            &req,
+            Path::new("/tmp/patches.reseam"),
+            Path::new("/tmp/stock.apk"),
+            Path::new("/tmp/out.apk"),
+            Some((Path::new("/tmp/reseam.pk8"), Path::new("/tmp/reseam.der"))),
+        );
+        assert_eq!(host_payload["ignoreVersions"], true);
+        assert_eq!(host_payload["leaveOutFailed"], true);
+        assert_eq!(host_payload["isMount"], true);
+        assert_eq!(host_payload["preset"], "none");
+        assert_eq!(host_payload["trustKeys"][0], "d".repeat(64));
+        assert_eq!(host_payload["signingKeyPath"], "/tmp/reseam.pk8");
+        assert_eq!(host_payload["signingCertPath"], "/tmp/reseam.der");
     }
 }

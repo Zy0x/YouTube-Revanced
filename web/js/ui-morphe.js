@@ -488,7 +488,7 @@ function syncAllSummaries() {
   setText('versionAppHeading', appName);
   setText('expertHeaderSource', `${srcName} Patches`);
   setText('expertCounterText', `${active}/${total}`);
-  setText('progressPatchRatio', `${active} dipilih`);
+  setText('progressPatchRatio', `${active} patch`);
   setText('sourceSheetPatchCount', `${total} ›`);
 
   const headerEl = document.getElementById('morpheExpertHeader');
@@ -553,7 +553,11 @@ function createLocalPatchPayload() {
   const bundleFormat = typeof getReleaseEngineFormat === 'function'
     ? getReleaseEngineFormat(activeSourceObj, activeRelease)
     : (String(bundleUrl || '').toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe');
-  const reseamPublicKey = activeRelease?.reseamPublicKey || activeSourceObj?.reseamPublicKey || null;
+  const reseamPublicKey = activeRelease?.reseamPublicKey
+    || activeSourceObj?.reseamPublicKey
+    || nativeMpp?.publicKey
+    || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
+    || null;
   const packageName = STATE.currentApp?.packageName;
   let installedInput = null;
   try {
@@ -561,6 +565,18 @@ function createLocalPatchPayload() {
     if (info?.available && info.packageName === packageName && info.versionName === STATE.currentVersion && !info.split) installedInput = info.path;
   } catch (_) {}
   const allPatchNames = STATE.patches.map(p => p.name);
+  const knownSupportedVersions = (Array.isArray(STATE.sourceVersions) && STATE.sourceVersions.length
+    ? STATE.sourceVersions
+    : (Array.isArray(STATE.availableVersions) ? STATE.availableVersions : [])
+  ).filter(item => Number(item?.supportedPatchCount || 0) > 0 && item?.version);
+  const selectedNeedsVersionBypass = Boolean(STATE.selectedExternalVersion)
+    || (Boolean(STATE.currentVersion) && knownSupportedVersions.length > 0
+      && !knownSupportedVersions.some(item => item.version === STATE.currentVersion))
+    || (Boolean(STATE.currentVersion) && typeof getPatchVersionCompatibility === 'function' && Array.isArray(STATE.patches) && STATE.patches.some(patch => {
+      if (!STATE.selectedPatches?.has?.(patch.name)) return false;
+      const compat = getPatchVersionCompatibility(patch, packageName);
+      return Boolean(compat && !compat.unrestricted && compat.versions?.size > 0 && !compat.versions.has(STATE.currentVersion));
+    }));
   const includedPatches = bundleFormat === 'reseam'
     ? Array.from(STATE.selectedPatches).map(name => {
       const matched = STATE.patches.find(patch => patch.name === name);
@@ -619,7 +635,7 @@ function createLocalPatchPayload() {
       strip_libs: STATE.morpheEngineOptions?.stripLibs ? (STATE.morpheEngineOptions.selectedArchs || ['arm64-v8a']) : [],
       bytecode_mode: STATE.morpheEngineOptions?.bytecodeMode || 'STRIP_FAST',
       continue_on_error: STATE.morpheEngineOptions?.continueOnError === true,
-      force: STATE.morpheEngineOptions?.force === true,
+      force: STATE.morpheEngineOptions?.force === true || selectedNeedsVersionBypass,
       disable_purge: STATE.morpheEngineOptions?.disablePurge === true,
       secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null
     }
@@ -663,6 +679,7 @@ async function triggerBrowserPatchBuild(plan, apkFile) {
   STATE.browserPatchAbortController?.abort();
   STATE.browserPatchAbortController = controller;
   switchScreen('progress');
+  if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
   setLocalBuildProgress(1, 'Menyiapkan pemrosesan lokal');
   appendTerminalLog('APK tetap berada di perangkat ini.', 'I');
   try {
@@ -750,7 +767,42 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
   try {
     if (STATE.eventSource) STATE.eventSource.close();
     const controller = new AbortController();
-    STATE.eventSource = { close: () => controller.abort() };
+    let statusPollTimer = null;
+    const closeBuildWatchers = () => {
+      if (statusPollTimer) {
+        clearInterval(statusPollTimer);
+        statusPollTimer = null;
+      }
+      controller.abort();
+    };
+    const reconcileBuildFromDaemonStatus = async () => {
+      if (STATE.buildSession?.status !== 'running') return true;
+      try {
+        const stRes = await fetch(`${STATE.daemonUrl}/api/v1/system/status`, { headers: daemonAuthHeaders() });
+        if (!stRes.ok) return false;
+        const st = await stRes.json();
+        const lb = st?.last_build;
+        if (st?.is_patching === false && lb && lb.status === 'succeeded' && lb.path) {
+          if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
+          window.RVXNativeBridge?.setKeepScreenOn?.(false);
+          STATE.lastOutputApkPath = lb.path;
+          finishBuildSession({ path: lb.path });
+          setLocalBuildProgress(100, 'APK selesai dan siap digunakan');
+          appendTerminalLog(`Hasil akhir terverifikasi: ${lb.path}`, 'I');
+          closeBuildWatchers();
+          return true;
+        }
+        if (st?.is_patching === false && lb && lb.status === 'failed') {
+          window.RVXNativeBridge?.setKeepScreenOn?.(false);
+          failBuildSession(lb.error || 'Proses gagal.');
+          setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
+          closeBuildWatchers();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    };
+    STATE.eventSource = { close: closeBuildWatchers };
     const streamResponse = await fetch(`${STATE.daemonUrl}/api/v1/patch/stream`, {
       headers: daemonAuthHeaders(), signal: controller.signal
     });
@@ -762,13 +814,23 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
     });
 
     if (!res.ok) {
+      closeBuildWatchers();
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `HTTP ${res.status}`);
     }
 
+    statusPollTimer = setInterval(() => {
+      if (STATE.buildSession?.status !== 'running') {
+        if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
+        return;
+      }
+      reconcileBuildFromDaemonStatus();
+    }, 2500);
+
     consumePatchEventStream(streamResponse.body, line => {
       if (line === 'STREAM_READY') return;
       if (processDependencyEvent(line)) return;
+      if (typeof processPatchTelemetryEvent === 'function' && processPatchTelemetryEvent(line)) return;
       const download = parseDownloadProgress(line);
       if (download) {
         const ranges = { apk: [1, 10], jre: [10, 20], cli: [20, 30], bundle: [30, 35] };
@@ -782,6 +844,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         const [, path, sizeRaw] = line.split('|');
         const size = Number(sizeRaw || 0);
         STATE.lastOutputApkPath = path;
+        if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
         setLocalBuildProgress(99, `Hasil ${formatDownloadBytes(size)} disimpan ke ${path}`);
         appendTerminalLog(`Hasil akhir: ${path} (${formatDownloadBytes(size)})`, 'I');
 
@@ -797,7 +860,10 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
       else if (line.includes('Using cached patch bundle')) setLocalBuildProgress(48, 'Bundle patch diambil dari cache');
       else if (line.includes('Resolving patch bundle')) setLocalBuildProgress(32, 'Menyiapkan bundle patch');
       else if (line.includes('Executing Morphe CLI')) setLocalBuildProgress(62, 'Menerapkan patch');
-      else if (line.includes('Output APK generated')) setLocalBuildProgress(96, 'Menyelesaikan APK hasil patch');
+      else if (line.includes('Output APK generated')) {
+        if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
+        setLocalBuildProgress(96, 'Menyelesaikan APK hasil patch');
+      }
 
       if (line.includes('Patching process completed successfully')) {
         window.RVXNativeBridge?.setKeepScreenOn?.(false);
@@ -810,13 +876,23 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
         if (STATE.eventSource) STATE.eventSource.close();
       }
-    }).then(() => {
-      if (STATE.buildSession.status === 'running') failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
-    }).catch(error => {
+    }).then(async () => {
+      if (STATE.buildSession.status === 'running') {
+        const reconciled = await reconcileBuildFromDaemonStatus();
+        if (!reconciled && STATE.buildSession.status === 'running') {
+          failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
+        }
+      }
+      if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
+    }).catch(async error => {
       window.RVXNativeBridge?.setKeepScreenOn?.(false);
+      if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
       if (error.name !== 'AbortError') {
-        failBuildSession(`Koneksi terputus: ${error.message}. Proses pada perangkat mungkin masih berjalan.`);
-        appendTerminalLog(`Log stream terputus: ${error.message}`, '!');
+        const reconciled = await reconcileBuildFromDaemonStatus();
+        if (!reconciled && STATE.buildSession.status === 'running') {
+          failBuildSession(`Koneksi terputus: ${error.message}. Proses pada perangkat mungkin masih berjalan.`);
+          appendTerminalLog(`Log stream terputus: ${error.message}`, '!');
+        }
       }
     });
   } catch (err) {
@@ -907,24 +983,148 @@ async function triggerCloudBuild() {
   }
 }
 
-function appendTerminalLog(line, type = 'I') {
+function stripAnsiAndControl(text) {
+  return String(text || '')
+    .replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '')
+    .replace(/\uFFFD\[[0-9;?]*m/g, '')
+    .replace(/\r/g, '')
+    .trimEnd();
+}
+
+function processPatchTelemetryEvent(line) {
+  if (!line.startsWith('PATCH_PROGRESS|')) return false;
+  const parts = line.split('|');
+  const kind = parts[1] || '';
+  STATE.buildSession ||= {};
+  STATE.buildSession.patchStats ||= { applied: 0, skipped: 0, failed: 0, total: 0 };
+  const stats = STATE.buildSession.patchStats;
+
+  if (kind === 'phase') {
+    const [, , phase = '', label = '', pctRaw = '50'] = parts;
+    const pct = Number(pctRaw) || 50;
+    setLocalBuildProgress(pct, label || phase);
+    if (typeof setBuildPhaseStepper === 'function') {
+      if (['LOAD_SIGNING_KEY', 'REWRITE_OUTPUT', 'SIGN_ARTIFACTS'].includes(phase)) {
+        setBuildPhaseStepper('sign');
+      } else {
+        setBuildPhaseStepper('patch');
+      }
+    }
+    return true;
+  }
+
+  if (kind === 'patch_start') {
+    const [, , id = '', completedRaw = '0', totalRaw = '0'] = parts;
+    const shortId = id.includes('.') ? id.split('.').pop() : id;
+    const completed = Number(completedRaw) || 0;
+    const total = Number(totalRaw) || 0;
+    stats.total = Math.max(stats.total, total);
+    document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
+    setText('telemetryCurrentPatch', `Memproses: ${shortId || id}`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    return true;
+  }
+
+  if (kind === 'patch_done') {
+    const [, , id = '', status = '', completedRaw = '0', totalRaw = '0', pctRaw = '60'] = parts;
+    const completed = Number(completedRaw) || 0;
+    const total = Number(totalRaw) || 0;
+    const pct = Number(pctRaw) || 60;
+    stats.total = Math.max(stats.total, total);
+    if (status === 'applied') stats.applied += 1;
+    else if (status === 'failed') stats.failed += 1;
+    else stats.skipped += 1;
+    document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
+    setText('telemetryAppliedCount', String(stats.applied));
+    setText('telemetrySkippedCount', String(stats.skipped));
+    setText('telemetryFailedCount', String(stats.failed));
+    const shortId = id.includes('.') ? id.split('.').pop() : id;
+    setText('telemetryCurrentPatch', `${status === 'failed' ? '✗' : (status === 'applied' ? '✓' : '↷')} ${shortId || id}`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    setLocalBuildProgress(pct, `Menerapkan patch (${completed}/${Math.max(total, completed)})`);
+    return true;
+  }
+
+  if (kind === 'summary') {
+    const [, , appliedRaw = '0', skippedRaw = '0', failedRaw = '0', durationRaw = '0'] = parts;
+    stats.applied = Number(appliedRaw) || stats.applied;
+    stats.skipped = Number(skippedRaw) || stats.skipped;
+    stats.failed = Number(failedRaw) || stats.failed;
+    const sec = ((Number(durationRaw) || 0) / 1000).toFixed(1);
+    document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
+    setText('telemetryAppliedCount', String(stats.applied));
+    setText('telemetrySkippedCount', String(stats.skipped));
+    setText('telemetryFailedCount', String(stats.failed));
+    setText('telemetryCurrentPatch', `Selesai dalam ${sec} detik`);
+    if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
+    setLocalBuildProgress(94, 'Memvalidasi dan menyimpan APK akhir');
+    return true;
+  }
+  return false;
+}
+
+function appendTerminalLog(rawLine, type = 'I') {
+  const line = stripAnsiAndControl(rawLine);
+  const trimmed = line.trim();
+  if (!trimmed) return;
+  if (/^[=\-]{6,}$/.test(trimmed) || /^[🚀🎉]\s*[=]{4,}$/.test(trimmed)) return;
+  if (/^\[DEBUG\]/i.test(trimmed)) return;
+
   STATE.logHistory.push({ type, text: line });
 
-  const rawPre = document.getElementById('terminalLogs');
-  if (rawPre) rawPre.textContent += `\n${line}`;
+  setText('logLineCountPill', `${STATE.logHistory.length} baris`);
 
   const list = document.getElementById('morpheStructuredLogs');
   const feed = document.getElementById('terminalBody');
   if (list) {
+    let badgeText = type;
+    let badgeClass = 'log-badge-info';
+    let rowClass = 'morphe-log-row';
+    let displayMsg = trimmed;
+
+    if (type === '!' || trimmed.startsWith('✗') || trimmed.startsWith('❌') || /^\[ERROR\]/i.test(trimmed)) {
+      badgeText = '!';
+      badgeClass = 'log-badge-err';
+      rowClass += ' is-err';
+      displayMsg = trimmed.replace(/^(?:✗|❌|\[ERROR\])\s*/i, '');
+    } else if (trimmed.startsWith('✓') || trimmed.startsWith('✅') || trimmed.includes('completed successfully')) {
+      badgeText = '✓';
+      badgeClass = 'log-badge-ok';
+      rowClass += ' is-ok';
+      displayMsg = trimmed.replace(/^(?:✓|✅)\s*/, '');
+    } else if (trimmed.startsWith('↷')) {
+      badgeText = '↷';
+      badgeClass = 'log-badge-skip';
+      rowClass += ' is-skip';
+      displayMsg = trimmed.replace(/^↷\s*/, '');
+    } else if (trimmed.startsWith('⚠') || /^\[WARN(?:ING)?\]/i.test(trimmed)) {
+      badgeText = '!';
+      badgeClass = 'log-badge-warn';
+      rowClass += ' is-warn';
+      displayMsg = trimmed.replace(/^(?:⚠️?|\[WARN(?:ING)?\])\s*/i, '');
+    } else if (trimmed.startsWith('⚙') || trimmed.startsWith('⚡')) {
+      badgeText = '⚙';
+      badgeClass = 'log-badge-stage';
+      rowClass += ' is-stage';
+      displayMsg = trimmed.replace(/^(?:⚙️?|⚡)\s*/, '');
+    } else {
+      displayMsg = trimmed
+        .replace(/^\[INFO\]\s*/i, '')
+        .replace(/^(?:📦|🔑|📥|🚀|🎉)\s*/, '');
+    }
+
     const row = document.createElement('div');
-    row.className = 'morphe-log-row';
-    const badgeClass = type === '!' ? 'log-badge-err' : 'log-badge-info';
+    row.className = rowClass;
     row.innerHTML = `
-      <span class="log-badge ${badgeClass}">${escapeHtml(type)}</span>
-      <span class="log-msg">${escapeHtml(line)}</span>
+      <span class="log-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+      <span class="log-msg">${escapeHtml(displayMsg)}</span>
     `;
+    const nearBottom = !feed || (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 96) || STATE.logHistory.length < 30;
     list.appendChild(row);
-    if (feed) feed.scrollTop = feed.scrollHeight;
+    if (list.children.length > 450 && list.firstElementChild) {
+      list.firstElementChild.remove();
+    }
+    if (feed && nearBottom) feed.scrollTop = feed.scrollHeight;
   }
 
   if (STATE.uiMode === 'tui' && STATE.tuiScreen === 'logs') {

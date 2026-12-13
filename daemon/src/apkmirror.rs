@@ -4,7 +4,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 
-const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+const USER_AGENT: &str = "APKUpdater";
 
 pub fn validate_apk_file(path: &Path) -> Result<bool, String> {
     if !path.exists() {
@@ -32,6 +32,81 @@ fn extract_attr(tag: &str, attr: &str) -> Option<String> {
     Some(tag[start..end].to_string())
 }
 
+pub(crate) fn pick_apkmirror_apk_variant(html: &str) -> Option<String> {
+    if let Some(canon_pos) = html.find("rel=\"canonical\"") {
+        let start = html[..canon_pos].rfind('<').unwrap_or(0);
+        let end = html[canon_pos..]
+            .find('>')
+            .map(|i| canon_pos + i + 1)
+            .unwrap_or(html.len());
+        if let Some(href) = extract_attr(&html[start..end], "href") {
+            if href.contains("-android-apk-download/") || href.contains("-apk-download/") {
+                return Some(href.replace("&amp;", "&"));
+            }
+        }
+    }
+
+    let mut candidates: Vec<(i32, String)> = Vec::new();
+    let markers = ["-android-apk-download/", "-apk-download/"];
+    for marker in markers {
+        let mut cursor = 0;
+        while let Some(rel) = html[cursor..].find(marker) {
+            let pos = cursor + rel;
+            cursor = pos + marker.len();
+            let Some(href_start) = html[..pos].rfind("href=\"") else {
+                continue;
+            };
+            let start = href_start + 6;
+            let raw_path = &html[start..pos + marker.len()];
+            if raw_path.contains('"') || raw_path.contains('<') {
+                continue;
+            }
+            let full_url = if raw_path.starts_with("https://") {
+                raw_path.replace("&amp;", "&")
+            } else {
+                format!(
+                    "https://www.apkmirror.com{}",
+                    raw_path.replace("&amp;", "&")
+                )
+            };
+            if candidates.iter().any(|(_, u)| u == &full_url) {
+                continue;
+            }
+            let after = pos + marker.len();
+            let next_row = html[after..]
+                .find("table-row")
+                .map(|i| after + i)
+                .unwrap_or(html.len());
+            let row_end = (after + 600).min(next_row).min(html.len());
+            let context = &html[after..row_end];
+            let lower = context.to_ascii_lowercase();
+            let mut score = 0;
+            // Standalone APK over split BUNDLE (apkm)
+            if lower.contains(">bundle<") || lower.contains("apkm-badge\">bundle") {
+                score -= 200;
+            }
+            if lower.contains(">apk<") || lower.contains("apkm-badge\">apk") {
+                score += 200;
+            }
+            if lower.contains("universal") || lower.contains("noarch") {
+                score += 60;
+            }
+            if lower.contains("nodpi") {
+                score += 30;
+            }
+            if lower.contains("arm64-v8a") {
+                score += 20;
+            }
+            candidates.push((score, full_url));
+        }
+    }
+
+    candidates
+        .into_iter()
+        .max_by_key(|(score, _)| *score)
+        .map(|(_, url)| url)
+}
+
 pub async fn scrape_and_download_apkmirror(
     state: &AppState,
     package_name: &str,
@@ -57,10 +132,7 @@ pub async fn scrape_and_download_apkmirror(
         .client
         .get(&initial_url)
         .header("User-Agent", USER_AGENT)
-        .header(
-            "Accept",
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        )
+        .header("Cache-Control", "no-cache")
         .send()
         .await
         .map_err(|e| format!("Gagal memuat halaman utama APKMirror: {}", e))?;
@@ -71,22 +143,8 @@ pub async fn scrape_and_download_apkmirror(
 
     let html1 = res1.text().await.map_err(|e| e.to_string())?;
 
-    // Step 1: Find variant download link
-    let mut variant_url = None;
-    let markers = ["-android-apk-download/", "-apk-download/"];
-    for marker in markers {
-        if let Some(pos) = html1.find(marker) {
-            if let Some(href_start) = html1[..pos].rfind("href=\"") {
-                let start = href_start + 6;
-                let end = pos + marker.len();
-                let path = &html1[start..end];
-                variant_url = Some(format!("https://www.apkmirror.com{}", path));
-                break;
-            }
-        }
-    }
-
-    let variant_url = variant_url.ok_or_else(|| {
+    // Step 1: Prefer standalone APK variant over BUNDLE (.apkm)
+    let variant_url = pick_apkmirror_apk_variant(&html1).ok_or_else(|| {
         "Tidak menemukan link varian APK pada halaman rilis APKMirror".to_string()
     })?;
 
@@ -96,6 +154,7 @@ pub async fn scrape_and_download_apkmirror(
         .client
         .get(&variant_url)
         .header("User-Agent", USER_AGENT)
+        .header("Cache-Control", "no-cache")
         .header("Referer", &initial_url)
         .send()
         .await
@@ -110,7 +169,10 @@ pub async fn scrape_and_download_apkmirror(
             if let Some(tag_end) = html2[pos..].find('>') {
                 let tag = &html2[tag_start..pos + tag_end];
                 if let Some(href) = extract_attr(tag, "href") {
-                    download_page_url = Some(format!("https://www.apkmirror.com{}", href));
+                    download_page_url = Some(format!(
+                        "https://www.apkmirror.com{}",
+                        href.replace("&amp;", "&")
+                    ));
                 }
             }
         }
@@ -125,6 +187,7 @@ pub async fn scrape_and_download_apkmirror(
         .client
         .get(&download_page_url)
         .header("User-Agent", USER_AGENT)
+        .header("Cache-Control", "no-cache")
         .header("Referer", &variant_url)
         .send()
         .await
@@ -139,7 +202,10 @@ pub async fn scrape_and_download_apkmirror(
             let start = start + 6;
             if let Some(end) = html3[pos..].find('"') {
                 let path = &html3[start..pos + end];
-                direct_dl_url = Some(format!("https://www.apkmirror.com{}", path));
+                direct_dl_url = Some(format!(
+                    "https://www.apkmirror.com{}",
+                    path.replace("&amp;", "&")
+                ));
             }
         }
     }
@@ -571,7 +637,28 @@ pub async fn probe_apkmirror_apk_size(
 
 #[cfg(test)]
 mod tests {
-    use super::{apkmirror_slugs, parse_apkmirror_size_from_html, parse_aptoide_meta};
+    use super::{
+        apkmirror_slugs, parse_apkmirror_size_from_html, parse_aptoide_meta,
+        pick_apkmirror_apk_variant,
+    };
+
+    #[test]
+    fn picks_standalone_apk_over_split_bundle_variant() {
+        let html = r#"
+          <div class="table-row">
+            <a href="/apk/google-inc/youtube/youtube-21-13-164-release/youtube-21-13-164-android-apk-download/">21.13.164</a>
+            <span class="apkm-badge">BUNDLE</span>
+          </div>
+          <div class="table-row">
+            <a href="/apk/google-inc/youtube/youtube-21-13-164-release/youtube-21-13-164-4-android-apk-download/">21.13.164</a>
+            <span class="apkm-badge">APK</span> universal nodpi
+          </div>
+        "#;
+        assert_eq!(
+            pick_apkmirror_apk_variant(html).as_deref(),
+            Some("https://www.apkmirror.com/apk/google-inc/youtube/youtube-21-13-164-release/youtube-21-13-164-4-android-apk-download/")
+        );
+    }
 
     #[test]
     fn parses_apkmirror_variant_size_from_html() {

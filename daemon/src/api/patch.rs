@@ -153,10 +153,13 @@ pub(crate) async fn get_status(State(state): State<AppState>) -> impl IntoRespon
         "desktop-local"
     };
 
+    let last_build = state.last_build.read().await.clone();
+
     Json(json!({
         "status": "online",
         "daemon_version": env!("CARGO_PKG_VERSION"),
         "is_patching": is_patching,
+        "last_build": last_build,
         "jre_ready": jre_ready,
         "jre_present": java.is_some(),
         "cli_ready": cli_ready,

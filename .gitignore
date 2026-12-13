@@ -20,8 +20,10 @@ imported-xisr/
 android/.gradle/
 android/build/
 android/app/build/
+android/reseam-sdk/build/
 android/local.properties
 android/app/src/main/jniLibs/
+android/reseam-sdk/src/main/jniLibs/
 *.jks
 *.keystore
 *.p12

@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.1.97" rel="stylesheet"/>
+  <link href="style.css?v=2.1.98" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -442,24 +442,45 @@
    <section aria-label="Proses dan log patch" class="morphe-screen" id="screenProgress">
     <div class="morphe-progress-top">
      <div class="progress-title-row">
-      <div>
-       <h2 class="progress-yt-title" id="progressProcessTitle">Proses patch</h2>
-       <p class="progress-yt-status" id="progressStatusSub" role="status">
-        Menunggu proses dimulai
-       </p>
+      <div class="progress-title-group">
+       <div class="progress-heading-bar">
+        <span class="progress-state-badge" id="progressStateBadge"><span class="progress-state-dot" aria-hidden="true"></span><span id="progressStateBadgeText">Siap</span></span>
+        <h2 class="progress-yt-title" id="progressProcessTitle">Proses patch</h2>
+       </div>
+       <p class="progress-target-meta" id="progressTargetMeta">Menyiapkan konfigurasi target</p>
       </div>
-      <div class="progress-pills-right"><span class="progress-blue-pill" id="progressPatchRatio">0 patch</span> <span class="progress-blue-pill" id="progressPercentPill">0%</span></div>
+      <div class="progress-pills-right"><span class="progress-blue-pill" id="progressPatchRatio">0 patch</span> <span class="progress-blue-pill progress-percent-pill" id="progressPercentPill">0%</span></div>
      </div>
-     <div aria-label="Kemajuan patch" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" class="morphe-coral-progress-track" id="buildProgressTrack" role="progressbar"><div class="morphe-coral-progress-fill" id="progressBarFill" style="width:0%"> </div></div>
+     <p class="progress-yt-status" id="progressStatusSub" role="status">Menunggu proses dimulai</p>
+     <div aria-label="Kemajuan patch" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" class="morphe-coral-progress-track" id="buildProgressTrack" role="progressbar"><div class="morphe-coral-progress-fill" id="progressBarFill" style="width:0%"></div></div>
+     <div aria-label="Tahap proses" class="progress-phase-stepper" id="progressPhaseStepper">
+      <span class="progress-phase-step is-pending" data-phase-step="resources"><span class="phase-step-dot"></span><span>Resource</span></span>
+      <span class="progress-phase-step is-pending" data-phase-step="patch"><span class="phase-step-dot"></span><span>Patch</span></span>
+      <span class="progress-phase-step is-pending" data-phase-step="sign"><span class="phase-step-dot"></span><span>Signing</span></span>
+      <span class="progress-phase-step is-pending" data-phase-step="output"><span class="phase-step-dot"></span><span>Output</span></span>
+     </div>
+     <div class="progress-telemetry-row hidden" id="progressTelemetryRow">
+      <span class="telemetry-current-patch" id="telemetryCurrentPatch">Menunggu modul patch…</span>
+      <div class="telemetry-counts">
+       <span class="telemetry-chip is-applied">✓ <strong id="telemetryAppliedCount">0</strong></span>
+       <span class="telemetry-chip is-skipped">↷ <strong id="telemetrySkippedCount">0</strong></span>
+       <span class="telemetry-chip is-failed">✗ <strong id="telemetryFailedCount">0</strong></span>
+      </div>
+     </div>
     </div>
     <section aria-labelledby="buildDependencyTitle" class="build-dependency-panel hidden" id="buildDependencyPanel">
-     <h3 id="buildDependencyTitle">Kesiapan resource</h3>
+     <div class="progress-panel-head">
+      <h3 id="buildDependencyTitle">Kesiapan resource</h3>
+      <span class="progress-panel-badge" id="buildDependencyBadge">Memeriksa</span>
+     </div>
      <ul aria-live="polite" id="buildDependencyList">
      </ul>
      <p id="buildDependencyDetail" role="status"></p>
     </section>
     <section aria-labelledby="buildResultTitle" class="build-result-panel hidden" id="buildResultPanel">
-     <span class="result-label">Build selesai</span>
+     <div class="progress-panel-head">
+      <span class="result-label">Build selesai</span>
+     </div>
      <h3 id="buildResultTitle">APK siap digunakan</h3>
      <p id="buildResultDetail"></p>
      <div class="build-result-actions">
@@ -468,15 +489,18 @@
       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultMount" type="button">Pasang ke perangkat</button>
       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
      </div>
-     <div id="resultActionStatus" role="status"> </div>
-     <div class="morphe-alert hidden" id="heroMountAlert" role="alert"> </div>
+     <div id="resultActionStatus" role="status"></div>
+     <div class="morphe-alert hidden" id="heroMountAlert" role="alert"></div>
     </section>
     <section class="build-failure-panel hidden" id="buildFailurePanel" role="alert">
-     <h3>Proses belum selesai</h3>
+     <div class="progress-panel-head">
+      <h3>Proses belum selesai</h3>
+      <span class="progress-panel-badge is-error">Terhenti</span>
+     </div>
      <p id="buildFailureDetail"></p>
      <div class="build-failure-actions">
       <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pilih APK dari perangkat</span><input accept=".apk,application/vnd.android.package-archive,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
-      <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Periksa konfigurasi</button>
+      <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Ubah konfigurasi</button>
      </div>
     </section>
     <div class="morphe-complete-banner hidden" id="postPatchHeroCard">
@@ -536,10 +560,10 @@
       </div>
      </div>
     </div>
-     <div class="morphe-logs-card"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log patch</span></button> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div>
-     <div aria-live="polite" class="morphe-logs-feed" id="terminalBody" role="log"><div class="structured-logs-list" id="morpheStructuredLogs"><div class="morphe-log-row"><span class="log-badge log-badge-info">I</span> <span class="log-msg">Siap memulai patch.</span></div>
+     <div class="morphe-logs-card hidden" id="progressTerminalCard"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log langsung</span></button> <div class="logs-card-right"><span class="logs-count-pill" id="logLineCountPill">0 baris</span> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div></div>
+     <div aria-live="polite" class="morphe-logs-feed" id="terminalBody" role="log"><div class="structured-logs-list" id="morpheStructuredLogs">
       </div>
-      <pre class="sr-only" id="terminalLogs">Siap.</pre>
+      <pre class="sr-only" id="terminalLogs"></pre>
      </div>
     </div>
     <div class="morphe-bottom-dock"><div class="morphe-dock-inner morphe-dock-two"><button class="morphe-pill-btn morphe-pill-cancel" id="btnProgressBackHome" type="button"><span>Kembali ke konfigurasi</span></button> <button class="morphe-pill-btn morphe-pill-outline" id="btnCopyLogs" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><rect height="13" rx="2" ry="2" width="13" x="9" y="9"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span id="copyBtnLabel">Salin log</span></button></div>
@@ -929,59 +953,59 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.1.97">
+  <script src="js/runtime.js?v=2.1.98">
   </script>
-  <script src="js/state.js?v=2.1.97">
+  <script src="js/state.js?v=2.1.98">
   </script>
-  <script src="js/ui-model.js?v=2.1.97">
+  <script src="js/ui-model.js?v=2.1.98">
   </script>
-  <script src="js/artifact-store.js?v=2.1.97">
+  <script src="js/artifact-store.js?v=2.1.98">
   </script>
-  <script src="js/local-engine.js?v=2.1.97">
+  <script src="js/local-engine.js?v=2.1.98">
   </script>
-  <script src="js/api-registry.js?v=2.1.97">
+  <script src="js/api-registry.js?v=2.1.98">
   </script>
-  <script src="js/api-releases.js?v=2.1.97">
+  <script src="js/api-releases.js?v=2.1.98">
   </script>
-  <script src="js/api.js?v=2.1.97">
+  <script src="js/api.js?v=2.1.98">
   </script>
-  <script src="js/ui-patch-options.js?v=2.1.97">
+  <script src="js/ui-patch-options.js?v=2.1.98">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.1.97">
+  <script src="js/ui-storage-consent.js?v=2.1.98">
   </script>
-  <script src="js/ui-morphe.js?v=2.1.97">
+  <script src="js/ui-morphe.js?v=2.1.98">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.1.97">
+  <script src="js/ui-wizard-apps.js?v=2.1.98">
   </script>
-  <script src="js/ui-source-details.js?v=2.1.97">
+  <script src="js/ui-source-details.js?v=2.1.98">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.1.97">
+  <script src="js/ui-wizard-sources.js?v=2.1.98">
   </script>
-  <script src="js/ui-wizard.js?v=2.1.97">
+  <script src="js/ui-wizard.js?v=2.1.98">
   </script>
-  <script src="js/ui-microg.js?v=2.1.97">
+  <script src="js/ui-microg.js?v=2.1.98">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.1.97">
+  <script src="js/ui-morphe-engine.js?v=2.1.98">
   </script>
-  <script src="js/ui-preset.js?v=2.1.97">
+  <script src="js/ui-preset.js?v=2.1.98">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.1.97">
+  <script src="js/ui-smart-recovery.js?v=2.1.98">
   </script>
-  <script src="js/ui-dashboard.js?v=2.1.97">
+  <script src="js/ui-dashboard.js?v=2.1.98">
   </script>
-  <script src="js/ui-tui.js?v=2.1.97">
+  <script src="js/ui-tui.js?v=2.1.98">
   </script>
-  <script src="js/ui-navigation.js?v=2.1.97">
+  <script src="js/ui-navigation.js?v=2.1.98">
   </script>
-  <script src="js/ui-workflow.js?v=2.1.97">
+  <script src="js/ui-workflow.js?v=2.1.98">
   </script>
-  <script src="js/ui-dependencies.js?v=2.1.97">
+  <script src="js/ui-dependencies.js?v=2.1.98">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.1.97">
+  <script src="js/ui-wizard-flow.js?v=2.1.98">
   </script>
-  <script src="js/ui-theme.js?v=2.1.97">
+  <script src="js/ui-theme.js?v=2.1.98">
   </script>
-  <script src="app.js?v=2.1.97">
+  <script src="app.js?v=2.1.98">
   </script>
  </body>
 </html>

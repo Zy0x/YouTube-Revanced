@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.1.97
+   Version: 2.1.98
    ========================================================================== */
 
 /* ==========================================================================
@@ -8118,17 +8118,17 @@ button:focus-visible,
 .morphe-home-greeting { max-width: none; margin: 0 0 18px; text-align: left; font-size: 26px; }
 .dashboard-top-nav { min-height: 68px; margin-bottom: 24px; }
 .morphe-home-center { padding: 0; }
-.build-result-panel, .build-failure-panel { flex: 0 0 auto; padding: 20px; margin-bottom: 20px; background: var(--rvx-canvas-raised); border: 1px solid var(--rvx-line); border-radius: var(--rvx-radius); }
-.result-label { font-size: 12px; color: var(--rvx-positive); }
-.build-result-panel h3, .build-failure-panel h3 { margin: 5px 0 8px; font-size: 20px; font-weight: 600; }
-.build-result-panel p, .build-failure-panel p { font-size: 13px; line-height: 1.6; color: var(--rvx-ink-2); overflow-wrap: anywhere; }
-.build-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.build-failure-panel button { margin-top: 16px; padding-inline: 16px; }
-.morphe-logs-card { box-shadow: none; border-radius: var(--rvx-radius); }
-.morphe-log-row { font-size: 13px; }
+.build-result-panel, .build-failure-panel { flex: 0 0 auto; padding: 18px; margin-bottom: 0; background: var(--rvx-canvas-raised); border: 1px solid var(--rvx-line); border-radius: 18px; }
+.result-label { font-size: 12px; font-weight: 700; letter-spacing: 0.02em; color: var(--rvx-positive); }
+.build-result-panel h3, .build-failure-panel h3 { margin: 4px 0 6px; font-size: 19px; font-weight: 700; }
+.build-result-panel p, .build-failure-panel p { font-size: 13px; line-height: 1.55; color: var(--rvx-ink-2); overflow-wrap: anywhere; }
+.build-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.build-failure-panel button { margin-top: 0; padding-inline: 16px; }
+.morphe-logs-card { box-shadow: none; border-radius: 18px; }
+.morphe-log-row { font-size: 12.5px; }
 .progress-blue-pill { background: var(--rvx-panel); color: var(--rvx-ink-2); }
-.progress-yt-title { font-size: 26px; }
-.progress-yt-status { font-size: 14px; }
+.progress-yt-title { font-size: 20px; }
+.progress-yt-status { font-size: 13.5px; }
 .engine-card { background: var(--rvx-canvas-raised); box-shadow: none; }
 .engine-subtext, .engine-radio-content small, .engine-field-help { font-size: 13px; line-height: 1.55; }
 @media (min-width: 900px) {
@@ -8412,14 +8412,45 @@ button:focus-visible,
 }
 
 /* One decision per step; storage and review use the same reading rhythm. */
-.build-dependency-panel { margin: 18px 0; padding: 16px; border: 1px solid var(--rvx-line); border-radius: 10px; background: var(--rvx-panel); }
-.build-dependency-panel h3 { font-size: 17px; }
-.build-dependency-panel ul { list-style: none; margin: 12px 0; padding: 0; }
-.build-dependency-panel li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rvx-line-soft); font-size: 14px; }
-.build-dependency-panel li strong { color: var(--rvx-ink-2); font-size: 13px; text-align: right; }
+.build-dependency-panel {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-canvas-raised, var(--rvx-panel));
+}
+.build-dependency-panel h3 { font-size: 16px; font-weight: 700; margin: 0; }
+.build-dependency-panel ul { list-style: none; margin: 12px 0 8px; padding: 0; }
+.build-dependency-panel li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rvx-line-soft);
+  font-size: 13.5px;
+}
+.build-dependency-panel li:last-child { border-bottom: 0; padding-bottom: 2px; }
+.build-dependency-panel li .dep-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.build-dependency-panel li .dep-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rvx-ink-2);
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+.build-dependency-panel li[data-state="ready"] .dep-dot { background: var(--rvx-positive); opacity: 1; }
+.build-dependency-panel li[data-state="failed"] .dep-dot,
+.build-dependency-panel li[data-state="invalid"] .dep-dot { background: var(--rvx-accent); opacity: 1; }
+.build-dependency-panel li[data-state="downloading"] .dep-dot,
+.build-dependency-panel li[data-state="checking"] .dep-dot,
+.build-dependency-panel li[data-state="preparing"] .dep-dot { background: var(--morphe-sky, var(--rvx-accent)); opacity: 1; }
+.build-dependency-panel li strong { color: var(--rvx-ink-2); font-size: 12.5px; font-weight: 600; text-align: right; white-space: nowrap; }
 .build-dependency-panel li[data-state="ready"] strong { color: var(--rvx-positive); }
-.build-dependency-panel li[data-state="failed"] strong { color: var(--rvx-accent); }
-.build-dependency-panel p { color: var(--rvx-ink-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.build-dependency-panel li[data-state="failed"] strong,
+.build-dependency-panel li[data-state="invalid"] strong { color: var(--rvx-accent); }
+.build-dependency-panel p { color: var(--rvx-ink-2); font-size: 12.5px; line-height: 1.5; margin: 4px 0 0; overflow-wrap: anywhere; }
 .build-failure-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .build-failure-actions > * { min-height: 44px; cursor: pointer; }
 .recovery-precise-message { font-size: 14px; line-height: 1.65; white-space: normal; overflow-wrap: anywhere; }
@@ -8775,6 +8806,336 @@ button:focus-visible,
   #wizardStep4 .install-mode-card { min-height: 92px; grid-template-columns: 36px minmax(0, 1fr) 20px; align-items: center; padding: 16px; }
   #wizardStep4 .install-mode-copy { min-width: 0; }
   #wizardStep4 .install-mode-copy small { font-size: 14px; line-height: 1.5; }
+}
+
+/* Redesigned Screen 4 (Proses Patch) */
+#screenProgress.active {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  padding-bottom: 92px;
+}
+#screenProgress .morphe-progress-top {
+  padding: 18px;
+  border: 1px solid var(--rvx-line);
+  border-radius: 20px;
+  background: var(--rvx-canvas-raised, var(--rvx-panel));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#screenProgress .progress-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+#screenProgress .progress-title-group {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#screenProgress .progress-heading-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#screenProgress .progress-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--rvx-panel);
+  color: var(--rvx-ink-2);
+}
+#screenProgress .progress-state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#screenProgress[data-build-state="running"] .progress-state-badge {
+  background: color-mix(in srgb, var(--rvx-accent) 18%, transparent);
+  color: var(--rvx-accent);
+}
+#screenProgress[data-build-state="running"] .progress-state-dot {
+  animation: rvxPulseDot 1.2s ease-in-out infinite;
+}
+#screenProgress[data-build-state="succeeded"] .progress-state-badge {
+  background: color-mix(in srgb, var(--rvx-positive) 18%, transparent);
+  color: var(--rvx-positive);
+}
+#screenProgress[data-build-state="failed"] .progress-state-badge,
+#screenProgress[data-build-state="cancelled"] .progress-state-badge {
+  background: color-mix(in srgb, #f87171 18%, transparent);
+  color: #f87171;
+}
+@keyframes rvxPulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+#screenProgress .progress-yt-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+#screenProgress .progress-target-meta {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--rvx-ink-2);
+  overflow-wrap: anywhere;
+}
+#screenProgress .progress-pills-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+#screenProgress .progress-blue-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#screenProgress .progress-percent-pill {
+  background: color-mix(in srgb, var(--rvx-accent) 16%, transparent);
+  color: var(--rvx-accent);
+  min-width: 48px;
+}
+#screenProgress[data-build-state="succeeded"] .progress-percent-pill {
+  background: color-mix(in srgb, var(--rvx-positive) 18%, transparent);
+  color: var(--rvx-positive);
+}
+#screenProgress .progress-yt-status {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--rvx-ink);
+  overflow-wrap: anywhere;
+}
+#screenProgress .morphe-coral-progress-track {
+  margin-top: 2px;
+  height: 8px;
+  border-radius: 999px;
+}
+#screenProgress[data-build-state="succeeded"] .morphe-coral-progress-fill {
+  background: var(--rvx-positive);
+}
+#screenProgress[data-build-state="failed"] .morphe-coral-progress-fill,
+#screenProgress[data-build-state="cancelled"] .morphe-coral-progress-fill {
+  background: #ef4444;
+}
+#screenProgress .progress-phase-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+#screenProgress .progress-phase-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--rvx-panel);
+  color: var(--rvx-ink-2);
+  border: 1px solid transparent;
+}
+#screenProgress .phase-step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  opacity: 0.5;
+}
+#screenProgress .progress-phase-step.is-active {
+  color: var(--rvx-accent);
+  border-color: color-mix(in srgb, var(--rvx-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--rvx-accent) 12%, transparent);
+}
+#screenProgress .progress-phase-step.is-active .phase-step-dot { opacity: 1; }
+#screenProgress .progress-phase-step.is-done {
+  color: var(--rvx-positive);
+  background: color-mix(in srgb, var(--rvx-positive) 12%, transparent);
+}
+#screenProgress .progress-phase-step.is-done .phase-step-dot { opacity: 1; }
+#screenProgress .progress-phase-step.is-failed {
+  color: #f87171;
+  border-color: color-mix(in srgb, #f87171 45%, transparent);
+  background: color-mix(in srgb, #f87171 12%, transparent);
+}
+#screenProgress .progress-phase-step.is-failed .phase-step-dot { opacity: 1; }
+
+#screenProgress .progress-telemetry-row:not(.hidden) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rvx-line-soft);
+}
+#screenProgress .telemetry-current-patch {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rvx-ink);
+  min-width: 0;
+  flex: 1 1 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#screenProgress .telemetry-counts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+#screenProgress .telemetry-chip {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  background: var(--rvx-panel);
+  color: var(--rvx-ink-2);
+}
+#screenProgress .telemetry-chip.is-applied strong { color: var(--rvx-positive); }
+#screenProgress .telemetry-chip.is-skipped strong { color: var(--rvx-ink); }
+#screenProgress .telemetry-chip.is-failed strong { color: #f87171; }
+
+#screenProgress .progress-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#screenProgress .progress-panel-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--rvx-panel);
+  color: var(--rvx-ink-2);
+}
+#screenProgress .progress-panel-badge.is-ready {
+  background: color-mix(in srgb, var(--rvx-positive) 16%, transparent);
+  color: var(--rvx-positive);
+}
+#screenProgress .progress-panel-badge.is-error {
+  background: color-mix(in srgb, #f87171 18%, transparent);
+  color: #f87171;
+}
+
+#screenProgress .build-result-panel {
+  border-color: color-mix(in srgb, var(--rvx-positive) 45%, var(--rvx-line));
+}
+#screenProgress .build-failure-panel {
+  border-color: color-mix(in srgb, #f87171 45%, var(--rvx-line));
+}
+
+#screenProgress .morphe-logs-card {
+  margin-top: 0;
+  border: 1px solid var(--rvx-line);
+  border-radius: 18px;
+  background: var(--rvx-canvas-raised, var(--morphe-card));
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 240px;
+}
+#screenProgress .logs-card-tabs {
+  padding: 10px 14px;
+}
+#screenProgress .logs-card-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#screenProgress .logs-count-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--rvx-panel);
+  color: var(--rvx-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+#screenProgress .morphe-logs-feed {
+  max-height: min(460px, 54dvh);
+  min-height: 200px;
+  padding: 10px 14px 14px;
+  flex: 1 1 auto;
+}
+#screenProgress .structured-logs-list {
+  gap: 6px;
+}
+#screenProgress .morphe-log-row {
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--rvx-ink-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--rvx-line-soft) 55%, transparent);
+}
+#screenProgress .morphe-log-row:last-child {
+  border-bottom: 0;
+}
+#screenProgress .morphe-log-row.is-ok .log-msg,
+#screenProgress .morphe-log-row.is-stage .log-msg {
+  color: var(--rvx-ink);
+  font-weight: 500;
+}
+#screenProgress .morphe-log-row.is-skip {
+  opacity: 0.72;
+}
+#screenProgress .morphe-log-row.is-err {
+  background: color-mix(in srgb, #f87171 10%, transparent);
+  color: #fecaca;
+}
+#screenProgress .morphe-log-row.is-warn {
+  background: color-mix(in srgb, #fbbf24 8%, transparent);
+}
+#screenProgress .log-badge {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  font-size: 11px;
+  margin-top: 1px;
+}
+.log-badge-skip { background: var(--rvx-panel); color: var(--rvx-ink-3); }
+.log-badge-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.log-badge-stage { background: rgba(96, 165, 250, 0.16); color: #60a5fa; }
+#screenProgress .morphe-dock-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+#screenProgress .morphe-dock-two .morphe-pill-btn {
+  min-height: 48px;
+  width: 100%;
+  justify-content: center;
 }
 
 
@@ -10583,24 +10944,45 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
    <section aria-label="Proses dan log patch" class="morphe-screen" id="screenProgress">
     <div class="morphe-progress-top">
      <div class="progress-title-row">
-      <div>
-       <h2 class="progress-yt-title" id="progressProcessTitle">Proses patch</h2>
-       <p class="progress-yt-status" id="progressStatusSub" role="status">
-        Menunggu proses dimulai
-       </p>
+      <div class="progress-title-group">
+       <div class="progress-heading-bar">
+        <span class="progress-state-badge" id="progressStateBadge"><span class="progress-state-dot" aria-hidden="true"></span><span id="progressStateBadgeText">Siap</span></span>
+        <h2 class="progress-yt-title" id="progressProcessTitle">Proses patch</h2>
+       </div>
+       <p class="progress-target-meta" id="progressTargetMeta">Menyiapkan konfigurasi target</p>
       </div>
-      <div class="progress-pills-right"><span class="progress-blue-pill" id="progressPatchRatio">0 patch</span> <span class="progress-blue-pill" id="progressPercentPill">0%</span></div>
+      <div class="progress-pills-right"><span class="progress-blue-pill" id="progressPatchRatio">0 patch</span> <span class="progress-blue-pill progress-percent-pill" id="progressPercentPill">0%</span></div>
      </div>
-     <div aria-label="Kemajuan patch" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" class="morphe-coral-progress-track" id="buildProgressTrack" role="progressbar"><div class="morphe-coral-progress-fill" id="progressBarFill" style="width:0%"> </div></div>
+     <p class="progress-yt-status" id="progressStatusSub" role="status">Menunggu proses dimulai</p>
+     <div aria-label="Kemajuan patch" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" class="morphe-coral-progress-track" id="buildProgressTrack" role="progressbar"><div class="morphe-coral-progress-fill" id="progressBarFill" style="width:0%"></div></div>
+     <div aria-label="Tahap proses" class="progress-phase-stepper" id="progressPhaseStepper">
+      <span class="progress-phase-step is-pending" data-phase-step="resources"><span class="phase-step-dot"></span><span>Resource</span></span>
+      <span class="progress-phase-step is-pending" data-phase-step="patch"><span class="phase-step-dot"></span><span>Patch</span></span>
+      <span class="progress-phase-step is-pending" data-phase-step="sign"><span class="phase-step-dot"></span><span>Signing</span></span>
+      <span class="progress-phase-step is-pending" data-phase-step="output"><span class="phase-step-dot"></span><span>Output</span></span>
+     </div>
+     <div class="progress-telemetry-row hidden" id="progressTelemetryRow">
+      <span class="telemetry-current-patch" id="telemetryCurrentPatch">Menunggu modul patch…</span>
+      <div class="telemetry-counts">
+       <span class="telemetry-chip is-applied">✓ <strong id="telemetryAppliedCount">0</strong></span>
+       <span class="telemetry-chip is-skipped">↷ <strong id="telemetrySkippedCount">0</strong></span>
+       <span class="telemetry-chip is-failed">✗ <strong id="telemetryFailedCount">0</strong></span>
+      </div>
+     </div>
     </div>
     <section aria-labelledby="buildDependencyTitle" class="build-dependency-panel hidden" id="buildDependencyPanel">
-     <h3 id="buildDependencyTitle">Kesiapan resource</h3>
+     <div class="progress-panel-head">
+      <h3 id="buildDependencyTitle">Kesiapan resource</h3>
+      <span class="progress-panel-badge" id="buildDependencyBadge">Memeriksa</span>
+     </div>
      <ul aria-live="polite" id="buildDependencyList">
      </ul>
      <p id="buildDependencyDetail" role="status"></p>
     </section>
     <section aria-labelledby="buildResultTitle" class="build-result-panel hidden" id="buildResultPanel">
-     <span class="result-label">Build selesai</span>
+     <div class="progress-panel-head">
+      <span class="result-label">Build selesai</span>
+     </div>
      <h3 id="buildResultTitle">APK siap digunakan</h3>
      <p id="buildResultDetail"></p>
      <div class="build-result-actions">
@@ -10609,15 +10991,18 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnResultMount" type="button">Pasang ke perangkat</button>
       <button class="morphe-pill-btn morphe-pill-sky hidden" id="btnResultInstallApk" type="button">Pasang APK</button>
      </div>
-     <div id="resultActionStatus" role="status"> </div>
-     <div class="morphe-alert hidden" id="heroMountAlert" role="alert"> </div>
+     <div id="resultActionStatus" role="status"></div>
+     <div class="morphe-alert hidden" id="heroMountAlert" role="alert"></div>
     </section>
     <section class="build-failure-panel hidden" id="buildFailurePanel" role="alert">
-     <h3>Proses belum selesai</h3>
+     <div class="progress-panel-head">
+      <h3>Proses belum selesai</h3>
+      <span class="progress-panel-badge is-error">Terhenti</span>
+     </div>
      <p id="buildFailureDetail"></p>
      <div class="build-failure-actions">
       <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pilih APK dari perangkat</span><input accept=".apk,application/vnd.android.package-archive,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
-      <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Periksa konfigurasi</button>
+      <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Ubah konfigurasi</button>
      </div>
     </section>
     <div class="morphe-complete-banner hidden" id="postPatchHeroCard">
@@ -10677,10 +11062,10 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </div>
      </div>
     </div>
-     <div class="morphe-logs-card"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log patch</span></button> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div>
-     <div aria-live="polite" class="morphe-logs-feed" id="terminalBody" role="log"><div class="structured-logs-list" id="morpheStructuredLogs"><div class="morphe-log-row"><span class="log-badge log-badge-info">I</span> <span class="log-msg">Siap memulai patch.</span></div>
+     <div class="morphe-logs-card hidden" id="progressTerminalCard"><div class="logs-card-tabs"><button class="logs-tab-pill active" type="button"><span class="logs-tab-dot"></span> <span>Log langsung</span></button> <div class="logs-card-right"><span class="logs-count-pill" id="logLineCountPill">0 baris</span> <button aria-label="Info build" class="icon-circle-btn icon-circle-sm" id="btnProgressInfo" title="Detail build dan kontrol log" type="button"><svg fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div></div>
+     <div aria-live="polite" class="morphe-logs-feed" id="terminalBody" role="log"><div class="structured-logs-list" id="morpheStructuredLogs">
       </div>
-      <pre class="sr-only" id="terminalLogs">Siap.</pre>
+      <pre class="sr-only" id="terminalLogs"></pre>
      </div>
     </div>
     <div class="morphe-bottom-dock"><div class="morphe-dock-inner morphe-dock-two"><button class="morphe-pill-btn morphe-pill-cancel" id="btnProgressBackHome" type="button"><span>Kembali ke konfigurasi</span></button> <button class="morphe-pill-btn morphe-pill-outline" id="btnCopyLogs" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><rect height="13" rx="2" ry="2" width="13" x="9" y="9"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span id="copyBtnLabel">Salin log</span></button></div>
@@ -16468,7 +16853,7 @@ function syncAllSummaries() {
   setText('versionAppHeading', appName);
   setText('expertHeaderSource', `${srcName} Patches`);
   setText('expertCounterText', `${active}/${total}`);
-  setText('progressPatchRatio', `${active} dipilih`);
+  setText('progressPatchRatio', `${active} patch`);
   setText('sourceSheetPatchCount', `${total} ›`);
 
   const headerEl = document.getElementById('morpheExpertHeader');
@@ -16533,7 +16918,11 @@ function createLocalPatchPayload() {
   const bundleFormat = typeof getReleaseEngineFormat === 'function'
     ? getReleaseEngineFormat(activeSourceObj, activeRelease)
     : (String(bundleUrl || '').toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe');
-  const reseamPublicKey = activeRelease?.reseamPublicKey || activeSourceObj?.reseamPublicKey || null;
+  const reseamPublicKey = activeRelease?.reseamPublicKey
+    || activeSourceObj?.reseamPublicKey
+    || nativeMpp?.publicKey
+    || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
+    || null;
   const packageName = STATE.currentApp?.packageName;
   let installedInput = null;
   try {
@@ -16541,6 +16930,18 @@ function createLocalPatchPayload() {
     if (info?.available && info.packageName === packageName && info.versionName === STATE.currentVersion && !info.split) installedInput = info.path;
   } catch (_) {}
   const allPatchNames = STATE.patches.map(p => p.name);
+  const knownSupportedVersions = (Array.isArray(STATE.sourceVersions) && STATE.sourceVersions.length
+    ? STATE.sourceVersions
+    : (Array.isArray(STATE.availableVersions) ? STATE.availableVersions : [])
+  ).filter(item => Number(item?.supportedPatchCount || 0) > 0 && item?.version);
+  const selectedNeedsVersionBypass = Boolean(STATE.selectedExternalVersion)
+    || (Boolean(STATE.currentVersion) && knownSupportedVersions.length > 0
+      && !knownSupportedVersions.some(item => item.version === STATE.currentVersion))
+    || (Boolean(STATE.currentVersion) && typeof getPatchVersionCompatibility === 'function' && Array.isArray(STATE.patches) && STATE.patches.some(patch => {
+      if (!STATE.selectedPatches?.has?.(patch.name)) return false;
+      const compat = getPatchVersionCompatibility(patch, packageName);
+      return Boolean(compat && !compat.unrestricted && compat.versions?.size > 0 && !compat.versions.has(STATE.currentVersion));
+    }));
   const includedPatches = bundleFormat === 'reseam'
     ? Array.from(STATE.selectedPatches).map(name => {
       const matched = STATE.patches.find(patch => patch.name === name);
@@ -16599,7 +17000,7 @@ function createLocalPatchPayload() {
       strip_libs: STATE.morpheEngineOptions?.stripLibs ? (STATE.morpheEngineOptions.selectedArchs || ['arm64-v8a']) : [],
       bytecode_mode: STATE.morpheEngineOptions?.bytecodeMode || 'STRIP_FAST',
       continue_on_error: STATE.morpheEngineOptions?.continueOnError === true,
-      force: STATE.morpheEngineOptions?.force === true,
+      force: STATE.morpheEngineOptions?.force === true || selectedNeedsVersionBypass,
       disable_purge: STATE.morpheEngineOptions?.disablePurge === true,
       secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null
     }
@@ -16643,6 +17044,7 @@ async function triggerBrowserPatchBuild(plan, apkFile) {
   STATE.browserPatchAbortController?.abort();
   STATE.browserPatchAbortController = controller;
   switchScreen('progress');
+  if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
   setLocalBuildProgress(1, 'Menyiapkan pemrosesan lokal');
   appendTerminalLog('APK tetap berada di perangkat ini.', 'I');
   try {
@@ -16730,7 +17132,42 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
   try {
     if (STATE.eventSource) STATE.eventSource.close();
     const controller = new AbortController();
-    STATE.eventSource = { close: () => controller.abort() };
+    let statusPollTimer = null;
+    const closeBuildWatchers = () => {
+      if (statusPollTimer) {
+        clearInterval(statusPollTimer);
+        statusPollTimer = null;
+      }
+      controller.abort();
+    };
+    const reconcileBuildFromDaemonStatus = async () => {
+      if (STATE.buildSession?.status !== 'running') return true;
+      try {
+        const stRes = await fetch(`${STATE.daemonUrl}/api/v1/system/status`, { headers: daemonAuthHeaders() });
+        if (!stRes.ok) return false;
+        const st = await stRes.json();
+        const lb = st?.last_build;
+        if (st?.is_patching === false && lb && lb.status === 'succeeded' && lb.path) {
+          if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
+          window.RVXNativeBridge?.setKeepScreenOn?.(false);
+          STATE.lastOutputApkPath = lb.path;
+          finishBuildSession({ path: lb.path });
+          setLocalBuildProgress(100, 'APK selesai dan siap digunakan');
+          appendTerminalLog(`Hasil akhir terverifikasi: ${lb.path}`, 'I');
+          closeBuildWatchers();
+          return true;
+        }
+        if (st?.is_patching === false && lb && lb.status === 'failed') {
+          window.RVXNativeBridge?.setKeepScreenOn?.(false);
+          failBuildSession(lb.error || 'Proses gagal.');
+          setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
+          closeBuildWatchers();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    };
+    STATE.eventSource = { close: closeBuildWatchers };
     const streamResponse = await fetch(`${STATE.daemonUrl}/api/v1/patch/stream`, {
       headers: daemonAuthHeaders(), signal: controller.signal
     });
@@ -16742,13 +17179,23 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
     });
 
     if (!res.ok) {
+      closeBuildWatchers();
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || `HTTP ${res.status}`);
     }
 
+    statusPollTimer = setInterval(() => {
+      if (STATE.buildSession?.status !== 'running') {
+        if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
+        return;
+      }
+      reconcileBuildFromDaemonStatus();
+    }, 2500);
+
     consumePatchEventStream(streamResponse.body, line => {
       if (line === 'STREAM_READY') return;
       if (processDependencyEvent(line)) return;
+      if (typeof processPatchTelemetryEvent === 'function' && processPatchTelemetryEvent(line)) return;
       const download = parseDownloadProgress(line);
       if (download) {
         const ranges = { apk: [1, 10], jre: [10, 20], cli: [20, 30], bundle: [30, 35] };
@@ -16762,6 +17209,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         const [, path, sizeRaw] = line.split('|');
         const size = Number(sizeRaw || 0);
         STATE.lastOutputApkPath = path;
+        if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
         setLocalBuildProgress(99, `Hasil ${formatDownloadBytes(size)} disimpan ke ${path}`);
         appendTerminalLog(`Hasil akhir: ${path} (${formatDownloadBytes(size)})`, 'I');
 
@@ -16777,7 +17225,10 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
       else if (line.includes('Using cached patch bundle')) setLocalBuildProgress(48, 'Bundle patch diambil dari cache');
       else if (line.includes('Resolving patch bundle')) setLocalBuildProgress(32, 'Menyiapkan bundle patch');
       else if (line.includes('Executing Morphe CLI')) setLocalBuildProgress(62, 'Menerapkan patch');
-      else if (line.includes('Output APK generated')) setLocalBuildProgress(96, 'Menyelesaikan APK hasil patch');
+      else if (line.includes('Output APK generated')) {
+        if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
+        setLocalBuildProgress(96, 'Menyelesaikan APK hasil patch');
+      }
 
       if (line.includes('Patching process completed successfully')) {
         window.RVXNativeBridge?.setKeepScreenOn?.(false);
@@ -16790,13 +17241,23 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
         if (STATE.eventSource) STATE.eventSource.close();
       }
-    }).then(() => {
-      if (STATE.buildSession.status === 'running') failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
-    }).catch(error => {
+    }).then(async () => {
+      if (STATE.buildSession.status === 'running') {
+        const reconciled = await reconcileBuildFromDaemonStatus();
+        if (!reconciled && STATE.buildSession.status === 'running') {
+          failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
+        }
+      }
+      if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
+    }).catch(async error => {
       window.RVXNativeBridge?.setKeepScreenOn?.(false);
+      if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
       if (error.name !== 'AbortError') {
-        failBuildSession(`Koneksi terputus: ${error.message}. Proses pada perangkat mungkin masih berjalan.`);
-        appendTerminalLog(`Log stream terputus: ${error.message}`, '!');
+        const reconciled = await reconcileBuildFromDaemonStatus();
+        if (!reconciled && STATE.buildSession.status === 'running') {
+          failBuildSession(`Koneksi terputus: ${error.message}. Proses pada perangkat mungkin masih berjalan.`);
+          appendTerminalLog(`Log stream terputus: ${error.message}`, '!');
+        }
       }
     });
   } catch (err) {
@@ -16887,24 +17348,148 @@ async function triggerCloudBuild() {
   }
 }
 
-function appendTerminalLog(line, type = 'I') {
+function stripAnsiAndControl(text) {
+  return String(text || '')
+    .replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '')
+    .replace(/\uFFFD\[[0-9;?]*m/g, '')
+    .replace(/\r/g, '')
+    .trimEnd();
+}
+
+function processPatchTelemetryEvent(line) {
+  if (!line.startsWith('PATCH_PROGRESS|')) return false;
+  const parts = line.split('|');
+  const kind = parts[1] || '';
+  STATE.buildSession ||= {};
+  STATE.buildSession.patchStats ||= { applied: 0, skipped: 0, failed: 0, total: 0 };
+  const stats = STATE.buildSession.patchStats;
+
+  if (kind === 'phase') {
+    const [, , phase = '', label = '', pctRaw = '50'] = parts;
+    const pct = Number(pctRaw) || 50;
+    setLocalBuildProgress(pct, label || phase);
+    if (typeof setBuildPhaseStepper === 'function') {
+      if (['LOAD_SIGNING_KEY', 'REWRITE_OUTPUT', 'SIGN_ARTIFACTS'].includes(phase)) {
+        setBuildPhaseStepper('sign');
+      } else {
+        setBuildPhaseStepper('patch');
+      }
+    }
+    return true;
+  }
+
+  if (kind === 'patch_start') {
+    const [, , id = '', completedRaw = '0', totalRaw = '0'] = parts;
+    const shortId = id.includes('.') ? id.split('.').pop() : id;
+    const completed = Number(completedRaw) || 0;
+    const total = Number(totalRaw) || 0;
+    stats.total = Math.max(stats.total, total);
+    document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
+    setText('telemetryCurrentPatch', `Memproses: ${shortId || id}`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    return true;
+  }
+
+  if (kind === 'patch_done') {
+    const [, , id = '', status = '', completedRaw = '0', totalRaw = '0', pctRaw = '60'] = parts;
+    const completed = Number(completedRaw) || 0;
+    const total = Number(totalRaw) || 0;
+    const pct = Number(pctRaw) || 60;
+    stats.total = Math.max(stats.total, total);
+    if (status === 'applied') stats.applied += 1;
+    else if (status === 'failed') stats.failed += 1;
+    else stats.skipped += 1;
+    document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
+    setText('telemetryAppliedCount', String(stats.applied));
+    setText('telemetrySkippedCount', String(stats.skipped));
+    setText('telemetryFailedCount', String(stats.failed));
+    const shortId = id.includes('.') ? id.split('.').pop() : id;
+    setText('telemetryCurrentPatch', `${status === 'failed' ? '✗' : (status === 'applied' ? '✓' : '↷')} ${shortId || id}`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    setLocalBuildProgress(pct, `Menerapkan patch (${completed}/${Math.max(total, completed)})`);
+    return true;
+  }
+
+  if (kind === 'summary') {
+    const [, , appliedRaw = '0', skippedRaw = '0', failedRaw = '0', durationRaw = '0'] = parts;
+    stats.applied = Number(appliedRaw) || stats.applied;
+    stats.skipped = Number(skippedRaw) || stats.skipped;
+    stats.failed = Number(failedRaw) || stats.failed;
+    const sec = ((Number(durationRaw) || 0) / 1000).toFixed(1);
+    document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
+    setText('telemetryAppliedCount', String(stats.applied));
+    setText('telemetrySkippedCount', String(stats.skipped));
+    setText('telemetryFailedCount', String(stats.failed));
+    setText('telemetryCurrentPatch', `Selesai dalam ${sec} detik`);
+    if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
+    setLocalBuildProgress(94, 'Memvalidasi dan menyimpan APK akhir');
+    return true;
+  }
+  return false;
+}
+
+function appendTerminalLog(rawLine, type = 'I') {
+  const line = stripAnsiAndControl(rawLine);
+  const trimmed = line.trim();
+  if (!trimmed) return;
+  if (/^[=\-]{6,}$/.test(trimmed) || /^[🚀🎉]\s*[=]{4,}$/.test(trimmed)) return;
+  if (/^\[DEBUG\]/i.test(trimmed)) return;
+
   STATE.logHistory.push({ type, text: line });
 
-  const rawPre = document.getElementById('terminalLogs');
-  if (rawPre) rawPre.textContent += `\n${line}`;
+  setText('logLineCountPill', `${STATE.logHistory.length} baris`);
 
   const list = document.getElementById('morpheStructuredLogs');
   const feed = document.getElementById('terminalBody');
   if (list) {
+    let badgeText = type;
+    let badgeClass = 'log-badge-info';
+    let rowClass = 'morphe-log-row';
+    let displayMsg = trimmed;
+
+    if (type === '!' || trimmed.startsWith('✗') || trimmed.startsWith('❌') || /^\[ERROR\]/i.test(trimmed)) {
+      badgeText = '!';
+      badgeClass = 'log-badge-err';
+      rowClass += ' is-err';
+      displayMsg = trimmed.replace(/^(?:✗|❌|\[ERROR\])\s*/i, '');
+    } else if (trimmed.startsWith('✓') || trimmed.startsWith('✅') || trimmed.includes('completed successfully')) {
+      badgeText = '✓';
+      badgeClass = 'log-badge-ok';
+      rowClass += ' is-ok';
+      displayMsg = trimmed.replace(/^(?:✓|✅)\s*/, '');
+    } else if (trimmed.startsWith('↷')) {
+      badgeText = '↷';
+      badgeClass = 'log-badge-skip';
+      rowClass += ' is-skip';
+      displayMsg = trimmed.replace(/^↷\s*/, '');
+    } else if (trimmed.startsWith('⚠') || /^\[WARN(?:ING)?\]/i.test(trimmed)) {
+      badgeText = '!';
+      badgeClass = 'log-badge-warn';
+      rowClass += ' is-warn';
+      displayMsg = trimmed.replace(/^(?:⚠️?|\[WARN(?:ING)?\])\s*/i, '');
+    } else if (trimmed.startsWith('⚙') || trimmed.startsWith('⚡')) {
+      badgeText = '⚙';
+      badgeClass = 'log-badge-stage';
+      rowClass += ' is-stage';
+      displayMsg = trimmed.replace(/^(?:⚙️?|⚡)\s*/, '');
+    } else {
+      displayMsg = trimmed
+        .replace(/^\[INFO\]\s*/i, '')
+        .replace(/^(?:📦|🔑|📥|🚀|🎉)\s*/, '');
+    }
+
     const row = document.createElement('div');
-    row.className = 'morphe-log-row';
-    const badgeClass = type === '!' ? 'log-badge-err' : 'log-badge-info';
+    row.className = rowClass;
     row.innerHTML = `
-      <span class="log-badge ${badgeClass}">${escapeHtml(type)}</span>
-      <span class="log-msg">${escapeHtml(line)}</span>
+      <span class="log-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+      <span class="log-msg">${escapeHtml(displayMsg)}</span>
     `;
+    const nearBottom = !feed || (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 96) || STATE.logHistory.length < 30;
     list.appendChild(row);
-    if (feed) feed.scrollTop = feed.scrollHeight;
+    if (list.children.length > 450 && list.firstElementChild) {
+      list.firstElementChild.remove();
+    }
+    if (feed && nearBottom) feed.scrollTop = feed.scrollHeight;
   }
 
   if (STATE.uiMode === 'tui' && STATE.tuiScreen === 'logs') {
@@ -22903,7 +23488,13 @@ function beginBuildSession() {
   const terminal = document.getElementById('morpheStructuredLogs');
   if (terminal) terminal.innerHTML = '';
   setText('terminalLogs', '');
-  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false };
+  STATE.buildSession = { status: 'running', key: RVX_UI.buildKey(STATE), path: '', blob: null, error: '', provenancePath: '', bundleHash: '', bundleHashPinned: false, patchStats: { applied: 0, skipped: 0, failed: 0, total: 0 } };
+  const appLabel = STATE.currentApp?.name || STATE.currentApp?.pkg || 'Aplikasi';
+  const versionLabel = STATE.currentVersion ? `v${STATE.currentVersion}` : 'Auto';
+  const modeLabel = STATE.targetMode === 'root' ? 'Root' : 'Non-root';
+  const engineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
+  setText('progressTargetMeta', `${appLabel} ${versionLabel} · ${modeLabel} · ${engineLabel}`);
+  setText('logLineCountPill', '0 baris');
   if (typeof resetBuildDependencies === 'function') resetBuildDependencies();
   renderBuildResult();
   return true;
@@ -22934,6 +23525,10 @@ function renderBuildResult() {
   document.getElementById('postPatchHeroCard')?.classList.add('hidden');
   document.getElementById('buildResultPanel')?.classList.toggle('hidden', !result);
   document.getElementById('buildFailurePanel')?.classList.toggle('hidden', !['failed', 'cancelled'].includes(session.status));
+  if (['succeeded', 'failed', 'cancelled'].includes(session.status)) {
+    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
+    if (session.status === 'succeeded') document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  }
   const hashNote = session.bundleHash
     ? ` (SHA-256 bundle: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'terverifikasi sumber' : 'dicatat lokal'})`
     : '';
@@ -22951,6 +23546,23 @@ function renderBuildResult() {
   }
   const status = document.getElementById('screenProgress');
   if (status) status.dataset.buildState = session.status || 'idle';
+  const badgeText = document.getElementById('progressStateBadgeText');
+  if (badgeText) {
+    badgeText.textContent = session.status === 'succeeded'
+      ? 'Selesai'
+      : (session.status === 'failed' || session.status === 'cancelled'
+        ? 'Gagal'
+        : (running ? (STATE.buildSession?.phase === 'patching' ? 'Berjalan' : 'Menyiapkan') : 'Siap'));
+  }
+  if (session.status === 'succeeded' && typeof setBuildPhaseStepper === 'function') {
+    setBuildPhaseStepper('done');
+  } else if ((session.status === 'failed' || session.status === 'cancelled') && typeof setBuildPhaseStepper === 'function') {
+    const failedStageEl = document.querySelector('#progressPhaseStepper .progress-phase-step.is-active');
+    if (failedStageEl) {
+      failedStageEl.classList.remove('is-active');
+      failedStageEl.classList.add('is-failed');
+    }
+  }
 }
 
 async function cancelBuildSession() {
@@ -23103,6 +23715,27 @@ function initWorkflowUI() {
 </script>
   <script>
 /* Structured preparation events are separate from actual patch execution. */
+function setBuildPhaseStepper(stage) {
+  const order = ['resources', 'patch', 'sign', 'output'];
+  const activeIdx = order.indexOf(stage);
+  document.querySelectorAll('#progressPhaseStepper [data-phase-step]').forEach(el => {
+    const key = el.getAttribute('data-phase-step');
+    const idx = order.indexOf(key);
+    el.classList.remove('is-pending', 'is-active', 'is-done', 'is-failed');
+    if (stage === 'failed') {
+      el.classList.add(idx === activeIdx || (activeIdx < 0 && idx === 0) ? 'is-failed' : 'is-pending');
+    } else if (stage === 'done') {
+      el.classList.add('is-done');
+    } else if (activeIdx >= 0) {
+      if (idx < activeIdx) el.classList.add('is-done');
+      else if (idx === activeIdx) el.classList.add('is-active');
+      else el.classList.add('is-pending');
+    } else {
+      el.classList.add('is-pending');
+    }
+  });
+}
+
 function renderBuildDependencies() {
   const list = document.getElementById('buildDependencyList');
   if (!list) return;
@@ -23110,26 +23743,61 @@ function renderBuildDependencies() {
   const labels = isReseam
     ? { apk: 'APK asli', cli: 'Mesin Reseam', bundle: 'Bundle patch' }
     : { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch' };
-  const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang unduhan', invalid: 'Perlu diperbaiki', ready: 'Terverifikasi', failed: 'Belum siap' };
-  list.innerHTML = Object.entries(labels).map(([key, label]) => {
+  const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang', invalid: 'Bermasalah', ready: 'Terverifikasi', failed: 'Gagal' };
+  const rows = Object.entries(labels);
+  list.innerHTML = rows.map(([key, label]) => {
     const phase = STATE.buildSession?.resources?.[key] || 'waiting';
-    return `<li data-state="${escapeHtml(phase)}"><span>${label}</span><strong>${states[phase] || phase}</strong></li>`;
+    return `<li data-state="${escapeHtml(phase)}"><span class="dep-label"><span class="dep-dot" aria-hidden="true"></span>${label}</span><strong>${states[phase] || phase}</strong></li>`;
   }).join('');
-  document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+  const badge = document.getElementById('buildDependencyBadge');
+  if (badge) {
+    const values = rows.map(([k]) => STATE.buildSession?.resources?.[k] || 'waiting');
+    badge.classList.remove('is-ready', 'is-error');
+    if (values.some(v => v === 'failed' || v === 'invalid')) {
+      badge.textContent = 'Terhenti';
+      badge.classList.add('is-error');
+    } else if (values.every(v => v === 'ready')) {
+      badge.textContent = 'Semua siap';
+      badge.classList.add('is-ready');
+    } else {
+      badge.textContent = 'Memeriksa';
+    }
+  }
+  if (STATE.buildSession?.resourcesAllReady) {
+    document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  } else {
+    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+  }
+}
+
+function showProgressTerminalAfterResourcesReady() {
+  if (!STATE.buildSession) STATE.buildSession = {};
+  STATE.buildSession.resourcesAllReady = true;
+  document.getElementById('buildDependencyPanel')?.classList.add('hidden');
+  document.getElementById('progressTerminalCard')?.classList.remove('hidden');
 }
 
 function resetBuildDependencies() {
   STATE.buildSession.phase = 'preparing';
+  STATE.buildSession.resourcesAllReady = false;
   STATE.buildSession.resources = {};
+  STATE.buildSession.patchStats = { applied: 0, skipped: 0, failed: 0, total: 0 };
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
-  setText('progressProcessTitle', 'Menyiapkan resource');
+  setText('progressProcessTitle', 'Memeriksa kesiapan source');
+  setText('progressStateBadgeText', 'Memeriksa');
   setText('buildDependencyTitle', 'Kesiapan resource');
   setText(
     'buildDependencyDetail',
     isReseam
-      ? 'Patch dimulai setelah APK, mesin Reseam, dan bundle lolos pemeriksaan.'
-      : 'Patch dimulai setelah APK, Java, mesin, dan bundle lolos pemeriksaan.'
+      ? 'Memverifikasi APK asli, mesin Reseam, dan bundle sebelum patching dimulai.'
+      : 'Memverifikasi APK asli, Java, mesin Morphe, dan bundle sebelum patching dimulai.'
   );
+  document.getElementById('progressTerminalCard')?.classList.add('hidden');
+  document.getElementById('progressTelemetryRow')?.classList.add('hidden');
+  setText('telemetryAppliedCount', '0');
+  setText('telemetrySkippedCount', '0');
+  setText('telemetryFailedCount', '0');
+  setBuildPhaseStepper('resources');
   renderBuildDependencies();
 }
 
@@ -23166,14 +23834,19 @@ function processDependencyEvent(line) {
   }
   if (line.startsWith('DEPENDENCIES_READY|')) {
     STATE.buildSession.phase = 'prepared';
+    showProgressTerminalAfterResourcesReady();
     setLocalBuildProgress(35, 'Seluruh resource terverifikasi');
-    setText('progressProcessTitle', 'Resource siap');
+    setText('progressProcessTitle', 'Menyiapkan mesin patch');
     setText('buildDependencyDetail', 'Seluruh resource lolos pemeriksaan. Mesin build siap dijalankan.');
+    setBuildPhaseStepper('patch');
     return true;
   }
   if (line.startsWith('PIPELINE_STAGE|patch|')) {
     STATE.buildSession.phase = 'patching';
-    setText('progressProcessTitle', 'Proses patch');
+    showProgressTerminalAfterResourcesReady();
+    setText('progressProcessTitle', 'Menerapkan patch');
+    setText('progressStateBadgeText', 'Berjalan');
+    setBuildPhaseStepper('patch');
     setLocalBuildProgress(40, 'Menerapkan fitur patch');
     return true;
   }
@@ -23181,10 +23854,13 @@ function processDependencyEvent(line) {
     let issue;
     try { issue = JSON.parse(line.slice(17)); } catch (_) { issue = { message: line }; }
     const diagnosis = RVX_UI.failureDiagnosis(issue);
+    STATE.buildSession.resourcesAllReady = false;
     STATE.buildSession.resources ||= {};
     if (diagnosis.dependency) STATE.buildSession.resources[diagnosis.dependency] = 'failed';
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
+    document.getElementById('buildDependencyPanel')?.classList.remove('hidden');
+    document.getElementById('progressTerminalCard')?.classList.remove('hidden');
     setText('buildDependencyTitle', 'Resource belum siap');
     setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');

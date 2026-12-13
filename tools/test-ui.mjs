@@ -1970,3 +1970,74 @@ test('Step 8 resource plan displays real storedBytes for ready/cached items and 
   assert.doesNotMatch(read('web/js/ui-dependencies.js'), /openSmartRecoveryModal/);
   assert.doesNotMatch(read('web/css/smart-recovery.css'), /backdrop-filter:\s*blur/);
 });
+
+test('Reseam Android bridge force flag, ANSI stripping, and redesigned #screenProgress telemetry work cleanly', () => {
+  const html = read('web/index.html');
+  assert.match(html, /id="progressPhaseStepper"/);
+  assert.match(html, /id="progressTelemetryRow"/);
+  assert.match(html, /id="logLineCountPill"/);
+
+  const flowCss = read('web/css/wizard-flow.css');
+  assert.match(flowCss, /#screenProgress\.active\s*\{/);
+  assert.doesNotMatch(flowCss, /^#screenProgress\s*\{/m);
+
+  const morpheSrc = read('web/js/ui-morphe.js');
+  assert.match(morpheSrc, /force:\s*STATE\.morpheEngineOptions\?\.force === true \|\| selectedNeedsVersionBypass/);
+  assert.match(morpheSrc, /knownSupportedVersions/);
+  assert.match(morpheSrc, /getPatchVersionCompatibility\(patch,\s*packageName\)/);
+  assert.match(morpheSrc, /stripAnsiAndControl/);
+  assert.match(morpheSrc, /PATCH_PROGRESS\|/);
+
+  // Verify ANSI sequences are stripped completely from terminal log lines
+  const els = new Map([
+    ['terminalLogs', { textContent: '' }],
+    ['logLineCountPill', { textContent: '' }],
+    ['morpheStructuredLogs', { children: [], appendChild(el) { this.children.push(el); } }],
+    ['terminalBody', { scrollTop: 0, scrollHeight: 100, clientHeight: 100 }],
+    ['progressTelemetryRow', { classList: { remove() {}, add() {} } }],
+    ['telemetryCurrentPatch', { textContent: '' }],
+    ['telemetryAppliedCount', { textContent: '' }],
+    ['telemetrySkippedCount', { textContent: '' }],
+    ['telemetryFailedCount', { textContent: '' }],
+    ['progressPatchRatio', { textContent: '' }],
+    ['progressStatusSub', { textContent: '' }],
+    ['progressPercentPill', { textContent: '' }],
+    ['progressBarFill', { style: {} }],
+    ['buildProgressTrack', { setAttribute() {} }]
+  ]);
+  const sandbox = {
+    STATE: { logHistory: [], buildSession: {} },
+    escapeHtml: s => String(s || ''),
+    setText: (id, txt) => { const el = els.get(id); if (el) el.textContent = txt; },
+    setLocalBuildProgress: (pct, txt) => {
+      const p = els.get('progressPercentPill'); if (p) p.textContent = `${pct}%`;
+      const s = els.get('progressStatusSub'); if (s) s.textContent = txt;
+    },
+    document: {
+      getElementById: id => els.get(id) || null,
+      createElement: () => ({ className: '', innerHTML: '' }),
+      querySelectorAll: () => []
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(morpheSrc.slice(morpheSrc.indexOf('function stripAnsiAndControl'), morpheSrc.indexOf('function showPatchNotesModal')), sandbox);
+
+  const rawAnsi = '\u001b[2m2026-12-13\u001b[0m \u001b[32mINFO\u001b[0m opened APK';
+  assert.equal(sandbox.stripAnsiAndControl(rawAnsi), '2026-12-13 INFO opened APK');
+  assert.equal(sandbox.processPatchTelemetryEvent('PATCH_PROGRESS|patch_done|ads.hideAds|applied|1|10|58'), true);
+  assert.equal(els.get('telemetryAppliedCount').textContent, '1');
+  assert.equal(els.get('progressPatchRatio').textContent, '1/10 patch');
+  assert.equal(sandbox.processPatchTelemetryEvent('PATCH_PROGRESS|patch_done|dep.extra|applied|11|5|72'), true);
+  assert.equal(els.get('progressPatchRatio').textContent, '11/11 patch');
+  sandbox.appendTerminalLog(rawAnsi, 'I');
+  assert.equal(sandbox.STATE.logHistory.length, 1);
+  assert.equal(sandbox.STATE.logHistory[0].text, '2026-12-13 INFO opened APK');
+
+  // Verify DEBUG flood suppression and resource card auto-hide transition on DEPENDENCIES_READY
+  sandbox.appendTerminalLog('[DEBUG] noisy fingerprint in 3 us', 'I');
+  assert.equal(sandbox.STATE.logHistory.length, 1);
+  assert.match(html, /id="progressTerminalCard"/);
+  const depSrc = read('web/js/ui-dependencies.js');
+  assert.match(depSrc, /showProgressTerminalAfterResourcesReady/);
+  assert.match(morpheSrc, /reconcileBuildFromDaemonStatus/);
+});

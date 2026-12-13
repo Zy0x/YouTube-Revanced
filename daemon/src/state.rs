@@ -16,11 +16,12 @@ pub struct AppState {
     pub client: reqwest::Client,
     pub download_plans: Arc<RwLock<HashMap<String, Value>>>,
     pub preview_trees: Arc<RwLock<HashMap<String, Value>>>,
+    pub last_build: Arc<RwLock<Option<Value>>>,
 }
 
 impl AppState {
     pub fn new(modpath: PathBuf, token: String) -> Self {
-        let (log_tx, _) = broadcast::channel(256);
+        let (log_tx, _) = broadcast::channel(8192);
         let client = reqwest::Client::builder()
             .user_agent(concat!("RVX-Daemon/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(25))
@@ -35,6 +36,7 @@ impl AppState {
             client,
             download_plans: Arc::new(RwLock::new(HashMap::new())),
             preview_trees: Arc::new(RwLock::new(HashMap::new())),
+            last_build: Arc::new(RwLock::new(None)),
         }
     }
 
