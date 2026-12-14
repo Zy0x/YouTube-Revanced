@@ -1,3 +1,6 @@
+## v2.2.4 (2026-12-14)
+- **Pembaruan Mesin Morphe CLI v2.7.0 & Bootstrap Keystore Persisten Otomatis**: Memperbarui mesin Morphe CLI ke `morphe-desktop v2.7.0` (`SHA-256` terpin) agar bundel `.mpp` terbaru (`Anddea v4.4.0-dev.9` beserta add-on `j-hc Update Check`) berjalan tanpa galat `NoClassDefFoundError`, menghapus flag usang `--bytecode-mode` yang sudah tidak didukung CLI baru, serta menyempurnakan manajemen keystore persisten sehingga keystore baru otomatis tersimpan setelah build pertama di perangkat baru tanpa membatalkan proses patch.
+
 ## v2.2.3 (2026-12-14)
 - **Opsi Notifikasi Update GitHub Non-Root & Auto-Cek Rilis Anti-Limit**: Menambahkan opsi **Sertakan Notifikasi Update GitHub** (*j-hc Update Check*, bundel offline bawaan) di **Pengaturan lanjutan** khusus mode **Non-root** pada sumber **Morphe** agar pengguna dapat memilih menyertakannya per aplikasi (misalnya aktif untuk YouTube dan nonaktif untuk aplikasi yang tidak dirilis di GitHub) serta tersimpan otomatis per aplikasi. Sekaligus mengoptimalkan klien pengecek update agar memprioritaskan jalur zero-API-quota (**Fastly CDN `update.json` + `releases.atom` & cache `expanded_assets`** dengan `ETag`) sebelum cadangan REST API ber-backoff anti-limit, serta menambahkan pemeriksaan pembaruan **RVext Patcher** otomatis 24 jam & tombol **Cek pembaruan** di jendela **Informasi aplikasi**.
 

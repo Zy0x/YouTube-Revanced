@@ -45,7 +45,7 @@ pub fn last_verified(kind: &str, path: &Path) -> bool {
         .is_some_and(|(before, valid)| valid && before == fingerprint(kind, path))
 }
 
-pub const CLI_SHA256: &str = "679f579b3ad743ac0ca697ef71e57430d00be59411b04494afd1845c43fb79f0";
+pub const CLI_SHA256: &str = "7d6a28a58bd772f80646f6c4aa3bf5fae7836ded0702705750a5bd5d6144b583";
 pub const JRE_SHA256: &str = "e9e711abfc5008e2eee316e8f1002cf2eb4d3aa40be348befb28e36405b2efd2";
 
 pub fn error(dependency: &str, code: &str, message: impl AsRef<str>) -> String {

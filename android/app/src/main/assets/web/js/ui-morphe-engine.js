@@ -78,7 +78,6 @@ function getMorpheEngineSummaryText() {
   }
 
   if (!isReseamEngineActive()) {
-    parts.push(opts.bytecodeMode || 'STRIP_FAST');
     if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
       parts.push('Notif Update GitHub');
     }
@@ -225,44 +224,6 @@ function renderMorpheEnginePanel(container) {
           </div>
         </div>
       </section>
-
-      ${!isReseam ? `
-      <!-- 03: MODE KOMPILASI BYTECODE (Morphe CLI only) -->
-      <section class="engine-section" aria-labelledby="headingEngineBytecode">
-        <div class="engine-section-head">
-          <h4 id="headingEngineBytecode">Mode Kompilasi Bytecode</h4>
-          <p class="engine-subtext">Strategi penyusunan ulang kode aplikasi pada mesin Morphe CLI.</p>
-        </div>
-        <div class="engine-group-card">
-          <div class="engine-list-group" role="radiogroup" aria-label="Mode Kompilasi Bytecode">
-            <label class="engine-list-row engine-radio-row ${opts.bytecodeMode === 'STRIP_FAST' ? 'active' : ''}">
-              <input type="radio" name="optBytecodeMode" value="STRIP_FAST" ${opts.bytecodeMode === 'STRIP_FAST' ? 'checked' : ''}>
-              <div class="engine-row-copy">
-                <div class="engine-radio-title-row">
-                  <strong>Cepat (STRIP_FAST)</strong>
-                  <span class="engine-inline-pill is-recommended">Bawaan</span>
-                </div>
-                <small>Kompilasi paralel berkecepatan tinggi untuk penggunaan sehari-hari.</small>
-              </div>
-            </label>
-            <label class="engine-list-row engine-radio-row ${opts.bytecodeMode === 'STRIP_SAFE' ? 'active' : ''}">
-              <input type="radio" name="optBytecodeMode" value="STRIP_SAFE" ${opts.bytecodeMode === 'STRIP_SAFE' ? 'checked' : ''}>
-              <div class="engine-row-copy">
-                <strong>Aman / Bertahap (STRIP_SAFE)</strong>
-                <small>Lebih stabil untuk APK yang memiliki proteksi kode rumit.</small>
-              </div>
-            </label>
-            <label class="engine-list-row engine-radio-row ${opts.bytecodeMode === 'FULL' ? 'active' : ''}">
-              <input type="radio" name="optBytecodeMode" value="FULL" ${opts.bytecodeMode === 'FULL' ? 'checked' : ''}>
-              <div class="engine-row-copy">
-                <strong>Penuh (FULL)</strong>
-                <small>Membangun ulang seluruh bytecode dari awal (proses lebih lama).</small>
-              </div>
-            </label>
-          </div>
-        </div>
-      </section>
-      ` : ''}
 
       ${STATE.targetMode === 'non-root' ? `
       <!-- 03B: NOTIFIKASI UPDATE GITHUB (Non-root, Opsional per Aplikasi) -->

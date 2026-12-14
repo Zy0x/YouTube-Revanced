@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-pub const MORPHE_CLI_URL: &str = "https://github.com/MorpheApp/morphe-desktop/releases/download/v1.20.0/morphe-desktop-1.20.0-all.jar";
+pub const MORPHE_CLI_URL: &str = "https://github.com/MorpheApp/morphe-desktop/releases/download/v2.7.0/morphe-desktop-2.7.0-all.jar";
 pub(crate) const EMBEDDED_UPDATE_CHECK_MPP: &[u8] =
     include_bytes!("../../updater-check-addon/bin/update-check.mpp");
 
@@ -600,12 +600,6 @@ async fn execute_morphe_patch(
     if engine_opts.disable_purge.unwrap_or(false) {
         args.push("--disable-purge".to_string());
     }
-    if let Some(mode) = &engine_opts.bytecode_mode {
-        let trimmed = mode.trim();
-        if !trimmed.is_empty() {
-            args.push(format!("--bytecode-mode={}", trimmed));
-        }
-    }
     if !engine_opts.strip_libs.is_empty() {
         let archs = engine_opts
             .strip_libs
@@ -631,6 +625,8 @@ async fn execute_morphe_patch(
         validate_downloaded_patch_bundle(&addon_path).await?;
         args.push("-p".to_string());
         args.push(addon_path.to_string_lossy().to_string());
+        args.push("-e".to_string());
+        args.push("j-hc Update Check".to_string());
         state.log("🔔 Menyertakan add-on Notifikasi Update GitHub (j-hc Update Check)".to_string());
     }
 
@@ -651,6 +647,7 @@ async fn execute_morphe_patch(
         }
     }
 
+    let mut created_persistent_ks: Option<PathBuf> = None;
     if engine_opts.unsigned {
         args.push("--unsigned".to_string());
     } else {
@@ -659,6 +656,9 @@ async fn execute_morphe_patch(
             if let Some(custom_path) = &engine_opts.custom_keystore_path {
                 let p = custom_path.trim();
                 if !p.is_empty() {
+                    if !Path::new(p).exists() {
+                        return Err(format!("Berkas keystore kustom tidak ditemukan: {}", p));
+                    }
                     args.push(format!("--keystore={}", p));
                     if let Some(pass) = &engine_opts.keystore_password {
                         if !pass.is_empty() {
@@ -679,7 +679,11 @@ async fn execute_morphe_patch(
             }
         } else {
             let persistent_keystore = resolve_persistent_keystore(state, build_dir).await;
-            args.push(format!("--keystore={}", persistent_keystore.display()));
+            if persistent_keystore.exists() {
+                args.push(format!("--keystore={}", persistent_keystore.display()));
+            } else {
+                created_persistent_ks = Some(persistent_keystore);
+            }
         }
 
         if let Some(signer) = &engine_opts.signer_name {
@@ -704,10 +708,6 @@ async fn execute_morphe_patch(
             args.push("-e".to_string());
             args.push(inc.clone());
         }
-    }
-    if include_update_addon {
-        args.push("-e".to_string());
-        args.push("j-hc Update Check".to_string());
     }
 
     let mut option_entries: Vec<_> = req.options.iter().collect();
@@ -793,6 +793,31 @@ async fn execute_morphe_patch(
 
     if !status.success() {
         return Err(format!("Morphe CLI exited with code: {:?}", status.code()));
+    }
+    if let Some(target_ks) = created_persistent_ks {
+        let mut candidates = vec![
+            output_apk.with_extension("keystore"),
+            stock_apk.with_extension("keystore"),
+            build_dir.join("morphe.keystore"),
+        ];
+        if let Some(cli_dir) = cli_jar.parent() {
+            candidates.push(cli_dir.join("morphe-data").join("morphe.keystore"));
+        }
+        candidates.push(state.modpath.join("morphe-data").join("morphe.keystore"));
+        for generated in candidates {
+            if generated.is_file() {
+                if let Some(parent) = target_ks.parent() {
+                    let _ = tokio::fs::create_dir_all(parent).await;
+                }
+                if tokio::fs::copy(&generated, &target_ks).await.is_ok() {
+                    state.log(format!(
+                        "🔑 Keystore baru disimpan secara persisten ke {}",
+                        target_ks.display()
+                    ));
+                    break;
+                }
+            }
+        }
     }
     Ok(())
 }
