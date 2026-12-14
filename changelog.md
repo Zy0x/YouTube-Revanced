@@ -1,3 +1,6 @@
+## v2.2.5 (2026-12-15)
+- **Otomatisasi Pembersihan Build & Retensi Artefak Rilis**: Menambahkan skrip `tools/clean-workspace.ps1`, panduan pembersihan `AGENTS.md`, serta pembaruan skrip rilis sehingga target kompilasi dan berkas build sementara diarahkan ke folder temp terpisah di luar repositori, direktori build intermediate otomatis dibersihkan setelah rilis terverifikasi, dan folder rilis lama dipangkas otomatis untuk menjaga maksimal 2 versi terbaru.
+
 ## v2.2.4 (2026-12-14)
 - **Pembaruan Mesin Morphe CLI v2.7.0 & Bootstrap Keystore Persisten Otomatis**: Memperbarui mesin Morphe CLI ke `morphe-desktop v2.7.0` (`SHA-256` terpin) agar bundel `.mpp` terbaru (`Anddea v4.4.0-dev.9` beserta add-on `j-hc Update Check`) berjalan tanpa galat `NoClassDefFoundError`, menghapus flag usang `--bytecode-mode` yang sudah tidak didukung CLI baru, serta menyempurnakan manajemen keystore persisten sehingga keystore baru otomatis tersimpan setelah build pertama di perangkat baru tanpa membatalkan proses patch.
 

@@ -4,7 +4,8 @@ param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$SourceDir = $(Join-Path $env:TEMP 'reseam-src'),
     [string]$ReseamTag = 'v1.4.0',
-    [string[]]$Abis = @('arm64-v8a')
+    [string[]]$Abis = @('arm64-v8a'),
+    [switch]$KeepTarget
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,6 +18,9 @@ $env:JAVA_HOME = $JavaHome
 $env:ANDROID_SDK_ROOT = $AndroidSdk
 $env:ANDROID_HOME = $AndroidSdk
 
+if (-not $PSBoundParameters.ContainsKey('SourceDir') -and (Test-Path -LiteralPath 'F:\Dev')) {
+    $SourceDir = 'F:\Dev\temp\reseam-src'
+}
 $ndk = Get-ChildItem (Join-Path $AndroidSdk 'ndk') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
 if (-not $ndk) { throw 'Android NDK was not found.' }
 $env:ANDROID_NDK_HOME = $ndk.FullName
@@ -77,4 +81,7 @@ try {
     }
 } finally {
     Pop-Location
+    if (-not $KeepTarget) {
+        Remove-Item -LiteralPath (Join-Path $SourceDir 'target') -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }

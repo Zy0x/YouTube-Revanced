@@ -5,7 +5,9 @@ param(
     [string]$GradleExecutable,
     [switch]$SkipNativeBuild,
     [switch]$IncludeDeviceTestVariant,
-    [switch]$IncludeEmulatorVariant
+    [switch]$IncludeEmulatorVariant,
+    [int]$KeepReleases = 2,
+    [switch]$KeepBuildCache
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,6 +30,17 @@ if (-not $versionMatch.Success) { throw 'Android versionName was not found.' }
 $version = $versionMatch.Groups[1].Value
 $releaseDirectory = Join-Path $projectRoot "build_out/releases/$version"
 New-Item -ItemType Directory -Force -Path $releaseDirectory | Out-Null
+
+$cargoTargetDir = if ($env:CARGO_TARGET_DIR) {
+    $env:CARGO_TARGET_DIR
+} elseif (Test-Path -LiteralPath 'F:\Dev') {
+    $devTarget = 'F:\Dev\temp\YouTubeRevanced\cargo-target'
+    New-Item -ItemType Directory -Force -Path $devTarget | Out-Null
+    $env:CARGO_TARGET_DIR = $devTarget
+    $devTarget
+} else {
+    Join-Path $projectRoot 'daemon/target'
+}
 
 function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
     & $Executable @Arguments
@@ -109,7 +122,10 @@ try {
         foreach ($entry in $abiTargets) {
             $abi = $entry.Abi
             $triple = $entry.Triple
-            & rustup target add $triple | Out-Null
+            $sysroot = (& rustc --print sysroot 2>$null | Select-Object -First 1)
+            if (-not ($sysroot -and (Test-Path -LiteralPath (Join-Path $sysroot.Trim() "lib/rustlib/$triple")))) {
+                & rustup target add $triple | Out-Null
+            }
             $nativeLog = Join-Path $releaseDirectory "native-build-$abi.log"
             Push-Location (Join-Path $projectRoot 'daemon')
             $nativeErrorPreference = $ErrorActionPreference
@@ -136,7 +152,7 @@ try {
     foreach ($entry in $abiTargets) {
         $abi = $entry.Abi
         $triple = $entry.Triple
-        $native = Join-Path $projectRoot "daemon/target/$triple/release/rvx-daemon"
+        $native = Join-Path $cargoTargetDir "$triple/release/rvx-daemon"
         if (-not (Test-Path -LiteralPath $native)) { throw "Build the $abi native core first ($native)." }
         $jniDirectory = Join-Path $projectRoot "android/app/src/main/jniLibs/$abi"
         New-Item -ItemType Directory -Force -Path $jniDirectory | Out-Null
@@ -193,5 +209,9 @@ try {
         "$digest  $([System.IO.Path]::GetFileName($_))"
     }
     $hashes | Set-Content -LiteralPath (Join-Path $releaseDirectory 'SHA256SUMS.txt')
+    Remove-Item -Path (Join-Path $releaseDirectory 'native-build-*.log') -Force -ErrorAction SilentlyContinue
+    if (-not $KeepBuildCache) {
+        & (Join-Path $PSScriptRoot 'clean-workspace.ps1') -KeepReleases $KeepReleases
+    }
     Write-Output "Release artifacts: $releaseDirectory"
 } finally { Pop-Location }
