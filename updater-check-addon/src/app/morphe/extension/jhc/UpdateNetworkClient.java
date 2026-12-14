@@ -194,225 +194,341 @@ final class UpdateNetworkClient {
         return conn;
     }
 
+    private static class ReleaseCandidate {
+        final String tag;
+        final String downloadUrl;
+        final String appVersion;
+        final String patchVersion;
+        final String changelogUrl;
+
+        ReleaseCandidate(String tag, String downloadUrl, String appVersion, String patchVersion, String changelogUrl) {
+            this.tag = tag;
+            this.downloadUrl = downloadUrl;
+            this.appVersion = (appVersion != null) ? appVersion : "";
+            this.patchVersion = (patchVersion != null && !patchVersion.isEmpty()) ? patchVersion : "YouTube RVX";
+            this.changelogUrl = changelogUrl;
+        }
+    }
+
+    private static String readResponseBody(HttpURLConnection conn) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            return sb.toString();
+        }
+    }
+
+    private static boolean isCacheFreshEnough(long cachedAtMs) {
+        if (cachedAtMs <= 0L) return false;
+        long age = System.currentTimeMillis() - cachedAtMs;
+        return age >= 0L && age < JhcUpdateCheckPatch.MAX_CACHE_AGE_MS;
+    }
+
+    private static long parseRetryDelayMs(HttpURLConnection conn) {
+        try {
+            String retryAfter = conn.getHeaderField("Retry-After");
+            if (retryAfter != null && !retryAfter.trim().isEmpty()) {
+                long secs = Long.parseLong(retryAfter.trim());
+                return Math.max(60_000L, Math.min(3_600_000L, secs * 1000L));
+            }
+        } catch (Throwable ignored) {}
+        try {
+            String reset = conn.getHeaderField("X-RateLimit-Reset");
+            if (reset != null && !reset.trim().isEmpty()) {
+                long resetMs = Long.parseLong(reset.trim()) * 1000L;
+                long delta = resetMs - System.currentTimeMillis();
+                return Math.max(60_000L, Math.min(3_600_000L, delta));
+            }
+        } catch (Throwable ignored) {}
+        return 15L * 60L * 1000L;
+    }
+
+    private static ReleaseCandidate tryCheckViaUpdateJson(Context context, SharedPreferences prefs) {
+        HttpURLConnection conn = null;
+        try {
+            String cachedJson = prefs.getString(JhcUpdateCheckPatch.KEY_UPDATE_JSON_CACHE, "");
+            String etag = prefs.getString(JhcUpdateCheckPatch.KEY_UPDATE_JSON_ETAG, "");
+            long cachedAt = prefs.getLong(JhcUpdateCheckPatch.KEY_UPDATE_JSON_CACHED_AT, 0L);
+
+            conn = openCleanConnection(JhcUpdateCheckPatch.RAW_UPDATE_JSON_URL);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "YouTube-RVX-Update-Checker");
+            if (!etag.isEmpty() && !cachedJson.isEmpty()) {
+                conn.setRequestProperty("If-None-Match", etag);
+            }
+            conn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
+
+            int code = conn.getResponseCode();
+            String jsonText = null;
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED && !cachedJson.isEmpty()) {
+                prefs.edit().putLong(JhcUpdateCheckPatch.KEY_UPDATE_JSON_CACHED_AT, System.currentTimeMillis()).apply();
+                jsonText = cachedJson;
+            } else if (code == HttpURLConnection.HTTP_OK) {
+                jsonText = readResponseBody(conn);
+                SharedPreferences.Editor edit = prefs.edit()
+                    .putString(JhcUpdateCheckPatch.KEY_UPDATE_JSON_CACHE, jsonText)
+                    .putLong(JhcUpdateCheckPatch.KEY_UPDATE_JSON_CACHED_AT, System.currentTimeMillis());
+                String nextEtag = conn.getHeaderField("ETag");
+                if (nextEtag != null && !nextEtag.isEmpty()) {
+                    edit.putString(JhcUpdateCheckPatch.KEY_UPDATE_JSON_ETAG, nextEtag);
+                }
+                edit.apply();
+            } else if (!cachedJson.isEmpty() && isCacheFreshEnough(cachedAt)) {
+                jsonText = cachedJson;
+            }
+
+            if (jsonText == null || jsonText.trim().isEmpty()) {
+                return null;
+            }
+
+            JSONObject obj = new JSONObject(jsonText);
+            JSONArray apks = obj.optJSONArray("nonrootApks");
+            if (apks == null || apks.length() == 0) {
+                return null;
+            }
+
+            List<String> urls = new ArrayList<>();
+            for (int i = 0; i < apks.length(); i++) {
+                Object entry = apks.opt(i);
+                if (entry instanceof String) {
+                    String u = ((String) entry).trim();
+                    if (!u.isEmpty()) urls.add(u);
+                } else if (entry instanceof JSONObject) {
+                    String u = ((JSONObject) entry).optString("url", "").trim();
+                    if (u.isEmpty()) u = ((JSONObject) entry).optString("browser_download_url", "").trim();
+                    if (!u.isEmpty()) urls.add(u);
+                }
+            }
+            String matchedUrl = findMatchingUrl(context, urls);
+            if (matchedUrl == null) {
+                return null;
+            }
+
+            String tag = obj.optString("tagName", "").trim();
+            if (tag.isEmpty()) tag = obj.optString("version", "").trim();
+            if (tag.isEmpty()) return null;
+
+            String ver = extractVersionFromUrl(matchedUrl);
+            if (ver.isEmpty()) ver = JhcUpdateCheckPatch.extractVersionFromTag(tag);
+            String patchVer = obj.optString("patchVersion", "").trim();
+            String htmlUrl = obj.optString("htmlUrl", "").trim();
+            if (htmlUrl.isEmpty()) {
+                htmlUrl = "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/tag/" + tag;
+            }
+            Log.d(JhcUpdateCheckPatch.TAG, "Channel 1 (CDN update.json) matched release: " + tag);
+            return new ReleaseCandidate(tag, matchedUrl, ver, patchVer, htmlUrl);
+        } catch (Throwable t) {
+            Log.w(JhcUpdateCheckPatch.TAG, "Channel 1 (CDN update.json) skipped", t);
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static JSONObject loadTagAssetsCache(SharedPreferences prefs) {
+        try {
+            String raw = prefs.getString(JhcUpdateCheckPatch.KEY_TAG_ASSETS_CACHE, "");
+            if (raw != null && !raw.isEmpty()) {
+                return new JSONObject(raw);
+            }
+        } catch (Throwable ignored) {}
+        return new JSONObject();
+    }
+
+    private static void saveTagAssetsCache(SharedPreferences prefs, JSONObject cacheObj) {
+        try {
+            while (cacheObj.length() > 12) {
+                java.util.Iterator<String> it = cacheObj.keys();
+                if (!it.hasNext()) break;
+                cacheObj.remove(it.next());
+            }
+            prefs.edit().putString(JhcUpdateCheckPatch.KEY_TAG_ASSETS_CACHE, cacheObj.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private static ReleaseCandidate tryCheckViaReleasesAtom(Context context, SharedPreferences prefs) {
+        HttpURLConnection atomConn = null;
+        try {
+            String cachedAtom = prefs.getString(JhcUpdateCheckPatch.KEY_ATOM_CACHE, "");
+            String atomEtag = prefs.getString(JhcUpdateCheckPatch.KEY_ATOM_ETAG, "");
+            long cachedAt = prefs.getLong(JhcUpdateCheckPatch.KEY_ATOM_CACHED_AT, 0L);
+
+            atomConn = openCleanConnection(JhcUpdateCheckPatch.REPO_RELEASES_ATOM_URL);
+            atomConn.setRequestMethod("GET");
+            atomConn.setRequestProperty("User-Agent", "YouTube-RVX-Update-Checker");
+            if (!atomEtag.isEmpty() && !cachedAtom.isEmpty()) {
+                atomConn.setRequestProperty("If-None-Match", atomEtag);
+            }
+            atomConn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
+            atomConn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
+
+            int code = atomConn.getResponseCode();
+            String atom = null;
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED && !cachedAtom.isEmpty()) {
+                prefs.edit().putLong(JhcUpdateCheckPatch.KEY_ATOM_CACHED_AT, System.currentTimeMillis()).apply();
+                atom = cachedAtom;
+            } else if (code == HttpURLConnection.HTTP_OK) {
+                atom = readResponseBody(atomConn);
+                SharedPreferences.Editor edit = prefs.edit()
+                    .putString(JhcUpdateCheckPatch.KEY_ATOM_CACHE, atom)
+                    .putLong(JhcUpdateCheckPatch.KEY_ATOM_CACHED_AT, System.currentTimeMillis());
+                String nextEtag = atomConn.getHeaderField("ETag");
+                if (nextEtag != null && !nextEtag.isEmpty()) {
+                    edit.putString(JhcUpdateCheckPatch.KEY_ATOM_ETAG, nextEtag);
+                }
+                edit.apply();
+            } else if (!cachedAtom.isEmpty() && isCacheFreshEnough(cachedAt)) {
+                atom = cachedAtom;
+            }
+
+            if (atom == null || atom.isEmpty()) {
+                return null;
+            }
+
+            JSONObject tagAssetsCache = loadTagAssetsCache(prefs);
+            boolean tagCacheDirty = false;
+            Matcher entryMatcher = Pattern.compile("<entry>(.*?)</entry>", Pattern.DOTALL).matcher(atom);
+            int expAttempts = 0;
+
+            while (entryMatcher.find()) {
+                String entry = entryMatcher.group(1);
+                Matcher tagMatcher = Pattern.compile("(?:/releases/tag/|Repository/[0-9]+/)([^<\"\\s]+)").matcher(entry);
+                if (!tagMatcher.find()) continue;
+                String candidateTag = tagMatcher.group(1);
+
+                Matcher contentMatcher = Pattern.compile("<content[^>]*>(.*?)</content>", Pattern.DOTALL).matcher(entry);
+                String entryContent = contentMatcher.find() ? contentMatcher.group(1) : "";
+                PatchInfo pInfo = extractPatchInfo(context, entryContent);
+
+                List<String> expUrls = null;
+                JSONArray cachedTagUrls = tagAssetsCache.optJSONArray(candidateTag);
+                if (cachedTagUrls != null && cachedTagUrls.length() > 0) {
+                    expUrls = new ArrayList<>();
+                    for (int i = 0; i < cachedTagUrls.length(); i++) {
+                        String u = cachedTagUrls.optString(i, "");
+                        if (!u.isEmpty()) expUrls.add(u);
+                    }
+                } else {
+                    if (expAttempts++ >= 5) break;
+                    HttpURLConnection expConn = null;
+                    try {
+                        String assetsUrl = "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/expanded_assets/" + candidateTag;
+                        expConn = openCleanConnection(assetsUrl);
+                        expConn.setRequestMethod("GET");
+                        expConn.setRequestProperty("User-Agent", "YouTube-RVX-Update-Checker");
+                        expConn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
+                        expConn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
+                        int expCode = expConn.getResponseCode();
+                        if (expCode == HttpURLConnection.HTTP_OK) {
+                            String expBody = readResponseBody(expConn);
+                            Matcher linkMatcher = Pattern.compile("href=\"([^\"]*releases/download/[^\"]+)\"").matcher(expBody);
+                            expUrls = new ArrayList<>();
+                            JSONArray arr = new JSONArray();
+                            while (linkMatcher.find()) {
+                                String foundHref = linkMatcher.group(1);
+                                String fullUrl = foundHref.startsWith("/") ? ("https://github.com" + foundHref) : foundHref;
+                                expUrls.add(fullUrl);
+                                arr.put(fullUrl);
+                            }
+                            if (arr.length() > 0) {
+                                tagAssetsCache.put(candidateTag, arr);
+                                tagCacheDirty = true;
+                            }
+                        } else if (expCode == 403 || expCode == 429) {
+                            Log.w(JhcUpdateCheckPatch.TAG, "expanded_assets throttled (" + expCode + "); stopping Atom asset lookups");
+                            break;
+                        }
+                    } catch (Throwable expErr) {
+                        Log.w(JhcUpdateCheckPatch.TAG, "expanded_assets check failed for tag " + candidateTag, expErr);
+                    } finally {
+                        if (expConn != null) expConn.disconnect();
+                    }
+                }
+
+                if (expUrls != null) {
+                    String matchedUrl = findMatchingUrl(context, expUrls);
+                    if (matchedUrl != null) {
+                        if (tagCacheDirty) saveTagAssetsCache(prefs, tagAssetsCache);
+                        String ver = extractVersionFromUrl(matchedUrl);
+                        if (ver.isEmpty()) ver = JhcUpdateCheckPatch.extractVersionFromTag(candidateTag);
+                        String chUrl = !pInfo.changelogUrl.isEmpty()
+                            ? pInfo.changelogUrl
+                            : ("https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/tag/" + candidateTag);
+                        Log.d(JhcUpdateCheckPatch.TAG, "Channel 2 (releases.atom) matched release: " + candidateTag);
+                        return new ReleaseCandidate(candidateTag, matchedUrl, ver, pInfo.version, chUrl);
+                    }
+                }
+            }
+            if (tagCacheDirty) saveTagAssetsCache(prefs, tagAssetsCache);
+        } catch (Throwable t) {
+            Log.w(JhcUpdateCheckPatch.TAG, "Channel 2 (releases.atom) failed", t);
+        } finally {
+            if (atomConn != null) atomConn.disconnect();
+        }
+        return null;
+    }
+
+    private static ReleaseCandidate tryCheckViaGitHubApi(Context context, SharedPreferences prefs) {
+        try {
+            JSONArray releases = fetchGitHubReleases(prefs);
+            ReleaseCandidate best = null;
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject rel = releases.optJSONObject(i);
+                if (rel == null || rel.optBoolean("draft", false)) continue;
+                String tag = rel.optString("tag_name", "").trim();
+                if (tag.isEmpty()) continue;
+
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets == null || assets.length() == 0) continue;
+
+                String matchedUrl = findMatchingAsset(context, assets);
+                if (matchedUrl == null) continue;
+
+                String candidateVersion = extractVersionFromUrl(matchedUrl);
+                if (candidateVersion.isEmpty()) candidateVersion = JhcUpdateCheckPatch.extractVersionFromTag(tag);
+                if (best != null && JhcUpdateCheckPatch.compareBuilds(candidateVersion, tag, best.appVersion, best.tag) <= 0) {
+                    continue;
+                }
+
+                PatchInfo pInfo = extractPatchInfo(context, rel.optString("body", ""));
+                String htmlUrl = rel.optString("html_url", "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/tag/" + tag);
+                best = new ReleaseCandidate(tag, matchedUrl, candidateVersion, pInfo.version, htmlUrl);
+            }
+            if (best != null) {
+                Log.d(JhcUpdateCheckPatch.TAG, "Channel 3 (GitHub Releases API fallback) matched release: " + best.tag);
+            }
+            return best;
+        } catch (Throwable t) {
+            Log.w(JhcUpdateCheckPatch.TAG, "Channel 3 (GitHub Releases API fallback) unavailable", t);
+            return null;
+        }
+    }
+
     static void performCheck(Context context, boolean manualCheck) {
         try {
             tryInstallSecurityProvider(context);
             Context appContext = context.getApplicationContext();
             SharedPreferences prefs = appContext.getSharedPreferences(JhcUpdateCheckPatch.PREFS_NAME, Context.MODE_PRIVATE);
 
-            String targetTag = null;
-            String downloadUrl = null;
-            String appVersion = "";
-            String patchVersion = "";
-            String changelogUrl = null;
+            // Priority 1: Zero-limit Fastly CDN update.json (with ETag)
+            ReleaseCandidate candidate = tryCheckViaUpdateJson(context, prefs);
 
-            // Primary source: GitHub Releases API, with ETag and cached-response support.
-            try {
-                JSONArray releases = fetchGitHubReleases(prefs);
-                for (int i = 0; i < releases.length(); i++) {
-                    JSONObject rel = releases.getJSONObject(i);
-                    String tag = rel.optString("tag_name", "").trim();
-                    if (tag.isEmpty()) continue;
-
-                    JSONArray assets = rel.optJSONArray("assets");
-                    if (assets == null || assets.length() == 0) continue;
-
-                    String matchedUrl = findMatchingAsset(context, assets);
-                    if (matchedUrl == null) continue;
-
-                    String candidateVersion = extractVersionFromUrl(matchedUrl);
-                    if (candidateVersion.isEmpty()) candidateVersion = JhcUpdateCheckPatch.extractVersionFromTag(tag);
-                    if (targetTag != null && JhcUpdateCheckPatch.compareBuilds(candidateVersion, tag, appVersion, targetTag) <= 0) continue;
-
-                    PatchInfo pInfo = extractPatchInfo(context, rel.optString("body", ""));
-                    targetTag = tag;
-                    downloadUrl = matchedUrl;
-                    appVersion = candidateVersion;
-                    patchVersion = pInfo.version.isEmpty() ? "YouTube RVX" : pInfo.version;
-                    changelogUrl = rel.optString("html_url", "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/tag/" + tag);
-                    Log.d(JhcUpdateCheckPatch.TAG, "GitHub Releases API matched release: " + targetTag);
-                }
-            } catch (Throwable t) {
-                Log.w(JhcUpdateCheckPatch.TAG, "GitHub Releases API/cache unavailable; trying fallback channels", t);
+            // Priority 2: Zero-REST-quota GitHub releases.atom + cached expanded_assets
+            if (candidate == null) {
+                candidate = tryCheckViaReleasesAtom(context, prefs);
             }
 
-            // Channel 1 (Primary / Fastly CDN): raw.githubusercontent.com README.md
-            if (targetTag == null || downloadUrl == null) try {
-                HttpURLConnection conn = openCleanConnection(JhcUpdateCheckPatch.RAW_README_URL);
-                conn.setRequestMethod("GET");
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                conn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
-                conn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
-
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        sb.append(line).append("\n");
-                    }
-                    reader.close();
-                    conn.disconnect();
-
-                    String content = sb.toString();
-                    String pkg = (context != null) ? context.getPackageName().toLowerCase(Locale.ROOT) : "";
-                    boolean isMusic = pkg.contains("music");
-                    boolean isRvx = JhcUpdateCheckPatch.isRvxTarget(context);
-                    boolean is64Bit = isDevice64Bit();
-
-                    String marker;
-                    if (isMusic) {
-                        if (isRvx) {
-                            marker = is64Bit ? "<!--ytm-rvx-apk-arm64-->" : "<!--ytm-rvx-apk-armv7-->";
-                        } else {
-                            marker = is64Bit ? "<!--ytm-morphe-apk-arm64-->" : "<!--ytm-morphe-apk-armv7-->";
-                        }
-                    } else {
-                        marker = isRvx ? "<!--yt-rvx-apk-->" : "<!--yt-morphe-apk-->";
-                    }
-
-                    String endMarker = marker.replace("<!--", "<!--/");
-                    String patStr = Pattern.quote(marker) + ".*?\\[.*?\\]\\((https://github\\.com/[^/]+/[^/]+/releases/download/([0-9]+)/([^\\)]+))\\).*?" + Pattern.quote(endMarker);
-                    Matcher m = Pattern.compile(patStr, Pattern.DOTALL).matcher(content);
-                    if (m.find()) {
-                        downloadUrl = m.group(1);
-                        targetTag = m.group(2);
-                        String fname = m.group(3);
-                        appVersion = extractVersionFromUrl(fname);
-                        changelogUrl = "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/tag/" + targetTag;
-
-                        // Fetch exact patch version and changelog from update JSON
-                        try {
-                            String jsonFname;
-                            if (isMusic) {
-                                String arch = is64Bit ? "arm64-v8a" : "arm-v7a";
-                                jsonFname = (isRvx ? "youtube-music-extended (" : "youtube-music-morphe (") + arch + ")-update.json";
-                            } else {
-                                jsonFname = isRvx ? "youtube-extended-update.json" : "youtube-morphe-update.json";
-                            }
-                            String encFname = java.net.URLEncoder.encode(jsonFname, "UTF-8").replace("+", "%20");
-                            String jsonUrl = JhcUpdateCheckPatch.RAW_UPDATE_BASE_URL + encFname;
-                            HttpURLConnection jConn = openCleanConnection(jsonUrl);
-                            jConn.setRequestMethod("GET");
-                            jConn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                            jConn.setConnectTimeout(6000);
-                            jConn.setReadTimeout(6000);
-                            if (jConn.getResponseCode() == 200) {
-                                BufferedReader jReader = new BufferedReader(new InputStreamReader(jConn.getInputStream()));
-                                StringBuilder jSb = new StringBuilder();
-                                String jLine;
-                                while ((jLine = jReader.readLine()) != null) jSb.append(jLine);
-                                jReader.close();
-                                jConn.disconnect();
-                                JSONObject jObj = new JSONObject(jSb.toString());
-                                String verStr = jObj.optString("version", "");
-                                Matcher pMat = Pattern.compile("\\(p([0-9a-zA-Z._-]+)").matcher(verStr);
-                                if (pMat.find()) {
-                                    patchVersion = pMat.group(1);
-                                    String patchCh = getPatchChangelogUrl(context, patchVersion);
-                                    if (!patchCh.isEmpty()) {
-                                        changelogUrl = patchCh;
-                                    }
-                                }
-                            } else {
-                                jConn.disconnect();
-                            }
-                        } catch (Throwable ignored) {}
-
-                        Log.d(JhcUpdateCheckPatch.TAG, "Channel 1 (raw README CDN) matched successfully! Tag=" + targetTag + ", ver=" + appVersion);
-                    }
-                } else {
-                    conn.disconnect();
-                }
-            } catch (Throwable t) {
-                Log.w(JhcUpdateCheckPatch.TAG, "Channel 1 (raw README CDN) check failed, falling back", t);
+            // Priority 3: GitHub Releases REST API fallback (ETag + 403/429 backoff + 7d cache)
+            if (candidate == null) {
+                candidate = tryCheckViaGitHubApi(context, prefs);
             }
 
-            // Channel 2 (Backup / Zero Rate Limit): releases.atom with Lookback Scan
-            if (targetTag == null || downloadUrl == null) {
-                try {
-                    String atomUrl = "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases.atom";
-                    HttpURLConnection atomConn = openCleanConnection(atomUrl);
-                    atomConn.setRequestMethod("GET");
-                    atomConn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                    atomConn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
-                    atomConn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
-
-                    if (atomConn.getResponseCode() == 200) {
-                        BufferedReader reader = new BufferedReader(new InputStreamReader(atomConn.getInputStream()));
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            sb.append(line).append("\n");
-                        }
-                        reader.close();
-                        atomConn.disconnect();
-
-                        String atom = sb.toString();
-                        Matcher entryMatcher = Pattern.compile("<entry>(.*?)</entry>", Pattern.DOTALL).matcher(atom);
-                        int expAttempts = 0;
-                        while (entryMatcher.find()) {
-                            String entry = entryMatcher.group(1);
-                            Matcher tagMatcher = Pattern.compile("(?:/releases/tag/|Repository/[0-9]+/)([^<\\\"\\s]+)").matcher(entry);
-                            if (!tagMatcher.find()) continue;
-                            String candidateTag = tagMatcher.group(1);
-
-                            Matcher contentMatcher = Pattern.compile("<content[^>]*>(.*?)</content>", Pattern.DOTALL).matcher(entry);
-                            String entryContent = contentMatcher.find() ? contentMatcher.group(1) : "";
-
-                            PatchInfo pInfo = extractPatchInfo(context, entryContent);
-                            if (expAttempts++ >= 5) {
-                                break;
-                            }
-
-                            // Query expanded_assets for this candidate tag
-                            try {
-                                String assetsUrl = "https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/expanded_assets/" + candidateTag;
-                                HttpURLConnection expConn = openCleanConnection(assetsUrl);
-                                expConn.setRequestMethod("GET");
-                                expConn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-                                expConn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
-                                expConn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
-                                if (expConn.getResponseCode() == 200) {
-                                    BufferedReader expReader = new BufferedReader(new InputStreamReader(expConn.getInputStream()));
-                                    StringBuilder expSb = new StringBuilder();
-                                    String expLine;
-                                    while ((expLine = expReader.readLine()) != null) expSb.append(expLine);
-                                    expReader.close();
-                                    expConn.disconnect();
-
-                                    Matcher linkMatcher = Pattern.compile("href=\"([^\"]*releases/download/[^\"]+)\"").matcher(expSb.toString());
-                                    List<String> expUrls = new ArrayList<>();
-                                    while (linkMatcher.find()) {
-                                        String foundHref = linkMatcher.group(1);
-                                        expUrls.add(foundHref.startsWith("/") ? ("https://github.com" + foundHref) : foundHref);
-                                    }
-                                    String matchedUrl = findMatchingUrl(context, expUrls);
-                                    if (matchedUrl != null) {
-                                        targetTag = candidateTag;
-                                        downloadUrl = matchedUrl;
-                                        appVersion = extractVersionFromUrl(matchedUrl);
-                                        patchVersion = pInfo.version.isEmpty() ? "YouTube RVX" : pInfo.version;
-                                        changelogUrl = !pInfo.changelogUrl.isEmpty() ? pInfo.changelogUrl : ("https://github.com/" + JhcUpdateCheckPatch.REPO_OWNER_NAME + "/releases/tag/" + candidateTag);
-                                        Log.d(JhcUpdateCheckPatch.TAG, "Channel 2 (releases.atom lookback) matched successfully! Tag=" + targetTag);
-                                        break;
-                                    }
-                                } else {
-                                    expConn.disconnect();
-                                }
-                            } catch (Throwable expErr) {
-                                Log.w(JhcUpdateCheckPatch.TAG, "expanded_assets check failed for tag " + candidateTag, expErr);
-                            }
-                        }
-                    } else {
-                        atomConn.disconnect();
-                    }
-                } catch (Throwable t) {
-                    Log.e(JhcUpdateCheckPatch.TAG, "Channel 2 (releases.atom) failed", t);
-                }
-            }
-
-            if (targetTag == null || downloadUrl == null) {
+            if (candidate == null) {
                 Log.d(JhcUpdateCheckPatch.TAG, "No matching APK found in releases or network unreachable");
                 if (manualCheck && context instanceof Activity) {
                     ((Activity) context).runOnUiThread(() -> 
@@ -420,6 +536,11 @@ final class UpdateNetworkClient {
                 }
                 return;
             }
+
+            String targetTag = candidate.tag;
+            String appVersion = candidate.appVersion;
+            String patchVersion = candidate.patchVersion;
+            String changelogUrl = candidate.changelogUrl;
 
             // Record last successful check timestamp only when a valid release response was obtained
             prefs.edit().putLong(JhcUpdateCheckPatch.KEY_LAST_CHECK_TIME, System.currentTimeMillis()).apply();
@@ -681,12 +802,24 @@ final class UpdateNetworkClient {
     private static JSONArray fetchGitHubReleases(SharedPreferences prefs) throws Exception {
         String cachedJson = prefs.getString(JhcUpdateCheckPatch.KEY_CACHED_RELEASES, "");
         String etag = prefs.getString(JhcUpdateCheckPatch.KEY_GITHUB_ETAG, "");
+        long cachedAt = prefs.getLong(JhcUpdateCheckPatch.KEY_CACHE_UPDATED_AT, 0L);
+        long now = System.currentTimeMillis();
+        long limitUntil = prefs.getLong(JhcUpdateCheckPatch.KEY_GITHUB_RATE_LIMIT_UNTIL, 0L);
+
+        if (now < limitUntil) {
+            if (!cachedJson.isEmpty() && isCacheFreshEnough(cachedAt)) {
+                Log.d(JhcUpdateCheckPatch.TAG, "GitHub REST cooldown active; returning cached releases");
+                return new JSONArray(cachedJson);
+            }
+            throw new IOException("GitHub API cooldown active");
+        }
+
         HttpURLConnection conn = openCleanConnection(JhcUpdateCheckPatch.REPO_RELEASES_API);
         try {
             conn.setRequestMethod("GET");
             conn.setRequestProperty("Accept", "application/vnd.github+json");
             conn.setRequestProperty("User-Agent", "YouTube-RVX-Update-Checker");
-            if (!etag.isEmpty()) conn.setRequestProperty("If-None-Match", etag);
+            if (!etag.isEmpty() && !cachedJson.isEmpty()) conn.setRequestProperty("If-None-Match", etag);
             conn.setConnectTimeout(JhcUpdateCheckPatch.CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(JhcUpdateCheckPatch.READ_TIMEOUT_MS);
 
@@ -696,23 +829,22 @@ final class UpdateNetworkClient {
                 return new JSONArray(cachedJson);
             }
             if (code == HttpURLConnection.HTTP_OK) {
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
-                StringBuilder body = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) body.append(line);
-                reader.close();
-                String json = body.toString();
+                String json = readResponseBody(conn);
                 JSONArray releases = new JSONArray(json);
                 SharedPreferences.Editor edit = prefs.edit()
                     .putString(JhcUpdateCheckPatch.KEY_CACHED_RELEASES, json)
-                    .putLong(JhcUpdateCheckPatch.KEY_CACHE_UPDATED_AT, System.currentTimeMillis());
+                    .putLong(JhcUpdateCheckPatch.KEY_CACHE_UPDATED_AT, System.currentTimeMillis())
+                    .remove(JhcUpdateCheckPatch.KEY_GITHUB_RATE_LIMIT_UNTIL);
                 String responseEtag = conn.getHeaderField("ETag");
                 if (responseEtag != null && !responseEtag.isEmpty()) edit.putString(JhcUpdateCheckPatch.KEY_GITHUB_ETAG, responseEtag);
                 edit.apply();
                 return releases;
             }
-            long cacheAge = System.currentTimeMillis() - prefs.getLong(JhcUpdateCheckPatch.KEY_CACHE_UPDATED_AT, 0L);
-            if (!cachedJson.isEmpty() && cacheAge >= 0L && cacheAge < 7L * 24L * 60L * 60L * 1000L) {
+            if (code == HttpURLConnection.HTTP_FORBIDDEN || code == 429) {
+                long backoffMs = parseRetryDelayMs(conn);
+                prefs.edit().putLong(JhcUpdateCheckPatch.KEY_GITHUB_RATE_LIMIT_UNTIL, System.currentTimeMillis() + backoffMs).apply();
+            }
+            if (!cachedJson.isEmpty() && isCacheFreshEnough(cachedAt)) {
                 Log.w(JhcUpdateCheckPatch.TAG, "GitHub API returned " + code + "; using cached release data");
                 return new JSONArray(cachedJson);
             }

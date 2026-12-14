@@ -32,6 +32,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   registerServiceWorker();
   // Device inspection is useful but must never delay the first interactive UI.
   setTimeout(() => { fetchInstalledAppInfo(); }, 0);
+  setTimeout(() => {
+    if (typeof checkAppGitHubUpdates === 'function') checkAppGitHubUpdates({ manual: false });
+  }, 3000);
 });
 
 function setUiMode(mode) {
@@ -133,6 +136,17 @@ function initEventListeners() {
   document.getElementById('btnInfoJumpLogs')?.addEventListener('click', () => {
     document.getElementById('infoModal')?.classList.add('hidden');
     switchScreen('progress');
+  });
+  document.getElementById('btnCheckAppUpdates')?.addEventListener('click', () => {
+    if (typeof checkAppGitHubUpdates === 'function') checkAppGitHubUpdates({ manual: true });
+  });
+  document.getElementById('btnOpenAppUpdateRelease')?.addEventListener('click', (e) => {
+    const url = e.currentTarget?.dataset?.releaseUrl || 'https://github.com/Zy0x/YouTube-Revanced/releases';
+    if (window.RVXNativeBridge?.openBrowser) {
+      window.RVXNativeBridge.openBrowser(url);
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   });
 
   // TUI Footer Buttons

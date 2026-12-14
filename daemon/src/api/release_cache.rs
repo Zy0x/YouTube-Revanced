@@ -7,10 +7,12 @@ use tokio::sync::RwLock;
 pub(crate) const RELEASE_FEED_FILE: &str = "release-feed-cache-v1.json";
 pub(crate) const RELEASE_ASSETS_FILE: &str = "release-assets-cache-v1.json";
 pub(crate) const MANIFEST_CACHE_FILE: &str = "manifest-cache-v1.json";
+pub(crate) const APP_UPDATES_FILE: &str = "app-updates-cache-v1.json";
 
 pub(crate) const MAX_RELEASE_FEED_ENTRIES: usize = 64;
 pub(crate) const MAX_TAG_ASSET_ENTRIES: usize = 256;
 pub(crate) const MAX_MANIFEST_ENTRIES: usize = 48;
+pub(crate) const MAX_APP_UPDATE_ENTRIES: usize = 8;
 pub(crate) const MAX_DISK_AGE_SECS: u64 = 7 * 24 * 60 * 60;
 
 pub(crate) trait CachedTimestamped {
@@ -54,6 +56,8 @@ pub(crate) struct CachedManifest {
     pub(crate) etag: Option<String>,
     #[serde(default)]
     pub(crate) last_modified: Option<String>,
+    #[serde(default)]
+    pub(crate) cooldown_until_epoch_secs: Option<u64>,
     pub(crate) value: Value,
 }
 
@@ -299,6 +303,7 @@ mod tests {
                     fetched_epoch_secs: now.saturating_sub(100) + idx as u64,
                     etag: Some(format!("\"m-{idx}\"")),
                     last_modified: None,
+                    cooldown_until_epoch_secs: None,
                     value: json!([{ "name": format!("patch-{idx}") }]),
                 },
             )

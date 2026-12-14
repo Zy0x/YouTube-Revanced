@@ -8,6 +8,8 @@ use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 pub const MORPHE_CLI_URL: &str = "https://github.com/MorpheApp/morphe-desktop/releases/download/v1.20.0/morphe-desktop-1.20.0-all.jar";
+pub(crate) const EMBEDDED_UPDATE_CHECK_MPP: &[u8] =
+    include_bytes!("../../updater-check-addon/bin/update-check.mpp");
 
 #[derive(Debug, Deserialize, Serialize, Clone, Default)]
 pub struct MorpheEngineOptions {
@@ -37,6 +39,17 @@ pub struct MorpheEngineOptions {
     pub disable_purge: Option<bool>,
     #[serde(default)]
     pub secondary_bundle_path: Option<String>,
+    #[serde(default)]
+    pub include_update_notifier: bool,
+}
+
+pub(crate) fn should_include_update_notifier(req: &PatchRequest, is_reseam: bool) -> bool {
+    !req.is_root
+        && !is_reseam
+        && req
+            .morphe_engine_options
+            .as_ref()
+            .is_some_and(|opts| opts.include_update_notifier)
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -472,6 +485,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "packageName": req.package_name,
         "targetVersion": req.target_version,
         "mode": if req.is_root { "root" } else { "non-root" },
+        "includeUpdateNotifier": should_include_update_notifier(req, is_reseam),
         "patchSource": req.patch_source,
         "patchTag": req.patch_tag,
         "patchBundleUrl": bundle_url,
@@ -608,6 +622,18 @@ async fn execute_morphe_patch(
     args.push("-p".to_string());
     args.push(patch_mpp.to_string_lossy().to_string());
 
+    let include_update_addon = should_include_update_notifier(req, false);
+    if include_update_addon {
+        let addon_path = build_dir.join("update-check.mpp");
+        tokio::fs::write(&addon_path, EMBEDDED_UPDATE_CHECK_MPP)
+            .await
+            .map_err(|e| format!("Gagal menyiapkan bundel Notifikasi Update GitHub: {}", e))?;
+        validate_downloaded_patch_bundle(&addon_path).await?;
+        args.push("-p".to_string());
+        args.push(addon_path.to_string_lossy().to_string());
+        state.log("🔔 Menyertakan add-on Notifikasi Update GitHub (j-hc Update Check)".to_string());
+    }
+
     if let Some(sec_path) = &engine_opts.secondary_bundle_path {
         let trimmed = sec_path.trim();
         if !trimmed.is_empty() {
@@ -678,6 +704,10 @@ async fn execute_morphe_patch(
             args.push("-e".to_string());
             args.push(inc.clone());
         }
+    }
+    if include_update_addon {
+        args.push("-e".to_string());
+        args.push("j-hc Update Check".to_string());
     }
 
     let mut option_entries: Vec<_> = req.options.iter().collect();

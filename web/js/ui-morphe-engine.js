@@ -21,7 +21,8 @@ const DEFAULT_ENGINE_OPTIONS = {
   continueOnError: false,
   force: false,
   disablePurge: false,
-  secondaryBundlePath: ''
+  secondaryBundlePath: '',
+  includeUpdateNotifier: false
 };
 
 function saveMorpheEngineOptions() {
@@ -53,6 +54,7 @@ function hasCustomEngineOptions(opts) {
   if (archs.length !== 1 || archs[0] !== 'arm64-v8a') return true;
   if (!isReseam && (o.bytecodeMode || 'STRIP_FAST') !== 'STRIP_FAST') return true;
   if (Boolean(o.continueOnError) || Boolean(o.force) || Boolean(o.disablePurge)) return true;
+  if (STATE.targetMode === 'non-root' && !isReseam && Boolean(o.includeUpdateNotifier)) return true;
   if (!isReseam && Boolean((o.secondaryBundlePath || '').trim())) return true;
   return false;
 }
@@ -77,6 +79,9 @@ function getMorpheEngineSummaryText() {
 
   if (!isReseamEngineActive()) {
     parts.push(opts.bytecodeMode || 'STRIP_FAST');
+    if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
+      parts.push('Notif Update GitHub');
+    }
   }
 
   return parts.join(' • ');
@@ -255,6 +260,37 @@ function renderMorpheEnginePanel(container) {
               </div>
             </label>
           </div>
+        </div>
+      </section>
+      ` : ''}
+
+      ${STATE.targetMode === 'non-root' ? `
+      <!-- 03B: NOTIFIKASI UPDATE GITHUB (Non-root, Opsional per Aplikasi) -->
+      <section class="engine-section" aria-labelledby="headingEngineUpdateNotifier">
+        <div class="engine-section-head">
+          <h4 id="headingEngineUpdateNotifier">Notifikasi Update GitHub</h4>
+          <p class="engine-subtext">Cek pembaruan rilis Non-root otomatis via Atom/CDN (anti-limit GitHub).</p>
+        </div>
+        <div class="engine-group-card">
+          ${!isReseam ? `
+          <div class="engine-list-row engine-toggle-row">
+            <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
+              <div class="engine-radio-title-row">
+                <strong>Sertakan Notifikasi Update GitHub</strong>
+                <span class="engine-inline-pill">Opsional</span>
+              </div>
+              <small>Aktifkan hanya jika APK Non-root untuk ${escapeHtml(STATE.currentApp?.name || 'aplikasi ini')} Anda publikasikan di <code>Zy0x/YouTube-Revanced</code> (misalnya YouTube).</small>
+            </label>
+            <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
+          </div>
+          ` : `
+          <div class="engine-list-row">
+            <div class="engine-row-copy">
+              <strong>Khusus sumber Morphe (.mpp)</strong>
+              <small>Add-on Notifikasi Update GitHub belum mendukung bundel Reseam (.reseam).</small>
+            </div>
+          </div>
+          `}
         </div>
       </section>
       ` : ''}
@@ -453,6 +489,19 @@ function bindMorpheEngineEvents(container) {
   bindDevToggle('toggleEngineContinueOnError', 'continueOnError');
   bindDevToggle('toggleEngineForce', 'force');
   bindDevToggle('toggleEngineDisablePurge', 'disablePurge');
+
+  const toggleUpdateNotifier = document.getElementById('toggleEngineUpdateNotifier');
+  if (toggleUpdateNotifier) {
+    toggleUpdateNotifier.onchange = () => {
+      STATE.morpheEngineOptions.includeUpdateNotifier = toggleUpdateNotifier.checked;
+      saveMorpheEngineOptions();
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      refreshEngineSummaryUi(container);
+      notifyEngineToast(toggleUpdateNotifier.checked
+        ? `Notifikasi Update GitHub diaktifkan untuk ${STATE.currentApp?.name || 'aplikasi ini'}.`
+        : 'Notifikasi Update GitHub dinonaktifkan.');
+    };
+  }
 
   const inputSecondary = document.getElementById('inputSecondaryBundle');
   if (inputSecondary) {

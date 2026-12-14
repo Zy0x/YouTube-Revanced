@@ -1,7 +1,8 @@
 use super::release_cache::{
     age_secs, ensure_loaded, now_epoch_secs, upsert_and_persist, CachedManifest,
-    CachedRepoReleases, CachedTagAssets, DiskCacheMap, MANIFEST_CACHE_FILE, MAX_MANIFEST_ENTRIES,
-    MAX_RELEASE_FEED_ENTRIES, MAX_TAG_ASSET_ENTRIES, RELEASE_ASSETS_FILE, RELEASE_FEED_FILE,
+    CachedRepoReleases, CachedTagAssets, DiskCacheMap, APP_UPDATES_FILE, MANIFEST_CACHE_FILE,
+    MAX_APP_UPDATE_ENTRIES, MAX_MANIFEST_ENTRIES, MAX_RELEASE_FEED_ENTRIES,
+    MAX_TAG_ASSET_ENTRIES, RELEASE_ASSETS_FILE, RELEASE_FEED_FILE,
 };
 use crate::state::AppState;
 use axum::{
@@ -221,13 +222,23 @@ fn parse_atom_entries(feed: &str, repo: &str) -> Vec<AtomEntryMeta> {
     out
 }
 
-async fn resolve_release_assets(
+#[derive(Clone, Copy)]
+enum ReleaseAssetFilter {
+    BundlesAndManifests,
+    ReleasePackages,
+}
+
+async fn resolve_release_assets_filtered(
     client: &reqwest::Client,
     modpath: &Path,
     repo: &str,
     tag: &str,
+    filter: ReleaseAssetFilter,
 ) -> Result<Vec<Value>, StatusCode> {
-    let cache_key = format!("{repo}@{tag}");
+    let cache_key = match filter {
+        ReleaseAssetFilter::BundlesAndManifests => format!("{repo}@{tag}"),
+        ReleaseAssetFilter::ReleasePackages => format!("pkg::{repo}@{tag}"),
+    };
     ensure_loaded(
         tag_asset_cache(),
         modpath,
@@ -266,19 +277,30 @@ async fn resolve_release_assets(
     let assets_html = response.text().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     let asset_prefix = format!("/{repo}/releases/download/");
     let mut assets = Vec::new();
-    let mut has_bundle = false;
+    let mut has_primary = false;
     for href in html_hrefs(&assets_html) {
         if !href.starts_with(&asset_prefix) {
             continue;
         }
         let lower = href.to_ascii_lowercase();
-        let is_bundle = lower.ends_with(".mpp") || lower.ends_with(".reseam");
-        let is_manifest = lower.ends_with("/patches.json") || lower.ends_with("/patches-list.json");
-        if !is_bundle && !is_manifest {
-            continue;
-        }
-        if is_bundle {
-            has_bundle = true;
+        match filter {
+            ReleaseAssetFilter::BundlesAndManifests => {
+                let is_bundle = lower.ends_with(".mpp") || lower.ends_with(".reseam");
+                let is_manifest =
+                    lower.ends_with("/patches.json") || lower.ends_with("/patches-list.json");
+                if !is_bundle && !is_manifest {
+                    continue;
+                }
+                if is_bundle {
+                    has_primary = true;
+                }
+            }
+            ReleaseAssetFilter::ReleasePackages => {
+                if !lower.ends_with(".apk") && !lower.ends_with(".zip") {
+                    continue;
+                }
+                has_primary = true;
+            }
         }
         let asset_name = href.rsplit('/').next().unwrap_or_default();
         assets.push(json!({
@@ -286,7 +308,7 @@ async fn resolve_release_assets(
             "browser_download_url": format!("https://github.com{href}")
         }));
     }
-    let valid_assets = if has_bundle { assets } else { Vec::new() };
+    let valid_assets = if has_primary { assets } else { Vec::new() };
     let record = CachedTagAssets {
         fetched_epoch_secs: now_epoch_secs(),
         assets: valid_assets.clone(),
@@ -309,6 +331,22 @@ async fn resolve_release_assets(
         .await;
     }
     Ok(valid_assets)
+}
+
+async fn resolve_release_assets(
+    client: &reqwest::Client,
+    modpath: &Path,
+    repo: &str,
+    tag: &str,
+) -> Result<Vec<Value>, StatusCode> {
+    resolve_release_assets_filtered(
+        client,
+        modpath,
+        repo,
+        tag,
+        ReleaseAssetFilter::BundlesAndManifests,
+    )
+    .await
 }
 
 pub(crate) async fn get_source_releases(
@@ -914,11 +952,495 @@ pub(crate) async fn get_source_manifest(
             fetched_epoch_secs: now_epoch_secs(),
             etag,
             last_modified,
+            cooldown_until_epoch_secs: None,
             value: parsed_json.clone(),
         },
     )
     .await;
     manifest_response(parsed_json, "fresh")
+}
+
+#[derive(serde::Deserialize, Default)]
+pub(crate) struct AppUpdateQuery {
+    pub(crate) fresh: Option<bool>,
+}
+
+const APP_UPDATE_REPO: &str = "Zy0x/YouTube-Revanced";
+const APP_UPDATE_TTL_SECS: u64 = 24 * 60 * 60;
+
+static APP_UPDATES_CACHE: OnceLock<RwLock<DiskCacheMap<CachedManifest>>> = OnceLock::new();
+
+fn app_updates_cache() -> &'static RwLock<DiskCacheMap<CachedManifest>> {
+    APP_UPDATES_CACHE.get_or_init(|| RwLock::new(DiskCacheMap::default()))
+}
+
+fn parse_numeric_semver(raw: &str) -> Option<Vec<u64>> {
+    let trimmed = raw.trim().trim_start_matches(['v', 'V']);
+    let core = trimmed.split(['-', '+']).next().unwrap_or(trimmed).trim();
+    if core.is_empty() || !core.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    let parts: Vec<u64> = core
+        .split('.')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<u64>().ok())
+        .collect::<Option<Vec<_>>>()?;
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts)
+    }
+}
+
+pub(crate) fn is_newer_semver(candidate: &str, current: &str) -> bool {
+    let (Some(cand), Some(cur)) = (parse_numeric_semver(candidate), parse_numeric_semver(current))
+    else {
+        return false;
+    };
+    let len = cand.len().max(cur.len());
+    for idx in 0..len {
+        let a = *cand.get(idx).unwrap_or(&0);
+        let b = *cur.get(idx).unwrap_or(&0);
+        if a != b {
+            return a > b;
+        }
+    }
+    false
+}
+
+pub(crate) fn extract_patcher_apk_version(asset_name: &str) -> Option<String> {
+    let lower = asset_name.to_ascii_lowercase();
+    if !lower.ends_with(".apk") || !lower.contains("patcher") {
+        return None;
+    }
+    let stem = asset_name.strip_suffix(".apk").unwrap_or(asset_name);
+    for token in stem.split(['-', '_']) {
+        let candidate = token.trim_start_matches(['v', 'V']);
+        if parse_numeric_semver(candidate).is_some_and(|parts| parts.len() >= 2) {
+            return Some(candidate.to_string());
+        }
+    }
+    None
+}
+
+fn extract_youtube_nonroot_version(asset_name: &str) -> Option<String> {
+    let lower = asset_name.to_ascii_lowercase();
+    if !lower.ends_with(".apk") || lower.contains("patcher") {
+        return None;
+    }
+    let marker = ".v";
+    let start = lower.find(marker)? + marker.len();
+    let rest = &asset_name[start..];
+    let digits: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    if parse_numeric_semver(&digits).is_some_and(|parts| parts.len() >= 2) {
+        Some(digits)
+    } else {
+        None
+    }
+}
+
+fn select_preferred_patcher_asset<'a>(assets: &'a [Value]) -> Option<(String, String, String)> {
+    let mut best: Option<(u8, String, String, String)> = None;
+    for asset in assets {
+        let name = asset.get("name").and_then(Value::as_str).unwrap_or_default();
+        let url = asset
+            .get("browser_download_url")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if url.is_empty() {
+            continue;
+        }
+        let Some(ver) = extract_patcher_apk_version(name) else {
+            continue;
+        };
+        let lower = name.to_ascii_lowercase();
+        let rank = if lower.ends_with("-release.apk")
+            && !lower.contains("emulator")
+            && !lower.contains("test")
+        {
+            3
+        } else if !lower.contains("emulator") && !lower.contains("test") {
+            2
+        } else {
+            1
+        };
+        let replace = match &best {
+            None => true,
+            Some((best_rank, best_ver, _, _)) => {
+                is_newer_semver(&ver, best_ver) || (ver == *best_ver && rank > *best_rank)
+            }
+        };
+        if replace {
+            best = Some((rank, ver, name.to_string(), url.to_string()));
+        }
+    }
+    best.map(|(_, ver, name, url)| (ver, name, url))
+}
+
+fn select_nonroot_apk_asset(assets: &[Value]) -> Option<(String, String, String)> {
+    let mut best: Option<(u8, String, String, String)> = None;
+    for asset in assets {
+        let name = asset.get("name").and_then(Value::as_str).unwrap_or_default();
+        let url = asset
+            .get("browser_download_url")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if url.is_empty() {
+            continue;
+        }
+        let lower = name.to_ascii_lowercase();
+        if !lower.ends_with(".apk") || lower.contains("patcher") || lower.contains("music") {
+            continue;
+        }
+        let ver = extract_youtube_nonroot_version(name).unwrap_or_default();
+        let rank = if lower.contains("arm64") {
+            3
+        } else if lower.contains("-nonroot") || lower.contains("-all") {
+            2
+        } else {
+            1
+        };
+        let replace = match &best {
+            None => true,
+            Some((best_rank, _, _, _)) => rank > *best_rank,
+        };
+        if replace {
+            best = Some((rank, ver, name.to_string(), url.to_string()));
+        }
+    }
+    best.map(|(_, ver, name, url)| (ver, name, url))
+}
+
+fn format_app_update_payload(mut payload: Value, status_label: &str) -> Value {
+    let current = env!("CARGO_PKG_VERSION");
+    if let Some(patcher) = payload.get_mut("patcher").and_then(Value::as_object_mut) {
+        patcher.insert("currentVersion".to_string(), json!(current));
+        let latest = patcher
+            .get("latestVersion")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let has_update = !latest.is_empty() && is_newer_semver(latest, current);
+        patcher.insert("hasUpdate".to_string(), json!(has_update));
+    }
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("status".to_string(), json!(status_label));
+    }
+    payload
+}
+
+pub(crate) async fn get_app_updates(
+    State(state): State<AppState>,
+    Query(query): Query<AppUpdateQuery>,
+) -> Response {
+    let cache_key = format!("app_updates::{APP_UPDATE_REPO}");
+    ensure_loaded(
+        app_updates_cache(),
+        &state.modpath,
+        APP_UPDATES_FILE,
+        MAX_APP_UPDATE_ENTRIES,
+    )
+    .await;
+
+    let force_refresh = query.fresh.unwrap_or(false);
+    let now_secs = now_epoch_secs();
+    let existing = app_updates_cache()
+        .read()
+        .await
+        .entries
+        .get(&cache_key)
+        .cloned();
+
+    if let Some(cached) = existing.as_ref() {
+        if let Some(until_secs) = cached.cooldown_until_epoch_secs {
+            if now_secs < until_secs {
+                return Json(format_app_update_payload(
+                    cached.value.clone(),
+                    "rate-limited",
+                ))
+                .into_response();
+            }
+        }
+        if !force_refresh && age_secs(cached.fetched_epoch_secs, now_secs) < APP_UPDATE_TTL_SECS {
+            return Json(format_app_update_payload(
+                cached.value.clone(),
+                "fresh-cache",
+            ))
+            .into_response();
+        }
+    }
+
+    // 1. Optional Fastly CDN update.json lookup (0 GitHub API rate limit)
+    let update_json_url =
+        format!("https://raw.githubusercontent.com/{APP_UPDATE_REPO}/main/update.json");
+    let cdn_json = match state
+        .client
+        .get(&update_json_url)
+        .header("User-Agent", "RVX-Setup-Wizard/2.1")
+        .send()
+        .await
+    {
+        Ok(res) if res.status().is_success() => res.json::<Value>().await.ok(),
+        _ => None,
+    };
+
+    let mut nonroot_info: Option<Value> = cdn_json.as_ref().and_then(|obj| {
+        let apks = obj.get("nonrootApks").and_then(Value::as_array)?;
+        let formatted: Vec<Value> = apks
+            .iter()
+            .filter_map(|item| {
+                let name = item.get("name").and_then(Value::as_str)?;
+                let url = item
+                    .get("url")
+                    .or_else(|| item.get("browser_download_url"))
+                    .and_then(Value::as_str)?;
+                Some(json!({ "name": name, "browser_download_url": url }))
+            })
+            .collect();
+        let (ver, asset_name, dl_url) = select_nonroot_apk_asset(&formatted)?;
+        let tag = obj
+            .get("tagName")
+            .or_else(|| obj.get("version"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let release_url = obj
+            .get("htmlUrl")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                format!("https://github.com/{APP_UPDATE_REPO}/releases/tag/{tag}")
+            });
+        Some(json!({
+            "tagName": tag,
+            "version": if ver.is_empty() { obj.get("version").and_then(Value::as_str).unwrap_or_default() } else { ver.as_str() },
+            "assetName": asset_name,
+            "downloadUrl": dl_url,
+            "releaseUrl": release_url
+        }))
+    });
+
+    // 2. Zero-REST-quota releases.atom check with ETag + cached expanded_assets
+    let atom_url = format!("https://github.com/{APP_UPDATE_REPO}/releases.atom");
+    let mut atom_req = state
+        .client
+        .get(&atom_url)
+        .header("User-Agent", "RVX-Setup-Wizard/2.1");
+    if let Some(cached) = existing.as_ref() {
+        if let Some(etag) = cached.etag.as_deref() {
+            atom_req = atom_req.header(header::IF_NONE_MATCH, etag);
+        }
+        if let Some(lm) = cached.last_modified.as_deref() {
+            atom_req = atom_req.header(header::IF_MODIFIED_SINCE, lm);
+        }
+    }
+
+    let atom_res = match atom_req.send().await {
+        Ok(res) if res.status() == reqwest::StatusCode::NOT_MODIFIED => {
+            if let Some(mut cached) = existing {
+                cached.fetched_epoch_secs = now_epoch_secs();
+                cached.cooldown_until_epoch_secs = None;
+                let value = cached.value.clone();
+                upsert_and_persist(
+                    app_updates_cache(),
+                    &state.modpath,
+                    APP_UPDATES_FILE,
+                    MAX_APP_UPDATE_ENTRIES,
+                    cache_key,
+                    cached,
+                )
+                .await;
+                return Json(format_app_update_payload(value, "not-modified")).into_response();
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "GitHub returned 304 without cache" })),
+            )
+                .into_response();
+        }
+        Ok(res)
+            if matches!(
+                res.status(),
+                reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::FORBIDDEN
+            ) =>
+        {
+            let secs = parse_retry_after_secs(res.headers());
+            if let Some(mut cached) = existing {
+                cached.cooldown_until_epoch_secs = Some(now_epoch_secs().saturating_add(secs));
+                let value = cached.value.clone();
+                upsert_and_persist(
+                    app_updates_cache(),
+                    &state.modpath,
+                    APP_UPDATES_FILE,
+                    MAX_APP_UPDATE_ENTRIES,
+                    cache_key,
+                    cached,
+                )
+                .await;
+                return Json(format_app_update_payload(value, "rate-limited")).into_response();
+            }
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({ "error": "GitHub membatasi permintaan sementara", "retry_after_seconds": secs })),
+            )
+                .into_response();
+        }
+        Ok(res) if res.status().is_success() => res,
+        Ok(res) => {
+            if let Some(cached) = existing {
+                return Json(format_app_update_payload(cached.value, "stale-fallback"))
+                    .into_response();
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": format!("GitHub returned {}", res.status()) })),
+            )
+                .into_response();
+        }
+        Err(err) => {
+            if let Some(cached) = existing {
+                return Json(format_app_update_payload(cached.value, "stale-fallback"))
+                    .into_response();
+            }
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": err.to_string() })),
+            )
+                .into_response();
+        }
+    };
+
+    let etag = atom_res
+        .headers()
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let last_modified = atom_res
+        .headers()
+        .get(header::LAST_MODIFIED)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let atom_body = atom_res.text().await.unwrap_or_default();
+    let entries = parse_atom_entries(&atom_body, APP_UPDATE_REPO);
+
+    let mut patcher_info: Option<Value> = None;
+    let mut hit_rate_limit = false;
+    for entry in entries.into_iter().take(6) {
+        if patcher_info.is_some() && nonroot_info.is_some() {
+            break;
+        }
+        match resolve_release_assets_filtered(
+            &state.client,
+            &state.modpath,
+            APP_UPDATE_REPO,
+            &entry.tag,
+            ReleaseAssetFilter::ReleasePackages,
+        )
+        .await
+        {
+            Ok(assets) => {
+                let release_url = format!(
+                    "https://github.com/{APP_UPDATE_REPO}/releases/tag/{}",
+                    entry.tag
+                );
+                if patcher_info.is_none() {
+                    if let Some((ver, name, dl_url)) = select_preferred_patcher_asset(&assets) {
+                        patcher_info = Some(json!({
+                            "currentVersion": env!("CARGO_PKG_VERSION"),
+                            "latestVersion": ver,
+                            "hasUpdate": is_newer_semver(&ver, env!("CARGO_PKG_VERSION")),
+                            "tagName": entry.tag,
+                            "assetName": name,
+                            "downloadUrl": dl_url,
+                            "releaseUrl": release_url
+                        }));
+                    }
+                }
+                if nonroot_info.is_none() {
+                    if let Some((ver, name, dl_url)) = select_nonroot_apk_asset(&assets) {
+                        nonroot_info = Some(json!({
+                            "tagName": entry.tag,
+                            "version": if ver.is_empty() { entry.tag.as_str() } else { ver.as_str() },
+                            "assetName": name,
+                            "downloadUrl": dl_url,
+                            "releaseUrl": release_url
+                        }));
+                    }
+                }
+            }
+            Err(code)
+                if matches!(code, StatusCode::TOO_MANY_REQUESTS | StatusCode::FORBIDDEN) =>
+            {
+                hit_rate_limit = true;
+                break;
+            }
+            Err(_) => {}
+        }
+    }
+
+    let current_ver = env!("CARGO_PKG_VERSION");
+    let final_patcher = patcher_info.unwrap_or_else(|| {
+        json!({
+            "currentVersion": current_ver,
+            "latestVersion": current_ver,
+            "hasUpdate": false,
+            "tagName": "",
+            "assetName": "",
+            "downloadUrl": "",
+            "releaseUrl": format!("https://github.com/{APP_UPDATE_REPO}/releases")
+        })
+    });
+    let final_nonroot = nonroot_info.unwrap_or_else(|| {
+        json!({
+            "tagName": cdn_json.as_ref().and_then(|o| o.get("version")).and_then(Value::as_str).unwrap_or_default(),
+            "version": cdn_json.as_ref().and_then(|o| o.get("version")).and_then(Value::as_str).unwrap_or_default(),
+            "assetName": "",
+            "downloadUrl": "",
+            "releaseUrl": format!("https://github.com/{APP_UPDATE_REPO}/releases")
+        })
+    });
+
+    let payload = json!({
+        "repo": APP_UPDATE_REPO,
+        "status": if hit_rate_limit { "rate-limited" } else { "fresh" },
+        "checkedAt": now_epoch_secs(),
+        "patcher": final_patcher,
+        "nonRoot": final_nonroot
+    });
+
+    let record = CachedManifest {
+        fetched_epoch_secs: now_epoch_secs(),
+        etag,
+        last_modified,
+        cooldown_until_epoch_secs: if hit_rate_limit {
+            Some(now_epoch_secs().saturating_add(60))
+        } else {
+            None
+        },
+        value: payload.clone(),
+    };
+    upsert_and_persist(
+        app_updates_cache(),
+        &state.modpath,
+        APP_UPDATES_FILE,
+        MAX_APP_UPDATE_ENTRIES,
+        cache_key,
+        record,
+    )
+    .await;
+
+    Json(format_app_update_payload(
+        payload,
+        if hit_rate_limit {
+            "rate-limited"
+        } else {
+            "fresh"
+        },
+    ))
+    .into_response()
 }
 
 #[cfg(test)]
@@ -987,5 +1509,26 @@ mod manifest_proxy_tests {
         assert_eq!(entries[1].tag, "v4.3.0");
         assert!(!entries[1].prerelease);
         assert_eq!(entries[1].updated, "2026-09-28T12:26:39Z");
+    }
+
+    #[test]
+    fn parses_patcher_apk_versions_and_compares_semver() {
+        assert_eq!(
+            super::extract_patcher_apk_version("RVext-Patcher-2.2.4-release.apk").as_deref(),
+            Some("2.2.4")
+        );
+        assert_eq!(
+            super::extract_patcher_apk_version("RVext-Patcher-v2.3.0-emulator-x86_64-release.apk")
+                .as_deref(),
+            Some("2.3.0")
+        );
+        assert_eq!(
+            super::extract_patcher_apk_version("YouTube.RVX.v21.39.525-NonRoot.apk"),
+            None
+        );
+        assert!(super::is_newer_semver("2.2.4", "2.2.3"));
+        assert!(super::is_newer_semver("v2.3.0", "2.2.99"));
+        assert!(!super::is_newer_semver("2.2.3", "2.2.3"));
+        assert!(!super::is_newer_semver("2.2.2", "2.2.3"));
     }
 }

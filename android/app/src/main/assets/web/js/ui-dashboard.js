@@ -157,7 +157,8 @@ function applySavedAppConfig(config) {
     STATE.morpheEngineOptions = {
       ...STATE.morpheEngineOptions, ...engine, executionPolicyVersion: 2,
       continueOnError: engine.executionPolicyVersion === 2 && engine.continueOnError === true,
-      force: engine.executionPolicyVersion === 2 && engine.force === true
+      force: engine.executionPolicyVersion === 2 && engine.force === true,
+      includeUpdateNotifier: engine.includeUpdateNotifier === true
     };
   }
   syncAllSummaries();

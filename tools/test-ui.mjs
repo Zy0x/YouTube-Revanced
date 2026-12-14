@@ -2387,3 +2387,39 @@ test('Dependency panel displays per-item progress bar, percentage, and byte coun
   assert.match(depList.innerHTML, /Terverifikasi · 100\.0 MB/);
   assert.match(depList.innerHTML, /style="width:100%"/);
 });
+
+test('Optional GitHub Update Notifier defaults off, persists per-app, and prioritizes rate-limit-free GitHub channels', () => {
+  const engineSrc = read('web/js/ui-morphe-engine.js');
+  const presetSrc = read('web/js/ui-preset.js');
+  const morpheSrc = read('web/js/ui-morphe.js');
+  const updaterClientJava = read('updater-check-addon/src/app/morphe/extension/jhc/UpdateNetworkClient.java');
+
+  assert.match(engineSrc, /toggleEngineUpdateNotifier/);
+  assert.match(presetSrc, /includeUpdateNotifier/);
+  assert.match(morpheSrc, /include_update_notifier:\s*STATE\.targetMode === 'non-root'\s*&& bundleFormat === 'morphe'\s*&& STATE\.morpheEngineOptions\?\.includeUpdateNotifier === true/);
+
+  // Verify zero-rate-limit channels come strictly BEFORE api.github.com in UpdateNetworkClient.java
+  const pCheckStart = updaterClientJava.indexOf('static void performCheck(');
+  assert.ok(pCheckStart > 0);
+  const pCheckBody = updaterClientJava.slice(pCheckStart, pCheckStart + 1800);
+  const idxJson = pCheckBody.indexOf('tryCheckViaUpdateJson');
+  const idxAtom = pCheckBody.indexOf('tryCheckViaReleasesAtom');
+  const idxApi = pCheckBody.indexOf('tryCheckViaGitHubApi');
+  assert.ok(idxJson > 0 && idxAtom > idxJson && idxApi > idxAtom, 'performCheck must prioritize update.json -> releases.atom -> REST API fallback');
+  assert.match(updaterClientJava, /KEY_GITHUB_RATE_LIMIT_UNTIL/);
+
+  const sandbox = {
+    STATE: {
+      currentApp: { name: 'YouTube', packageName: 'com.google.android.youtube' },
+      targetMode: 'non-root',
+      morpheEngineOptions: { keystoreMode: 'persistent', stripLibs: false, selectedArchs: ['arm64-v8a'], bytecodeMode: 'STRIP_FAST', includeUpdateNotifier: true }
+    },
+    getActivePatchEngine: () => 'morphe'
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(engineSrc, sandbox);
+  assert.match(sandbox.getMorpheEngineSummaryText(), /Notif Update GitHub/);
+
+  sandbox.STATE.targetMode = 'root';
+  assert.doesNotMatch(sandbox.getMorpheEngineSummaryText(), /Notif Update GitHub/);
+});

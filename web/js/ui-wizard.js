@@ -35,6 +35,9 @@ function resetWizardSelections() {
   STATE.patchListFilter = 'all';
   STATE.patchGroup = '';
   STATE.activePreset = '';
+  if (STATE.morpheEngineOptions) {
+    STATE.morpheEngineOptions.includeUpdateNotifier = false;
+  }
 }
 
 function updateWizardNavigationState() {

@@ -82,9 +82,20 @@ public class JhcUpdateCheckPatch {
     static final String KEY_CACHED_RELEASES = "github_releases_json";
     static final String KEY_GITHUB_ETAG = "github_releases_etag";
     static final String KEY_CACHE_UPDATED_AT = "github_releases_cached_at";
+    static final String KEY_UPDATE_JSON_CACHE = "update_json_cache";
+    static final String KEY_UPDATE_JSON_ETAG = "update_json_etag";
+    static final String KEY_UPDATE_JSON_CACHED_AT = "update_json_cached_at";
+    static final String KEY_ATOM_CACHE = "releases_atom_cache";
+    static final String KEY_ATOM_ETAG = "releases_atom_etag";
+    static final String KEY_ATOM_CACHED_AT = "releases_atom_cached_at";
+    static final String KEY_TAG_ASSETS_CACHE = "tag_assets_cache_json";
+    static final String KEY_GITHUB_RATE_LIMIT_UNTIL = "github_rate_limit_until";
+    static final long MAX_CACHE_AGE_MS = 7L * 24L * 60L * 60L * 1000L;
 
     // Target repository
     static final String REPO_OWNER_NAME = "Zy0x/YouTube-Revanced";
+    static final String RAW_UPDATE_JSON_URL = "https://raw.githubusercontent.com/" + REPO_OWNER_NAME + "/main/update.json";
+    static final String REPO_RELEASES_ATOM_URL = "https://github.com/" + REPO_OWNER_NAME + "/releases.atom";
     static final String REPO_RELEASES_API = "https://api.github.com/repos/" + REPO_OWNER_NAME + "/releases?per_page=10";
     static final String RAW_README_URL = "https://raw.githubusercontent.com/" + REPO_OWNER_NAME + "/main/README.md";
     static final String RAW_UPDATE_BASE_URL = "https://raw.githubusercontent.com/" + REPO_OWNER_NAME + "/update/";

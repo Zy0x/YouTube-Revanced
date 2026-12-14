@@ -24,7 +24,7 @@ use patch::{
     install_jre, install_root, mount_apps, shutdown_daemon, start_patch, stream_logs, umount_apps,
 };
 use previews::{get_option_previews, upload_option_assets};
-use releases::{get_source_manifest, get_source_releases};
+use releases::{get_app_updates, get_source_manifest, get_source_releases};
 use sources::{
     get_app_icon, get_app_versions, get_source_catalog, get_source_catalog_apps,
     get_source_catalog_patches,
@@ -69,6 +69,7 @@ pub fn router(state: AppState) -> Router {
         .route("/system/status", get(get_status))
         .route("/session/bootstrap", get(bootstrap_session))
         .route("/system/app-info", get(get_app_info))
+        .route("/system/app-updates", get(get_app_updates))
         .route("/system/youtube-info", get(get_youtube_info))
         .route("/apps/icon", get(get_app_icon))
         .route("/apps/versions", get(get_app_versions))

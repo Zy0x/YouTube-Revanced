@@ -40,11 +40,17 @@ jobs:
             const versionCode = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
             const zip = (context.payload.release.assets.find(a => /^YouTube\.RVX\..+\.zip$/i.test(a.name)) || {}).browser_download_url || '';
             if (!zip) throw new Error('Release is missing the YouTube RVX module ZIP.');
+            const nonrootApks = (context.payload.release.assets || [])
+              .filter(a => /\.apk$/i.test(a.name) && !/^RVext[-_.]?Patcher/i.test(a.name))
+              .map(a => ({ name: a.name, url: a.browser_download_url }));
             require('fs').writeFileSync('release_data.json',
               JSON.stringify({
                 version,
+                tagName: tag,
                 versionCode,
                 zipUrl: zip,
+                nonrootApks,
+                htmlUrl: context.payload.release.html_url || `https://github.com/Zy0x/YouTube-Revanced/releases/tag/${tag}`,
                 releaseType,
                 releaseName: context.payload.release.name || tag,
                 releaseBody: context.payload.release.body || 'No Release Notes',
@@ -58,18 +64,27 @@ jobs:
       - name: Update update.json
         run: |
           VERSION=$(jq -r '.version' release_data.json)
+          TAG_NAME=$(jq -r '.tagName' release_data.json)
           VERSION_CODE=$(jq -r '.versionCode' release_data.json)
           ZIP_URL=$(jq -r '.zipUrl' release_data.json)
+          HTML_URL=$(jq -r '.htmlUrl' release_data.json)
           RELEASE_TYPE=$(jq -r '.releaseType' release_data.json)
+          NONROOT_APKS=$(jq -c '.nonrootApks' release_data.json)
           jq \
             --arg version "$VERSION" \
+            --arg tagName "$TAG_NAME" \
             --argjson versionCode "$VERSION_CODE" \
             --arg zipUrl "$ZIP_URL" \
+            --arg htmlUrl "$HTML_URL" \
             --arg releaseType "$RELEASE_TYPE" \
+            --argjson nonrootApks "$NONROOT_APKS" \
             '.version     = $version |
+             .tagName     = $tagName |
              .versionCode = $versionCode |
              .zipUrl      = $zipUrl |
-             .releaseType = $releaseType' \
+             .htmlUrl     = $htmlUrl |
+             .releaseType = $releaseType |
+             .nonrootApks = $nonrootApks' \
             update.json > update.json.tmp && mv update.json.tmp update.json
 
       - name: Update changelog.md

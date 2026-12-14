@@ -11270,9 +11270,13 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        UI lokal terhubung otomatis tanpa kode pairing.
       </p>
+      <div class="source-detail-row"><span>Versi aplikasi</span> <strong id="infoAppVersion">v2.2.3</strong></div>
+      <div class="source-detail-row"><span>Pembaruan GitHub</span> <strong id="infoAppUpdateStatus">Otomatis · 24 jam (Anti-limit)</strong></div>
       <div class="source-detail-row"><span>Ukuran tampilan</span> <span class="morphe-muted-hint" id="viewportResolutionText">Memeriksa…</span></div>
      </div>
      <div class="source-detail-actions">
+      <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnCheckAppUpdates" type="button">Cek pembaruan</button>
+      <button class="morphe-pill-btn morphe-pill-sky btn-sm hidden" id="btnOpenAppUpdateRelease" type="button">Unduh rilis baru</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnInfoJumpPatches" type="button">Pengaturan patch</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnInfoJumpLogs" type="button">Log patch</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnCleanCache" type="button">Bersihkan Cache</button>
@@ -11881,6 +11885,7 @@ const STATE = {
         force: saved.executionPolicyVersion === 2 && saved.force === true,
         executionPolicyVersion: 2,
         disablePurge: saved.disablePurge === true,
+        includeUpdateNotifier: saved.includeUpdateNotifier === true,
       };
     } catch (_) {
       return {
@@ -11897,6 +11902,7 @@ const STATE = {
         force: false,
         executionPolicyVersion: 2,
         disablePurge: false,
+        includeUpdateNotifier: false,
       };
     }
   })(),
@@ -15462,6 +15468,9 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
   STATE.patchListFilter = 'all';
 
   STATE.selectedPatches.clear();
+  if (STATE.morpheEngineOptions) {
+    STATE.morpheEngineOptions.includeUpdateNotifier = false;
+  }
   appPatches.forEach(p => {
     if (Array.isArray(p.options)) {
       p.options.forEach(opt => {
@@ -15713,6 +15722,71 @@ async function loadDaemonSessionInfo() {
   if (hintEl) hintEl.textContent = connected
     ? 'Sesi dibuat otomatis pada origin lokal ini; tidak ada kode pairing.'
     : 'Muat ulang Root WebUI atau periksa service modul.';
+
+  const appVerEl = document.getElementById('infoAppVersion');
+  if (appVerEl && STATE.daemonVersion) {
+    appVerEl.textContent = `v${STATE.daemonVersion}`;
+  }
+}
+
+async function checkAppGitHubUpdates({ manual = false } = {}) {
+  const statusEl = document.getElementById('infoAppUpdateStatus');
+  const openBtn = document.getElementById('btnOpenAppUpdateRelease');
+  if (manual && statusEl) statusEl.textContent = 'Memeriksa rilis GitHub…';
+
+  try {
+    if (!STATE.daemonOnline || !window.RVX_RUNTIME?.allowsNativeBridge) {
+      if (manual && statusEl) statusEl.textContent = 'Memerlukan runtime lokal untuk memeriksa pembaruan.';
+      return null;
+    }
+    const now = Date.now();
+    const lastTs = Number(RVX_STORAGE.local.getItem('rvx_app_update_last_checked') || 0);
+    if (!manual && lastTs > 0 && now - lastTs < 24 * 60 * 60 * 1000) {
+      return null;
+    }
+
+    const res = await fetch(
+      `${STATE.daemonUrl}/api/v1/system/app-updates${manual ? '?fresh=true' : ''}`,
+      { signal: rvxTimeoutSignal(12000) }
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    RVX_STORAGE.local.setItem('rvx_app_update_last_checked', String(Date.now()));
+    STATE.appUpdateInfo = data;
+
+    const patcher = data?.patcher || {};
+    const nonRoot = data?.nonRoot || {};
+    const targetUrl = patcher.releaseUrl || nonRoot.releaseUrl || '';
+    if (statusEl) {
+      if (patcher.hasUpdate && patcher.latestVersion) {
+        statusEl.textContent = `Pembaruan tersedia: v${patcher.latestVersion}`;
+      } else if (nonRoot.version) {
+        statusEl.textContent = `Terbaru · YT Non-root GitHub: ${nonRoot.tagName || nonRoot.version}`;
+      } else {
+        statusEl.textContent = `Versi terbaru (v${patcher.currentVersion || STATE.daemonVersion || '2.2.3'})`;
+      }
+    }
+    if (openBtn) {
+      const showBtn = Boolean(patcher.hasUpdate && targetUrl);
+      openBtn.classList.toggle('hidden', !showBtn);
+      openBtn.dataset.releaseUrl = targetUrl;
+    }
+    if (patcher.hasUpdate && patcher.latestVersion) {
+      const notifiedVer = RVX_STORAGE.local.getItem('rvx_app_update_notified_ver') || '';
+      if (manual || notifiedVer !== patcher.latestVersion) {
+        RVX_STORAGE.local.setItem('rvx_app_update_notified_ver', patcher.latestVersion);
+        if (typeof showRvxToast === 'function') {
+          showRvxToast(`Pembaruan RVext Patcher v${patcher.latestVersion} tersedia di GitHub.`);
+        }
+      }
+    } else if (manual && typeof showRvxToast === 'function') {
+      showRvxToast('RVext Patcher sudah versi terbaru.');
+    }
+    return data;
+  } catch (err) {
+    if (manual && statusEl) statusEl.textContent = `Gagal memeriksa: ${err.message}`;
+    return null;
+  }
 }
 
 async function ensureDaemonSession(url = STATE.daemonUrl) {
@@ -17194,7 +17268,10 @@ function createLocalPatchPayload() {
       continue_on_error: STATE.morpheEngineOptions?.continueOnError === true,
       force: STATE.morpheEngineOptions?.force === true || selectedNeedsVersionBypass,
       disable_purge: STATE.morpheEngineOptions?.disablePurge === true,
-      secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null
+      secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null,
+      include_update_notifier: STATE.targetMode === 'non-root'
+        && bundleFormat === 'morphe'
+        && STATE.morpheEngineOptions?.includeUpdateNotifier === true
     }
   };
 }
@@ -20118,6 +20195,9 @@ function resetWizardSelections() {
   STATE.patchListFilter = 'all';
   STATE.patchGroup = '';
   STATE.activePreset = '';
+  if (STATE.morpheEngineOptions) {
+    STATE.morpheEngineOptions.includeUpdateNotifier = false;
+  }
 }
 
 function updateWizardNavigationState() {
@@ -21604,7 +21684,8 @@ const DEFAULT_ENGINE_OPTIONS = {
   continueOnError: false,
   force: false,
   disablePurge: false,
-  secondaryBundlePath: ''
+  secondaryBundlePath: '',
+  includeUpdateNotifier: false
 };
 
 function saveMorpheEngineOptions() {
@@ -21636,6 +21717,7 @@ function hasCustomEngineOptions(opts) {
   if (archs.length !== 1 || archs[0] !== 'arm64-v8a') return true;
   if (!isReseam && (o.bytecodeMode || 'STRIP_FAST') !== 'STRIP_FAST') return true;
   if (Boolean(o.continueOnError) || Boolean(o.force) || Boolean(o.disablePurge)) return true;
+  if (STATE.targetMode === 'non-root' && !isReseam && Boolean(o.includeUpdateNotifier)) return true;
   if (!isReseam && Boolean((o.secondaryBundlePath || '').trim())) return true;
   return false;
 }
@@ -21660,6 +21742,9 @@ function getMorpheEngineSummaryText() {
 
   if (!isReseamEngineActive()) {
     parts.push(opts.bytecodeMode || 'STRIP_FAST');
+    if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
+      parts.push('Notif Update GitHub');
+    }
   }
 
   return parts.join(' • ');
@@ -21838,6 +21923,37 @@ function renderMorpheEnginePanel(container) {
               </div>
             </label>
           </div>
+        </div>
+      </section>
+      ` : ''}
+
+      ${STATE.targetMode === 'non-root' ? `
+      <!-- 03B: NOTIFIKASI UPDATE GITHUB (Non-root, Opsional per Aplikasi) -->
+      <section class="engine-section" aria-labelledby="headingEngineUpdateNotifier">
+        <div class="engine-section-head">
+          <h4 id="headingEngineUpdateNotifier">Notifikasi Update GitHub</h4>
+          <p class="engine-subtext">Cek pembaruan rilis Non-root otomatis via Atom/CDN (anti-limit GitHub).</p>
+        </div>
+        <div class="engine-group-card">
+          ${!isReseam ? `
+          <div class="engine-list-row engine-toggle-row">
+            <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
+              <div class="engine-radio-title-row">
+                <strong>Sertakan Notifikasi Update GitHub</strong>
+                <span class="engine-inline-pill">Opsional</span>
+              </div>
+              <small>Aktifkan hanya jika APK Non-root untuk ${escapeHtml(STATE.currentApp?.name || 'aplikasi ini')} Anda publikasikan di <code>Zy0x/YouTube-Revanced</code> (misalnya YouTube).</small>
+            </label>
+            <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
+          </div>
+          ` : `
+          <div class="engine-list-row">
+            <div class="engine-row-copy">
+              <strong>Khusus sumber Morphe (.mpp)</strong>
+              <small>Add-on Notifikasi Update GitHub belum mendukung bundel Reseam (.reseam).</small>
+            </div>
+          </div>
+          `}
         </div>
       </section>
       ` : ''}
@@ -22037,6 +22153,19 @@ function bindMorpheEngineEvents(container) {
   bindDevToggle('toggleEngineForce', 'force');
   bindDevToggle('toggleEngineDisablePurge', 'disablePurge');
 
+  const toggleUpdateNotifier = document.getElementById('toggleEngineUpdateNotifier');
+  if (toggleUpdateNotifier) {
+    toggleUpdateNotifier.onchange = () => {
+      STATE.morpheEngineOptions.includeUpdateNotifier = toggleUpdateNotifier.checked;
+      saveMorpheEngineOptions();
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      refreshEngineSummaryUi(container);
+      notifyEngineToast(toggleUpdateNotifier.checked
+        ? `Notifikasi Update GitHub diaktifkan untuk ${STATE.currentApp?.name || 'aplikasi ini'}.`
+        : 'Notifikasi Update GitHub dinonaktifkan.');
+    };
+  }
+
   const inputSecondary = document.getElementById('inputSecondaryBundle');
   if (inputSecondary) {
     inputSecondary.oninput = (e) => {
@@ -22229,6 +22358,7 @@ function savePatchSelectionDraft() {
       patches,
       options,
       activePreset: STATE.activePreset || '',
+      includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
       updatedAt: Date.now()
     };
     const serialized = JSON.stringify(payload);
@@ -22256,6 +22386,9 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     });
     if (draft.options && typeof draft.options === 'object') {
       STATE.selectedOptions = { ...(STATE.selectedOptions || {}), ...draft.options };
+    }
+    if (typeof draft.includeUpdateNotifier === 'boolean' && STATE.morpheEngineOptions) {
+      STATE.morpheEngineOptions.includeUpdateNotifier = draft.includeUpdateNotifier;
     }
     STATE.activePreset = '';
     if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
@@ -22709,7 +22842,8 @@ function applySavedAppConfig(config) {
     STATE.morpheEngineOptions = {
       ...STATE.morpheEngineOptions, ...engine, executionPolicyVersion: 2,
       continueOnError: engine.executionPolicyVersion === 2 && engine.continueOnError === true,
-      force: engine.executionPolicyVersion === 2 && engine.force === true
+      force: engine.executionPolicyVersion === 2 && engine.force === true,
+      includeUpdateNotifier: engine.includeUpdateNotifier === true
     };
   }
   syncAllSummaries();
@@ -24971,6 +25105,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   registerServiceWorker();
   // Device inspection is useful but must never delay the first interactive UI.
   setTimeout(() => { fetchInstalledAppInfo(); }, 0);
+  setTimeout(() => {
+    if (typeof checkAppGitHubUpdates === 'function') checkAppGitHubUpdates({ manual: false });
+  }, 3000);
 });
 
 function setUiMode(mode) {
@@ -25072,6 +25209,17 @@ function initEventListeners() {
   document.getElementById('btnInfoJumpLogs')?.addEventListener('click', () => {
     document.getElementById('infoModal')?.classList.add('hidden');
     switchScreen('progress');
+  });
+  document.getElementById('btnCheckAppUpdates')?.addEventListener('click', () => {
+    if (typeof checkAppGitHubUpdates === 'function') checkAppGitHubUpdates({ manual: true });
+  });
+  document.getElementById('btnOpenAppUpdateRelease')?.addEventListener('click', (e) => {
+    const url = e.currentTarget?.dataset?.releaseUrl || 'https://github.com/Zy0x/YouTube-Revanced/releases';
+    if (window.RVXNativeBridge?.openBrowser) {
+      window.RVXNativeBridge.openBrowser(url);
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   });
 
   // TUI Footer Buttons

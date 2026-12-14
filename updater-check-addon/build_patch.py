@@ -14,7 +14,7 @@ mpp_file = os.environ.get('UPDATE_CHECK_MPP', os.path.join(repo_dir, 'bin', 'upd
 
 release_tag = os.environ.get('RVX_RELEASE_TAG', '').strip()
 if not release_tag:
-    raise ValueError('RVX_RELEASE_TAG is required so the APK can identify its exact release')
+    raise ValueError('RVX_RELEASE_TAG is required so the APK can identify its exact release (or pass "template")')
 
 def get_java_home():
     jh = os.environ.get('JAVA_HOME')
@@ -96,13 +96,15 @@ shutil.copytree(os.path.join(repo_dir, 'src'), staged_src_dir)
 staged_java_src = os.path.join(staged_src_dir, 'app', 'morphe', 'extension', 'jhc', 'JhcUpdateCheckPatch.java')
 with open(staged_java_src, 'r', encoding='utf-8') as source_file:
     source_content = source_file.read()
-if release_tag:
+if release_tag and release_tag.lower() != 'template':
     if not re.fullmatch(r'v?[0-9]+(?:\.[0-9]+){1,3}(?:-R[0-9]+)?', release_tag, re.IGNORECASE):
         raise ValueError(f'Invalid RVX_RELEASE_TAG: {release_tag}')
     if not release_tag.lower().startswith('v'):
         release_tag = 'v' + release_tag
     source_content = source_content.replace('"__RVX_RELEASE_TAG__"', json.dumps(release_tag))
     print(f'[0/4] Embedding release identity: {release_tag}')
+else:
+    print('[0/4] Building reusable template bundle (__RVX_RELEASE_TAG__ preserved)')
 with open(staged_java_src, 'w', encoding='utf-8', newline='\n') as staged_file:
     staged_file.write(source_content)
 

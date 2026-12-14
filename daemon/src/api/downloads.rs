@@ -311,6 +311,25 @@ pub(crate) async fn create_download_plan(
             &bundle_path,
             !bundle_cached,
         ),
+        if crate::patcher::should_include_update_notifier(&request, is_reseam) {
+            item(
+                "update-notifier",
+                "Notifikasi Update GitHub (Non-root)",
+                "ready",
+                Some(0),
+                Some(crate::patcher::EMBEDDED_UPDATE_CHECK_MPP.len() as u64),
+                Path::new("Bundel offline bawaan"),
+                false,
+            )
+        } else {
+            json!({
+                "id": "update-notifier",
+                "label": "Notifikasi Update GitHub (Non-root)",
+                "state": "not-needed",
+                "downloadBytes": 0,
+                "storedBytes": null
+            })
+        },
         item(
             "cli",
             if is_reseam {

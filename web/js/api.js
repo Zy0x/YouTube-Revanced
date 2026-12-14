@@ -570,6 +570,9 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
   STATE.patchListFilter = 'all';
 
   STATE.selectedPatches.clear();
+  if (STATE.morpheEngineOptions) {
+    STATE.morpheEngineOptions.includeUpdateNotifier = false;
+  }
   appPatches.forEach(p => {
     if (Array.isArray(p.options)) {
       p.options.forEach(opt => {
@@ -821,6 +824,71 @@ async function loadDaemonSessionInfo() {
   if (hintEl) hintEl.textContent = connected
     ? 'Sesi dibuat otomatis pada origin lokal ini; tidak ada kode pairing.'
     : 'Muat ulang Root WebUI atau periksa service modul.';
+
+  const appVerEl = document.getElementById('infoAppVersion');
+  if (appVerEl && STATE.daemonVersion) {
+    appVerEl.textContent = `v${STATE.daemonVersion}`;
+  }
+}
+
+async function checkAppGitHubUpdates({ manual = false } = {}) {
+  const statusEl = document.getElementById('infoAppUpdateStatus');
+  const openBtn = document.getElementById('btnOpenAppUpdateRelease');
+  if (manual && statusEl) statusEl.textContent = 'Memeriksa rilis GitHub…';
+
+  try {
+    if (!STATE.daemonOnline || !window.RVX_RUNTIME?.allowsNativeBridge) {
+      if (manual && statusEl) statusEl.textContent = 'Memerlukan runtime lokal untuk memeriksa pembaruan.';
+      return null;
+    }
+    const now = Date.now();
+    const lastTs = Number(RVX_STORAGE.local.getItem('rvx_app_update_last_checked') || 0);
+    if (!manual && lastTs > 0 && now - lastTs < 24 * 60 * 60 * 1000) {
+      return null;
+    }
+
+    const res = await fetch(
+      `${STATE.daemonUrl}/api/v1/system/app-updates${manual ? '?fresh=true' : ''}`,
+      { signal: rvxTimeoutSignal(12000) }
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    RVX_STORAGE.local.setItem('rvx_app_update_last_checked', String(Date.now()));
+    STATE.appUpdateInfo = data;
+
+    const patcher = data?.patcher || {};
+    const nonRoot = data?.nonRoot || {};
+    const targetUrl = patcher.releaseUrl || nonRoot.releaseUrl || '';
+    if (statusEl) {
+      if (patcher.hasUpdate && patcher.latestVersion) {
+        statusEl.textContent = `Pembaruan tersedia: v${patcher.latestVersion}`;
+      } else if (nonRoot.version) {
+        statusEl.textContent = `Terbaru · YT Non-root GitHub: ${nonRoot.tagName || nonRoot.version}`;
+      } else {
+        statusEl.textContent = `Versi terbaru (v${patcher.currentVersion || STATE.daemonVersion || '2.2.3'})`;
+      }
+    }
+    if (openBtn) {
+      const showBtn = Boolean(patcher.hasUpdate && targetUrl);
+      openBtn.classList.toggle('hidden', !showBtn);
+      openBtn.dataset.releaseUrl = targetUrl;
+    }
+    if (patcher.hasUpdate && patcher.latestVersion) {
+      const notifiedVer = RVX_STORAGE.local.getItem('rvx_app_update_notified_ver') || '';
+      if (manual || notifiedVer !== patcher.latestVersion) {
+        RVX_STORAGE.local.setItem('rvx_app_update_notified_ver', patcher.latestVersion);
+        if (typeof showRvxToast === 'function') {
+          showRvxToast(`Pembaruan RVext Patcher v${patcher.latestVersion} tersedia di GitHub.`);
+        }
+      }
+    } else if (manual && typeof showRvxToast === 'function') {
+      showRvxToast('RVext Patcher sudah versi terbaru.');
+    }
+    return data;
+  } catch (err) {
+    if (manual && statusEl) statusEl.textContent = `Gagal memeriksa: ${err.message}`;
+    return null;
+  }
 }
 
 async function ensureDaemonSession(url = STATE.daemonUrl) {

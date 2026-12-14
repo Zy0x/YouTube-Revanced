@@ -86,6 +86,7 @@ const STATE = {
         force: saved.executionPolicyVersion === 2 && saved.force === true,
         executionPolicyVersion: 2,
         disablePurge: saved.disablePurge === true,
+        includeUpdateNotifier: saved.includeUpdateNotifier === true,
       };
     } catch (_) {
       return {
@@ -102,6 +103,7 @@ const STATE = {
         force: false,
         executionPolicyVersion: 2,
         disablePurge: false,
+        includeUpdateNotifier: false,
       };
     }
   })(),
