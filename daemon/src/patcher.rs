@@ -138,12 +138,108 @@ impl PatchRequest {
     }
 }
 
+pub(crate) fn app_alias_for_package(package_name: &str) -> String {
+    let raw = match package_name {
+        "com.google.android.youtube" => "YouTube",
+        "com.google.android.apps.youtube.music" => "YouTubeMusic",
+        "com.reddit.frontpage" => "Reddit",
+        "com.twitter.android" => "Twitter",
+        "com.zhiliaoapp.musically" | "com.ss.android.ugc.trill" => "TikTok",
+        "com.instagram.android" => "Instagram",
+        "com.spotify.music" => "Spotify",
+        _ => package_name.split('.').last().unwrap_or("App"),
+    };
+    let clean: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    if clean.is_empty() {
+        "App".to_string()
+    } else {
+        clean
+    }
+}
+
 pub(crate) fn output_file_name(app_alias: &str, target_version: &str, is_root: bool) -> String {
     if is_root {
-        format!("{}Revanced.apk", app_alias)
+        format!("{}.RVX.v{}-Root.apk", app_alias, target_version)
     } else {
         format!("{}.RVX.v{}-NonRoot.apk", app_alias, target_version)
     }
+}
+
+pub(crate) fn app_output_dir(output_root: &Path, package_name: &str) -> PathBuf {
+    output_root.join(app_alias_for_package(package_name))
+}
+
+async fn move_file_safe(src: &Path, dst: &Path) -> Result<(), String> {
+    if let Some(parent) = dst.parent() {
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|e| format!("Gagal membuat folder {}: {}", parent.display(), e))?;
+    }
+    match tokio::fs::rename(src, dst).await {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            tokio::fs::copy(src, dst)
+                .await
+                .map_err(|e| format!("Gagal menyalin hasil ke {}: {}", dst.display(), e))?;
+            let _ = tokio::fs::remove_file(src).await;
+            Ok(())
+        }
+    }
+}
+
+async fn write_patch_log_file(
+    apk_path: &Path,
+    req: &PatchRequest,
+    identity: &crate::apk::ApkIdentity,
+    is_reseam: bool,
+    bundle_sha256: &str,
+    output_sha256: &str,
+    job_logs: &[String],
+) -> Result<PathBuf, String> {
+    let log_path = apk_path.with_extension("log");
+    let mut text = String::new();
+    text.push_str("=== RVext Patcher — Ringkasan & Log Patch ===\n");
+    text.push_str(&format!(
+        "Aplikasi        : {} -> {}\n",
+        req.package_name, identity.package
+    ));
+    text.push_str(&format!("Versi           : {}\n", req.target_version));
+    text.push_str(&format!(
+        "Mode            : {}\n",
+        if req.is_root { "Root" } else { "Non-root" }
+    ));
+    text.push_str(&format!(
+        "Mesin           : {}\n",
+        if is_reseam { "Reseam" } else { "Morphe" }
+    ));
+    text.push_str(&format!(
+        "Sumber Patch    : {} ({})\n",
+        req.patch_source, req.patch_tag
+    ));
+    text.push_str(&format!("SHA-256 Bundle  : {}\n", bundle_sha256));
+    text.push_str(&format!("SHA-256 Output  : {}\n", output_sha256));
+    text.push_str(&format!(
+        "Patch Aktif ({}) : {}\n",
+        req.included_patches.len(),
+        req.included_patches.join(", ")
+    ));
+    text.push_str(&format!(
+        "Patch Nonaktif ({}): {}\n",
+        req.excluded_patches.len(),
+        req.excluded_patches.join(", ")
+    ));
+    text.push_str("\n=== Log Proses ===\n");
+    for line in job_logs {
+        text.push_str(line);
+        text.push('\n');
+    }
+    tokio::fs::write(&log_path, text.as_bytes())
+        .await
+        .map_err(|e| format!("Gagal menulis log patch {}: {}", log_path.display(), e))?;
+    Ok(log_path)
 }
 
 fn validate_patched_identity(
@@ -173,6 +269,7 @@ fn validate_patched_identity(
 
 pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
     state.set_patching(true);
+    state.clear_job_logs();
     {
         *state.last_build.write().await = Some(serde_json::json!({
             "status": "running",
@@ -406,37 +503,32 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         }
     ));
 
-    let tmp_dir = state.modpath.join("tmp");
+    let tmp_dir = build_dir.join("tmp");
     let _ = tokio::fs::create_dir_all(&tmp_dir).await;
-    let app_alias = match req.package_name.as_str() {
-        "com.google.android.youtube" => "YouTube",
-        "com.google.android.apps.youtube.music" => "YouTubeMusic",
-        "com.reddit.frontpage" => "Reddit",
-        "com.twitter.android" => "Twitter",
-        "com.zhiliaoapp.musically" => "TikTok",
-        _ => req.package_name.split('.').last().unwrap_or("App"),
-    };
-    let final_name = output_file_name(app_alias, &req.target_version, req.is_root);
+    let app_alias = app_alias_for_package(&req.package_name);
+    let final_name = output_file_name(&app_alias, &req.target_version, req.is_root);
+    let app_out_dir = app_output_dir(&output_root, &req.package_name);
+    tokio::fs::create_dir_all(&app_out_dir)
+        .await
+        .map_err(|e| format!("Gagal membuat folder hasil aplikasi: {}", e))?;
     let published_output = if req.is_root {
         state
             .modpath
             .join("app")
             .join(format!("{}Revanced.apk", app_alias))
     } else {
-        output_root.join(&final_name)
+        app_out_dir.join(&final_name)
     };
-    let output_apk = published_output.with_extension(format!(
-        "{}.building.apk",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_nanos()
-    ));
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
+    let output_apk = tmp_dir.join(format!("{}.{}.building.apk", app_alias, nanos));
     if let Some(parent) = output_apk.parent() {
         let _ = tokio::fs::create_dir_all(parent).await;
     }
 
-    if let Some(bin) = reseam_bin.as_deref() {
+    let engine_result = if let Some(bin) = reseam_bin.as_deref() {
         crate::reseam_runner::execute_reseam_patch(
             state,
             bin,
@@ -444,10 +536,10 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
             &patch_bundle_path,
             &stock_apk,
             &output_apk,
-            &build_dir,
+            &workspace_root,
             &tmp_dir,
         )
-        .await?;
+        .await
     } else if let Some((java_bin, cli_jar)) = morphe_runtime {
         execute_morphe_patch(
             state,
@@ -457,10 +549,16 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
             &patch_bundle_path,
             &stock_apk,
             &output_apk,
-            &build_dir,
+            &workspace_root,
             &tmp_dir,
         )
-        .await?;
+        .await
+    } else {
+        Err("Tidak ada mesin patch yang siap dijalankan".to_string())
+    };
+    if let Err(err) = engine_result {
+        let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
+        return Err(err);
     }
 
     let candidate = output_apk.clone();
@@ -469,20 +567,36 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         .map_err(|e| format!("Validasi hasil tidak selesai: {}", e))?
         .map_err(|e| format!("APK hasil patch tidak valid: {}", e))?;
     if let Err(err) = validate_patched_identity(&identity, req) {
-        let _ = tokio::fs::remove_file(&output_apk).await;
+        let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
         return Err(err);
     }
-    tokio::fs::rename(&output_apk, &published_output)
+    move_file_safe(&output_apk, &published_output)
         .await
         .map_err(|e| format!("Hasil tervalidasi tidak dapat disimpan: {}", e))?;
+    let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
     let output_apk = published_output;
 
     let output_sha256 = sha256_file(&output_apk).await?;
     let input_sha256 = sha256_file(&stock_apk).await?;
+    let final_output = if req.is_root {
+        let exported = app_out_dir.join(&final_name);
+        tokio::fs::copy(&output_apk, &exported).await.map_err(|e| {
+            format!(
+                "Failed to copy root output to {}: {}",
+                exported.display(),
+                e
+            )
+        })?;
+        (exported, output_sha256)
+    } else {
+        (output_apk, output_sha256)
+    };
+
     let provenance = serde_json::json!({
         "schemaVersion": 1,
         "engine": if is_reseam { "reseam" } else { "morphe" },
         "packageName": req.package_name,
+        "outputPackage": identity.package,
         "targetVersion": req.target_version,
         "mode": if req.is_root { "root" } else { "non-root" },
         "includeUpdateNotifier": should_include_update_notifier(req, is_reseam),
@@ -496,11 +610,18 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "includedPatches": req.included_patches,
         "excludedPatches": req.excluded_patches,
         "inputApkSha256": input_sha256,
-        "outputApk": output_apk,
-        "outputApkSha256": output_sha256,
+        "outputApk": final_output.0,
+        "outputApkSha256": final_output.1,
         "generatedAtUnixSeconds": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()
     });
-    let provenance_path = output_apk.with_extension("provenance.json");
+    let metadata_dir = workspace_root.join("metadata");
+    let _ = tokio::fs::create_dir_all(&metadata_dir).await;
+    let provenance_stem = final_output
+        .0
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&app_alias);
+    let provenance_path = metadata_dir.join(format!("{}.provenance.json", provenance_stem));
     if let Err(error) = tokio::fs::write(
         &provenance_path,
         serde_json::to_vec_pretty(&provenance).unwrap_or_default(),
@@ -512,52 +633,33 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state.log(format!("BUILD_PROVENANCE|{}", provenance_path.display()));
     }
 
-    state.log(format!("✓ Output APK generated: {}", output_apk.display()));
-    let final_output = if req.is_root {
-        let exported = output_root.join(&final_name);
-        tokio::fs::copy(&output_apk, &exported).await.map_err(|e| {
-            format!(
-                "Failed to copy root output to {}: {}",
-                exported.display(),
-                e
-            )
-        })?;
-        let exported_provenance = exported.with_extension("provenance.json");
-        let _ = tokio::fs::copy(&provenance_path, exported_provenance).await;
-        let out_bytes = tokio::fs::metadata(&exported)
-            .await
-            .map(|m| m.len())
-            .unwrap_or(0);
-        state.log(format!(
-            "OUTPUT_FILE|{}|{}|{}",
-            exported.display(),
-            out_bytes,
-            identity.package
-        ));
-        (exported, out_bytes)
-    } else {
-        let download_dir = Path::new("/sdcard/Download");
-        if download_dir.exists() && download_dir.is_dir() {
-            let dest = download_dir.join(&final_name);
-            if tokio::fs::copy(&output_apk, &dest).await.is_ok() {
-                state.log(format!(
-                    "APK disalin ke folder Download: {}",
-                    dest.display()
-                ));
-            }
-        }
-        let out_bytes = tokio::fs::metadata(&output_apk)
-            .await
-            .map(|m| m.len())
-            .unwrap_or(0);
-        state.log(format!(
-            "OUTPUT_FILE|{}|{}|{}",
-            output_apk.display(),
-            out_bytes,
-            identity.package
-        ));
-        (output_apk, out_bytes)
-    };
+    state.log(format!("✓ Output APK generated: {}", final_output.0.display()));
+    let job_logs = state.snapshot_job_logs();
+    match write_patch_log_file(
+        &final_output.0,
+        req,
+        &identity,
+        is_reseam,
+        &actual_bundle_sha256,
+        &final_output.1,
+        &job_logs,
+    )
+    .await
+    {
+        Ok(log_path) => state.log(format!("📄 Log patch disimpan: {}", log_path.display())),
+        Err(err) => state.log(format!("⚠️ {}", err)),
+    }
+    let out_bytes = tokio::fs::metadata(&final_output.0)
+        .await
+        .map(|m| m.len())
+        .unwrap_or(0);
+    state.log(format!(
+        "OUTPUT_FILE|{}|{}|{}",
+        final_output.0.display(),
+        out_bytes,
+        identity.package
+    ));
+    let final_output = (final_output.0, out_bytes);
     *state.last_build.write().await = Some(serde_json::json!({
         "status": "succeeded",
         "package": req.package_name,
@@ -578,9 +680,10 @@ async fn execute_morphe_patch(
     patch_mpp: &Path,
     stock_apk: &Path,
     output_apk: &Path,
-    build_dir: &Path,
+    workspace_root: &Path,
     tmp_dir: &Path,
 ) -> Result<(), String> {
+    let build_dir = workspace_root.join("cache");
     let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
     let mut args: Vec<String> = vec![
         format!("-Djava.io.tmpdir={}", tmp_dir.display()),
@@ -678,7 +781,7 @@ async fn execute_morphe_patch(
                 }
             }
         } else {
-            let persistent_keystore = resolve_persistent_keystore(state, build_dir).await;
+            let persistent_keystore = resolve_persistent_keystore(state, workspace_root).await;
             if persistent_keystore.exists() {
                 args.push(format!("--keystore={}", persistent_keystore.display()));
             } else {
@@ -756,7 +859,7 @@ async fn execute_morphe_patch(
     let mut child_cmd = crate::dependencies::java_command(java_bin);
     child_cmd
         .args(&args)
-        .current_dir(&state.modpath)
+        .current_dir(tmp_dir)
         .env("TMPDIR", tmp_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -798,6 +901,8 @@ async fn execute_morphe_patch(
         let mut candidates = vec![
             output_apk.with_extension("keystore"),
             stock_apk.with_extension("keystore"),
+            tmp_dir.join("morphe.keystore"),
+            tmp_dir.join("morphe-data").join("morphe.keystore"),
             build_dir.join("morphe.keystore"),
         ];
         if let Some(cli_dir) = cli_jar.parent() {
@@ -810,6 +915,7 @@ async fn execute_morphe_patch(
                     let _ = tokio::fs::create_dir_all(parent).await;
                 }
                 if tokio::fs::copy(&generated, &target_ks).await.is_ok() {
+                    let _ = tokio::fs::remove_file(&generated).await;
                     state.log(format!(
                         "🔑 Keystore baru disimpan secara persisten ke {}",
                         target_ks.display()
@@ -852,60 +958,70 @@ async fn resolve_request_locations(
 pub use crate::apk::find_local_stock;
 pub(crate) use crate::patcher_io::*;
 
-pub(crate) async fn resolve_existing_or_imported_morphe_keystore(state: &AppState) -> Option<PathBuf> {
-    let public_rvx_ks = PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore");
-    let public_xisr_ks = PathBuf::from("/sdcard/Revancify-Xisr/morphe.keystore");
-
-    if public_rvx_ks.exists() {
+pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
+    state: &AppState,
+    workspace_root: &Path,
+) -> Option<PathBuf> {
+    let ws_keystore = workspace_root.join("keystore").join("morphe.keystore");
+    if ws_keystore.exists() {
         state.log(format!(
-            "🔑 Menggunakan Keystore Persisten Shared: {}",
-            public_rvx_ks.display()
+            "🔑 Menggunakan Keystore Workspace: {}",
+            ws_keystore.display()
         ));
-        return Some(public_rvx_ks);
+        return Some(ws_keystore);
     }
 
-    if public_xisr_ks.exists() {
-        if let Some(parent) = public_rvx_ks.parent() {
-            let _ = tokio::fs::create_dir_all(parent).await;
-        }
-        if tokio::fs::copy(&public_xisr_ks, &public_rvx_ks).await.is_ok() {
+    let legacy_sources = [
+        (
+            PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore"),
+            "RVX-Patcher",
+        ),
+        (
+            PathBuf::from("/sdcard/Revancify-Xisr/morphe.keystore"),
+            "Revancify-Xisr",
+        ),
+    ];
+    for (legacy_ks, label) in legacy_sources {
+        if legacy_ks.exists() {
+            if let Some(parent) = ws_keystore.parent() {
+                let _ = tokio::fs::create_dir_all(parent).await;
+            }
+            if tokio::fs::copy(&legacy_ks, &ws_keystore).await.is_ok() {
+                state.log(format!(
+                    "🔑 Berhasil Auto-Import Keystore dari {} -> {}",
+                    label,
+                    ws_keystore.display()
+                ));
+                return Some(ws_keystore);
+            }
             state.log(format!(
-                "🔑 Berhasil Auto-Import Keystore dari Revancify-Xisr -> {}",
-                public_rvx_ks.display()
+                "🔑 Menggunakan Keystore {} langsung: {}",
+                label,
+                legacy_ks.display()
             ));
-            return Some(public_rvx_ks);
+            return Some(legacy_ks);
         }
-        state.log(format!(
-            "🔑 Menggunakan Keystore Revancify-Xisr langsung: {}",
-            public_xisr_ks.display()
-        ));
-        return Some(public_xisr_ks);
     }
 
     None
 }
 
-async fn resolve_persistent_keystore(state: &AppState, build_dir: &Path) -> PathBuf {
-    if let Some(shared) = resolve_existing_or_imported_morphe_keystore(state).await {
+async fn resolve_persistent_keystore(state: &AppState, workspace_root: &Path) -> PathBuf {
+    if let Some(shared) = resolve_existing_or_imported_morphe_keystore(state, workspace_root).await {
         return shared;
     }
 
-    let public_rvx_ks = PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore");
-    // 3. If /sdcard is available, use /sdcard/RVX-Patcher/keystore/morphe.keystore
-    let sdcard = Path::new("/sdcard");
-    if sdcard.exists() && sdcard.is_dir() {
-        if let Some(parent) = public_rvx_ks.parent() {
-            let _ = tokio::fs::create_dir_all(parent).await;
-        }
+    let ws_keystore_dir = workspace_root.join("keystore");
+    if tokio::fs::create_dir_all(&ws_keystore_dir).await.is_ok() {
+        let ws_ks = ws_keystore_dir.join("morphe.keystore");
         state.log(format!(
-            "🔑 Target Keystore Persisten Publik: {}",
-            public_rvx_ks.display()
+            "🔑 Target Keystore Persisten Workspace: {}",
+            ws_ks.display()
         ));
-        return public_rvx_ks;
+        return ws_ks;
     }
 
-    // 4. Fallback to build directory
-    let local_ks = build_dir.join("morphe.keystore");
+    let local_ks = workspace_root.join("cache").join("morphe.keystore");
     state.log(format!(
         "🔑 Menggunakan Keystore Persisten Lokal: {}",
         local_ks.display()
@@ -971,11 +1087,18 @@ mod config_fingerprint_tests {
     fn root_and_non_root_outputs_have_distinct_names() {
         assert_eq!(
             output_file_name("YouTube", "21.13.164", true),
-            "YouTubeRevanced.apk"
+            "YouTube.RVX.v21.13.164-Root.apk"
         );
         assert_eq!(
             output_file_name("YouTube", "21.13.164", false),
             "YouTube.RVX.v21.13.164-NonRoot.apk"
+        );
+        assert_eq!(
+            super::app_output_dir(
+                std::path::Path::new("/sdcard/Rvext/Output"),
+                "com.google.android.youtube"
+            ),
+            std::path::PathBuf::from("/sdcard/Rvext/Output/YouTube")
         );
     }
 

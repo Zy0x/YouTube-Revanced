@@ -73,26 +73,19 @@ pub(crate) fn storage_defaults(state: &AppState) -> (PathBuf, PathBuf) {
     // requesting broad access to shared storage at startup.
     if std::env::var("RVX_STANDALONE_APP").as_deref() == Ok("1") && !runtime_has_root_access() {
         let private = state.modpath.join("storage");
-        return (private.clone(), private);
+        return (private.join("Workspace"), private.join("Output"));
     }
-    let rvx_dir = PathBuf::from("/sdcard/RVX-Patcher");
-    let xisr_dir = PathBuf::from("/sdcard/Revancify-Xisr");
-    let dl_dir = PathBuf::from("/sdcard/Download/RVX-Patcher");
-
-    let unified = if rvx_dir.exists() {
-        rvx_dir
-    } else if xisr_dir.exists() {
-        xisr_dir
-    } else if Path::new("/sdcard").exists() {
-        rvx_dir
-    } else if Path::new("/sdcard/Download").exists() {
-        dl_dir
-    } else if let Ok(profile) = std::env::var("USERPROFILE") {
-        PathBuf::from(profile).join("Downloads").join("RVX-Patcher")
-    } else {
-        state.modpath.join("storage")
-    };
-    (unified.clone(), unified)
+    let sdcard = Path::new("/sdcard");
+    if sdcard.exists() {
+        let root = PathBuf::from("/sdcard/Rvext");
+        return (root.join("Workspace"), root.join("Output"));
+    }
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        let root = PathBuf::from(profile).join("Documents").join("Rvext");
+        return (root.join("Workspace"), root.join("Output"));
+    }
+    let private = state.modpath.join("storage");
+    (private.join("Workspace"), private.join("Output"))
 }
 
 fn storage_config_path(state: &AppState) -> PathBuf {
@@ -202,27 +195,18 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
     let standalone = std::env::var("RVX_STANDALONE_APP").as_deref() == Ok("1");
     let selection = read_storage_selection(&state).await;
     let mut locations = vec![json!({
-        "id": "rvx-unified", "kind": "storage", "label": if standalone && default_workspace.starts_with(&state.modpath) { "Folder privat aplikasi (disarankan)" } else { "Folder RVX-Patcher (disarankan)" },
-        "path": default_workspace.to_string_lossy(), "recommended": true,
-        "writable": storage_path_is_available(&default_workspace),
+        "id": "rvx-unified", "kind": "storage", "label": if standalone && default_workspace.starts_with(&state.modpath) { "Folder privat aplikasi (disarankan)" } else { "Folder Rvext (disarankan)" },
+        "path": default_workspace.parent().unwrap_or(&default_workspace).to_string_lossy(), "recommended": true,
+        "writable": storage_path_is_available(default_workspace.parent().unwrap_or(&default_workspace)),
         "availableBytes": path_available_bytes(&default_workspace)
     })];
     if Path::new("/sdcard/Revancify-Xisr").exists() {
         let xisr = PathBuf::from("/sdcard/Revancify-Xisr");
         locations.push(json!({
             "id": "xisr-unified", "kind": "storage", "label": "Folder Revancify-Xisr",
-            "path": xisr.to_string_lossy(), "recommended": true,
+            "path": xisr.to_string_lossy(), "recommended": false,
             "writable": storage_path_is_available(&xisr),
             "availableBytes": path_available_bytes(&xisr)
-        }));
-    }
-    if Path::new("/sdcard/Download").exists() {
-        let dl = PathBuf::from("/sdcard/Download/RVX-Patcher");
-        locations.push(json!({
-            "id": "downloads-unified", "kind": "storage", "label": "Folder Unduhan (/sdcard/Download)",
-            "path": dl.to_string_lossy(), "recommended": false,
-            "writable": storage_path_is_available(&dl),
-            "availableBytes": path_available_bytes(&dl)
         }));
     }
     let mod_storage = state.modpath.join("storage");
@@ -529,12 +513,13 @@ pub(crate) async fn save_storage_selection(
             Some(_) => Err("Pilihan penyimpanan tidak dikenal".to_string()),
         };
         unified.map(|path| {
+            let is_default_ws = path == default_workspace;
             (
                 path.clone(),
-                if input.storage_id.is_none() {
-                    default_output
+                if is_default_ws || input.storage_id.is_none() {
+                    default_output.clone()
                 } else {
-                    path
+                    path.join("Output")
                 },
             )
         })

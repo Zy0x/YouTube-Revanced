@@ -583,9 +583,10 @@ function initEventListeners() {
       return;
     }
 
+    const outDir = (STATE.storageSelection?.outputPath || STATE.wizardStorageDraft?.output?.path || '/storage/emulated/0/Rvext/Output').replace(/\/+$/, '');
     const srcPath = fileKind === 'zip'
-      ? '/sdcard/RVX-Patcher/RVX-MultiApp-Flashable.zip'
-      : (STATE.lastOutputApkPath || '/sdcard/RVX-Patcher/YouTubeRevanced.apk');
+      ? (STATE.buildSession?.zipPath || `${outDir}/YouTube/RVX-YouTube-Module.zip`)
+      : (STATE.lastOutputApkPath || STATE.buildSession?.path || `${outDir}/YouTube/YouTube.RVX-NonRoot.apk`);
 
     if (alertBox) {
       alertBox.textContent = `Sedang ${action === 'move' ? 'memindahkan' : 'menyalin'} berkas...`;

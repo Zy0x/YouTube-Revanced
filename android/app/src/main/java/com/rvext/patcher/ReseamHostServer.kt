@@ -361,16 +361,22 @@ class ReseamHostServer(private val appContext: Context) {
                     .put("message", "Reseam Android Host: memproses ${bundlePaths.size} bundle pada ART VM")
             )
 
-            val outcome = patch(request, ClosureRunEvent { event ->
-                emit(runEventToJson(event))
-            })
+            val resignMaterial = postResignMaterial
+            val outcome = try {
+                patch(request, ClosureRunEvent { event ->
+                    emit(runEventToJson(event))
+                })
+            } finally {
+                if (resignMaterial != null) {
+                    cleanupEphemeralReseamKeys(File(effectiveOutputPath))
+                }
+            }
 
             val rawArtifactPath = when (val artifact = outcome.output) {
                 is PatchArtifact.SingleFile -> artifact.path
                 is PatchArtifact.SplitDir -> artifact.path
                 is PatchArtifact.SplitArchive -> artifact.path
             }
-            val resignMaterial = postResignMaterial
             if (resignMaterial != null && outcome.output is PatchArtifact.SingleFile) {
                 resignApkWithMaterial(File(rawArtifactPath), resignMaterial, ::emit)
             }
@@ -627,6 +633,17 @@ class ReseamHostServer(private val appContext: Context) {
         val subjectName: String,
         val sourceName: String,
     )
+
+    private fun cleanupEphemeralReseamKeys(apkFile: File) {
+        val parent = apkFile.parentFile ?: return
+        val stem = apkFile.nameWithoutExtension
+        parent.listFiles()?.forEach { candidate ->
+            val name = candidate.name
+            if (candidate.isFile && name.startsWith("$stem.") && (name.endsWith(".pk8") || name.endsWith(".der"))) {
+                candidate.delete()
+            }
+        }
+    }
 
     private fun isEcP256Key(key: PrivateKey): Boolean {
         val ecKey = key as? ECPrivateKey ?: return false

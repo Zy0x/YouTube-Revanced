@@ -2517,3 +2517,25 @@ test('Non-root result flow detects APK signature conflicts and Reseam shares mor
   assert.match(els.get('heroMountAlert').textContent, /40b7780a6d/);
   assert.match(els.get('heroMountAlert').textContent, /a177349d4e/);
 });
+
+test('Storage containment keeps keystore in Workspace and Output grouped per app without Download copies', () => {
+  const patcherSrc = read('daemon/src/patcher.rs');
+  const storageSrc = read('daemon/src/api/storage.rs');
+  const engineSrc = read('web/js/ui-morphe-engine.js');
+  const hostSrc = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+
+  assert.doesNotMatch(patcherSrc, /APK disalin ke folder Download/);
+  assert.match(patcherSrc, /app_output_dir/);
+  assert.match(patcherSrc, /write_patch_log_file/);
+  assert.match(patcherSrc, /workspace_root\.join\("metadata"\)/);
+  assert.match(patcherSrc, /workspace_root\.join\("keystore"\)\.join\("morphe\.keystore"\)/);
+  assert.match(storageSrc, /PathBuf::from\("\/sdcard\/Rvext"\)/);
+  assert.match(hostSrc, /cleanupEphemeralReseamKeys/);
+
+  const sandbox = {
+    STATE: { storageSelection: { workspacePath: '/sdcard/MyCustomDir/Workspace' } }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(engineSrc, sandbox);
+  assert.equal(sandbox.getPersistentKeystorePath(), '/sdcard/MyCustomDir/Workspace/keystore/morphe.keystore');
+});

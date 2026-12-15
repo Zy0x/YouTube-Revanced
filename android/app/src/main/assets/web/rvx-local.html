@@ -11271,7 +11271,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        UI lokal terhubung otomatis tanpa kode pairing.
       </p>
-      <div class="source-detail-row"><span>Versi aplikasi</span> <strong id="infoAppVersion">v2.2.6</strong></div>
+      <div class="source-detail-row"><span>Versi aplikasi</span> <strong id="infoAppVersion">v2.2.7</strong></div>
       <div class="source-detail-row"><span>Pembaruan GitHub</span> <strong id="infoAppUpdateStatus">Otomatis · 24 jam (Anti-limit)</strong></div>
       <div class="source-detail-row"><span>Ukuran tampilan</span> <span class="morphe-muted-hint" id="viewportResolutionText">Memeriksa…</span></div>
      </div>
@@ -21723,6 +21723,12 @@ function hasCustomEngineOptions(opts) {
   return false;
 }
 
+function getPersistentKeystorePath() {
+  const ws = (STATE.storageSelection?.workspacePath || STATE.wizardStorageDraft?.workspace?.path || '/storage/emulated/0/Rvext/Workspace')
+    .replace(/\/+$/, '');
+  return `${ws}/keystore/morphe.keystore`;
+}
+
 function getMorpheEngineSummaryText() {
   const opts = STATE.morpheEngineOptions || {};
   const parts = [];
@@ -21844,7 +21850,7 @@ function renderMorpheEnginePanel(container) {
                   <span class="engine-status-pill is-ok">Sinkron otomatis</span>
                 </div>
                 <div class="engine-keystore-path-row">
-                  <code class="engine-keystore-path-text">/sdcard/<wbr>RVX-Patcher/<wbr>keystore/<wbr>morphe.keystore</code>
+                  <code class="engine-keystore-path-text">${escapeHtml(getPersistentKeystorePath())}</code>
                   <button type="button" id="btnExportKeystore" class="engine-mini-btn">Salin</button>
                 </div>
                 <button type="button" id="btnImportKeystore" class="engine-action-btn engine-action-full">Impor berkas keystore (.keystore / .jks / .p12)</button>
@@ -22139,7 +22145,7 @@ function bindMorpheEngineEvents(container) {
   const btnExportKs = document.getElementById('btnExportKeystore');
   if (btnExportKs) {
     btnExportKs.onclick = async () => {
-      const ksPath = '/sdcard/RVX-Patcher/keystore/morphe.keystore';
+      const ksPath = getPersistentKeystorePath();
       try {
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           await navigator.clipboard.writeText(ksPath);
@@ -25678,9 +25684,10 @@ function initEventListeners() {
       return;
     }
 
+    const outDir = (STATE.storageSelection?.outputPath || STATE.wizardStorageDraft?.output?.path || '/storage/emulated/0/Rvext/Output').replace(/\/+$/, '');
     const srcPath = fileKind === 'zip'
-      ? '/sdcard/RVX-Patcher/RVX-MultiApp-Flashable.zip'
-      : (STATE.lastOutputApkPath || '/sdcard/RVX-Patcher/YouTubeRevanced.apk');
+      ? (STATE.buildSession?.zipPath || `${outDir}/YouTube/RVX-YouTube-Module.zip`)
+      : (STATE.lastOutputApkPath || STATE.buildSession?.path || `${outDir}/YouTube/YouTube.RVX-NonRoot.apk`);
 
     if (alertBox) {
       alertBox.textContent = `Sedang ${action === 'move' ? 'memindahkan' : 'menyalin'} berkas...`;

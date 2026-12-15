@@ -188,23 +188,33 @@ pub(crate) async fn validate_reseam_bundle(
 
 pub(crate) async fn resolve_persistent_reseam_identity(
     state: &AppState,
-    build_dir: &Path,
+    workspace_root: &Path,
 ) -> (PathBuf, PathBuf) {
-    let public_dir = PathBuf::from("/sdcard/RVX-Patcher/keystore");
-    if Path::new("/sdcard").is_dir() && tokio::fs::create_dir_all(&public_dir).await.is_ok() {
-        let pk8 = public_dir.join("reseam.pk8");
-        let der = public_dir.join("reseam.der");
+    let ws_keystore_dir = workspace_root.join("keystore");
+    if tokio::fs::create_dir_all(&ws_keystore_dir).await.is_ok() {
+        let pk8 = ws_keystore_dir.join("reseam.pk8");
+        let der = ws_keystore_dir.join("reseam.der");
+        if !pk8.is_file() || !der.is_file() {
+            let legacy_dir = Path::new("/sdcard/RVX-Patcher/keystore");
+            let legacy_pk8 = legacy_dir.join("reseam.pk8");
+            let legacy_der = legacy_dir.join("reseam.der");
+            if legacy_pk8.is_file() && legacy_der.is_file() {
+                let _ = tokio::fs::copy(&legacy_pk8, &pk8).await;
+                let _ = tokio::fs::copy(&legacy_der, &der).await;
+            }
+        }
         state.log(format!(
-            "🔑 Menggunakan identitas penandatangan Reseam persisten: {}",
-            public_dir.display()
+            "🔑 Menggunakan identitas penandatangan Reseam Workspace: {}",
+            ws_keystore_dir.display()
         ));
         return (pk8, der);
     }
-    let pk8 = build_dir.join("reseam.pk8");
-    let der = build_dir.join("reseam.der");
+    let cache_dir = workspace_root.join("cache");
+    let pk8 = cache_dir.join("reseam.pk8");
+    let der = cache_dir.join("reseam.der");
     state.log(format!(
         "🔑 Menggunakan identitas penandatangan Reseam lokal: {}",
-        build_dir.display()
+        cache_dir.display()
     ));
     (pk8, der)
 }
@@ -742,7 +752,7 @@ pub(crate) async fn execute_reseam_patch(
     bundle_path: &Path,
     stock_apk: &Path,
     output_apk: &Path,
-    build_dir: &Path,
+    workspace_root: &Path,
     tmp_dir: &Path,
 ) -> Result<(), String> {
     let engine_opts_ref = req.morphe_engine_options.as_ref();
@@ -751,14 +761,16 @@ pub(crate) async fn execute_reseam_patch(
         .unwrap_or("persistent");
     let is_unsigned = engine_opts_ref.map(|o| o.unsigned).unwrap_or(false) || ks_mode == "unsigned";
     let shared_morphe_ks = if !is_unsigned && ks_mode != "custom" && ks_mode != "ephemeral" {
-        crate::patcher::resolve_existing_or_imported_morphe_keystore(state).await
+        crate::patcher::resolve_existing_or_imported_morphe_keystore(state, workspace_root).await
     } else {
         None
     };
-    let persistent_identity = if is_unsigned || ks_mode == "custom" || ks_mode == "ephemeral" || shared_morphe_ks.is_some() {
+    let persistent_identity = if is_unsigned || ks_mode == "custom" || ks_mode != "ephemeral" && shared_morphe_ks.is_some() {
+        None
+    } else if ks_mode == "ephemeral" {
         None
     } else {
-        Some(resolve_persistent_reseam_identity(state, build_dir).await)
+        Some(resolve_persistent_reseam_identity(state, workspace_root).await)
     };
     let identity_refs = persistent_identity
         .as_ref()

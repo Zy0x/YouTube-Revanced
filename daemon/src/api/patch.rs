@@ -938,7 +938,7 @@ pub(crate) async fn export_zip(
     let (module_id, module_name, patched_apk_filename, export_filename, safe_ver) =
         module_identity_for_package(pkg, ver);
 
-    let stage_root = state.modpath.join("tmp/zip-export");
+    let stage_root = workspace_dir.join("cache/tmp/zip-export");
     let _ = tokio::fs::remove_dir_all(&stage_root).await;
     let meta_dir = stage_root.join("META-INF/com/google/android");
     let stage_app = stage_root.join("app");
@@ -1018,7 +1018,15 @@ pub(crate) async fn export_zip(
         }
     }
 
-    let export_path = output_dir.join(&export_filename);
+    let app_output = crate::patcher::app_output_dir(&output_dir, pkg);
+    if let Err(error) = ensure_writable_directory(&app_output).await {
+        let _ = tokio::fs::remove_dir_all(&stage_root).await;
+        return (
+            StatusCode::PRECONDITION_FAILED,
+            Json(json!({"error": error})),
+        );
+    }
+    let export_path = app_output.join(&export_filename);
     let pack_res = crate::cli::run_pack(stage_root.clone(), Some(export_path.clone())).await;
     let _ = tokio::fs::remove_dir_all(&stage_root).await;
 

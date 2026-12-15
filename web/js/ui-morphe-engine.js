@@ -59,6 +59,12 @@ function hasCustomEngineOptions(opts) {
   return false;
 }
 
+function getPersistentKeystorePath() {
+  const ws = (STATE.storageSelection?.workspacePath || STATE.wizardStorageDraft?.workspace?.path || '/storage/emulated/0/Rvext/Workspace')
+    .replace(/\/+$/, '');
+  return `${ws}/keystore/morphe.keystore`;
+}
+
 function getMorpheEngineSummaryText() {
   const opts = STATE.morpheEngineOptions || {};
   const parts = [];
@@ -180,7 +186,7 @@ function renderMorpheEnginePanel(container) {
                   <span class="engine-status-pill is-ok">Sinkron otomatis</span>
                 </div>
                 <div class="engine-keystore-path-row">
-                  <code class="engine-keystore-path-text">/sdcard/<wbr>RVX-Patcher/<wbr>keystore/<wbr>morphe.keystore</code>
+                  <code class="engine-keystore-path-text">${escapeHtml(getPersistentKeystorePath())}</code>
                   <button type="button" id="btnExportKeystore" class="engine-mini-btn">Salin</button>
                 </div>
                 <button type="button" id="btnImportKeystore" class="engine-action-btn engine-action-full">Impor berkas keystore (.keystore / .jks / .p12)</button>
@@ -475,7 +481,7 @@ function bindMorpheEngineEvents(container) {
   const btnExportKs = document.getElementById('btnExportKeystore');
   if (btnExportKs) {
     btnExportKs.onclick = async () => {
-      const ksPath = '/sdcard/RVX-Patcher/keystore/morphe.keystore';
+      const ksPath = getPersistentKeystorePath();
       try {
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           await navigator.clipboard.writeText(ksPath);
