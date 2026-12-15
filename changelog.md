@@ -1,3 +1,6 @@
+## v2.2.6 (2026-12-15)
+- **Penyelarasan Keystore Reseam ↔ Morphe / Revancify-Xisr & Deteksi Konflik Tanda Tangan Non-Root**: Menyatukan penandatanganan mesin **Reseam** agar memprioritaskan `morphe.keystore` (`/sdcard/RVX-Patcher/keystore/morphe.keystore` atau impor otomatis dari `/sdcard/Revancify-Xisr/morphe.keystore`) beserta dukungan keystore BKS/PKCS12/JKS pada host Android, sehingga APK hasil patch Reseam kini memiliki tanda tangan identik dan dapat langsung menimpa (*update in-place*) APK Non-Root dari Morphe maupun `Revancify-Xisr` tanpa bentrok paket. Sekaligus menambahkan deteksi pra-pemasangan konflik tanda tangan di mode **Non-root** beserta tombol **Hapus Versi Lama & Pasang**, serta dukungan keystore tetap opsional pada workflow CI.
+
 ## v2.2.5 (2026-12-15)
 - **Otomatisasi Pembersihan Build & Retensi Artefak Rilis**: Menambahkan skrip `tools/clean-workspace.ps1`, panduan pembersihan `AGENTS.md`, serta pembaruan skrip rilis sehingga target kompilasi dan berkas build sementara diarahkan ke folder temp terpisah di luar repositori, direktori build intermediate otomatis dibersihkan setelah rilis terverifikasi, dan folder rilis lama dipangkas otomatis untuk menjaga maksimal 2 versi terbaru.
 

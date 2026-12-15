@@ -360,6 +360,7 @@ pub(crate) fn build_android_host_payload(
     stock_apk: &Path,
     output_apk: &Path,
     persistent_identity: Option<(&Path, &Path)>,
+    persistent_keystore: Option<&Path>,
 ) -> serde_json::Value {
     let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
     let mut bundle_paths = vec![bundle_path.to_string_lossy().to_string()];
@@ -381,23 +382,35 @@ pub(crate) fn build_android_host_payload(
     }
 
     let ks_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
+    let is_unsigned = engine_opts.unsigned || ks_mode == "unsigned";
     let mut keystore_path = String::new();
     let mut keystore_password = String::new();
+    let mut keystore_alias = String::new();
+    let mut keystore_entry_password = String::new();
     let mut signing_key_path = String::new();
     let mut signing_cert_path = String::new();
 
-    if ks_mode == "custom" {
-        if let Some(custom_path) = &engine_opts.custom_keystore_path {
-            let trimmed = custom_path.trim();
-            if !trimmed.is_empty() {
-                keystore_path = trimmed.to_string();
-                keystore_password = engine_opts.keystore_password.clone().unwrap_or_default();
+    if !is_unsigned {
+        if ks_mode == "custom" {
+            if let Some(custom_path) = &engine_opts.custom_keystore_path {
+                let trimmed = custom_path.trim();
+                if !trimmed.is_empty() {
+                    keystore_path = trimmed.to_string();
+                    keystore_password = engine_opts.keystore_password.clone().unwrap_or_default();
+                    keystore_alias = engine_opts.keystore_alias.clone().unwrap_or_default();
+                    keystore_entry_password = engine_opts
+                        .keystore_entry_password
+                        .clone()
+                        .unwrap_or_default();
+                }
             }
-        }
-    } else if ks_mode != "ephemeral" {
-        if let Some((pk8, der)) = persistent_identity {
-            signing_key_path = pk8.to_string_lossy().to_string();
-            signing_cert_path = der.to_string_lossy().to_string();
+        } else if ks_mode != "ephemeral" {
+            if let Some(ks) = persistent_keystore {
+                keystore_path = ks.to_string_lossy().to_string();
+            } else if let Some((pk8, der)) = persistent_identity {
+                signing_key_path = pk8.to_string_lossy().to_string();
+                signing_cert_path = der.to_string_lossy().to_string();
+            }
         }
     }
 
@@ -459,8 +472,11 @@ pub(crate) fn build_android_host_payload(
         "abis": abis,
         "keystorePath": keystore_path,
         "keystorePassword": keystore_password,
+        "keystoreAlias": keystore_alias,
+        "keystoreEntryPassword": keystore_entry_password,
         "signingKeyPath": signing_key_path,
         "signingCertPath": signing_cert_path,
+        "unsigned": is_unsigned,
         "outputPath": output_apk.to_string_lossy().to_string(),
     })
 }
@@ -502,18 +518,28 @@ async fn execute_reseam_via_android_host(
     stock_apk: &Path,
     output_apk: &Path,
     persistent_identity: Option<(&Path, &Path)>,
+    persistent_keystore: Option<&Path>,
 ) -> Result<(), String> {
     use futures_util::StreamExt;
 
     ensure_world_readable_file(bundle_path);
     ensure_world_readable_file(stock_apk);
+    if let Some(ks) = persistent_keystore {
+        ensure_world_readable_file(ks);
+    }
     if let Some((pk8, der)) = persistent_identity {
         ensure_world_readable_file(pk8);
         ensure_world_readable_file(der);
     }
 
-    let payload =
-        build_android_host_payload(req, bundle_path, stock_apk, output_apk, persistent_identity);
+    let payload = build_android_host_payload(
+        req,
+        bundle_path,
+        stock_apk,
+        output_apk,
+        persistent_identity,
+        persistent_keystore,
+    );
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .build()
@@ -719,12 +745,17 @@ pub(crate) async fn execute_reseam_patch(
     build_dir: &Path,
     tmp_dir: &Path,
 ) -> Result<(), String> {
-    let ks_mode = req
-        .morphe_engine_options
-        .as_ref()
+    let engine_opts_ref = req.morphe_engine_options.as_ref();
+    let ks_mode = engine_opts_ref
         .and_then(|o| o.keystore_mode.as_deref())
         .unwrap_or("persistent");
-    let persistent_identity = if ks_mode == "custom" {
+    let is_unsigned = engine_opts_ref.map(|o| o.unsigned).unwrap_or(false) || ks_mode == "unsigned";
+    let shared_morphe_ks = if !is_unsigned && ks_mode != "custom" && ks_mode != "ephemeral" {
+        crate::patcher::resolve_existing_or_imported_morphe_keystore(state).await
+    } else {
+        None
+    };
+    let persistent_identity = if is_unsigned || ks_mode == "custom" || ks_mode == "ephemeral" || shared_morphe_ks.is_some() {
         None
     } else {
         Some(resolve_persistent_reseam_identity(state, build_dir).await)
@@ -751,6 +782,7 @@ pub(crate) async fn execute_reseam_patch(
                 stock_apk,
                 output_apk,
                 identity_refs,
+                shared_morphe_ks.as_deref(),
             )
             .await;
         }
@@ -878,6 +910,7 @@ mod tests {
             Path::new("/tmp/stock.apk"),
             Path::new("/tmp/out.apk"),
             Some((Path::new("/tmp/reseam.pk8"), Path::new("/tmp/reseam.der"))),
+            None,
         );
         assert_eq!(host_payload["ignoreVersions"], true);
         assert_eq!(host_payload["leaveOutFailed"], true);
@@ -886,5 +919,19 @@ mod tests {
         assert_eq!(host_payload["trustKeys"][0], "d".repeat(64));
         assert_eq!(host_payload["signingKeyPath"], "/tmp/reseam.pk8");
         assert_eq!(host_payload["signingCertPath"], "/tmp/reseam.der");
+
+        let shared_payload = build_android_host_payload(
+            &req,
+            Path::new("/tmp/patches.reseam"),
+            Path::new("/tmp/stock.apk"),
+            Path::new("/tmp/out.apk"),
+            None,
+            Some(Path::new("/sdcard/RVX-Patcher/keystore/morphe.keystore")),
+        );
+        assert_eq!(
+            shared_payload["keystorePath"],
+            "/sdcard/RVX-Patcher/keystore/morphe.keystore"
+        );
+        assert_eq!(shared_payload["signingKeyPath"], "");
     }
 }

@@ -1,6 +1,7 @@
 package com.rvext.patcher
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -9,6 +10,7 @@ import moe.shizuku.server.IShizukuService
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
 import java.io.File
+import java.security.MessageDigest
 
 internal object InstallCapabilities {
     const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -68,6 +70,132 @@ internal object InstallCapabilities {
             info.versionName ?: ""
         } catch (_: Exception) {
             ""
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signingFlag(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        PackageManager.GET_SIGNATURES
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSigningSha256(info: PackageInfo?): String {
+        if (info == null) return ""
+        val sigBytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo
+            val certs = signingInfo?.apkContentsSigners ?: signingInfo?.signingCertificateHistory
+            certs?.firstOrNull()?.toByteArray()
+        } else {
+            info.signatures?.firstOrNull()?.toByteArray()
+        }
+        if (sigBytes == null || sigBytes.isEmpty()) return ""
+        return MessageDigest.getInstance("SHA-256").digest(sigBytes)
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    @Suppress("DEPRECATION")
+    fun getInstalledSigningSha256(pm: PackageManager, pkg: String): String {
+        if (pkg.isBlank()) return ""
+        return try {
+            val flag = signingFlag()
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(flag.toLong()))
+            } else {
+                pm.getPackageInfo(pkg, flag)
+            }
+            extractSigningSha256(info)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun getApkSigningSha256(pm: PackageManager, apkPath: String): String {
+        if (apkPath.isBlank()) return ""
+        return try {
+            val flag = signingFlag()
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(apkPath, PackageManager.PackageInfoFlags.of(flag.toLong()))
+            } else {
+                pm.getPackageArchiveInfo(apkPath, flag)
+            }
+            extractSigningSha256(info)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun checkApkSignatureCompatibility(context: Context, apkPath: String, targetPackage: String): JSONObject {
+        val pm = context.packageManager
+        val pkg = targetPackage.trim()
+        val installed = pkg.isNotEmpty() && isPackageInstalled(pm, pkg)
+        val installedCert = if (installed) getInstalledSigningSha256(pm, pkg) else ""
+        val apkCert = if (apkPath.isNotBlank() && File(apkPath).isFile) getApkSigningSha256(pm, apkPath) else ""
+        val compatible = if (!installed || installedCert.isEmpty() || apkCert.isEmpty()) {
+            true
+        } else {
+            installedCert.equals(apkCert, ignoreCase = true)
+        }
+        return JSONObject()
+            .put("targetPackage", pkg)
+            .put("targetInstalled", installed)
+            .put("installedCertSha256", installedCert)
+            .put("apkCertSha256", apkCert)
+            .put("compatible", compatible)
+    }
+
+    fun isSignatureConflictOutput(output: String): Boolean {
+        return output.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE", ignoreCase = true) ||
+            output.contains("signatures do not match", ignoreCase = true) ||
+            output.contains("signatures differ", ignoreCase = true) ||
+            output.contains("INSTALL_FAILED_VERSION_DOWNGRADE", ignoreCase = true)
+    }
+
+    fun uninstallViaShizuku(targetPackage: String): Pair<Boolean, String> {
+        val pkg = targetPackage.trim()
+        if (!isValidPackageName(pkg)) return false to "Nama paket tidak valid."
+        if (!isShizukuGranted()) return false to "Izin Shizuku belum aktif."
+        val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
+            ?: return false to "Layanan binder Shizuku tidak tersedia."
+        var proc: IRemoteProcess? = null
+        return try {
+            proc = service.newProcess(arrayOf("cmd", "package", "uninstall", pkg), null, null)
+                ?: return false to "Shizuku gagal memulai proses hapus aplikasi."
+            val stdout = ParcelFileDescriptor.AutoCloseInputStream(proc.inputStream).bufferedReader().readText()
+            val stderr = ParcelFileDescriptor.AutoCloseInputStream(proc.errorStream).bufferedReader().readText()
+            val code = proc.waitFor()
+            val combined = "$stdout\n$stderr".trim()
+            if (code == 0 && combined.contains("Success")) {
+                true to "Versi lama dihapus via Shizuku."
+            } else {
+                false to (combined.ifBlank { "Gagal menghapus paket via Shizuku (kode $code)" })
+            }
+        } catch (t: Throwable) {
+            false to (t.message ?: "Shizuku tidak merespons.")
+        } finally {
+            try { proc?.destroy() } catch (_: Throwable) {}
+        }
+    }
+
+    fun uninstallViaRootShell(targetPackage: String): Pair<Boolean, String> {
+        val pkg = targetPackage.trim()
+        if (!isValidPackageName(pkg)) return false to "Nama paket tidak valid."
+        val suBin = findSuBinary() ?: return false to "Biner su tidak ditemukan."
+        return try {
+            val proc = ProcessBuilder(suBin, "-c", "pm uninstall ${shellQuote(pkg)}").start()
+            val out = proc.inputStream.bufferedReader().readText() + "\n" +
+                proc.errorStream.bufferedReader().readText()
+            val code = proc.waitFor()
+            val trimmed = out.trim()
+            if (code == 0 && trimmed.contains("Success")) {
+                true to "Versi lama dihapus via akses root."
+            } else {
+                false to (trimmed.ifBlank { "Gagal menghapus paket via root (kode $code)" })
+            }
+        } catch (t: Throwable) {
+            false to (t.message ?: "Gagal membuka sesi root.")
         }
     }
 

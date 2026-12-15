@@ -156,6 +156,10 @@ jobs:
           PATCH_TAG: ${{ steps.params.outputs.tag }}
           BUILD_MODE: ${{ steps.params.outputs.mode }}
           CONFIG_FILE: ${{ steps.params.outputs.config }}
+          RVX_NONROOT_KEYSTORE_B64: ${{ secrets.RVX_NONROOT_KEYSTORE_B64 }}
+          RVX_NONROOT_KEYSTORE_PASSWORD: ${{ secrets.RVX_NONROOT_KEYSTORE_PASSWORD }}
+          RVX_NONROOT_KEYSTORE_ALIAS: ${{ secrets.RVX_NONROOT_KEYSTORE_ALIAS }}
+          RVX_NONROOT_KEYSTORE_ENTRY_PASSWORD: ${{ secrets.RVX_NONROOT_KEYSTORE_ENTRY_PASSWORD }}
         run: |
           chmod +x tools/*.sh
           bash tools/build-module.sh \

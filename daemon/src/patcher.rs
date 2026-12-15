@@ -852,39 +852,45 @@ async fn resolve_request_locations(
 pub use crate::apk::find_local_stock;
 pub(crate) use crate::patcher_io::*;
 
-async fn resolve_persistent_keystore(state: &AppState, build_dir: &Path) -> PathBuf {
+pub(crate) async fn resolve_existing_or_imported_morphe_keystore(state: &AppState) -> Option<PathBuf> {
     let public_rvx_ks = PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore");
     let public_xisr_ks = PathBuf::from("/sdcard/Revancify-Xisr/morphe.keystore");
 
-    // 1. Prioritize existing RVX shared keystore
     if public_rvx_ks.exists() {
         state.log(format!(
             "🔑 Menggunakan Keystore Persisten Shared: {}",
             public_rvx_ks.display()
         ));
-        return public_rvx_ks;
+        return Some(public_rvx_ks);
     }
 
-    // 2. Auto-import from Revancify-Xisr if available
     if public_xisr_ks.exists() {
         if let Some(parent) = public_rvx_ks.parent() {
             let _ = tokio::fs::create_dir_all(parent).await;
         }
-        if let Ok(_) = tokio::fs::copy(&public_xisr_ks, &public_rvx_ks).await {
+        if tokio::fs::copy(&public_xisr_ks, &public_rvx_ks).await.is_ok() {
             state.log(format!(
                 "🔑 Berhasil Auto-Import Keystore dari Revancify-Xisr -> {}",
                 public_rvx_ks.display()
             ));
-            return public_rvx_ks;
-        } else {
-            state.log(format!(
-                "🔑 Menggunakan Keystore Revancify-Xisr langsung: {}",
-                public_xisr_ks.display()
-            ));
-            return public_xisr_ks;
+            return Some(public_rvx_ks);
         }
+        state.log(format!(
+            "🔑 Menggunakan Keystore Revancify-Xisr langsung: {}",
+            public_xisr_ks.display()
+        ));
+        return Some(public_xisr_ks);
     }
 
+    None
+}
+
+async fn resolve_persistent_keystore(state: &AppState, build_dir: &Path) -> PathBuf {
+    if let Some(shared) = resolve_existing_or_imported_morphe_keystore(state).await {
+        return shared;
+    }
+
+    let public_rvx_ks = PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore");
     // 3. If /sdcard is available, use /sdcard/RVX-Patcher/keystore/morphe.keystore
     let sdcard = Path::new("/sdcard");
     if sdcard.exists() && sdcard.is_dir() {

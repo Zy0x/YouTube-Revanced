@@ -46,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime: Long = 0L
     private var pendingDirectoryRequest: Pair<String, String>? = null
+    private var pendingReinstallAfterUninstall: Pair<String, String>? = null
     private var splashBrandAnimationFinished = false
     private var firstWebPageReady = false
     private var awaitingStoragePermission = false
@@ -427,29 +428,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun installApk(filePath: String) {
-            runOnUiThread {
-                try {
-                    val file = File(filePath)
-                    if (!file.exists()) {
-                        Toast.makeText(this@MainActivity, "File APK tidak ditemukan: $filePath", Toast.LENGTH_LONG).show()
-                        return@runOnUiThread
-                    }
-
-                    val uri: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        FileProvider.getUriForFile(this@MainActivity, "${packageName}.provider", file)
-                    } else {
-                        Uri.fromFile(file)
-                    }
-
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/vnd.android.package-archive")
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Gagal membuka installer: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
+            launchApkInstaller(filePath)
         }
 
         @JavascriptInterface
@@ -471,6 +450,118 @@ class MainActivity : AppCompatActivity() {
                 daemonManager.hasVerifiedRootAccess,
                 targetPackage,
             ).toString()
+        }
+
+        @JavascriptInterface
+        fun checkApkSignatureConflict(apkPath: String, targetPackage: String): String {
+            return try {
+                val file = File(apkPath).canonicalFile
+                if (!file.isFile || !isAllowedUserPath(file)) {
+                    JSONObject().put("compatible", true).toString()
+                } else {
+                    InstallCapabilities.checkApkSignatureCompatibility(this@MainActivity, file.absolutePath, targetPackage).toString()
+                }
+            } catch (_: Throwable) {
+                JSONObject().put("compatible", true).toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun replaceConflictingApk(filePath: String, targetPackage: String, preferredMethod: String) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val file = try {
+                    File(filePath).canonicalFile
+                } catch (_: Exception) {
+                    null
+                }
+                val pkg = targetPackage.trim()
+                if (file == null || !file.isFile || !file.name.endsWith(".apk", ignoreCase = true) || !isAllowedUserPath(file) || pkg.isEmpty()) {
+                    val err = JSONObject()
+                        .put("ok", false)
+                        .put("method", preferredMethod)
+                        .put("message", "Berkas APK atau nama paket tidak valid.")
+                    withContext(Dispatchers.Main) {
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $err }));", null)
+                        }
+                    }
+                    return@launch
+                }
+
+                val method = preferredMethod.trim().lowercase()
+                val shizukuReady = InstallCapabilities.isShizukuGranted()
+                val suReady = InstallCapabilities.findSuBinary() != null
+                val chosen = when {
+                    method == "shizuku" && shizukuReady -> "shizuku"
+                    method == "root" && suReady -> "root"
+                    method == "system" -> "system"
+                    method.isEmpty() && shizukuReady -> "shizuku"
+                    method.isEmpty() && suReady -> "root"
+                    else -> "system"
+                }
+
+                if (chosen == "system") {
+                    withContext(Dispatchers.Main) {
+                        pendingReinstallAfterUninstall = file.absolutePath to pkg
+                        try {
+                            val uninstallIntent = Intent(Intent.ACTION_DELETE).apply {
+                                data = Uri.parse("package:$pkg")
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                            startActivity(uninstallIntent)
+                        } catch (e: Exception) {
+                            pendingReinstallAfterUninstall = null
+                            Toast.makeText(this@MainActivity, "Gagal membuka penghapus paket: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    return@launch
+                }
+
+                val (removed, removeMsg) = if (chosen == "shizuku") {
+                    InstallCapabilities.uninstallViaShizuku(pkg)
+                } else {
+                    InstallCapabilities.uninstallViaRootShell(pkg)
+                }
+                if (!removed) {
+                    val caps = InstallCapabilities.collect(this@MainActivity, daemonManager.hasVerifiedRootAccess, pkg)
+                    val detail = JSONObject()
+                        .put("ok", false)
+                        .put("method", chosen)
+                        .put("package", pkg)
+                        .put("signatureConflict", true)
+                        .put("message", "Gagal menghapus versi lama: $removeMsg")
+                        .put("capabilities", caps)
+                    withContext(Dispatchers.Main) {
+                        if (::webView.isInitialized) {
+                            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $detail }));", null)
+                        }
+                    }
+                    return@launch
+                }
+
+                val (ok, msg) = if (chosen == "shizuku") {
+                    InstallCapabilities.installViaShizuku(file, pkg)
+                } else {
+                    InstallCapabilities.installViaRootShell(file, pkg)
+                }
+                val caps = InstallCapabilities.collect(this@MainActivity, daemonManager.hasVerifiedRootAccess, pkg)
+                val detail = JSONObject()
+                    .put("ok", ok)
+                    .put("method", chosen)
+                    .put("package", pkg)
+                    .put("signatureConflict", !ok && InstallCapabilities.isSignatureConflictOutput(msg))
+                    .put("message", if (ok) "Versi lama dihapus & APK baru berhasil dipasang." else msg)
+                    .put("capabilities", caps)
+                withContext(Dispatchers.Main) {
+                    if (!ok) {
+                        installApk(file.absolutePath)
+                        detail.put("fallbackOpened", true)
+                    }
+                    if (::webView.isInitialized) {
+                        webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $detail }));", null)
+                    }
+                }
+            }
         }
 
         @JavascriptInterface
@@ -560,16 +651,18 @@ class MainActivity : AppCompatActivity() {
                     InstallCapabilities.installViaRootShell(file, targetPackage)
                 }
 
+                val signatureConflict = !ok && InstallCapabilities.isSignatureConflictOutput(msg)
                 val caps = InstallCapabilities.collect(this@MainActivity, daemonManager.hasVerifiedRootAccess, targetPackage)
                 val detail = JSONObject()
                     .put("ok", ok)
                     .put("method", chosen)
                     .put("package", targetPackage)
+                    .put("signatureConflict", signatureConflict)
                     .put("message", msg)
                     .put("capabilities", caps)
 
                 withContext(Dispatchers.Main) {
-                    if (!ok) {
+                    if (!ok && !signatureConflict) {
                         installApk(file.absolutePath)
                         detail.put("fallbackOpened", true)
                     }
@@ -828,9 +921,41 @@ class MainActivity : AppCompatActivity() {
         } else {
             lastKnownStoragePermission = nowGranted
         }
+        pendingReinstallAfterUninstall?.let { (apkPath, targetPkg) ->
+            if (!InstallCapabilities.isPackageInstalled(packageManager, targetPkg)) {
+                pendingReinstallAfterUninstall = null
+                launchApkInstaller(apkPath)
+            }
+        }
         if (::webView.isInitialized && firstWebPageReady) {
             val caps = InstallCapabilities.collect(this, daemonManager.hasVerifiedRootAccess, "")
             webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:app_resumed', { detail: $caps }));", null)
+        }
+    }
+
+    private fun launchApkInstaller(filePath: String) {
+        runOnUiThread {
+            try {
+                val file = File(filePath)
+                if (!file.exists()) {
+                    Toast.makeText(this, "File APK tidak ditemukan: $filePath", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+
+                val uri: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    FileProvider.getUriForFile(this, "${packageName}.provider", file)
+                } else {
+                    Uri.fromFile(file)
+                }
+
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                }
+                startActivity(intent)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Gagal membuka installer: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 

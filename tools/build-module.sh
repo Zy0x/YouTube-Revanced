@@ -174,6 +174,18 @@ python3 "$WORKDIR/tools/patch_orchestrator.py" generate_args \
 NONROOT_OUT="$BUILD_DIR/YouTube.RVX.$RELEASE_TAG-NonRoot.apk"
 ROOT_PATCHED_APK="$BUILD_DIR/$TARGET_VERSION-Anddea.apk"
 
+KEYSTORE_ARGS=()
+CI_KEYSTORE="$BUILD_DIR/ci-nonroot.keystore"
+if [ -n "${RVX_NONROOT_KEYSTORE_B64:-}" ]; then
+    printf '%s' "$RVX_NONROOT_KEYSTORE_B64" | base64 -d > "$CI_KEYSTORE"
+    chmod 600 "$CI_KEYSTORE"
+    KEYSTORE_ARGS+=(--keystore="$CI_KEYSTORE")
+    [ -n "${RVX_NONROOT_KEYSTORE_PASSWORD:-}" ] && KEYSTORE_ARGS+=(--keystore-password="$RVX_NONROOT_KEYSTORE_PASSWORD")
+    [ -n "${RVX_NONROOT_KEYSTORE_ALIAS:-}" ] && KEYSTORE_ARGS+=(--keystore-entry-alias="$RVX_NONROOT_KEYSTORE_ALIAS")
+    [ -n "${RVX_NONROOT_KEYSTORE_ENTRY_PASSWORD:-}" ] && KEYSTORE_ARGS+=(--keystore-entry-password="$RVX_NONROOT_KEYSTORE_ENTRY_PASSWORD")
+    echo "🔑 Using persistent Non-Root signing keystore from CI secret."
+fi
+
 echo "⚡ Starting Non-Root patching process..."
 mapfile -t NONROOT_ARGS < "$NONROOT_ARGS_FILE"
 java -jar "$CLI_JAR" \
@@ -181,14 +193,17 @@ java -jar "$CLI_JAR" \
     -f \
     -p "$PATCH_MPP" \
     -p "$UPDATER_MPP" \
+    "${KEYSTORE_ARGS[@]}" \
     -o "$NONROOT_OUT" \
     -e "j-hc Update Check" \
     "${NONROOT_ARGS[@]}" \
     "$STOCK_APK" > "$BUILD_DIR/patch_nonroot.log" 2>&1 || {
+        rm -f "$CI_KEYSTORE"
         echo "❌ Non-Root patch failed. Log:"
         cat "$BUILD_DIR/patch_nonroot.log"
         exit 1
     }
+rm -f "$CI_KEYSTORE"
 echo "✅ Non-Root APK completed: $NONROOT_OUT"
 
 echo "⚡ Starting Root patching process..."

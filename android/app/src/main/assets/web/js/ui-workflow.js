@@ -89,6 +89,18 @@ function setResultButtonState(id, { visible, primary = false, label = null }) {
   if (typeof label === 'string') btn.textContent = label;
 }
 
+function readSignatureConflict(apkPath, targetPkg) {
+  const pkg = String(targetPkg || '').trim();
+  const path = String(apkPath || '').trim();
+  const bridge = typeof window !== 'undefined' ? window.RVXNativeBridge : null;
+  if (!pkg || !path || typeof bridge?.checkApkSignatureConflict !== 'function') return null;
+  try {
+    return JSON.parse(bridge.checkApkSignatureConflict(path, pkg) || 'null');
+  } catch (_) {
+    return null;
+  }
+}
+
 function resolveNonRootInstallPlan(caps) {
   if (caps.shizukuRunning && caps.shizukuPermissionGranted) {
     return { method: 'shizuku', installLabel: 'Pasang Instan (Shizuku)', reinstallLabel: 'Pasang Ulang (Shizuku)', hasSilent: true };
@@ -130,13 +142,14 @@ function renderBuildResult() {
   const pkgNote = document.getElementById('resultPackageNote');
 
   if (!result || !session.path) {
-    ['btnResultSaveApk', 'btnResultMount', 'btnResultInstallApk', 'btnResultShizukuSetup', 'btnResultZip', 'btnResultOpenApp', 'btnResultSystemInstaller']
+    ['btnResultSaveApk', 'btnResultMount', 'btnResultInstallApk', 'btnResultReplaceConflict', 'btnResultShizukuSetup', 'btnResultZip', 'btnResultOpenApp', 'btnResultSystemInstaller']
       .forEach(id => document.getElementById(id)?.classList.add('hidden'));
     document.getElementById('btnResultSaveApk')?.classList.toggle('hidden', !(result && session.blob));
     pkgNote?.classList.add('hidden');
   } else if (isRootMode) {
     setResultButtonState('btnResultSaveApk', { visible: Boolean(session.blob), primary: false });
     setResultButtonState('btnResultInstallApk', { visible: false });
+    setResultButtonState('btnResultReplaceConflict', { visible: false });
     setResultButtonState('btnResultShizukuSetup', { visible: false });
     document.getElementById('btnResultSystemInstaller')?.classList.add('hidden');
     document.getElementById('btnWizardRootInstall')?.classList.toggle('hidden', !hasRoot);
@@ -171,18 +184,28 @@ function renderBuildResult() {
 
     const plan = resolveNonRootInstallPlan(caps);
     const installed = canInstallNative ? caps.targetInstalled : false;
+    if (!installed && session.signatureConflict) {
+      session.signatureConflict = false;
+    }
+    const sigInfo = (installed && canInstallNative) ? readSignatureConflict(session.path, targetPkg) : null;
+    const hasSigConflict = Boolean(installed && (session.signatureConflict || (sigInfo && sigInfo.compatible === false)));
     const shizukuNeedsAuth = caps.shizukuRunning && !caps.shizukuPermissionGranted;
     const shizukuNeedsStart = !caps.shizukuRunning && caps.shizukuInstalled;
 
     setResultButtonState('btnResultSaveApk', { visible: Boolean(session.blob && !canInstallNative), primary: !canInstallNative });
     setResultButtonState('btnResultInstallApk', {
-      visible: canInstallNative,
-      primary: !installed,
+      visible: canInstallNative && !hasSigConflict,
+      primary: !installed && !hasSigConflict,
       label: installed ? plan.reinstallLabel : plan.installLabel,
+    });
+    setResultButtonState('btnResultReplaceConflict', {
+      visible: canInstallNative && hasSigConflict && typeof window.RVXNativeBridge?.replaceConflictingApk === 'function',
+      primary: hasSigConflict,
+      label: plan.hasSilent ? 'Hapus Versi Lama & Pasang Instan' : 'Hapus Versi Lama & Pasang',
     });
     setResultButtonState('btnResultOpenApp', {
       visible: canLaunch && installed,
-      primary: installed && canLaunch,
+      primary: installed && canLaunch && !hasSigConflict,
       label: 'Buka Aplikasi',
     });
     setResultButtonState('btnResultShizukuSetup', {
@@ -190,10 +213,21 @@ function renderBuildResult() {
       primary: false,
       label: shizukuNeedsAuth ? 'Izinkan Shizuku (Pasang Instan)' : 'Buka Shizuku',
     });
-    document.getElementById('btnResultSystemInstaller')?.classList.toggle('hidden', !(canInstallNative && plan.hasSilent && window.RVXNativeBridge?.installApk));
+    document.getElementById('btnResultSystemInstaller')?.classList.toggle('hidden', !(canInstallNative && plan.hasSilent && !hasSigConflict && window.RVXNativeBridge?.installApk));
+
+    const alertBox = document.getElementById('heroMountAlert');
+    if (alertBox && hasSigConflict) {
+      const oldShort = sigInfo?.installedCertSha256 ? ` (${sigInfo.installedCertSha256.slice(0, 10)}…)` : '';
+      const newShort = sigInfo?.apkCertSha256 ? ` (${sigInfo.apkCertSha256.slice(0, 10)}…)` : '';
+      alertBox.textContent = `Tanda tangan APK baru${newShort} berbeda dengan versi yang sudah terpasang${oldShort}, sehingga Android tidak bisa menimpa langsung. Hapus versi lama terlebih dahulu agar tidak bentrok, atau aktifkan patch Clone app untuk memasang terpisah.`;
+      alertBox.className = 'morphe-alert alert-warning';
+      alertBox.classList.remove('hidden');
+    }
 
     if (pkgNote) {
-      if (installed) {
+      if (hasSigConflict) {
+        pkgNote.textContent = `Konflik sertifikat pada ${targetPkg} · Diperlukan hapus versi lama sebelum memasang APK ini.`;
+      } else if (installed) {
         const verSuffix = caps.targetVersion ? ` v${caps.targetVersion}` : '';
         pkgNote.textContent = `Terpasang di perangkat (${targetPkg}${verSuffix}) · Siap dibuka tanpa modul tambahan.`;
       } else if (plan.method === 'shizuku') {
@@ -336,6 +370,26 @@ function initWorkflowUI() {
       }
     } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
   });
+  document.getElementById('btnResultReplaceConflict')?.addEventListener('click', () => {
+    if (!hasCurrentBuildResult() || !STATE.buildSession.path) return;
+    const targetPkg = STATE.buildSession.outputPackage || '';
+    const caps = readInstallCapabilities(targetPkg);
+    const plan = resolveNonRootInstallPlan(caps);
+    try {
+      if (typeof window.RVXNativeBridge?.replaceConflictingApk === 'function') {
+        const btn = document.getElementById('btnResultReplaceConflict');
+        if (btn && plan.hasSilent) btn.disabled = true;
+        setInstallFeedback(
+          plan.hasSilent
+            ? 'Menghapus versi lama & memasang APK baru…'
+            : 'Ikuti dialog hapus aplikasi, lalu pemasang Android akan terbuka otomatis.'
+        );
+        window.RVXNativeBridge.replaceConflictingApk(STATE.buildSession.path, targetPkg, plan.method);
+      }
+    } catch (error) {
+      showRvxToast(`Gagal memproses penghapusan: ${error.message}`);
+    }
+  });
   document.getElementById('btnResultSystemInstaller')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path || !window.RVXNativeBridge?.installApk) return;
     try {
@@ -349,9 +403,15 @@ function initWorkflowUI() {
   window.addEventListener('rvx:smart_install_result', event => {
     const btn = document.getElementById('btnResultInstallApk');
     if (btn) btn.disabled = false;
+    const replaceBtn = document.getElementById('btnResultReplaceConflict');
+    if (replaceBtn) replaceBtn.disabled = false;
     const detail = event?.detail || {};
     if (detail.ok && detail.method !== 'system') {
+      if (STATE.buildSession) STATE.buildSession.signatureConflict = false;
       setInstallFeedback(detail.message || 'APK berhasil dipasang.', 'text-success');
+    } else if (detail.signatureConflict) {
+      if (STATE.buildSession) STATE.buildSession.signatureConflict = true;
+      setInstallFeedback('Tanda tangan APK berbeda dengan versi lama (paket bentrok). Gunakan tombol Hapus Versi Lama & Pasang.', 'text-danger');
     } else if (!detail.ok && detail.fallbackOpened) {
       setInstallFeedback(`Pasang instan belum tersedia (${detail.message || 'dialihkan'}). Pemasang Android dibuka.`, '');
     } else if (!detail.ok && detail.message) {

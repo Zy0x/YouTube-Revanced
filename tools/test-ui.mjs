@@ -2423,3 +2423,97 @@ test('Optional GitHub Update Notifier defaults off, persists per-app, and priori
   sandbox.STATE.targetMode = 'root';
   assert.doesNotMatch(sandbox.getMorpheEngineSummaryText(), /Notif Update GitHub/);
 });
+
+test('Non-root result flow detects APK signature conflicts and Reseam shares morphe.keystore', () => {
+  const workflowSrc = read('web/js/ui-workflow.js');
+  const hostSrc = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  const capsSrc = read('android/app/src/main/java/com/rvext/patcher/InstallCapabilities.kt');
+  const reseamSrc = read('daemon/src/reseam_runner.rs');
+  assert.match(hostSrc, /KeyStore\.getInstance\(storeType\)/);
+  assert.match(hostSrc, /listOf\("BKS", "PKCS12", "JKS"\)/);
+  assert.match(hostSrc, /ApkSigner\.Builder/);
+  assert.match(reseamSrc, /resolve_existing_or_imported_morphe_keystore/);
+  assert.match(capsSrc, /checkApkSignatureCompatibility/);
+
+  const mkEl = () => ({
+    textContent: '',
+    className: '',
+    disabled: false,
+    _classes: new Set(['hidden']),
+    classList: {
+      add(c) { this._owner._classes.add(c); },
+      remove(c) { this._owner._classes.delete(c); },
+      toggle(c, f) {
+        if (f === undefined) {
+          if (this._owner._classes.has(c)) this._owner._classes.delete(c);
+          else this._owner._classes.add(c);
+        } else if (f) this._owner._classes.add(c);
+        else this._owner._classes.delete(c);
+      },
+      contains(c) { return this._owner._classes.has(c); }
+    },
+    querySelector() { return { textContent: '' }; }
+  });
+  const els = new Map();
+  for (const id of [
+    'postPatchHeroCard', 'resultStatsBadge', 'resultPackageNote', 'btnResultSaveApk',
+    'btnResultMount', 'btnResultInstallApk', 'btnResultReplaceConflict', 'btnResultShizukuSetup',
+    'btnResultZip', 'btnResultOpenApp', 'btnResultSystemInstaller', 'btnWizardRootInstall',
+    'btnWizardSaveFile', 'heroMountAlert', 'buildResultPanel', 'buildFailurePanel',
+    'btnProgressBackHome', 'screenProgress', 'progressStateBadgeText'
+  ]) {
+    const el = mkEl();
+    el.classList._owner = el;
+    els.set(id, el);
+  }
+  els.get('screenProgress').dataset = {};
+
+  const sandbox = {
+    RVX_UI: {
+      ownsResult: s => Boolean(s?.status === 'succeeded' && s?.path),
+      buildKey: () => 'k'
+    },
+    STATE: {
+      targetMode: 'non-root',
+      currentApp: { packageName: 'com.google.android.youtube' },
+      daemonStatus: { is_android: true },
+      buildSession: {
+        status: 'succeeded',
+        path: '/sdcard/Rvext/Output/YouTube.RVX.v21.45.90-NonRoot.apk',
+        outputPackage: 'anddea.youtube'
+      }
+    },
+    window: {
+      RVXNativeBridge: {
+        getInstallCapabilities: () => JSON.stringify({
+          isAndroid: true, rootAvailable: false, shizukuInstalled: false,
+          shizukuRunning: false, shizukuPermissionGranted: false,
+          targetInstalled: true, targetVersion: '21.39.525'
+        }),
+        checkApkSignatureConflict: () => JSON.stringify({
+          compatible: false,
+          targetInstalled: true,
+          installedCertSha256: '40b7780a6d7d36ec',
+          apkCertSha256: 'a177349d4e091be2'
+        }),
+        installApk: () => {},
+        replaceConflictingApk: () => {},
+        launchApp: () => true
+      }
+    },
+    setText: () => {},
+    document: {
+      getElementById: id => els.get(id) || null,
+      querySelectorAll: () => []
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(workflowSrc, sandbox);
+  sandbox.renderBuildResult();
+
+  assert.equal(els.get('btnResultInstallApk').classList.contains('hidden'), true);
+  assert.equal(els.get('btnResultReplaceConflict').classList.contains('hidden'), false);
+  assert.equal(els.get('btnResultReplaceConflict').textContent, 'Hapus Versi Lama & Pasang');
+  assert.match(els.get('heroMountAlert').textContent, /40b7780a6d/);
+  assert.match(els.get('heroMountAlert').textContent, /a177349d4e/);
+});

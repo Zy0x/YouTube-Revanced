@@ -37,7 +37,13 @@ import java.io.OutputStreamWriter
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import com.android.apksig.ApkSigner
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
 import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import java.security.interfaces.ECPrivateKey
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -265,26 +271,27 @@ class ReseamHostServer(private val appContext: Context) {
 
             val keystorePath = json.optString("keystorePath", "").trim()
             val keystorePassword = json.optString("keystorePassword", "")
+            val keystoreAlias = json.optString("keystoreAlias", "").trim()
+            val keystoreEntryPassword = json.optString("keystoreEntryPassword", "")
             val signingKeyPath = json.optString("signingKeyPath", "").trim()
             val signingCertPath = json.optString("signingCertPath", "").trim()
+            val isUnsigned = json.optBoolean("unsigned", false)
 
-            val signing: SigningIdentity? = when {
-                keystorePath.isNotEmpty() -> SigningIdentity.Pkcs12(keystorePath, keystorePassword)
-                signingKeyPath.isNotEmpty() && signingCertPath.isNotEmpty() -> {
-                    val keyFile = File(signingKeyPath)
-                    val certFile = File(signingCertPath)
-                    val keyParent = keyFile.parentFile
-                    if (keyParent != null && (!keyParent.exists() || !keyParent.canWrite())) {
-                        val fallbackDir = File(appContext.filesDir, "reseam-signing").apply { mkdirs() }
-                        SigningIdentity.Files(
-                            File(fallbackDir, keyFile.name).absolutePath,
-                            File(fallbackDir, certFile.name).absolutePath
-                        )
-                    } else {
-                        SigningIdentity.Files(signingKeyPath, signingCertPath)
-                    }
-                }
-                else -> null
+            var postResignMaterial: ResolvedKeystoreMaterial? = null
+            val signing: SigningIdentity? = if (isUnsigned) {
+                null
+            } else {
+                val resolved = resolveSigningIdentity(
+                    keystorePath = keystorePath,
+                    keystorePassword = keystorePassword,
+                    keystoreAlias = keystoreAlias,
+                    keystoreEntryPassword = keystoreEntryPassword,
+                    signingKeyPath = signingKeyPath,
+                    signingCertPath = signingCertPath,
+                    emit = ::emit,
+                )
+                postResignMaterial = resolved.second
+                resolved.first
             }
 
             // Inspect bundle specs so option values map cleanly to the exact OptionType
@@ -358,11 +365,16 @@ class ReseamHostServer(private val appContext: Context) {
                 emit(runEventToJson(event))
             })
 
-            val artifactPath = when (val artifact = outcome.output) {
+            val rawArtifactPath = when (val artifact = outcome.output) {
                 is PatchArtifact.SingleFile -> artifact.path
                 is PatchArtifact.SplitDir -> artifact.path
                 is PatchArtifact.SplitArchive -> artifact.path
             }
+            val resignMaterial = postResignMaterial
+            if (resignMaterial != null && outcome.output is PatchArtifact.SingleFile) {
+                resignApkWithMaterial(File(rawArtifactPath), resignMaterial, ::emit)
+            }
+            val artifactPath = rawArtifactPath
 
             var appliedCount = 0
             var failedCount = 0
@@ -607,6 +619,237 @@ class ReseamHostServer(private val appContext: Context) {
         }
         return baos.toString("ISO-8859-1")
     }
+
+    private data class ResolvedKeystoreMaterial(
+        val privateKey: PrivateKey,
+        val certificates: List<X509Certificate>,
+        val certSha256: String,
+        val subjectName: String,
+        val sourceName: String,
+    )
+
+    private fun isEcP256Key(key: PrivateKey): Boolean {
+        val ecKey = key as? ECPrivateKey ?: return false
+        return try {
+            ecKey.params.curve.field.fieldSize == 256
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun resignApkWithMaterial(
+        apkFile: File,
+        material: ResolvedKeystoreMaterial,
+        emit: (JSONObject) -> Unit,
+    ) {
+        if (!apkFile.isFile) {
+            throw IllegalStateException("APK hasil Reseam tidak ditemukan untuk penandatanganan: ${apkFile.absolutePath}")
+        }
+        val parent = apkFile.parentFile ?: appContext.cacheDir
+        val signedTmp = File(parent, ".resign-${UUID.randomUUID()}.apk")
+        try {
+            emit(
+                JSONObject()
+                    .put("type", "event")
+                    .put("kind", "info")
+                    .put("message", "🔑 Menandatangani APK dengan ${material.sourceName} (${material.subjectName} · SHA-256 ${material.certSha256.take(12)}…)…")
+            )
+            val signerConfig = ApkSigner.SignerConfig.Builder(
+                material.sourceName,
+                material.privateKey,
+                material.certificates,
+            ).build()
+            ApkSigner.Builder(listOf(signerConfig))
+                .setInputApk(apkFile)
+                .setOutputApk(signedTmp)
+                .setV1SigningEnabled(true)
+                .setV2SigningEnabled(true)
+                .setV3SigningEnabled(true)
+                .setV4SigningEnabled(false)
+                .setCreatedBy("RVext Patcher")
+                .build()
+                .sign()
+
+            if (!signedTmp.isFile || signedTmp.length() <= 0L) {
+                throw IllegalStateException("ApkSigner tidak menghasilkan APK bertanda tangan yang valid.")
+            }
+            if (apkFile.exists() && !apkFile.delete()) {
+                signedTmp.inputStream().use { input ->
+                    apkFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            } else if (!signedTmp.renameTo(apkFile)) {
+                signedTmp.inputStream().use { input ->
+                    apkFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+        } finally {
+            if (signedTmp.exists()) {
+                signedTmp.delete()
+            }
+        }
+    }
+
+    private fun resolveSigningIdentity(
+        keystorePath: String,
+        keystorePassword: String,
+        keystoreAlias: String,
+        keystoreEntryPassword: String,
+        signingKeyPath: String,
+        signingCertPath: String,
+        emit: (JSONObject) -> Unit,
+    ): Pair<SigningIdentity?, ResolvedKeystoreMaterial?> {
+        if (keystorePath.isNotEmpty()) {
+            val ksFile = File(keystorePath)
+            if (!ksFile.isFile) {
+                throw IllegalStateException("Berkas keystore tidak ditemukan: $keystorePath")
+            }
+            val ksBytes = ksFile.readBytes()
+            val ext = ksFile.extension.lowercase()
+            val storeTypes = if (ext == "p12" || ext == "pfx") {
+                listOf("PKCS12", "BKS", "JKS")
+            } else {
+                listOf("BKS", "PKCS12", "JKS")
+            }
+            val storePasses = if (keystorePassword.isNotEmpty()) {
+                listOf(keystorePassword)
+            } else {
+                listOf("", "Morphe", "s3cur3p@ssw0rd", "ReVanced", "revanced", "android")
+            }
+
+            var openedStore: KeyStore? = null
+            var usedStorePass = ""
+            for (storeType in storeTypes) {
+                val ks = try {
+                    KeyStore.getInstance(storeType)
+                } catch (_: Throwable) {
+                    continue
+                }
+                for (pass in storePasses) {
+                    try {
+                        ksBytes.inputStream().use { ks.load(it, pass.toCharArray()) }
+                        openedStore = ks
+                        usedStorePass = pass
+                        break
+                    } catch (_: Throwable) {
+                    }
+                }
+                if (openedStore != null) break
+            }
+
+            val ks = openedStore
+                ?: throw IllegalStateException("Gagal membuka keystore (${ksFile.name}): periksa format berkas (.keystore/.p12/.jks) atau kata sandi.")
+
+            val alias = if (keystoreAlias.isNotEmpty()) {
+                keystoreAlias
+            } else {
+                ks.aliases().toList().firstOrNull { ks.isKeyEntry(it) } ?: ""
+            }
+            if (alias.isEmpty() || !ks.containsAlias(alias)) {
+                throw IllegalStateException("Alias kunci tidak ditemukan di dalam keystore (${ksFile.name}).")
+            }
+
+            val entryPasses = if (keystoreEntryPassword.isNotEmpty()) {
+                listOf(keystoreEntryPassword)
+            } else {
+                listOf(usedStorePass, "", "Morphe Key", "Morphe", "s3cur3p@ssw0rd", "ReVanced", "android").distinct()
+            }
+            var privateKey: PrivateKey? = null
+            for (ep in entryPasses) {
+                try {
+                    val key = ks.getKey(alias, ep.toCharArray())
+                    if (key is PrivateKey) {
+                        privateKey = key
+                        break
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            val unlockedKey = privateKey
+                ?: throw IllegalStateException("Gagal membuka kunci privat pada alias '$alias' di ${ksFile.name}.")
+            val chain = ks.getCertificateChain(alias)
+                ?.mapNotNull { it as? X509Certificate }
+                ?.takeIf { it.isNotEmpty() }
+                ?: listOfNotNull(ks.getCertificate(alias) as? X509Certificate)
+            val cert = chain.firstOrNull()
+                ?: throw IllegalStateException("Sertifikat X.509 tidak ditemukan pada alias '$alias'.")
+            val certBytes = cert.encoded
+            val certSha = sha256Hex(certBytes)
+            val subjectName = cert.subjectX500Principal.name
+
+            if (isEcP256Key(unlockedKey)) {
+                val privBytes = unlockedKey.encoded
+                    ?: throw IllegalStateException("Kunci privat ECDSA tidak mendukung ekspor PKCS#8.")
+                val cacheDir = File(appContext.filesDir, "reseam-signing").apply { mkdirs() }
+                val prefix = "ks-${certSha.take(16)}"
+                val pk8File = File(cacheDir, "$prefix.pk8")
+                val derFile = File(cacheDir, "$prefix.der")
+                pk8File.writeBytes(privBytes)
+                pk8File.setReadable(false, false)
+                pk8File.setReadable(true, true)
+                derFile.writeBytes(certBytes)
+                derFile.setReadable(false, false)
+                derFile.setReadable(true, true)
+
+                emit(
+                    JSONObject()
+                        .put("type", "event")
+                        .put("kind", "info")
+                        .put("message", "🔑 Tanda tangan APK: $subjectName (SHA-256 ${certSha.take(12)}…) dari ${ksFile.name}")
+                )
+                return SigningIdentity.Files(pk8File.absolutePath, derFile.absolutePath) to null
+            }
+
+            // Reseam native signer only accepts ECDSA P-256; for RSA/other keys (e.g. Morphe/Revancify BKS),
+            // let Reseam emit the patched APK and re-sign it cleanly via Google's apksig after patching.
+            emit(
+                JSONObject()
+                    .put("type", "event")
+                    .put("kind", "info")
+                    .put("message", "🔑 Menyiapkan tanda tangan ${unlockedKey.algorithm} ($subjectName · SHA-256 ${certSha.take(12)}…) dari ${ksFile.name}")
+            )
+            val material = ResolvedKeystoreMaterial(
+                privateKey = unlockedKey,
+                certificates = chain,
+                certSha256 = certSha,
+                subjectName = subjectName,
+                sourceName = ksFile.name,
+            )
+            return null to material
+        }
+
+        if (signingKeyPath.isNotEmpty() && signingCertPath.isNotEmpty()) {
+            val keyFile = File(signingKeyPath)
+            val certFile = File(signingCertPath)
+            val keyParent = keyFile.parentFile
+            if (certFile.isFile) {
+                val certSha = sha256Hex(certFile.readBytes())
+                emit(
+                    JSONObject()
+                        .put("type", "event")
+                        .put("kind", "info")
+                        .put("message", "🔑 Tanda tangan APK: sertifikat lokal (SHA-256 ${certSha.take(12)}…)")
+                )
+            }
+            val identity = if (keyParent != null && (!keyParent.exists() || !keyParent.canWrite())) {
+                val fallbackDir = File(appContext.filesDir, "reseam-signing").apply { mkdirs() }
+                SigningIdentity.Files(
+                    File(fallbackDir, keyFile.name).absolutePath,
+                    File(fallbackDir, certFile.name).absolutePath
+                )
+            } else {
+                SigningIdentity.Files(signingKeyPath, signingCertPath)
+            }
+            return identity to null
+        }
+        return null to null
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun writeSimpleResponse(
         output: java.io.OutputStream,
