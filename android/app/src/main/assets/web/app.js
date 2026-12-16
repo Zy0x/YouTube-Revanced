@@ -585,7 +585,7 @@ function initEventListeners() {
 
     const outDir = (STATE.storageSelection?.outputPath || STATE.wizardStorageDraft?.output?.path || '/storage/emulated/0/Rvext/Output').replace(/\/+$/, '');
     const srcPath = fileKind === 'zip'
-      ? (STATE.buildSession?.zipPath || `${outDir}/YouTube/RVX-YouTube-Module.zip`)
+      ? (STATE.buildSession?.zipPath || `${outDir}/YouTube/YouTube-RVext-Module.zip`)
       : (STATE.lastOutputApkPath || STATE.buildSession?.path || `${outDir}/YouTube/YouTube.RVX-NonRoot.apk`);
 
     if (alertBox) {

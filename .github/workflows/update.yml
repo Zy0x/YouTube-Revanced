@@ -38,8 +38,11 @@ jobs:
             const d = new Date(context.payload.release.published_at || new Date());
             if (Number.isNaN(d.getTime())) throw new Error('Release published_at is invalid.');
             const versionCode = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
-            const zip = (context.payload.release.assets.find(a => /^YouTube\.RVX\..+\.zip$/i.test(a.name)) || {}).browser_download_url || '';
-            if (!zip) throw new Error('Release is missing the YouTube RVX module ZIP.');
+            const zipAsset = (context.payload.release.assets || []).find(a =>
+              /^(YouTube\.RVX\..+|YouTube-RVext-.+|RVX-YouTube-.+|Suite-RVext-.+)\.zip$/i.test(a.name)
+            ) || (context.payload.release.assets || []).find(a => /-RVext.*\.zip$/i.test(a.name));
+            const zip = (zipAsset || {}).browser_download_url || '';
+            if (!zip) throw new Error('Release is missing a module ZIP asset (*-RVext*.zip / YouTube.RVX.*.zip).');
             const nonrootApks = (context.payload.release.assets || [])
               .filter(a => /\.apk$/i.test(a.name) && !/^RVext[-_.]?Patcher/i.test(a.name))
               .map(a => ({ name: a.name, url: a.browser_download_url }));

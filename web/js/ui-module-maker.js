@@ -1,0 +1,438 @@
+/* ==========================================================================
+   RVext Patcher — Module Maker (*-RVext, Dynamic module.prop, Multi-App ZIP)
+   ========================================================================== */
+
+(() => {
+  const DEFAULT_UPDATE_JSON =
+    'https://raw.githubusercontent.com/Zy0x/YouTube-Revanced/main/update.json';
+
+  const MM_STATE = {
+    candidates: [],
+    selectedPaths: new Set(),
+    defaults: { versionCode: todayVersionCode(), date: todayIsoDate(), updateJsonUrl: DEFAULT_UPDATE_JSON },
+    savedConfig: {},
+    dirtyPropFields: new Set(),
+  };
+
+  function todayYmd() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return { y, m, day };
+  }
+
+  function todayVersionCode() {
+    const { y, m, day } = todayYmd();
+    return Number(`${y}${m}${day}`);
+  }
+
+  function todayIsoDate() {
+    const { y, m, day } = todayYmd();
+    return `${y}-${m}-${day}`;
+  }
+
+  function shortLabelForPackage(pkg) {
+    switch (pkg) {
+      case 'com.google.android.youtube': return 'YouTube';
+      case 'com.google.android.apps.youtube.music': return 'YTMusic';
+      case 'com.reddit.frontpage': return 'Reddit';
+      case 'com.twitter.android': return 'X';
+      case 'com.zhiliaoapp.musically':
+      case 'com.ss.android.ugc.trill': return 'TikTok';
+      case 'com.instagram.android': return 'Instagram';
+      case 'com.spotify.music': return 'Spotify';
+      default: {
+        const tail = String(pkg || 'App').split('.').pop() || 'App';
+        return tail.replace(/[^a-zA-Z0-9_-]/g, '') || 'App';
+      }
+    }
+  }
+
+  function getSelectedCandidates() {
+    const chosen = MM_STATE.candidates.filter(c => MM_STATE.selectedPaths.has(c.path));
+    if (chosen.length > 0) return chosen;
+    const sessionPath = typeof STATE !== 'undefined' ? (STATE.buildSession?.path || STATE.lastOutputApkPath) : '';
+    if (sessionPath) {
+      const pkg = STATE?.buildSession?.package || STATE?.currentApp?.packageName || 'com.google.android.youtube';
+      const ver = STATE?.buildSession?.version || STATE?.currentVersion || '';
+      return [{
+        path: sessionPath,
+        fileName: sessionPath.split('/').pop() || 'patched.apk',
+        package: pkg,
+        version: ver,
+        label: shortLabelForPackage(pkg),
+        source: STATE?.currentSource || '',
+        tag: STATE?.currentTag || '',
+        engine: STATE?.currentSourceFormat === 'reseam' ? 'Reseam' : 'Morphe',
+      }];
+    }
+    return [];
+  }
+
+  function sanitizeOneLine(val) {
+    return String(val || '').replace(/[\r\n]+/g, ' ').trim();
+  }
+
+  function renderDescriptionTokens(template, selected, verText) {
+    const first = selected[0] || {};
+    const appsJoined = selected.map(s => `${s.label || shortLabelForPackage(s.package)} v${s.version || '?'}`).join(', ') || 'App';
+    const primaryLabel = selected.length > 1 ? `Multi-App (${selected.length})` : (first.label || shortLabelForPackage(first.package || ''));
+    const verClean = String(verText || first.version || '').replace(/^v/i, '');
+    return sanitizeOneLine(template)
+      .replaceAll('{apps}', appsJoined)
+      .replaceAll('{app}', primaryLabel)
+      .replaceAll('{version}', verClean || 'latest')
+      .replaceAll('{source}', first.source || (typeof STATE !== 'undefined' ? STATE.currentSource : '') || 'RVext')
+      .replaceAll('{tag}', first.tag || (typeof STATE !== 'undefined' ? STATE.currentTag : '') || 'latest')
+      .replaceAll('{engine}', first.engine || 'Native')
+      .replaceAll('{patch_count}', String(first.patchCount || '-'))
+      .replaceAll('{date}', MM_STATE.defaults.date || todayIsoDate());
+  }
+
+  function readFormConfig() {
+    const getVal = id => (document.getElementById(id)?.value || '').trim();
+    const getChecked = (id, defVal = true) => {
+      const el = document.getElementById(id);
+      return el ? Boolean(el.checked) : defVal;
+    };
+    const vcRaw = Number.parseInt(getVal('mmVersionCode'), 10);
+    const extraRaw = getVal('mmExtraExclude')
+      .split(/[\s,;]+/)
+      .map(s => s.trim())
+      .filter(s => /^[A-Za-z0-9_.]+$/.test(s));
+
+    return {
+      moduleId: getVal('mmModuleId') || null,
+      moduleName: getVal('mmModuleName') || null,
+      version: getVal('mmVersion') || null,
+      versionSuffix: getVal('mmVersionSuffix') || null,
+      versionCode: Number.isFinite(vcRaw) && vcRaw > 0 ? vcRaw : (MM_STATE.defaults.versionCode || todayVersionCode()),
+      author: getVal('mmAuthor') || null,
+      description: getVal('mmDescription') || null,
+      updateJsonUrl: getVal('mmUpdateJsonUrl'),
+      includeStockApk: getChecked('mmIncludeStock', true),
+      playStoreExcludeMode: document.getElementById('mmPlayStoreMode')?.value || 'auto',
+      extraExcludePackages: extraRaw,
+      notifyOnBoot: getChecked('mmNotifyBoot', true),
+      autoLaunchAfterFlash: getChecked('mmAutoLaunch', true),
+      generateUpdateJson: getChecked('mmGenUpdateJson', false),
+    };
+  }
+
+  function syncDefaultFieldsFromSelection() {
+    const selected = getSelectedCandidates();
+    const multi = selected.length > 1;
+    const first = selected[0];
+    const autoId = multi ? 'Suite-RVext' : (first ? `${shortLabelForPackage(first.package)}-RVext` : 'YouTube-RVext');
+    const autoName = multi ? 'RVext Multi-App Suite' : (first ? `${shortLabelForPackage(first.package)} RVext` : 'YouTube RVext');
+    const autoVer = multi
+      ? `v${(MM_STATE.defaults.date || todayIsoDate()).replaceAll('-', '.')}`
+      : (first?.version ? `v${String(first.version).replace(/^v/i, '')}` : '');
+
+    if (!MM_STATE.dirtyPropFields.has('mmModuleId')) {
+      const el = document.getElementById('mmModuleId');
+      if (el) el.value = MM_STATE.savedConfig.moduleId && !multi ? MM_STATE.savedConfig.moduleId : autoId;
+    }
+    if (!MM_STATE.dirtyPropFields.has('mmModuleName')) {
+      const el = document.getElementById('mmModuleName');
+      if (el) el.value = MM_STATE.savedConfig.moduleName && !multi ? MM_STATE.savedConfig.moduleName : autoName;
+    }
+    if (!MM_STATE.dirtyPropFields.has('mmVersion')) {
+      const el = document.getElementById('mmVersion');
+      if (el) el.value = autoVer;
+    }
+
+    const rootBtn = document.getElementById('btnMmInstallRoot');
+    if (rootBtn) {
+      const hasRoot = Boolean(window.RVXNativeBridge?.getInstallCapabilities?.()?.rootAvailable || STATE?.systemInfo?.root_available);
+      rootBtn.classList.toggle('hidden', !(hasRoot && selected.length === 1));
+    }
+    updateModulePropPreview();
+  }
+
+  function updateModulePropPreview() {
+    const preview = document.getElementById('mmPropPreview');
+    if (!preview) return;
+    const selected = getSelectedCandidates();
+    const cfg = readFormConfig();
+    const suffix = cfg.versionSuffix ? `-${cfg.versionSuffix.replace(/^-+/, '')}` : '';
+    const rawVer = cfg.version || 'v1.0.0';
+    const fullVer = rawVer.endsWith(suffix) || !suffix ? rawVer : `${rawVer}${suffix}`;
+    const descTemplate = cfg.description || (
+      selected.length > 1
+        ? 'RVext Multi-App Module: {apps} · Mount otomatis & Play Store Guard'
+        : '{app} v{version} · Sumber {source} ({tag}) · Mesin {engine} · Bind-mount & Play Store Guard oleh RVext Patcher'
+    );
+    const renderedDesc = renderDescriptionTokens(descTemplate, selected, fullVer);
+    const lines = [
+      `id=${cfg.moduleId || 'YouTube-RVext'}`,
+      `name=${cfg.moduleName || 'YouTube RVext'}`,
+      `version=${fullVer}`,
+      `versionCode=${cfg.versionCode}`,
+      `author=${cfg.author || 'RVext Patcher'}`,
+      `description=${renderedDesc}`,
+    ];
+    if (cfg.updateJsonUrl) lines.push(`updateJson=${cfg.updateJsonUrl}`);
+    preview.textContent = lines.join('\n');
+  }
+
+  function renderCandidatesList() {
+    const host = document.getElementById('mmCandidatesList');
+    if (!host) return;
+    const list = MM_STATE.candidates;
+    if (!list.length) {
+      host.innerHTML = '<div class="mm-empty-note">Belum ada APK hasil patch di folder Output. Gunakan hasil build sesi aktif atau lakukan patch terlebih dahulu.</div>';
+      return;
+    }
+    host.innerHTML = '';
+    for (const item of list) {
+      const row = document.createElement('label');
+      row.className = 'mm-candidate-item';
+      const checked = MM_STATE.selectedPaths.has(item.path);
+      const mb = item.bytes ? `${(item.bytes / (1024 * 1024)).toFixed(1)} MB` : '';
+      const modeTag = item.isRoot ? 'Root' : 'Non-Root';
+      const stockBadge = item.hasStockCache ? 'APK dasar siap' : 'Tanpa APK dasar';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = checked;
+      cb.addEventListener('change', () => {
+        if (cb.checked) MM_STATE.selectedPaths.add(item.path);
+        else MM_STATE.selectedPaths.delete(item.path);
+        syncDefaultFieldsFromSelection();
+      });
+
+      const meta = document.createElement('div');
+      meta.className = 'mm-candidate-meta';
+      const title = document.createElement('strong');
+      title.textContent = `${item.label || item.package} v${item.version}`;
+      const sub = document.createElement('small');
+      sub.textContent = `${item.fileName} · ${modeTag}${mb ? ` · ${mb}` : ''} · ${stockBadge}`;
+      meta.append(title, sub);
+
+      row.append(cb, meta);
+      host.appendChild(row);
+    }
+  }
+
+  function populateFormFromConfig(cfg) {
+    MM_STATE.savedConfig = cfg || {};
+    MM_STATE.dirtyPropFields.clear();
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && v !== undefined && v !== null) el.value = String(v);
+    };
+    const setChk = (id, v, defVal) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = v !== undefined && v !== null ? Boolean(v) : defVal;
+    };
+    setVal('mmVersionSuffix', cfg.versionSuffix || '');
+    setVal('mmVersionCode', cfg.versionCode || MM_STATE.defaults.versionCode || todayVersionCode());
+    setVal('mmAuthor', cfg.author || 'RVext Patcher');
+    setVal('mmDescription', cfg.description || '');
+    setVal('mmUpdateJsonUrl', cfg.updateJsonUrl !== undefined && cfg.updateJsonUrl !== null ? cfg.updateJsonUrl : DEFAULT_UPDATE_JSON);
+    setVal('mmExtraExclude', Array.isArray(cfg.extraExcludePackages) ? cfg.extraExcludePackages.join(' ') : '');
+    const psSelect = document.getElementById('mmPlayStoreMode');
+    if (psSelect) psSelect.value = cfg.playStoreExcludeMode || 'auto';
+    setChk('mmIncludeStock', cfg.includeStockApk, true);
+    setChk('mmNotifyBoot', cfg.notifyOnBoot, true);
+    setChk('mmAutoLaunch', cfg.autoLaunchAfterFlash, true);
+    setChk('mmGenUpdateJson', cfg.generateUpdateJson, false);
+    syncDefaultFieldsFromSelection();
+  }
+
+  function setModuleMakerStatus(text, tone = '') {
+    const el = document.getElementById('mmStatusAlert');
+    if (!el) return;
+    if (!text) {
+      el.textContent = '';
+      el.className = 'morphe-alert hidden';
+      return;
+    }
+    el.textContent = text;
+    el.className = `morphe-alert ${tone}`.trim();
+    el.classList.remove('hidden');
+  }
+
+  async function openModuleMakerModal(preferredApkPath = '') {
+    const modal = document.getElementById('moduleMakerModal');
+    if (!modal) return;
+    if (typeof closeAllRvxFloatingMenus === 'function') closeAllRvxFloatingMenus();
+    modal.classList.remove('hidden');
+    if (typeof syncPwaHistory === 'function') syncPwaHistory();
+    setModuleMakerStatus('');
+
+    if (!STATE?.daemonUrl) {
+      setModuleMakerStatus('Daemon lokal belum aktif. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      return;
+    }
+
+    try {
+      const [cfgRes, candRes] = await Promise.all([
+        fetch(`${STATE.daemonUrl}/api/v1/module/config`, { headers: daemonAuthHeaders() }),
+        fetch(`${STATE.daemonUrl}/api/v1/module/candidates`, { headers: daemonAuthHeaders() }),
+      ]);
+      if (cfgRes.ok) {
+        const cfgData = await cfgRes.json();
+        if (cfgData.defaults) MM_STATE.defaults = cfgData.defaults;
+        MM_STATE.savedConfig = cfgData.config || {};
+      }
+      if (candRes.ok) {
+        const candData = await candRes.json();
+        MM_STATE.candidates = Array.isArray(candData.candidates) ? candData.candidates : [];
+      }
+    } catch (err) {
+      setModuleMakerStatus(`Gagal memuat data modul: ${err.message}`, 'text-danger');
+    }
+
+    MM_STATE.selectedPaths.clear();
+    const targetPath = preferredApkPath || STATE?.buildSession?.path || STATE?.lastOutputApkPath || '';
+    if (targetPath && MM_STATE.candidates.some(c => c.path === targetPath)) {
+      MM_STATE.selectedPaths.add(targetPath);
+    } else if (MM_STATE.candidates.length > 0) {
+      const preferredRoot = MM_STATE.candidates.find(c => c.isRoot) || MM_STATE.candidates[0];
+      MM_STATE.selectedPaths.add(preferredRoot.path);
+    }
+
+    renderCandidatesList();
+    populateFormFromConfig(MM_STATE.savedConfig);
+  }
+
+  function closeModuleMakerModal() {
+    document.getElementById('moduleMakerModal')?.classList.add('hidden');
+    if (typeof syncPwaHistory === 'function') syncPwaHistory();
+  }
+
+  async function saveProfileOnly() {
+    if (!STATE?.daemonUrl) return;
+    const cfg = readFormConfig();
+    try {
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/module/config`, {
+        method: 'PUT',
+        headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(cfg),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      MM_STATE.savedConfig = cfg;
+      setModuleMakerStatus('Profil Module Maker disimpan untuk build Root & ZIP berikutnya.', 'text-success');
+    } catch (err) {
+      setModuleMakerStatus(`Gagal menyimpan profil: ${err.message}`, 'text-danger');
+    }
+  }
+
+  async function buildModuleZipFromMaker() {
+    if (!STATE?.daemonUrl) return;
+    const selected = getSelectedCandidates();
+    if (!selected.length) {
+      setModuleMakerStatus('Pilih minimal 1 APK hasil patch untuk dibuat menjadi modul ZIP.', 'text-danger');
+      return;
+    }
+    const cfg = readFormConfig();
+    const btn = document.getElementById('btnMmBuildZip');
+    if (btn) btn.disabled = true;
+    setModuleMakerStatus(`Mengemas modul ${cfg.moduleId || 'RVext'} (${selected.length} aplikasi)…`);
+    try {
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/export-zip`, {
+        method: 'POST',
+        headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          selectedApks: selected.map(s => s.path),
+          apkPath: selected[0].path,
+          config: cfg,
+          saveProfile: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal membuat modul ZIP');
+      if (STATE.buildSession) STATE.buildSession.zipPath = data.path;
+      const msg = data.updateJsonPath
+        ? `Modul ZIP dibuat: ${data.path} (+ update.json)`
+        : `Modul ZIP dibuat: ${data.path}`;
+      setModuleMakerStatus(msg, 'text-success');
+      if (typeof showRvxToast === 'function') showRvxToast(`ZIP ${data.moduleId || 'modul'} siap!`);
+    } catch (err) {
+      setModuleMakerStatus(`Ekspor gagal: ${err.message}`, 'text-danger');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function installRootFromMaker() {
+    if (!STATE?.daemonUrl) return;
+    const selected = getSelectedCandidates();
+    if (selected.length !== 1) {
+      setModuleMakerStatus('Pemasangan root langsung hanya mendukung 1 aplikasi per eksekusi.', 'text-danger');
+      return;
+    }
+    const cfg = readFormConfig();
+    const btn = document.getElementById('btnMmInstallRoot');
+    if (btn) btn.disabled = true;
+    setModuleMakerStatus(`Memasang modul ${cfg.moduleId || 'RVext'} melalui akses Root…`);
+    try {
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/install-root`, {
+        method: 'POST',
+        headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          apkPath: selected[0].path,
+          installOnBoot: true,
+          config: cfg,
+          saveProfile: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Pemasangan root gagal');
+      if (STATE.buildSession) STATE.buildSession.rootMounted = true;
+      setModuleMakerStatus(data.message || `Modul ${data.module_id || ''} aktif & Play Store Guard diterapkan!`, 'text-success');
+    } catch (err) {
+      setModuleMakerStatus(`Pemasangan root gagal: ${err.message}`, 'text-danger');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function initModuleMakerUi() {
+    document.getElementById('btnOpenModuleMaker')?.addEventListener('click', () => openModuleMakerModal());
+    document.getElementById('btnResultCustomizeModule')?.addEventListener('click', () => openModuleMakerModal(STATE?.buildSession?.path || ''));
+    document.getElementById('btnCloseModuleMakerModal')?.addEventListener('click', closeModuleMakerModal);
+    document.getElementById('btnMmSaveProfile')?.addEventListener('click', saveProfileOnly);
+    document.getElementById('btnMmBuildZip')?.addEventListener('click', buildModuleZipFromMaker);
+    document.getElementById('btnMmInstallRoot')?.addEventListener('click', installRootFromMaker);
+
+    ['mmModuleId', 'mmModuleName', 'mmVersion', 'mmVersionSuffix', 'mmVersionCode', 'mmAuthor', 'mmDescription', 'mmUpdateJsonUrl'].forEach(id => {
+      document.getElementById(id)?.addEventListener('input', () => {
+        if (['mmModuleId', 'mmModuleName', 'mmVersion'].includes(id)) {
+          MM_STATE.dirtyPropFields.add(id);
+        }
+        updateModulePropPreview();
+      });
+    });
+
+    document.querySelectorAll('[data-mm-desc-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = btn.getAttribute('data-mm-desc-preset');
+        const descEl = document.getElementById('mmDescription');
+        if (!descEl) return;
+        if (preset === 'standard') {
+          descEl.value = '{app} v{version} · Sumber {source} ({tag}) · Mesin {engine} · Bind-mount & Play Store Guard oleh RVext Patcher';
+        } else if (preset === 'release') {
+          descEl.value = '{app} ({tag}) magisk module v{version} built with RVext Patcher';
+        } else if (preset === 'compact') {
+          descEl.value = 'RVext Module: {apps} · Mount otomatis & Anti-Update Play Store';
+        }
+        updateModulePropPreview();
+      });
+    });
+  }
+
+  window.openModuleMakerModal = openModuleMakerModal;
+  window.closeModuleMakerModal = closeModuleMakerModal;
+  window.updateModulePropPreview = updateModulePropPreview;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initModuleMakerUi);
+  } else {
+    initModuleMakerUi();
+  }
+})();

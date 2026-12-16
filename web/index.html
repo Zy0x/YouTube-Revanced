@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.2.7" rel="stylesheet"/>
+  <link href="style.css?v=2.2.8" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -42,6 +42,7 @@
       <button aria-controls="wizardHeaderMenu" aria-expanded="false" aria-label="Buka menu" class="icon-circle-btn" id="btnWizardHeaderMenu" title="Menu" type="button"><svg fill="currentColor" height="19" viewbox="0 0 24 24" width="19"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
       <div class="wizard-header-menu hidden" id="wizardHeaderMenu" role="menu">
        <button id="btnWizardOpenDashboard" role="menuitem" type="button"><span aria-hidden="true"></span> <span>Buka Beranda &amp; Diagnostik</span></button>
+       <button id="btnOpenModuleMaker" role="menuitem" type="button"><span aria-hidden="true">⚙</span> <span>Module Maker (*-RVext)</span></button>
        <button id="btnWizardToggleUi" role="menuitem" type="button"><span aria-hidden="true">›_</span> <span>Buka tampilan TUI</span></button>
        <button id="btnDownloadSingleHtml" role="menuitem" type="button"><span aria-hidden="true">⇩</span> <span>Unduh WebUI satu file</span></button>
        <button id="btnWizardInfo" role="menuitem" type="button"><span aria-hidden="true">ⓘ</span> <span>Info aplikasi</span></button>
@@ -497,6 +498,7 @@
       </div>
       <div class="result-secondary-row">
        <button class="result-text-link-btn hidden" id="btnResultSystemInstaller" type="button">Gunakan pemasang standar Android</button>
+       <button class="result-text-link-btn hidden" id="btnResultCustomizeModule" type="button">Atur Module Maker (*-RVext)</button>
        <button class="result-text-link-btn" id="btnResultToggleLogs" type="button">Lihat log patch</button>
       </div>
       <div id="resultActionStatus" role="status"></div>
@@ -987,59 +989,123 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.2.7">
+  <div aria-labelledby="modalModuleMakerTitle" aria-modal="true" class="modal-overlay hidden" id="moduleMakerModal" role="dialog"><div class="modal-card morphe-sheet-card mm-sheet-card"><div class="modal-header"><div><h3 class="modal-title" id="modalModuleMakerTitle">Module Maker (*-RVext)</h3><p class="modal-subtitle">Sesuaikan module.prop, proteksi Play Store, atau gabung multi-app ke 1 ZIP.</p></div> <button aria-label="Tutup Module Maker" class="btn-close" id="btnCloseModuleMakerModal" type="button">×</button></div>
+    <div class="modal-body mm-modal-body">
+     <div class="settings-group">
+      <div class="settings-group-title">Aplikasi dalam Modul (centang ≥ 2 untuk Multi-App Bundle)</div>
+      <div class="mm-candidates-list" id="mmCandidatesList"></div>
+     </div>
+     <div class="settings-group mm-grid-2">
+      <div><label class="settings-group-title" for="mmModuleId">ID Modul</label><input class="morphe-input" id="mmModuleId" placeholder="YouTube-RVext" type="text"/></div>
+      <div><label class="settings-group-title" for="mmModuleName">Nama Modul</label><input class="morphe-input" id="mmModuleName" placeholder="YouTube RVext" type="text"/></div>
+     </div>
+     <div class="settings-group mm-grid-3">
+      <div><label class="settings-group-title" for="mmVersion">Versi</label><input class="morphe-input" id="mmVersion" placeholder="v21.45.90" type="text"/></div>
+      <div><label class="settings-group-title" for="mmVersionSuffix">Suffix Rilis</label><input class="morphe-input" id="mmVersionSuffix" placeholder="R1" type="text"/></div>
+      <div><label class="settings-group-title" for="mmVersionCode">VersionCode</label><input class="morphe-input" id="mmVersionCode" inputmode="numeric" placeholder="20261216" type="number"/></div>
+     </div>
+     <div class="settings-group">
+      <label class="settings-group-title" for="mmAuthor">Author</label>
+      <input class="morphe-input" id="mmAuthor" placeholder="RVext Patcher" type="text"/>
+     </div>
+     <div class="settings-group">
+      <div class="mm-desc-head"><label class="settings-group-title" for="mmDescription">Deskripsi (mendukung token {app}, {apps}, {version}, {source}, {tag}, {engine}, {date})</label></div>
+      <div class="mm-preset-row">
+       <button class="morphe-pill-btn morphe-pill-outline btn-sm" data-mm-desc-preset="standard" type="button">Preset Standar</button>
+       <button class="morphe-pill-btn morphe-pill-outline btn-sm" data-mm-desc-preset="release" type="button">Preset Rilis GitHub</button>
+       <button class="morphe-pill-btn morphe-pill-outline btn-sm" data-mm-desc-preset="compact" type="button">Preset Ringkas</button>
+      </div>
+      <textarea class="morphe-input mm-desc-input" id="mmDescription" placeholder="{app} v{version} · Sumber {source} ({tag}) · Mesin {engine}" rows="2"></textarea>
+     </div>
+     <div class="settings-group">
+      <label class="settings-group-title" for="mmUpdateJsonUrl">updateJson URL (untuk Magisk / KernelSU / APatch Updater)</label>
+      <input class="morphe-input" id="mmUpdateJsonUrl" placeholder="https://raw.githubusercontent.com/Zy0x/YouTube-Revanced/main/update.json" type="url"/>
+     </div>
+     <div class="settings-group">
+      <div class="settings-group-title">Pratinjau module.prop</div>
+      <pre class="mm-prop-preview" id="mmPropPreview"></pre>
+     </div>
+     <div class="settings-group">
+      <label class="settings-group-title" for="mmPlayStoreMode">Pengecualian Auto-Update Play Store (service.sh &amp; customize.sh)</label>
+      <select class="morphe-input" id="mmPlayStoreMode">
+       <option value="auto">Auto: Zygisk-Detach + SQLite Guard (appstate) · Disarankan</option>
+       <option value="sqlite">SQLite Guard saja (appstate auto_update=2)</option>
+       <option value="sqlite_library">SQLite + Hapus Ownership Play Store (library.db)</option>
+       <option value="off">Nonaktif (jangan ubah database Play Store)</option>
+      </select>
+      <label class="settings-group-title" for="mmExtraExclude" style="margin-top:8px;">Paket Tambahan untuk Dikecualikan (opsional)</label>
+      <input class="morphe-input" id="mmExtraExclude" placeholder="com.google.android.apps.youtube.music" type="text"/>
+     </div>
+     <div class="settings-group mm-toggles">
+      <label class="mm-toggle-row"><input checked="" id="mmIncludeStock" type="checkbox"/><span>Sertakan APK dasar (ori/) agar aman jika sistem/Play Store menimpa versi</span></label>
+      <label class="mm-toggle-row"><input checked="" id="mmNotifyBoot" type="checkbox"/><span>Tampilkan notifikasi sistem saat mount boot selesai</span></label>
+      <label class="mm-toggle-row"><input checked="" id="mmAutoLaunch" type="checkbox"/><span>Buka aplikasi otomatis setelah flash di Magisk / KernelSU</span></label>
+      <label class="mm-toggle-row"><input id="mmGenUpdateJson" type="checkbox"/><span>Buat berkas update.json pendamping di folder Output</span></label>
+     </div>
+     <div class="morphe-alert hidden" id="mmStatusAlert" role="alert"> </div>
+     <div class="mm-actions-footer">
+      <button class="morphe-pill-btn morphe-pill-outline" id="btnMmSaveProfile" type="button">Simpan Profil</button>
+      <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnMmInstallRoot" type="button">Pasang (Root)</button>
+      <button class="morphe-pill-btn morphe-pill-sky" id="btnMmBuildZip" type="button">Buat Modul ZIP</button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script src="js/runtime.js?v=2.2.8">
   </script>
-  <script src="js/state.js?v=2.2.7">
+  <script src="js/state.js?v=2.2.8">
   </script>
-  <script src="js/ui-model.js?v=2.2.7">
+  <script src="js/ui-model.js?v=2.2.8">
   </script>
-  <script src="js/artifact-store.js?v=2.2.7">
+  <script src="js/artifact-store.js?v=2.2.8">
   </script>
-  <script src="js/local-engine.js?v=2.2.7">
+  <script src="js/local-engine.js?v=2.2.8">
   </script>
-  <script src="js/api-registry.js?v=2.2.7">
+  <script src="js/api-registry.js?v=2.2.8">
   </script>
-  <script src="js/api-releases.js?v=2.2.7">
+  <script src="js/api-releases.js?v=2.2.8">
   </script>
-  <script src="js/api.js?v=2.2.7">
+  <script src="js/api.js?v=2.2.8">
   </script>
-  <script src="js/ui-patch-options.js?v=2.2.7">
+  <script src="js/ui-patch-options.js?v=2.2.8">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.2.7">
+  <script src="js/ui-storage-consent.js?v=2.2.8">
   </script>
-  <script src="js/ui-morphe.js?v=2.2.7">
+  <script src="js/ui-morphe.js?v=2.2.8">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.2.7">
+  <script src="js/ui-wizard-apps.js?v=2.2.8">
   </script>
-  <script src="js/ui-source-details.js?v=2.2.7">
+  <script src="js/ui-source-details.js?v=2.2.8">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.2.7">
+  <script src="js/ui-wizard-sources.js?v=2.2.8">
   </script>
-  <script src="js/ui-wizard.js?v=2.2.7">
+  <script src="js/ui-wizard.js?v=2.2.8">
   </script>
-  <script src="js/ui-microg.js?v=2.2.7">
+  <script src="js/ui-microg.js?v=2.2.8">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.2.7">
+  <script src="js/ui-morphe-engine.js?v=2.2.8">
   </script>
-  <script src="js/ui-preset.js?v=2.2.7">
+  <script src="js/ui-module-maker.js?v=2.2.8">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.2.7">
+  <script src="js/ui-preset.js?v=2.2.8">
   </script>
-  <script src="js/ui-dashboard.js?v=2.2.7">
+  <script src="js/ui-smart-recovery.js?v=2.2.8">
   </script>
-  <script src="js/ui-tui.js?v=2.2.7">
+  <script src="js/ui-dashboard.js?v=2.2.8">
   </script>
-  <script src="js/ui-navigation.js?v=2.2.7">
+  <script src="js/ui-tui.js?v=2.2.8">
   </script>
-  <script src="js/ui-workflow.js?v=2.2.7">
+  <script src="js/ui-navigation.js?v=2.2.8">
   </script>
-  <script src="js/ui-dependencies.js?v=2.2.7">
+  <script src="js/ui-workflow.js?v=2.2.8">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.2.7">
+  <script src="js/ui-dependencies.js?v=2.2.8">
   </script>
-  <script src="js/ui-theme.js?v=2.2.7">
+  <script src="js/ui-wizard-flow.js?v=2.2.8">
   </script>
-  <script src="app.js?v=2.2.7">
+  <script src="js/ui-theme.js?v=2.2.8">
+  </script>
+  <script src="app.js?v=2.2.8">
   </script>
  </body>
 </html>

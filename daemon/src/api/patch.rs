@@ -470,7 +470,15 @@ pub(crate) async fn mount_apps(
             Json(json!({"error":"Pilih satu APK hasil build yang akan dipasang"})),
         );
     };
-    match crate::root_install::install(&state, &path, payload.install_on_boot).await {
+    match crate::root_install::install(
+        &state,
+        &path,
+        payload.install_on_boot,
+        payload.config.as_ref(),
+        payload.save_profile,
+    )
+    .await
+    {
         Ok(result) => (StatusCode::OK, Json(result)),
         Err(error) => (
             StatusCode::PRECONDITION_FAILED,
@@ -499,353 +507,66 @@ pub(crate) async fn get_mount_status(State(state): State<AppState>) -> impl Into
     }
 }
 
-fn is_safe_module_token(text: &str, allow_dash: bool) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || (allow_dash && c == '-'))
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ExportZipRequest {
+    #[serde(default, alias = "apk_path")]
+    pub apk_path: Option<String>,
+    #[serde(default, alias = "selected_apks")]
+    pub selected_apks: Vec<String>,
+    #[serde(default)]
+    pub config: Option<crate::module_maker::ModuleMakerConfig>,
+    #[serde(default, alias = "save_profile")]
+    pub save_profile: bool,
 }
 
-fn sanitize_zip_slug(text: &str) -> String {
-    let cleaned: String = text
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-' {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let trimmed = cleaned.trim_matches('-');
-    if trimmed.is_empty() {
-        "patched".to_string()
-    } else {
-        trimmed.to_string()
+pub(crate) async fn get_module_config(State(state): State<AppState>) -> impl IntoResponse {
+    let config = crate::module_maker::read_module_config(&state).await;
+    Json(json!({
+        "config": config,
+        "defaults": {
+            "versionCode": crate::module_maker::today_version_code(),
+            "updateJsonUrl": crate::module_maker::DEFAULT_UPDATE_JSON_URL,
+            "date": crate::module_maker::today_iso_date()
+        }
+    }))
+}
+
+pub(crate) async fn save_module_config_handler(
+    State(state): State<AppState>,
+    Json(config): Json<crate::module_maker::ModuleMakerConfig>,
+) -> impl IntoResponse {
+    match crate::module_maker::save_module_config(&state, &config).await {
+        Ok(()) => (StatusCode::OK, Json(json!({ "success": true, "config": config }))),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e })),
+        ),
     }
 }
 
-fn module_identity_for_package(pkg: &str, ver: &str) -> (String, String, String, String, String) {
-    let safe_ver = sanitize_zip_slug(ver);
-    if pkg == "com.google.android.youtube" {
-        (
-            "YouTube-RVX".to_string(),
-            "YouTube RVX".to_string(),
-            format!("YouTubeRevanced-{}.apk", safe_ver),
-            format!("RVX-YouTube-{}-Module.zip", safe_ver),
-            ver.to_string(),
-        )
-    } else {
-        let short_label = match pkg {
-            "com.google.android.apps.youtube.music" => "YouTubeMusic",
-            "com.reddit.frontpage" => "Reddit",
-            "com.twitter.android" => "X-Twitter",
-            "com.zhiliaoapp.musically" | "com.ss.android.ugc.trill" => "TikTok",
-            "com.instagram.android" => "Instagram",
-            "com.spotify.music" => "Spotify",
-            _ => pkg,
-        };
-        (
-            format!("rvx_patcher_{}", pkg.replace('.', "_")),
-            format!("RVext Patcher - {}", short_label),
-            format!("{}-{}-RVX.apk", pkg, safe_ver),
-            format!("RVX-{}-{}-Module.zip", sanitize_zip_slug(short_label), safe_ver),
-            ver.to_string(),
-        )
-    }
-}
-
-struct ModuleZipScripts {
-    update_binary: &'static str,
-    updater_script: &'static str,
-    module_prop: String,
-    customize_sh: String,
-    service_sh: String,
-    action_sh: String,
-    uninstall_sh: String,
-}
-
-fn build_module_zip_scripts(
-    pkg: &str,
-    ver: &str,
-    module_id: &str,
-    module_name: &str,
-    patched_apk_filename: &str,
-) -> ModuleZipScripts {
-    let update_binary = "#!/sbin/sh\numask 022\nui_print() { echo \"$1\"; }\nrequire_new_magisk() {\n  ui_print \"*******************************\"\n  ui_print \" Please install Magisk v20.4+! \"\n  ui_print \"*******************************\"\n  exit 1\n}\nOUTFD=$2\nZIPFILE=$3\nmount /data 2>/dev/null\n[ -f /data/adb/magisk/util_functions.sh ] || require_new_magisk\n. /data/adb/magisk/util_functions.sh\n[ \"${MAGISK_VER_CODE:-0}\" -lt 20400 ] && require_new_magisk\ninstall_module\nexit 0\n";
-    let module_prop = format!(
-        "id={}\nname={}\nversion=v{}\nversionCode=1\nauthor=RVext Patcher\ndescription=Modul mount {} v{} hasil patch lokal RVext Patcher\n",
-        module_id, module_name, ver, module_name, ver
-    );
-    let customize_sh = format!(
-        r#"#!/system/bin/sh
-SKIPUNZIP=0
-
-if [ "${{BOOTMODE:-false}}" = "false" ]; then
-  ui_print "- Pemasangan lewat TWRP tidak didukung"
-  ui_print "- Pasang modul ini melalui Magisk / KernelSU / APatch Manager"
-  abort "- Membatalkan pemasangan !!"
-fi
-
-PKGNAME='{pkg}'
-RVAPPVER='{ver}'
-RVAPK="$MODPATH/app/{patched}"
-
-unmount_pkg() {{
-  grep -F "/$PKGNAME" /proc/mounts 2>/dev/null | while read -r LINE; do
-    MP=$(printf '%s\n' "$LINE" | awk '{{print $2}}')
-    [ -n "$MP" ] && (umount "$MP" 2>/dev/null || umount -l "$MP" 2>/dev/null || true)
-  done
-  CUR_PATH=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-  [ -n "$CUR_PATH" ] && (umount "$CUR_PATH" 2>/dev/null || umount -l "$CUR_PATH" 2>/dev/null || true)
-}}
-
-install_base_apk() {{
-  BASE_APK=""
-  for CAND in "$MODPATH"/ori/*.apk "$MODPATH"/youtube/*.apk; do
-    if [ -f "$CAND" ]; then
-      BASE_APK="$CAND"
-      break
-    fi
-  done
-  [ -n "$BASE_APK" ] || return 1
-  ui_print "- Memasang APK dasar $PKGNAME v$RVAPPVER..."
-  SESSION=$(pm install-create -r -d 2>/dev/null | grep -oE '[0-9]+' | head -n 1 || true)
-  if [ -n "$SESSION" ]; then
-    SIZE=$(stat -c '%s' "$BASE_APK" 2>/dev/null || wc -c < "$BASE_APK" 2>/dev/null | tr -d ' \n')
-    if pm install-write -S "$SIZE" "$SESSION" base.apk "$BASE_APK" >/dev/null 2>&1 || pm install-write "$SESSION" base.apk "$BASE_APK" >/dev/null 2>&1; then
-      if pm install-commit "$SESSION" >/dev/null 2>&1; then
-        return 0
-      fi
-    fi
-    pm install-abandon "$SESSION" >/dev/null 2>&1 || true
-  fi
-  TMP_BASE="/data/local/tmp/rvx-base-$PKGNAME.apk"
-  cp "$BASE_APK" "$TMP_BASE"
-  chmod 644 "$TMP_BASE"
-  OUT=$(pm install -r -d "$TMP_BASE" 2>&1) || true
-  rm -f "$TMP_BASE"
-  printf '%s\n' "$OUT" | grep -qx 'Success'
-}}
-
-ui_print "- Memasang modul $PKGNAME v$RVAPPVER (via bind-mount)"
-unmount_pkg
-
-if [ -d "$MODPATH/youtube" ]; then
-  mkdir -p "$MODPATH/ori"
-  for OLD in "$MODPATH"/youtube/*.apk; do
-    [ -f "$OLD" ] && mv "$OLD" "$MODPATH/ori/" 2>/dev/null || true
-  done
-  rmdir "$MODPATH/youtube" 2>/dev/null || true
-fi
-
-STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
-
-if [ -z "$STOCKAPPVER" ] || [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
-  if ! install_base_apk; then
-    ui_print "- APK dasar $PKGNAME v$RVAPPVER belum terpasang (terpasang: ${{STOCKAPPVER:-tidak ada}}, split count: $PKGCOUNT)"
-    abort "- Pasang APK stok v$RVAPPVER terlebih dahulu atau ekspor ulang modul dengan cache APK dasar!"
-  fi
-  STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-  PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
-fi
-
-if [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
-  ui_print "- Versi atau tipe APK tidak cocok: terpasang=$STOCKAPPVER (count=$PKGCOUNT), target=$RVAPPVER"
-  abort "- Membatalkan pemasangan agar aplikasi tidak crash !!"
-fi
-
-[ -f "$RVAPK" ] || abort "- APK hasil patch tidak ditemukan di modul: $RVAPK"
-STOCKAPK=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-[ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || abort "- Jalur base.apk target $PKGNAME tidak ditemukan!"
-
-unmount_pkg
-chmod 644 "$RVAPK"
-chown system:system "$RVAPK" 2>/dev/null || true
-chcon u:object_r:apk_data_file:s0 "$RVAPK" 2>/dev/null || true
-mount -o bind "$RVAPK" "$STOCKAPK" || abort "- Gagal melakukan bind-mount ke $STOCKAPK"
-
-[ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || abort "- Verifikasi inode bind-mount gagal!"
-am force-stop "$PKGNAME" 2>/dev/null || true
-touch "$MODPATH/skip_mount"
-
-if [ -e /data/local/tmp/magisk ]; then
-  ui_print "- TempRoot terdeteksi; mode wait_until_login diaktifkan saat boot."
-  touch "$MODPATH/.temproot"
-fi
-
-rm -rf "/data/adb/service.d/mount_$PKGNAME.sh" 2>/dev/null || true
-if [ "$PKGNAME" = "com.google.android.youtube" ]; then
-  rm -rf /data/adb/revanced /data/adb/service.d/*revanced*.sh /data/adb/service.d/*youtube*.sh /data/adb/post-fs-data.d/*revanced*.sh /data/adb/post-fs-data.d/*youtube*.sh 2>/dev/null || true
-fi
-
-chmod 755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/uninstall.sh" 2>/dev/null || true
-ui_print "- Bind-mount aktif dan terverifikasi untuk $PKGNAME v$RVAPPVER!"
-ui_print "- Membuka aplikasi dalam 2 detik..."
-sleep 2
-monkey -p "$PKGNAME" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-"#,
-        pkg = pkg,
-        ver = ver,
-        patched = patched_apk_filename
-    );
-
-    let service_sh = format!(
-        r#"#!/system/bin/sh
-MODPATH=${{0%/*}}
-PKGNAME='{pkg}'
-RVAPPVER='{ver}'
-RVAPK="$MODPATH/app/{patched}"
-
-(
-  flock -x 9 2>/dev/null || true
-  N=0
-  until [ "$(getprop sys.boot_completed)" = "1" ]; do
-    N=$((N + 1)); [ "$N" -lt 120 ] || exit 1
-    sleep 2
-  done
-
-  if [ -e /data/local/tmp/magisk ] || [ -f "$MODPATH/.temproot" ]; then
-    while [ -n "$(dumpsys window policy 2>/dev/null | grep mInputRestricted=true)" ]; do sleep 2; done
-    while [ ! -d "/sdcard/Android" ]; do sleep 2; done
-    sleep 60
-  else
-    sleep 3
-  fi
-
-  [ -f "$RVAPK" ] || exit 1
-
-  STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-  PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
-
-  if [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
-    for BASE_APK in "$MODPATH"/ori/*.apk "$MODPATH"/youtube/*.apk; do
-      [ -f "$BASE_APK" ] || continue
-      TMP_BASE="/data/local/tmp/rvx-boot-$PKGNAME.apk"
-      cp "$BASE_APK" "$TMP_BASE"
-      chmod 644 "$TMP_BASE"
-      pm install -r -d "$TMP_BASE" >/dev/null 2>&1 || true
-      rm -f "$TMP_BASE"
-      break
-    done
-    STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-    PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
-  fi
-
-  [ "$STOCKAPPVER" = "$RVAPPVER" ] && [ "$PKGCOUNT" = "1" ] || exit 1
-  STOCKAPK=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-  [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || exit 1
-
-  if [ "$(stat -c '%d:%i' "$RVAPK" 2>/dev/null)" != "$(stat -c '%d:%i' "$STOCKAPK" 2>/dev/null)" ]; then
-    while grep -Fq " $STOCKAPK " /proc/mounts 2>/dev/null; do
-      umount "$STOCKAPK" 2>/dev/null || umount -l "$STOCKAPK" 2>/dev/null || break
-    done
-    chmod 644 "$RVAPK"
-    chown system:system "$RVAPK" 2>/dev/null || true
-    chcon u:object_r:apk_data_file:s0 "$RVAPK" 2>/dev/null || true
-    mount -o bind "$RVAPK" "$STOCKAPK" || exit 1
-  fi
-
-  [ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || exit 1
-  am force-stop "$PKGNAME" 2>/dev/null || true
-  su -lp 2000 -c "cmd notification post -S bigtext -t 'RVext Module' tag '✅ $PKGNAME v$RVAPPVER siap digunakan'" >/dev/null 2>&1 || true
-) 9>"$MODPATH/.rvx-mount.lock"
-"#,
-        pkg = pkg,
-        ver = ver,
-        patched = patched_apk_filename
-    );
-
-    let action_sh = format!(
-        r#"#!/system/bin/sh
-MODPATH=${{0%/*}}
-PKGNAME='{pkg}'
-RVAPPVER='{ver}'
-RVAPK="$MODPATH/app/{patched}"
-
-[ -f "$RVAPK" ] || {{ echo "ERROR: APK modul tidak ditemukan ($RVAPK)"; exit 1; }}
-STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
-
-echo "Package : $PKGNAME"
-echo "Device  : ${{STOCKAPPVER:-Belum terpasang}} (split=$PKGCOUNT)"
-echo "Module  : $RVAPPVER"
-
-if [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
-  BASE_APK=""
-  for CAND in "$MODPATH"/ori/*.apk "$MODPATH"/youtube/*.apk; do
-    if [ -f "$CAND" ]; then
-      BASE_APK="$CAND"
-      break
-    fi
-  done
-  if [ -n "$BASE_APK" ]; then
-    echo "Memasang ulang APK dasar v$RVAPPVER..."
-    TMP_BASE="/data/local/tmp/rvx-action-$PKGNAME.apk"
-    cp "$BASE_APK" "$TMP_BASE"
-    chmod 644 "$TMP_BASE"
-    pm install -r -d "$TMP_BASE" || {{ rm -f "$TMP_BASE"; exit 1; }}
-    rm -f "$TMP_BASE"
-  else
-    echo "ERROR: APK dasar tidak tersedia dan versi perangkat tidak cocok."
-    exit 1
-  fi
-fi
-
-STOCKAPK=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-[ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ echo "ERROR: Jalur APK target tidak ditemukan"; exit 1; }}
-
-while grep -Fq " $STOCKAPK " /proc/mounts 2>/dev/null; do
-  umount "$STOCKAPK" 2>/dev/null || umount -l "$STOCKAPK" 2>/dev/null || break
-done
-chmod 644 "$RVAPK"
-chown system:system "$RVAPK" 2>/dev/null || true
-chcon u:object_r:apk_data_file:s0 "$RVAPK" 2>/dev/null || true
-mount -o bind "$RVAPK" "$STOCKAPK" || {{ echo "ERROR: Bind-mount gagal"; exit 1; }}
-[ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || {{ echo "ERROR: Inode mount tidak cocok"; exit 1; }}
-am force-stop "$PKGNAME" 2>/dev/null || true
-echo "SUCCESS: $PKGNAME v$RVAPPVER berhasil di-mount! Membuka aplikasi..."
-sleep 1
-monkey -p "$PKGNAME" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
-"#,
-        pkg = pkg,
-        ver = ver,
-        patched = patched_apk_filename
-    );
-
-    let uninstall_sh = format!(
-        r#"#!/system/bin/sh
-PKGNAME='{pkg}'
-grep -F "/$PKGNAME" /proc/mounts 2>/dev/null | while read -r LINE; do
-  MP=$(printf '%s\n' "$LINE" | awk '{{print $2}}')
-  [ -n "$MP" ] && (umount "$MP" 2>/dev/null || umount -l "$MP" 2>/dev/null || true)
-done
-STOCK_PATH=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-if [ -n "$STOCK_PATH" ]; then
-  umount "$STOCK_PATH" 2>/dev/null || umount -l "$STOCK_PATH" 2>/dev/null || true
-fi
-am force-stop "$PKGNAME" 2>/dev/null || true
-"#,
-        pkg = pkg
-    );
-
-    ModuleZipScripts {
-        update_binary,
-        updater_script: "#MAGISK\n",
-        module_prop,
-        customize_sh,
-        service_sh,
-        action_sh,
-        uninstall_sh,
-    }
+pub(crate) async fn get_module_candidates(State(state): State<AppState>) -> impl IntoResponse {
+    let candidates = crate::module_maker::list_module_candidates(&state).await;
+    Json(json!({ "candidates": candidates }))
 }
 
 pub(crate) async fn export_zip(
     State(state): State<AppState>,
     body: axum::body::Bytes,
 ) -> impl IntoResponse {
-    let payload: InstallRootRequest = serde_json::from_slice(&body).unwrap_or_default();
+    let payload: ExportZipRequest = if body.is_empty() {
+        ExportZipRequest::default()
+    } else {
+        match serde_json::from_slice(&body) {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "error": format!("Payload JSON modul tidak valid: {}", err) })),
+                );
+            }
+        }
+    };
     let selection = read_storage_selection(&state).await;
     let output_dir = selection
         .as_ref()
@@ -866,77 +587,168 @@ pub(crate) async fn export_zip(
         );
     }
 
-    let mut source_apk: Option<PathBuf> = payload
-        .apk_path
-        .as_deref()
-        .map(str::trim)
+    let mut source_apks: Vec<PathBuf> = payload
+        .selected_apks
+        .iter()
+        .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
-        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "apk"));
-    if source_apk.is_none() {
-        if let Some(last) = state.last_build.read().await.as_ref() {
-            if let Some(p) = last
-                .get("path")
-                .and_then(Value::as_str)
-                .map(PathBuf::from)
-                .filter(|p| p.is_file())
-            {
-                source_apk = Some(p);
-            }
-        }
-    }
-    let app_dir = state.modpath.join("app");
-    if source_apk.is_none() && app_dir.exists() {
-        if let Ok(mut entries) = tokio::fs::read_dir(&app_dir).await {
-            while let Ok(Some(entry)) = entries.next_entry().await {
-                let p = entry.path();
-                if p.extension().is_some_and(|ext| ext == "apk") {
-                    source_apk = Some(p);
-                    break;
+        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "apk"))
+        .collect();
+
+    if source_apks.is_empty() {
+        let mut single: Option<PathBuf> = payload
+            .apk_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "apk"));
+        if single.is_none() {
+            if let Some(last) = state.last_build.read().await.as_ref() {
+                if let Some(p) = last
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_file())
+                {
+                    single = Some(p);
                 }
             }
         }
+        let app_dir = state.modpath.join("app");
+        if single.is_none() && app_dir.exists() {
+            if let Ok(mut entries) = tokio::fs::read_dir(&app_dir).await {
+                while let Ok(Some(entry)) = entries.next_entry().await {
+                    let p = entry.path();
+                    if p.extension().is_some_and(|ext| ext == "apk") {
+                        single = Some(p);
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(p) = single {
+            source_apks.push(p);
+        }
     }
 
-    let Some(apk_file) = source_apk else {
+    if source_apks.is_empty() {
         return (
             StatusCode::NOT_FOUND,
             Json(
-                json!({ "error": "APK hasil patch belum ditemukan. Jalankan patch terlebih dahulu." }),
+                json!({ "error": "APK hasil patch belum ditemukan. Jalankan patch terlebih dahulu atau pilih APK dari Output." }),
             ),
-        );
-    };
-
-    let candidate_apk = apk_file.clone();
-    let identity = match tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&candidate_apk))
-        .await
-    {
-        Ok(Ok(id)) => id,
-        Ok(Err(e)) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": format!("APK hasil patch tidak valid: {}", e) })),
-            );
-        }
-        Err(e) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "error": e.to_string() })),
-            );
-        }
-    };
-    if !is_safe_module_token(&identity.package, false) || !is_safe_module_token(&identity.version, true)
-    {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Identitas paket atau versi APK tidak valid untuk modul ZIP" })),
         );
     }
 
-    let pkg = &identity.package;
-    let ver = &identity.version;
-    let (module_id, module_name, patched_apk_filename, export_filename, safe_ver) =
-        module_identity_for_package(pkg, ver);
+    let saved_cfg = crate::module_maker::read_module_config(&state).await;
+    let mut eff_cfg = crate::module_maker::merge_module_config(&saved_cfg, payload.config.as_ref());
+    if payload.save_profile {
+        if let Some(ref incoming) = payload.config {
+            let _ = crate::module_maker::save_module_config(&state, incoming).await;
+        }
+    }
+
+    let include_stock = eff_cfg.include_stock_apk.unwrap_or(true);
+    let mut targets: Vec<crate::module_maker::ModuleAppTarget> = Vec::new();
+    let mut seen_pkgs = std::collections::HashSet::new();
+
+    for apk_file in &source_apks {
+        let candidate_apk = apk_file.clone();
+        let identity = match tokio::task::spawn_blocking(move || {
+            crate::apk::inspect_apk_identity_fast(&candidate_apk)
+        })
+        .await
+            {
+                Ok(Ok(id)) => id,
+                Ok(Err(e)) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({ "error": format!("APK hasil patch tidak valid ({}): {}", apk_file.display(), e) })),
+                    );
+                }
+                Err(e) => {
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "error": e.to_string() })),
+                    );
+                }
+            };
+        if !crate::module_maker::is_safe_module_token(&identity.package, false)
+            || !crate::module_maker::is_safe_module_token(&identity.version, true)
+        {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("Identitas paket atau versi APK tidak valid untuk modul ZIP ({})", identity.package) })),
+            );
+        }
+        if !seen_pkgs.insert(identity.package.clone()) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("Paket duplikat dipilih untuk 1 modul: {}. Pilih maksimal 1 APK per aplikasi.", identity.package) })),
+            );
+        }
+
+        // Enrich missing source/tag/engine tokens from provenance JSON on first target.
+        if targets.is_empty() && (eff_cfg.source.is_none() || eff_cfg.engine.is_none()) {
+            let stem = apk_file.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+            let prov_path = workspace_dir
+                .join("metadata")
+                .join(format!("{}.provenance.json", stem));
+            if let Ok(bytes) = tokio::fs::read(&prov_path).await {
+                if let Ok(prov) = serde_json::from_slice::<Value>(&bytes) {
+                    if eff_cfg.source.is_none() {
+                        eff_cfg.source = prov
+                            .get("patchSource")
+                            .or_else(|| prov.get("patch_source"))
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
+                    }
+                    if eff_cfg.tag.is_none() {
+                        eff_cfg.tag = prov
+                            .get("patchTag")
+                            .or_else(|| prov.get("patch_tag"))
+                            .and_then(Value::as_str)
+                            .map(str::to_string);
+                    }
+                    if eff_cfg.engine.is_none() {
+                        eff_cfg.engine = prov.get("engine").and_then(Value::as_str).map(str::to_string);
+                    }
+                    if eff_cfg.patch_count.is_none() {
+                        eff_cfg.patch_count = prov
+                            .get("includedPatches")
+                            .or_else(|| prov.get("included_patches"))
+                            .and_then(Value::as_array)
+                            .map(|a| a.len());
+                    }
+                }
+            }
+        }
+
+        let stock_apk_path = if include_stock {
+            crate::module_maker::find_matching_stock_apk(
+                &state,
+                &workspace_dir,
+                &identity.package,
+                &identity.version,
+            )
+            .await
+        } else {
+            None
+        };
+
+        targets.push(crate::module_maker::ModuleAppTarget {
+            label: crate::module_maker::short_label_for_package(&identity.package),
+            package_name: identity.package,
+            version: identity.version,
+            patched_apk_path: apk_file.clone(),
+            stock_apk_path,
+        });
+    }
+
+    let (module_id, _module_name, _version, _version_code, _author, _desc, export_filename, _) =
+        crate::module_maker::resolve_effective_prop_and_zip_name(&targets, &eff_cfg);
 
     let stage_root = workspace_dir.join("cache/tmp/zip-export");
     let _ = tokio::fs::remove_dir_all(&stage_root).await;
@@ -952,13 +764,7 @@ pub(crate) async fn export_zip(
         }
     }
 
-    let scripts = build_module_zip_scripts(
-        pkg,
-        &safe_ver,
-        &module_id,
-        &module_name,
-        &patched_apk_filename,
-    );
+    let scripts = crate::module_maker::build_module_scripts(&targets, &eff_cfg);
     if let Err(e) = tokio::fs::write(meta_dir.join("update-binary"), scripts.update_binary).await {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -966,89 +772,95 @@ pub(crate) async fn export_zip(
         );
     }
     let _ = tokio::fs::write(meta_dir.join("updater-script"), scripts.updater_script).await;
-    let _ = tokio::fs::write(stage_root.join("module.prop"), scripts.module_prop).await;
+    let _ = tokio::fs::write(stage_root.join("module.prop"), &scripts.module_prop).await;
+    let _ = tokio::fs::write(stage_root.join("app_manifest.tsv"), &scripts.app_manifest_tsv).await;
     let _ = tokio::fs::write(stage_root.join("skip_mount"), b"").await;
-    let _ = tokio::fs::write(stage_root.join("customize.sh"), scripts.customize_sh).await;
-    let _ = tokio::fs::write(stage_root.join("service.sh"), scripts.service_sh).await;
-    let _ = tokio::fs::write(stage_root.join("action.sh"), scripts.action_sh).await;
-    let _ = tokio::fs::write(stage_root.join("uninstall.sh"), scripts.uninstall_sh).await;
+    let _ = tokio::fs::write(stage_root.join("customize.sh"), &scripts.customize_sh).await;
+    let _ = tokio::fs::write(stage_root.join("service.sh"), &scripts.service_sh).await;
+    let _ = tokio::fs::write(stage_root.join("action.sh"), &scripts.action_sh).await;
+    let _ = tokio::fs::write(stage_root.join("uninstall.sh"), &scripts.uninstall_sh).await;
 
-    if let Err(e) = tokio::fs::copy(&apk_file, stage_app.join(&patched_apk_filename)).await {
-        let _ = tokio::fs::remove_dir_all(&stage_root).await;
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": format!("Gagal menyalin APK ke paket ZIP: {}", e) })),
-        );
-    }
-
-    // Bundle matching validated stock APK into ori/ so mount-on-boot & clean flashes work standalone.
-    let mut stock_bundled = false;
-    let cached_stock = crate::apk::cache_path(&workspace_dir.join("cache"), pkg, ver);
-    let mut stock_candidates = vec![cached_stock];
-    for legacy_dir in [state.modpath.join("ori"), state.modpath.join("youtube")] {
-        if let Ok(mut entries) = tokio::fs::read_dir(&legacy_dir).await {
-            while let Ok(Some(entry)) = entries.next_entry().await {
-                let path = entry.path();
-                if path.extension().is_some_and(|e| e == "apk") {
-                    stock_candidates.push(path);
-                }
-            }
-        }
-    }
-    for cand in stock_candidates {
-        if !cand.is_file() {
-            continue;
-        }
-        let check_path = cand.clone();
-        let expected_pkg = pkg.clone();
-        let expected_ver = ver.clone();
-        let valid = tokio::task::spawn_blocking(move || {
-            crate::apk::validate_target(&check_path, &expected_pkg, &expected_ver)
-        })
+    let mut stock_bundled_count = 0usize;
+    for t in &targets {
+        let id = crate::module_maker::module_identity_for_package(&t.package_name, &t.version);
+        if let Err(e) = tokio::fs::copy(
+            &t.patched_apk_path,
+            stage_app.join(&id.patched_apk_filename),
+        )
         .await
-        .ok()
-        .and_then(Result::ok)
-        .is_some();
-        if valid {
-            let ori_name = format!("{}-{}.apk", pkg, sanitize_zip_slug(ver));
-            if tokio::fs::copy(&cand, stage_ori.join(ori_name)).await.is_ok() {
-                stock_bundled = true;
-                break;
+        {
+            let _ = tokio::fs::remove_dir_all(&stage_root).await;
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Gagal menyalin APK ke paket ZIP: {}", e) })),
+            );
+        }
+        if let Some(stock_src) = t.stock_apk_path.as_ref() {
+            let ori_name = format!(
+                "{}-{}.apk",
+                t.package_name,
+                crate::module_maker::sanitize_zip_slug(&t.version)
+            );
+            if tokio::fs::copy(stock_src, stage_ori.join(ori_name)).await.is_ok() {
+                stock_bundled_count += 1;
             }
         }
     }
 
-    let app_output = crate::patcher::app_output_dir(&output_dir, pkg);
-    if let Err(error) = ensure_writable_directory(&app_output).await {
+    let target_output_dir = if targets.len() == 1 {
+        crate::patcher::app_output_dir(&output_dir, &targets[0].package_name)
+    } else {
+        output_dir.join(&module_id)
+    };
+    if let Err(error) = ensure_writable_directory(&target_output_dir).await {
         let _ = tokio::fs::remove_dir_all(&stage_root).await;
         return (
             StatusCode::PRECONDITION_FAILED,
             Json(json!({"error": error})),
         );
     }
-    let export_path = app_output.join(&export_filename);
+    let export_path = target_output_dir.join(&export_filename);
     let pack_res = crate::cli::run_pack(stage_root.clone(), Some(export_path.clone())).await;
     let _ = tokio::fs::remove_dir_all(&stage_root).await;
 
     match pack_res {
         Ok(_) => {
-            state.log(format!(
-                "Modul ZIP siap flash dibuat: {} (APK dasar {})",
-                export_path.display(),
-                if stock_bundled {
-                    "disertakan"
-                } else {
-                    "tidak ditemukan di cache"
+            let mut update_json_path: Option<String> = None;
+            if eff_cfg.generate_update_json.unwrap_or(false) {
+                let uj_val = crate::module_maker::build_update_json_value(
+                    &targets,
+                    &eff_cfg,
+                    &export_filename,
+                );
+                let uj_path = target_output_dir.join("update.json");
+                if let Ok(pretty) = serde_json::to_vec_pretty(&uj_val) {
+                    if tokio::fs::write(&uj_path, pretty).await.is_ok() {
+                        update_json_path = Some(uj_path.to_string_lossy().to_string());
+                    }
                 }
+            }
+            let stock_bundled = stock_bundled_count == targets.len();
+            state.log(format!(
+                "Modul ZIP {} dibuat: {} ({} app, APK dasar {}/{})",
+                module_id,
+                export_path.display(),
+                targets.len(),
+                stock_bundled_count,
+                targets.len()
             ));
             (
                 StatusCode::OK,
                 Json(json!({
                     "success": true,
                     "path": export_path.to_string_lossy(),
+                    "moduleId": module_id,
                     "stockBundled": stock_bundled,
-                    "package": pkg,
-                    "version": ver
+                    "stockBundledCount": stock_bundled_count,
+                    "appCount": targets.len(),
+                    "package": targets[0].package_name,
+                    "version": targets[0].version,
+                    "moduleProp": scripts.module_prop,
+                    "updateJsonPath": update_json_path
                 })),
             )
         }
@@ -1063,11 +875,16 @@ pub(crate) async fn export_zip(
 }
 
 #[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct InstallRootRequest {
-    #[serde(default)]
+    #[serde(default, alias = "apk_path")]
     pub apk_path: Option<String>,
-    #[serde(default = "default_install_on_boot")]
+    #[serde(default = "default_install_on_boot", alias = "install_on_boot")]
     pub install_on_boot: bool,
+    #[serde(default)]
+    pub config: Option<crate::module_maker::ModuleMakerConfig>,
+    #[serde(default, alias = "save_profile")]
+    pub save_profile: bool,
 }
 
 fn default_install_on_boot() -> bool {
@@ -1083,49 +900,49 @@ pub(crate) async fn install_root(
 
 #[cfg(test)]
 mod zip_export_tests {
-    use super::{build_module_zip_scripts, module_identity_for_package};
+    use crate::module_maker::{
+        build_module_scripts, module_identity_for_package, ModuleAppTarget, ModuleMakerConfig,
+    };
+    use std::path::PathBuf;
 
     #[test]
-    fn youtube_module_identity_matches_canonical_mount_id() {
-        let (id, name, patched, zip_name, ver) =
-            module_identity_for_package("com.google.android.youtube", "21.39.525");
-        assert_eq!(id, "YouTube-RVX");
-        assert_eq!(name, "YouTube RVX");
-        assert_eq!(patched, "YouTubeRevanced-21.39.525.apk");
-        assert_eq!(zip_name, "RVX-YouTube-21.39.525-Module.zip");
-        assert_eq!(ver, "21.39.525");
+    fn youtube_module_identity_matches_rvext_convention() {
+        let yt = module_identity_for_package("com.google.android.youtube", "21.39.525");
+        assert_eq!(yt.module_id, "YouTube-RVext");
+        assert_eq!(yt.module_name, "YouTube RVext");
+        assert_eq!(yt.patched_apk_filename, "YouTube-RVext-21.39.525.apk");
+        assert_eq!(yt.zip_filename, "YouTube-RVext-v21.39.525.zip");
+        assert_eq!(yt.clean_ver, "21.39.525");
 
-        let (m_id, m_name, m_patched, m_zip, _) =
-            module_identity_for_package("com.google.android.apps.youtube.music", "8.10.52");
-        assert_eq!(m_id, "rvx_patcher_com_google_android_apps_youtube_music");
-        assert_eq!(m_name, "RVext Patcher - YouTubeMusic");
-        assert_eq!(
-            m_patched,
-            "com.google.android.apps.youtube.music-8.10.52-RVX.apk"
-        );
-        assert_eq!(m_zip, "RVX-YouTubeMusic-8.10.52-Module.zip");
+        let music = module_identity_for_package("com.google.android.apps.youtube.music", "8.10.52");
+        assert_eq!(music.module_id, "YTMusic-RVext");
+        assert_eq!(music.module_name, "YTMusic RVext");
+        assert_eq!(music.patched_apk_filename, "YTMusic-RVext-8.10.52.apk");
+        assert_eq!(music.zip_filename, "YTMusic-RVext-v8.10.52.zip");
     }
 
     #[test]
     fn module_scripts_enforce_base_install_bind_mount_and_inode_verification() {
-        let scripts = build_module_zip_scripts(
-            "com.google.android.youtube",
-            "21.39.525",
-            "YouTube-RVX",
-            "YouTube RVX",
-            "YouTubeRevanced-21.39.525.apk",
-        );
+        let targets = vec![ModuleAppTarget {
+            package_name: "com.google.android.youtube".into(),
+            version: "21.39.525".into(),
+            label: "YouTube".into(),
+            patched_apk_path: PathBuf::from("/tmp/yt.apk"),
+            stock_apk_path: Some(PathBuf::from("/tmp/yt-stock.apk")),
+        }];
+        let scripts = build_module_scripts(&targets, &ModuleMakerConfig::default());
         assert!(scripts.update_binary.contains("install_module"));
         assert_eq!(scripts.updater_script, "#MAGISK\n");
-        assert!(scripts.module_prop.contains("id=YouTube-RVX"));
+        assert!(scripts.module_prop.contains("id=YouTube-RVext"));
         assert!(scripts.customize_sh.contains("mount -o bind \"$RVAPK\" \"$STOCKAPK\""));
         assert!(scripts.customize_sh.contains("stat -c '%d:%i'"));
         assert!(scripts.customize_sh.contains("touch \"$MODPATH/skip_mount\""));
-        assert!(scripts.customize_sh.contains("install_base_apk"));
+        assert!(scripts.customize_sh.contains("install_base_apk_for"));
         assert!(scripts.service_sh.contains("flock -x 9"));
         assert!(scripts.service_sh.contains("pm install -r -d"));
         assert!(scripts.service_sh.contains("mount -o bind \"$RVAPK\" \"$STOCKAPK\""));
-        assert!(scripts.action_sh.contains("monkey -p \"$PKGNAME\""));
+        assert!(scripts.service_sh.contains("UPDATE $TBL SET auto_update=2"));
+        assert!(scripts.action_sh.contains("monkey -p \"$FIRST_PKG\""));
         assert!(scripts.uninstall_sh.contains("umount -l"));
         assert!(!scripts.customize_sh.contains("com.example.app2"));
     }

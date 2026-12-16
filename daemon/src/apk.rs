@@ -156,10 +156,9 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
     Err("Elemen manifest APK tidak ditemukan".into())
 }
 
-pub fn inspect_apk(path: &Path) -> Result<ApkIdentity, String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("APK tidak dapat dibaca: {}", e))?;
-    let mut zip = zip::ZipArchive::new(file)
-        .map_err(|e| format!("APK rusak atau unduhan belum lengkap: {}", e))?;
+fn read_manifest_from_zip<R: std::io::Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+) -> Result<ApkIdentity, String> {
     let mut manifest = Vec::new();
     {
         let mut entry = zip
@@ -172,7 +171,21 @@ pub fn inspect_apk(path: &Path) -> Result<ApkIdentity, String> {
             .read_to_end(&mut manifest)
             .map_err(|e| format!("Manifest APK rusak: {}", e))?;
     }
-    let identity = manifest_identity(&manifest)?;
+    manifest_identity(&manifest)
+}
+
+pub fn inspect_apk_identity_fast(path: &Path) -> Result<ApkIdentity, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("APK tidak dapat dibaca: {}", e))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|e| format!("APK rusak atau unduhan belum lengkap: {}", e))?;
+    read_manifest_from_zip(&mut zip)
+}
+
+pub fn inspect_apk(path: &Path) -> Result<ApkIdentity, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("APK tidak dapat dibaca: {}", e))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|e| format!("APK rusak atau unduhan belum lengkap: {}", e))?;
+    let identity = read_manifest_from_zip(&mut zip)?;
     for i in 0..zip.len() {
         let mut entry = zip
             .by_index(i)

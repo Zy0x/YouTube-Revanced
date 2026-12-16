@@ -111,6 +111,8 @@ pub async fn install(
     state: &AppState,
     input: &str,
     install_on_boot: bool,
+    override_cfg: Option<&crate::module_maker::ModuleMakerConfig>,
+    save_profile: bool,
 ) -> Result<serde_json::Value, String> {
     let _guard = INSTALL_LOCK.lock().await;
     if state.is_patching() {
@@ -139,14 +141,8 @@ pub async fn install(
     let identity = tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&candidate))
         .await
         .map_err(|e| e.to_string())??;
-    if !identity
-        .package
-        .split('.')
-        .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
-        || !identity
-            .version
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    if !crate::module_maker::is_safe_module_token(&identity.package, false)
+        || !crate::module_maker::is_safe_module_token(&identity.version, true)
     {
         return Err("Identitas APK tidak valid untuk pemasangan root".into());
     }
@@ -157,82 +153,106 @@ pub async fn install(
         .and_then(|v| v.as_str())
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::api::storage::storage_defaults(state).0);
-    let original = crate::apk::cache_path(&workspace.join("cache"), package, &identity.version);
-    let original_path_str = if original.is_file() {
-        let check_original = original.clone();
-        let expected_package = identity.package.clone();
-        let expected_version = identity.version.clone();
-        tokio::task::spawn_blocking(move || {
-            crate::apk::validate_target(&check_original, &expected_package, &expected_version)
-        })
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| format!("APK asli untuk pemasangan root belum siap: {}", e))?;
-        original.to_string_lossy().to_string()
-    } else {
-        String::new()
-    };
-    let module = if package == "com.google.android.youtube" {
-        "/data/adb/modules/YouTube-RVX".to_string()
-    } else {
-        format!(
-            "/data/adb/modules/rvx_patcher_{}",
-            package.replace('.', "_")
-        )
-    };
-    let service = format!(
-        r#"#!/system/bin/sh
-set -eu
-PKG={pkg}
-VERSION={version}
-APK={installed}
-(
-  flock -x 9
-  N=0
-  until [ "$(getprop sys.boot_completed)" = 1 ]; do
-    N=$((N + 1)); [ "$N" -lt 120 ] || exit 1; sleep 2
-  done
-  [ -f "$APK" ] || exit 1
-  CURRENT=$(dumpsys package "$PKG" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
-  [ "$CURRENT" = "$VERSION" ] || {{ echo 'Versi APK terpasang berubah; patch perlu dibangun ulang'; exit 1; }}
-  PATHS=$(pm path "$PKG" | sed -n 's/^package://p')
-  [ "$(printf '%s\n' "$PATHS" | wc -l)" -eq 1 ] || {{ echo 'Pemasangan split tidak dapat di-mount'; exit 1; }}
-  TARGET=$PATHS
-  APK_ID=$(stat -c '%d:%i' "$APK" 2>/dev/null || echo APK_MISSING)
-  TARGET_ID=$(stat -c '%d:%i' "$TARGET" 2>/dev/null || echo TARGET_UNLINKED)
-  if [ "$APK_ID" != "$TARGET_ID" ]; then
-    while grep -Fq " $TARGET " /proc/mounts 2>/dev/null; do
-      umount "$TARGET" 2>/dev/null || umount -l "$TARGET" 2>/dev/null || break
-    done
-    [ -f "$TARGET" ] || exit 1
-    chcon u:object_r:apk_data_file:s0 "$APK"
-    mount -o bind "$APK" "$TARGET"
-  fi
-  [ "$(stat -c '%d:%i' "$APK")" = "$(stat -c '%d:%i' "$TARGET")" ] || {{ echo 'Mount tidak terverifikasi'; exit 1; }}
-  am force-stop "$PKG"
-  echo "ROOT_INSTALL_VERIFIED|$PKG|$VERSION|$TARGET"
-) 9>"${{APK%/app/*}}/.rvx-mount.lock"
-"#,
-        pkg = quote(package),
-        version = quote(&identity.version),
-        installed = quote(&format!("{}/app/YouTubeRevanced.apk", module))
-    );
-    let service_file = state.modpath.join("tmp/root-install-service.sh");
-    tokio::fs::create_dir_all(service_file.parent().unwrap())
+
+    let saved_cfg = crate::module_maker::read_module_config(state).await;
+    let mut eff_cfg = crate::module_maker::merge_module_config(&saved_cfg, override_cfg);
+    if save_profile {
+        if let Some(cfg_in) = override_cfg {
+            let _ = crate::module_maker::save_module_config(state, cfg_in).await;
+        }
+    }
+    if eff_cfg.source.is_none() || eff_cfg.engine.is_none() {
+        let stem = apk.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        let prov_path = workspace.join("metadata").join(format!("{}.provenance.json", stem));
+        if let Ok(bytes) = tokio::fs::read(&prov_path).await {
+            if let Ok(prov) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+                if eff_cfg.source.is_none() {
+                    eff_cfg.source = prov
+                        .get("patchSource")
+                        .or_else(|| prov.get("patch_source"))
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string);
+                }
+                if eff_cfg.tag.is_none() {
+                    eff_cfg.tag = prov
+                        .get("patchTag")
+                        .or_else(|| prov.get("patch_tag"))
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string);
+                }
+                if eff_cfg.engine.is_none() {
+                    eff_cfg.engine = prov.get("engine").and_then(|v| v.as_str()).map(str::to_string);
+                }
+                if eff_cfg.patch_count.is_none() {
+                    eff_cfg.patch_count = prov
+                        .get("includedPatches")
+                        .or_else(|| prov.get("included_patches"))
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.len());
+                }
+            }
+        }
+    }
+
+    let stock_apk_path = crate::module_maker::find_matching_stock_apk(
+        state,
+        &workspace,
+        package,
+        &identity.version,
+    )
+    .await;
+    let original_path_str = stock_apk_path
+        .as_ref()
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_default();
+
+    let targets = vec![crate::module_maker::ModuleAppTarget {
+        label: crate::module_maker::short_label_for_package(package),
+        package_name: package.clone(),
+        version: identity.version.clone(),
+        patched_apk_path: apk.clone(),
+        stock_apk_path,
+    }];
+    let id = crate::module_maker::module_identity_for_package(package, &identity.version);
+    let scripts = crate::module_maker::build_module_scripts(&targets, &eff_cfg);
+    let (module_id, _, _, _, _, _, _, _) =
+        crate::module_maker::resolve_effective_prop_and_zip_name(&targets, &eff_cfg);
+    let module = format!("/data/adb/modules/{}", module_id);
+
+    let tmp_dir = state.modpath.join("tmp");
+    tokio::fs::create_dir_all(&tmp_dir)
         .await
         .map_err(|e| e.to_string())?;
-    tokio::fs::write(&service_file, &service)
-        .await
-        .map_err(|e| e.to_string())?;
-    // Reuse this project's existing YouTube module, preserving its runtime,
-    // signing keys and previous APK/service as rollback files. Other modules
-    // and their scripts are never enumerated or changed.
+    let service_file = tmp_dir.join("root-install-service.sh");
+    let action_file = tmp_dir.join("root-install-action.sh");
+    let uninstall_file = tmp_dir.join("root-install-uninstall.sh");
+    let prop_file = tmp_dir.join("root-install-module.prop");
+    let manifest_file = tmp_dir.join("root-install-manifest.tsv");
+
+    tokio::fs::write(&service_file, &scripts.service_sh).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(&action_file, &scripts.action_sh).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(&uninstall_file, &scripts.uninstall_sh).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(&prop_file, &scripts.module_prop).await.map_err(|e| e.to_string())?;
+    tokio::fs::write(&manifest_file, &scripts.app_manifest_tsv).await.map_err(|e| e.to_string())?;
+
+    let mut legacy_cleanup = String::new();
+    for old_id in crate::module_maker::legacy_module_ids_for_package(package) {
+        if old_id != module_id {
+            let old_mod = format!("/data/adb/modules/{}", old_id);
+            legacy_cleanup.push_str(&format!(
+                "if [ -d {old} ]; then rm -rf {old}; fi\n",
+                old = quote(&old_mod)
+            ));
+        }
+    }
+
     let script = format!(
         r#"set -eu
 [ "$(id -u)" = 0 ] || exit 1
 MOD={module}
 PKG={package}
 ORIGINAL={original}
+APK_REL={patched_apk_name}
 CURRENT=$(dumpsys package "$PKG" | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
 COUNT=$(pm path "$PKG" | grep -c '^package:' || true)
 EXISTING_TARGET=$(pm path "$PKG" | sed -n 's/^package://p' | head -n 1 || true)
@@ -251,45 +271,65 @@ if [ "$CURRENT" != '{version}' ] || [ "$COUNT" != 1 ]; then
  rm -f "$TMP_BASE"
  printf '%s\n' "$INSTALLED" | grep -qx Success || {{ printf '%s\n' "$INSTALLED" >&2; exit 1; }}
 fi
-mkdir -p "$MOD/app" "$MOD/rvx-backup" /data/adb/service.d
+mkdir -p "$MOD/app" "$MOD/ori" "$MOD/rvx-backup" /data/adb/service.d
 cp {source} "$MOD/app/result.next.apk"
 chmod 644 "$MOD/app/result.next.apk"
 chown system:system "$MOD/app/result.next.apk"
 chcon u:object_r:apk_data_file:s0 "$MOD/app/result.next.apk"
 STAMP=$(date +%s)
-if [ -f "$MOD/app/YouTubeRevanced.apk" ]; then cp -p "$MOD/app/YouTubeRevanced.apk" "$MOD/rvx-backup/$STAMP.apk"; fi
+for OLD_APK in "$MOD/app"/*.apk; do
+ [ -f "$OLD_APK" ] || continue
+ [ "$OLD_APK" = "$MOD/app/result.next.apk" ] && continue
+ cp -p "$OLD_APK" "$MOD/rvx-backup/$STAMP-$(basename "$OLD_APK")" 2>/dev/null || true
+ rm -f "$OLD_APK"
+done
 if [ -f "$MOD/service.sh" ]; then cp -p "$MOD/service.sh" "$MOD/rvx-backup/$STAMP-service.sh"; fi
-if [ -f /data/adb/service.d/mount_{package}.sh ]; then cp -p /data/adb/service.d/mount_{package}.sh "$MOD/rvx-backup/$STAMP-legacy-mount.sh"; fi
-mv "$MOD/app/result.next.apk" "$MOD/app/YouTubeRevanced.apk"
-cp {service} "$MOD/service.next.sh"
-chmod 755 "$MOD/service.next.sh"
-if ! /system/bin/sh "$MOD/service.next.sh"; then
- if [ -f "$MOD/rvx-backup/$STAMP.apk" ]; then cp -p "$MOD/rvx-backup/$STAMP.apk" "$MOD/app/YouTubeRevanced.apk"; fi
- echo 'Pemasangan tidak terverifikasi; APK sebelumnya dipulihkan' >&2
- exit 1
+if [ -f /data/adb/service.d/mount_{raw_pkg}.sh ]; then cp -p /data/adb/service.d/mount_{raw_pkg}.sh "$MOD/rvx-backup/$STAMP-legacy-mount.sh"; fi
+mv "$MOD/app/result.next.apk" "$MOD/app/$APK_REL"
+if [ -n "$ORIGINAL" ] && [ -f "$ORIGINAL" ]; then
+ cp -f "$ORIGINAL" "$MOD/ori/{raw_pkg}-{version_slug}.apk" 2>/dev/null || true
+ chmod 644 "$MOD/ori/{raw_pkg}-{version_slug}.apk" 2>/dev/null || true
 fi
-mv "$MOD/service.next.sh" "$MOD/service.sh"
-if [ ! -f "$MOD/module.prop" ]; then
- printf '%s\n' 'id=rvx_patcher_{module_id}' 'name=RVext Patcher - {package}' 'version={version}' 'versionCode=1' 'author=RVext Patcher' 'description=APK hasil patch lokal' > "$MOD/module.prop"
-fi
+cp {manifest} "$MOD/app_manifest.tsv"
+cp {prop} "$MOD/module.prop"
+cp {action} "$MOD/action.sh"
+cp {uninstall} "$MOD/uninstall.sh"
+cp {service} "$MOD/service.sh"
+chmod 644 "$MOD/app_manifest.tsv" "$MOD/module.prop"
+chmod 755 "$MOD/service.sh" "$MOD/action.sh" "$MOD/uninstall.sh"
 touch "$MOD/skip_mount"
 if [ "{install_on_boot}" = "1" ]; then
  rm -f "$MOD/disable"
- printf '#!/system/bin/sh\nexec /system/bin/sh %s/service.sh\n' "$MOD" > /data/adb/service.d/mount_{package}.sh
- chmod 755 /data/adb/service.d/mount_{package}.sh
 else
- rm -f /data/adb/service.d/mount_{package}.sh
  touch "$MOD/disable"
 fi
+rm -f /data/adb/service.d/mount_{raw_pkg}.sh
+{legacy_cleanup}
+STOCKAPK=$(pm path "$PKG" | sed -n 's/^package://p' | head -n 1)
+[ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ echo 'Jalur APK dasar tidak ditemukan'; exit 1; }}
+mount -o bind "$MOD/app/$APK_REL" "$STOCKAPK"
+[ "$(stat -c '%d:%i' "$MOD/app/$APK_REL")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || {{
+ echo 'Verifikasi bind-mount gagal' >&2; exit 1;
+}}
+am force-stop "$PKG" 2>/dev/null || true
+RVX_NO_LAUNCH=1 /system/bin/sh "$MOD/action.sh" >/dev/null 2>&1 || true
+echo "ROOT_INSTALL_VERIFIED|$PKG|{version}|$STOCKAPK"
 "#,
         module = quote(&module),
         source = quote(&apk.to_string_lossy()),
         original = quote(&original_path_str),
         service = quote(&service_file.to_string_lossy()),
-        module_id = package.replace('.', "_"),
-        package = package,
+        action = quote(&action_file.to_string_lossy()),
+        uninstall = quote(&uninstall_file.to_string_lossy()),
+        prop = quote(&prop_file.to_string_lossy()),
+        manifest = quote(&manifest_file.to_string_lossy()),
+        patched_apk_name = quote(&id.patched_apk_filename),
+        package = quote(package),
+        raw_pkg = package,
         version = identity.version,
-        install_on_boot = if install_on_boot { "1" } else { "0" }
+        version_slug = crate::module_maker::sanitize_zip_slug(&identity.version),
+        install_on_boot = if install_on_boot { "1" } else { "0" },
+        legacy_cleanup = legacy_cleanup,
     );
     let text = root_command(&script).await?;
     if !text.contains(&format!(
@@ -300,24 +340,50 @@ fi
     }
     state.log(text.trim());
     let summary_msg = if install_on_boot {
-        "APK terpasang melalui root, diverifikasi, dan aktif otomatis saat boot"
+        format!(
+            "Modul {} terpasang melalui root, diverifikasi, dan aktif otomatis saat boot",
+            module_id
+        )
     } else {
-        "APK terpasang melalui root dan diverifikasi untuk sesi ini (tanpa skrip boot)"
+        format!(
+            "Modul {} terpasang melalui root dan diverifikasi untuk sesi ini (tanpa skrip boot)",
+            module_id
+        )
     };
-    let result = serde_json::json!({
+    let entry = serde_json::json!({
         "success": true,
         "verified": true,
         "install_on_boot": install_on_boot,
         "package": package,
         "version": identity.version,
         "module": module,
+        "module_id": module_id,
+        "apk_rel": format!("app/{}", id.patched_apk_filename),
         "message": summary_msg
     });
-    let record = state.modpath.join("config/root-install.json");
-    tokio::fs::create_dir_all(record.parent().unwrap())
+    let record_path = state.modpath.join("config/root-install.json");
+    tokio::fs::create_dir_all(record_path.parent().unwrap())
         .await
         .map_err(|e| e.to_string())?;
-    tokio::fs::write(record, result.to_string())
+    let mut store: serde_json::Value = tokio::fs::read(&record_path)
+        .await
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_else(|| serde_json::json!({ "modules": {} }));
+    if store.get("modules").and_then(|m| m.as_object()).is_none() {
+        let mut modules_map = serde_json::Map::new();
+        if let Some(old_pkg) = store.get("package").and_then(|p| p.as_str()) {
+            modules_map.insert(old_pkg.to_string(), store.clone());
+        }
+        store = serde_json::json!({ "modules": modules_map });
+    }
+    if let Some(obj) = store.as_object_mut() {
+        obj.insert("latest".to_string(), entry.clone());
+        if let Some(modules_map) = obj.get_mut("modules").and_then(|m| m.as_object_mut()) {
+            modules_map.insert(package.clone(), entry.clone());
+        }
+    }
+    tokio::fs::write(record_path, store.to_string())
         .await
         .map_err(|e| {
             format!(
@@ -325,13 +391,13 @@ fi
                 e
             )
         })?;
-    Ok(result)
+    Ok(entry)
 }
 
 pub async fn inspect_install(state: &AppState, remove: bool) -> Result<serde_json::Value, String> {
     let _guard = INSTALL_LOCK.lock().await;
     let record_path = state.modpath.join("config/root-install.json");
-    let record: serde_json::Value = match tokio::fs::read(&record_path).await {
+    let raw: serde_json::Value = match tokio::fs::read(&record_path).await {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
         Err(_) => {
             return Ok(
@@ -339,62 +405,90 @@ pub async fn inspect_install(state: &AppState, remove: bool) -> Result<serde_jso
             )
         }
     };
-    let package = record["package"]
-        .as_str()
-        .ok_or("Catatan paket tidak lengkap")?;
-    if !package
-        .split('.')
-        .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
-    {
-        return Err("Catatan paket tidak valid".into());
+    let mut records: Vec<(String, String, String)> = Vec::new();
+    if let Some(modules_map) = raw.get("modules").and_then(|m| m.as_object()) {
+        for (pkg, rec) in modules_map {
+            let mod_path = rec.get("module").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+            let apk_rel = rec
+                .get("apk_rel")
+                .and_then(|v| v.as_str())
+                .unwrap_or("app/YouTubeRevanced.apk")
+                .to_string();
+            if !pkg.is_empty() && !mod_path.is_empty() {
+                records.push((pkg.clone(), mod_path, apk_rel));
+            }
+        }
+    } else if let Some(package) = raw.get("package").and_then(|v| v.as_str()) {
+        let mod_path = raw
+            .get("module")
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| {
+                if package == "com.google.android.youtube" {
+                    "/data/adb/modules/YouTube-RVX".to_string()
+                } else {
+                    format!("/data/adb/modules/rvx_patcher_{}", package.replace('.', "_"))
+                }
+            });
+        records.push((package.to_string(), mod_path, "app/YouTubeRevanced.apk".to_string()));
     }
-    let module = if package == "com.google.android.youtube" {
-        "/data/adb/modules/YouTube-RVX".to_string()
-    } else {
-        format!(
-            "/data/adb/modules/rvx_patcher_{}",
-            package.replace('.', "_")
-        )
-    };
-    let operation = if remove {
-        format!(
+
+    if records.is_empty() {
+        return Ok(
+            serde_json::json!({"mounted":false,"apps":[],"message":"Belum ada pemasangan root yang tercatat"}),
+        );
+    }
+
+    let mut mounted_apps = Vec::new();
+    for (package, module, apk_rel) in &records {
+        if !crate::module_maker::is_safe_module_token(package, false) {
+            continue;
+        }
+        let operation = if remove {
             r#"
-if [ "$ACTIVE" = 1 ]; then umount "$TARGET"; fi
-[ "$(stat -c '%d:%i' "$APK")" != "$(stat -c '%d:%i' "$TARGET")" ] || exit 1
+if [ "$ACTIVE" = 1 ]; then umount "$TARGET" || umount -l "$TARGET"; fi
+[ "$(stat -c '%d:%i' "$APK" 2>/dev/null || echo A)" != "$(stat -c '%d:%i' "$TARGET" 2>/dev/null || echo B)" ] || exit 1
 touch "$MOD/disable"
-LEGACY=/data/adb/service.d/mount_{package}.sh
-if [ -f "$LEGACY" ] && grep -Fq "$MOD/service.sh" "$LEGACY"; then
- mv "$LEGACY" "$MOD/rvx-backup/detached-mount.sh"
-fi
-am force-stop "$PKG"
+am force-stop "$PKG" 2>/dev/null || true
 echo ROOT_INSTALL_DETACHED
 "#
-        )
-    } else {
-        "echo ROOT_INSTALL_ACTIVE=$ACTIVE".into()
-    };
-    let text = root_command(&format!(r#"set -eu
+        } else {
+            "echo ROOT_INSTALL_ACTIVE=$ACTIVE"
+        };
+        let apk_full = format!("{}/{}", module, apk_rel);
+        let text = root_command(&format!(
+            r#"set -eu
 PKG={pkg}
 MOD={module}
-APK="$MOD/app/YouTubeRevanced.apk"
-TARGET=$(pm path "$PKG" | sed -n 's/^package://p' | head -n 1)
+APK={apk}
+TARGET=$(pm path "$PKG" 2>/dev/null | sed -n 's/^package://p' | head -n 1 || true)
 ACTIVE=0
-if [ -f "$APK" ] && [ -f "$TARGET" ] && [ "$(stat -c '%d:%i' "$APK")" = "$(stat -c '%d:%i' "$TARGET")" ]; then ACTIVE=1; fi
+if [ -f "$APK" ] && [ -n "$TARGET" ] && [ -f "$TARGET" ] && [ "$(stat -c '%d:%i' "$APK" 2>/dev/null)" = "$(stat -c '%d:%i' "$TARGET" 2>/dev/null)" ]; then ACTIVE=1; fi
 {operation}
-"#, pkg=quote(package), module=quote(&module))).await?;
-    if remove {
-        if !text.contains("ROOT_INSTALL_DETACHED") {
-            return Err("Pelepasan mount belum terverifikasi".into());
+"#,
+            pkg = quote(package),
+            module = quote(module),
+            apk = quote(&apk_full),
+            operation = operation
+        ))
+        .await?;
+        if remove && !text.contains("ROOT_INSTALL_DETACHED") {
+            return Err(format!("Pelepasan mount {} belum terverifikasi", package));
         }
+        if !remove && text.contains("ROOT_INSTALL_ACTIVE=1") {
+            mounted_apps.push(package.clone());
+        }
+    }
+
+    if remove {
         let _ = tokio::fs::remove_file(record_path).await;
         return Ok(
             serde_json::json!({"success":true,"verified":true,"mounted":false,"message":"Mount hasil patch dilepas dan pemasangan boot dinonaktifkan"}),
         );
     }
-    let active = text.contains("ROOT_INSTALL_ACTIVE=1");
-    Ok(
-        serde_json::json!({"mounted":active,"verified":true,"apps":if active { vec![package] } else { vec![] }}),
-    )
+
+    let active = !mounted_apps.is_empty();
+    Ok(serde_json::json!({"mounted":active,"verified":true,"apps":mounted_apps}))
 }
 
 #[cfg(test)]

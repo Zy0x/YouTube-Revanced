@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'rvx-shell-v2.2.2';
+const SHELL_CACHE = 'rvx-shell-v2.2.8';
 const METADATA_CACHE = 'rvx-metadata-v2';
 const ARTIFACT_CACHE = 'rvx-immutable-v1';
 
@@ -44,6 +44,7 @@ const SHELL_ASSETS = [
   './js/ui-theme.js',
   './js/ui-microg.js',
   './js/ui-morphe-engine.js',
+  './js/ui-module-maker.js',
   './js/ui-preset.js',
   './js/ui-smart-recovery.js',
   './js/ui-dashboard.js',

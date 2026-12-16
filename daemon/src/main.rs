@@ -15,6 +15,7 @@ mod cli;
 mod dependencies;
 mod embedded;
 mod jre;
+mod module_maker;
 mod patcher;
 mod patcher_io;
 mod reseam_runner;

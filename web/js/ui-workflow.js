@@ -142,7 +142,7 @@ function renderBuildResult() {
   const pkgNote = document.getElementById('resultPackageNote');
 
   if (!result || !session.path) {
-    ['btnResultSaveApk', 'btnResultMount', 'btnResultInstallApk', 'btnResultReplaceConflict', 'btnResultShizukuSetup', 'btnResultZip', 'btnResultOpenApp', 'btnResultSystemInstaller']
+    ['btnResultSaveApk', 'btnResultMount', 'btnResultInstallApk', 'btnResultReplaceConflict', 'btnResultShizukuSetup', 'btnResultZip', 'btnResultOpenApp', 'btnResultSystemInstaller', 'btnResultCustomizeModule']
       .forEach(id => document.getElementById(id)?.classList.add('hidden'));
     document.getElementById('btnResultSaveApk')?.classList.toggle('hidden', !(result && session.blob));
     pkgNote?.classList.add('hidden');
@@ -152,6 +152,7 @@ function renderBuildResult() {
     setResultButtonState('btnResultReplaceConflict', { visible: false });
     setResultButtonState('btnResultShizukuSetup', { visible: false });
     document.getElementById('btnResultSystemInstaller')?.classList.add('hidden');
+    document.getElementById('btnResultCustomizeModule')?.classList.remove('hidden');
     document.getElementById('btnWizardRootInstall')?.classList.toggle('hidden', !hasRoot);
     document.getElementById('btnWizardSaveFile')?.classList.remove('hidden');
 
@@ -179,6 +180,7 @@ function renderBuildResult() {
     // Non-root mode: clean install + open flow, never show Root module ZIP actions.
     document.getElementById('btnWizardRootInstall')?.classList.add('hidden');
     document.getElementById('btnWizardSaveFile')?.classList.add('hidden');
+    document.getElementById('btnResultCustomizeModule')?.classList.add('hidden');
     setResultButtonState('btnResultMount', { visible: false });
     setResultButtonState('btnResultZip', { visible: false });
 

@@ -76,6 +76,7 @@ function rvxHasBackNavTarget() {
     'sourcesModal',
     'presetSheetModal',
     'buildProgressModal',
+    'moduleMakerModal',
     'silentDevModal'
   ];
   for (const id of modalIds) {
@@ -225,6 +226,14 @@ window.RVXHandleBackGesture = function() {
   const rootGmsConfirmModal = document.getElementById('rootGmsConfirmModal');
   if (rootGmsConfirmModal && !rootGmsConfirmModal.classList.contains('hidden')) {
     rootGmsConfirmModal.classList.add('hidden');
+    syncPwaHistory();
+    return true;
+  }
+
+  const moduleMakerModal = document.getElementById('moduleMakerModal');
+  if (moduleMakerModal && !moduleMakerModal.classList.contains('hidden')) {
+    if (typeof closeModuleMakerModal === 'function') closeModuleMakerModal();
+    else moduleMakerModal.classList.add('hidden');
     syncPwaHistory();
     return true;
   }
@@ -398,6 +407,8 @@ function handleSmartOutsideDismiss(event) {
       closeWizardSourcePicker();
     } else if (target.id === 'modalPatchTagPicker' && typeof closePatchTagPicker === 'function') {
       closePatchTagPicker();
+    } else if (target.id === 'moduleMakerModal' && typeof closeModuleMakerModal === 'function') {
+      closeModuleMakerModal();
     } else {
       target.classList.add('hidden');
     }

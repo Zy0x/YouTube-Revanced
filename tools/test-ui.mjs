@@ -2539,3 +2539,86 @@ test('Storage containment keeps keystore in Workspace and Output grouped per app
   vm.runInContext(engineSrc, sandbox);
   assert.equal(sandbox.getPersistentKeystorePath(), '/sdcard/MyCustomDir/Workspace/keystore/morphe.keystore');
 });
+
+test('Module Maker standardizes *-RVext naming, dynamic module.prop, Play Store Guard, and updater compatibility', () => {
+  const mmSrc = read('daemon/src/module_maker.rs');
+  const rootSrc = read('daemon/src/root_install.rs');
+  const packSrc = read('daemon/src/cli/pack.rs');
+  const modApiSrc = read('daemon/src/api/mod.rs');
+  const updateYmlSrc = read('.github/workflows/update.yml');
+  const javaUpdaterSrc = read('updater-check-addon/src/app/morphe/extension/jhc/UpdateNetworkClient.java');
+  const uiMmSrc = read('web/js/ui-module-maker.js');
+  const indexHtml = read('web/index.html');
+  const navSrc = read('web/js/ui-navigation.js');
+  const workflowSrc = read('web/js/ui-workflow.js');
+
+  // 1. Rust Module Maker & root_install alignment
+  assert.match(mmSrc, /module_id = format!\("\{\}-RVext"/);
+  assert.match(mmSrc, /"YouTube-RVX".to_string\(\)/);
+  assert.match(mmSrc, /UPDATE \$TBL SET auto_update=2/);
+  assert.match(mmSrc, /am force-stop com\.android\.vending/);
+  assert.match(mmSrc, /zygisk-detach/);
+  assert.match(mmSrc, /app_manifest\.tsv/);
+  assert.match(packSrc, /"app_manifest\.tsv"/);
+  assert.match(rootSrc, /crate::module_maker::build_module_scripts/);
+  assert.match(rootSrc, /RVX_NO_LAUNCH=1/);
+  assert.match(modApiSrc, /\/module\/config/);
+  assert.match(modApiSrc, /\/module\/candidates/);
+
+  // 2. Updater compatibility for legacy & *-RVext assets
+  assert.match(updateYmlSrc, /YouTube\\\.RVX\\\.\.\+\|YouTube-RVext-/);
+  assert.match(javaUpdaterSrc, /name\.contains\("rvext"\)/);
+
+  // 3. UI DOM, navigation & live preview behavior
+  assert.match(indexHtml, /id="moduleMakerModal"/);
+  assert.match(indexHtml, /id="btnOpenModuleMaker"/);
+  assert.match(indexHtml, /id="btnResultCustomizeModule"/);
+  assert.match(navSrc, /moduleMakerModal/);
+  assert.match(workflowSrc, /btnResultCustomizeModule/);
+
+  const previewEl = { textContent: '' };
+  const mkMock = props => ({ ...props, addEventListener: () => {} });
+  const elements = new Map([
+    ['mmModuleId', mkMock({ value: 'YouTube-RVext' })],
+    ['mmModuleName', mkMock({ value: 'YouTube RVext' })],
+    ['mmVersion', mkMock({ value: 'v21.45.90' })],
+    ['mmVersionSuffix', mkMock({ value: 'R1' })],
+    ['mmVersionCode', mkMock({ value: '20261216' })],
+    ['mmAuthor', mkMock({ value: 'RVext Patcher' })],
+    ['mmDescription', mkMock({ value: '{app} v{version} via {engine}' })],
+    ['mmUpdateJsonUrl', mkMock({ value: 'https://raw.githubusercontent.com/Zy0x/YouTube-Revanced/main/update.json' })],
+    ['mmPlayStoreMode', mkMock({ value: 'auto' })],
+    ['mmExtraExclude', mkMock({ value: 'com.reddit.frontpage' })],
+    ['mmIncludeStock', mkMock({ checked: true })],
+    ['mmNotifyBoot', mkMock({ checked: true })],
+    ['mmAutoLaunch', mkMock({ checked: true })],
+    ['mmGenUpdateJson', mkMock({ checked: false })],
+    ['mmPropPreview', previewEl],
+  ]);
+  const sandbox = {
+    STATE: {
+      currentSource: 'anddea',
+      currentTag: 'v5.0.0-dev.2',
+      currentSourceFormat: 'reseam',
+      buildSession: {
+        path: '/sdcard/Rvext/Output/YouTube/YouTube.RVX.v21.45.90-Root.apk',
+        package: 'com.google.android.youtube',
+        version: '21.45.90'
+      }
+    },
+    window: {},
+    document: {
+      readyState: 'complete',
+      getElementById: id => elements.get(id) || null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${uiMmSrc}\nwindow.updateModulePropPreview();`, sandbox);
+  assert.match(previewEl.textContent, /^id=YouTube-RVext$/m);
+  assert.match(previewEl.textContent, /^version=v21\.45\.90-R1$/m);
+  assert.match(previewEl.textContent, /^versionCode=20261216$/m);
+  assert.match(previewEl.textContent, /^description=YouTube v21\.45\.90-R1 via Reseam$/m);
+  assert.match(previewEl.textContent, /^updateJson=https:\/\/raw\.githubusercontent\.com/m);
+});

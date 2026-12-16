@@ -720,10 +720,10 @@ final class UpdateNetworkClient {
             if (isMusic && !name.contains("music")) continue;
             if (!isMusic && name.contains("music")) continue;
 
-            // 3. Brand separation (RVX vs Morphe):
+            // 3. Brand separation (RVX/RVext vs Morphe):
             if (isRvx) {
                 if (name.contains("morphe")) continue;
-                if (!name.contains("rvx")) continue;
+                if (!name.contains("rvx") && !name.contains("rvext")) continue;
             } else {
                 if (!name.contains("morphe")) continue;
                 if (name.contains("revanced-extended") || name.contains("extended")) continue;

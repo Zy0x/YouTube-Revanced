@@ -1028,18 +1028,20 @@ fn extract_youtube_nonroot_version(asset_name: &str) -> Option<String> {
     if !lower.ends_with(".apk") || lower.contains("patcher") {
         return None;
     }
-    let marker = ".v";
-    let start = lower.find(marker)? + marker.len();
-    let rest = &asset_name[start..];
-    let digits: String = rest
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.')
-        .collect();
-    if parse_numeric_semver(&digits).is_some_and(|parts| parts.len() >= 2) {
-        Some(digits)
-    } else {
-        None
+    for marker in [".v", "-v"] {
+        if let Some(pos) = lower.find(marker) {
+            let start = pos + marker.len();
+            let rest = &asset_name[start..];
+            let digits: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '.')
+                .collect();
+            if parse_numeric_semver(&digits).is_some_and(|parts| parts.len() >= 2) {
+                return Some(digits);
+            }
+        }
     }
+    None
 }
 
 fn select_preferred_patcher_asset<'a>(assets: &'a [Value]) -> Option<(String, String, String)> {

@@ -20,8 +20,9 @@ use serde_json::json;
 
 use downloads::{create_download_plan, download_stock_apk, import_local_apk};
 use patch::{
-    export_zip, get_app_info, get_health, get_mount_status, get_status, get_youtube_info,
-    install_jre, install_root, mount_apps, shutdown_daemon, start_patch, stream_logs, umount_apps,
+    export_zip, get_app_info, get_health, get_module_candidates, get_module_config,
+    get_mount_status, get_status, get_youtube_info, install_jre, install_root, mount_apps,
+    save_module_config_handler, shutdown_daemon, start_patch, stream_logs, umount_apps,
 };
 use previews::{get_option_previews, upload_option_assets};
 use releases::{get_app_updates, get_source_manifest, get_source_releases};
@@ -59,6 +60,8 @@ pub fn router(state: AppState) -> Router {
         .route("/patch/mount-status", get(get_mount_status))
         .route("/patch/export-zip", post(export_zip))
         .route("/patch/install-root", post(install_root))
+        .route("/module/config", get(get_module_config).put(save_module_config_handler))
+        .route("/module/candidates", get(get_module_candidates))
         .route("/system/shutdown", post(shutdown_daemon))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
