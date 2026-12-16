@@ -49,6 +49,18 @@
     }
   }
 
+  function daemonBase() {
+    return typeof STATE !== 'undefined' && STATE?.daemonUrl ? STATE.daemonUrl : '';
+  }
+
+  async function ensureModuleDaemonReady() {
+    if (typeof STATE !== 'undefined' && STATE?.daemonOnline) return true;
+    if (typeof checkDaemonStatus === 'function') {
+      try { await checkDaemonStatus(); } catch (_) {}
+    }
+    return Boolean(typeof STATE !== 'undefined' && STATE?.daemonOnline);
+  }
+
   function getSelectedCandidates() {
     const chosen = MM_STATE.candidates.filter(c => MM_STATE.selectedPaths.has(c.path));
     if (chosen.length > 0) return chosen;
@@ -145,7 +157,24 @@
 
     const rootBtn = document.getElementById('btnMmInstallRoot');
     if (rootBtn) {
-      const hasRoot = Boolean(window.RVXNativeBridge?.getInstallCapabilities?.()?.rootAvailable || STATE?.systemInfo?.root_available);
+      let nativeRoot = false;
+      try {
+        const bridge = window.RVXNativeBridge;
+        if (typeof bridge?.getInstallCapabilities === 'function') {
+          const rawCaps = bridge.getInstallCapabilities(first?.package || '');
+          const parsedCaps = typeof rawCaps === 'string' ? JSON.parse(rawCaps || '{}') : rawCaps;
+          nativeRoot = Boolean(parsedCaps?.rootAvailable);
+        }
+        if (!nativeRoot && typeof bridge?.isRootAvailable === 'function') {
+          nativeRoot = Boolean(bridge.isRootAvailable());
+        }
+      } catch (_) {}
+      const hasRoot = Boolean(
+        nativeRoot ||
+        STATE?.daemonStatus?.root_available === true ||
+        STATE?.daemonStatus?.root_installer_available === true ||
+        STATE?.systemInfo?.root_available
+      );
       rootBtn.classList.toggle('hidden', !(hasRoot && selected.length === 1));
     }
     updateModulePropPreview();
@@ -261,17 +290,20 @@
     if (typeof closeAllRvxFloatingMenus === 'function') closeAllRvxFloatingMenus();
     modal.classList.remove('hidden');
     if (typeof syncPwaHistory === 'function') syncPwaHistory();
-    setModuleMakerStatus('');
+    setModuleMakerStatus('Memuat daftar APK dan profil modul…');
 
-    if (!STATE?.daemonUrl) {
+    if (!(await ensureModuleDaemonReady())) {
       setModuleMakerStatus('Daemon lokal belum aktif. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      renderCandidatesList();
+      syncDefaultFieldsFromSelection();
       return;
     }
 
+    const base = daemonBase();
     try {
       const [cfgRes, candRes] = await Promise.all([
-        fetch(`${STATE.daemonUrl}/api/v1/module/config`, { headers: daemonAuthHeaders() }),
-        fetch(`${STATE.daemonUrl}/api/v1/module/candidates`, { headers: daemonAuthHeaders() }),
+        fetch(`${base}/api/v1/module/config`, { headers: daemonAuthHeaders() }),
+        fetch(`${base}/api/v1/module/candidates`, { headers: daemonAuthHeaders() }),
       ]);
       if (cfgRes.ok) {
         const cfgData = await cfgRes.json();
@@ -282,6 +314,7 @@
         const candData = await candRes.json();
         MM_STATE.candidates = Array.isArray(candData.candidates) ? candData.candidates : [];
       }
+      setModuleMakerStatus('');
     } catch (err) {
       setModuleMakerStatus(`Gagal memuat data modul: ${err.message}`, 'text-danger');
     }
@@ -305,10 +338,16 @@
   }
 
   async function saveProfileOnly() {
-    if (!STATE?.daemonUrl) return;
+    if (!(await ensureModuleDaemonReady())) {
+      setModuleMakerStatus('Daemon lokal belum siap. Muat ulang halaman lalu coba simpan lagi.', 'text-danger');
+      return;
+    }
     const cfg = readFormConfig();
+    const btn = document.getElementById('btnMmSaveProfile');
+    if (btn) btn.disabled = true;
+    setModuleMakerStatus('Menyimpan profil Module Maker…');
     try {
-      const res = await fetch(`${STATE.daemonUrl}/api/v1/module/config`, {
+      const res = await fetch(`${daemonBase()}/api/v1/module/config`, {
         method: 'PUT',
         headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(cfg),
@@ -316,14 +355,20 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       MM_STATE.savedConfig = cfg;
-      setModuleMakerStatus('Profil Module Maker disimpan untuk build Root & ZIP berikutnya.', 'text-success');
+      setModuleMakerStatus('✓ Profil Module Maker tersimpan dan otomatis dipakai untuk Root & ZIP berikutnya.', 'text-success');
+      if (typeof showRvxToast === 'function') showRvxToast('Profil Module Maker tersimpan!');
     } catch (err) {
       setModuleMakerStatus(`Gagal menyimpan profil: ${err.message}`, 'text-danger');
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
   async function buildModuleZipFromMaker() {
-    if (!STATE?.daemonUrl) return;
+    if (!(await ensureModuleDaemonReady())) {
+      setModuleMakerStatus('Daemon lokal belum siap. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      return;
+    }
     const selected = getSelectedCandidates();
     if (!selected.length) {
       setModuleMakerStatus('Pilih minimal 1 APK hasil patch untuk dibuat menjadi modul ZIP.', 'text-danger');
@@ -334,7 +379,7 @@
     if (btn) btn.disabled = true;
     setModuleMakerStatus(`Mengemas modul ${cfg.moduleId || 'RVext'} (${selected.length} aplikasi)…`);
     try {
-      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/export-zip`, {
+      const res = await fetch(`${daemonBase()}/api/v1/patch/export-zip`, {
         method: 'POST',
         headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
@@ -360,7 +405,10 @@
   }
 
   async function installRootFromMaker() {
-    if (!STATE?.daemonUrl) return;
+    if (!(await ensureModuleDaemonReady())) {
+      setModuleMakerStatus('Daemon lokal belum siap. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      return;
+    }
     const selected = getSelectedCandidates();
     if (selected.length !== 1) {
       setModuleMakerStatus('Pemasangan root langsung hanya mendukung 1 aplikasi per eksekusi.', 'text-danger');
@@ -371,7 +419,7 @@
     if (btn) btn.disabled = true;
     setModuleMakerStatus(`Memasang modul ${cfg.moduleId || 'RVext'} melalui akses Root…`);
     try {
-      const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/install-root`, {
+      const res = await fetch(`${daemonBase()}/api/v1/patch/install-root`, {
         method: 'POST',
         headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({

@@ -993,9 +993,12 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 }
 
 /* Module Maker (*-RVext) Modal */
-.mm-sheet-card { width: min(100%, 620px) !important; max-height: 90dvh !important; }
-.mm-modal-body { display: grid; gap: 12px; }
-.mm-candidates-list { display: grid; gap: 8px; max-height: 170px; overflow-y: auto; padding-right: 2px; }
+.mm-sheet-card { width: min(100%, 620px) !important; max-height: 88dvh !important; display: flex; flex-direction: column; overflow: hidden; }
+.mm-sheet-card > .modal-header { flex: 0 0 auto; }
+.mm-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 2px; }
+.mm-modal-body > .settings-group,
+.mm-modal-body > .mm-actions-footer { flex-shrink: 0; }
+.mm-candidates-list { display: flex; flex-direction: column; gap: 8px; max-height: 170px; overflow-y: auto; padding-right: 2px; }
 .mm-candidate-item { display: flex; align-items: flex-start; gap: 10px; min-height: 48px; padding: 10px 12px; border: 1px solid var(--m3-outline-variant); border-radius: 14px; background: var(--m3-surface-container); cursor: pointer; }
 .mm-candidate-item input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--m3-primary); flex: 0 0 auto; }
 .mm-candidate-meta { display: grid; gap: 2px; min-width: 0; }

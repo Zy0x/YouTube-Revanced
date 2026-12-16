@@ -1,3 +1,6 @@
+## v2.2.9 (2026-12-16)
+- **Perbaikan Koneksi Same-Origin & Tata Letak Modal Module Maker:** Memperbaiki deteksi koneksi lokal pada jendela **Module Maker (`*-RVext`)** agar langsung memuat daftar APK, menyimpan profil (`Simpan Profil`), dan mengekspor ZIP modul pada runtime aplikasi Android (`same-origin`), serta membuat header modal tetap terjepit rapi saat isi formulir digulir di layar ponsel.
+
 ## v2.2.8 (2026-12-16)
 - **Module Maker `*-RVext`, Kustomisasi `module.prop`, Multi-App Bundle, & Play Store Guard:** Menyeragamkan identitas modul root menjadi `*-RVext` (`YouTube-RVext`, `YTMusic-RVext`, dst.) beserta pembersihan otomatis modul lama agar tidak bentrok, menghadirkan jendela **Module Maker** untuk mengubah `id`, `name`, `version`/suffix, `versionCode` otomatis (`YYYYMMDD`), `author`, `description` (dengan token & preset siap pakai), serta `updateJson` beserta ekspor `update.json` opsional, mendukung pengemasan Multi-App ZIP (`Suite-RVext`), menyatukan generator pemasangan langsung Root dengan modul ZIP, memperbaiki pengecualian pembaruan Play Store pada skrip modul (`appstate` + deteksi jalur `sqlite3` + integrasi *Zygisk-Detach*), dan memastikan deteksi pembaruan Non-Root serta Root Manager tetap kompatibel dengan rilis maupun modul versi sebelumnya.
 

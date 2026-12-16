@@ -2622,3 +2622,86 @@ test('Module Maker standardizes *-RVext naming, dynamic module.prop, Play Store 
   assert.match(previewEl.textContent, /^description=YouTube v21\.45\.90-R1 via Reseam$/m);
   assert.match(previewEl.textContent, /^updateJson=https:\/\/raw\.githubusercontent\.com/m);
 });
+
+test('Module Maker connects on same-origin Android WebView (daemonOnline=true with empty daemonUrl)', async () => {
+  const uiMmSrc = read('web/js/ui-module-maker.js');
+  const matCss = read('web/css/material3.css');
+  assert.match(matCss, /\.mm-sheet-card\s*\{[^}]*display:\s*flex;\s*flex-direction:\s*column;/);
+  assert.match(matCss, /\.mm-modal-body\s*\{[^}]*flex:\s*1 1 auto;\s*min-height:\s*0;\s*overflow-y:\s*auto;/);
+
+  const calls = [];
+  const listeners = new Map();
+  const mkMock = (id, props) => ({
+    ...props,
+    appendChild: () => {},
+    addEventListener: (ev, fn) => listeners.set(`${id}:${ev}`, fn),
+    classList: { add: () => {}, remove: () => {}, toggle: () => {} }
+  });
+  const elements = new Map([
+    ['moduleMakerModal', mkMock('moduleMakerModal', {})],
+    ['mmCandidatesList', mkMock('mmCandidatesList', { innerHTML: '' })],
+    ['mmModuleId', mkMock('mmModuleId', { value: '' })],
+    ['mmModuleName', mkMock('mmModuleName', { value: '' })],
+    ['mmVersion', mkMock('mmVersion', { value: '' })],
+    ['mmVersionSuffix', mkMock('mmVersionSuffix', { value: '' })],
+    ['mmVersionCode', mkMock('mmVersionCode', { value: '' })],
+    ['mmAuthor', mkMock('mmAuthor', { value: '' })],
+    ['mmDescription', mkMock('mmDescription', { value: '' })],
+    ['mmUpdateJsonUrl', mkMock('mmUpdateJsonUrl', { value: '' })],
+    ['mmPlayStoreMode', mkMock('mmPlayStoreMode', { value: 'auto' })],
+    ['mmExtraExclude', mkMock('mmExtraExclude', { value: '' })],
+    ['mmIncludeStock', mkMock('mmIncludeStock', { checked: true })],
+    ['mmNotifyBoot', mkMock('mmNotifyBoot', { checked: true })],
+    ['mmAutoLaunch', mkMock('mmAutoLaunch', { checked: true })],
+    ['mmGenUpdateJson', mkMock('mmGenUpdateJson', { checked: false })],
+    ['mmPropPreview', mkMock('mmPropPreview', { textContent: '' })],
+    ['mmStatusAlert', mkMock('mmStatusAlert', { textContent: '', className: '' })],
+    ['btnMmInstallRoot', mkMock('btnMmInstallRoot', { disabled: false })],
+    ['btnMmSaveProfile', mkMock('btnMmSaveProfile', { disabled: false })],
+  ]);
+
+  let capArg = null;
+  const sandbox = {
+    STATE: { daemonOnline: true, daemonUrl: '' },
+    daemonAuthHeaders: (h = {}) => h,
+    fetch: async (url, init = {}) => {
+      calls.push({ url, method: init.method || 'GET', body: init.body || null });
+      if (url === '/api/v1/module/config' && (!init.method || init.method === 'GET')) {
+        return { ok: true, json: async () => ({ config: {}, defaults: { versionCode: 20261216, date: '2026-12-16' } }) };
+      }
+      if (url === '/api/v1/module/candidates') {
+        return { ok: true, json: async () => ({ candidates: [{ path: '/sdcard/Rvext/Output/YouTube/YouTube.RVX.v21.45.90-Root.apk', fileName: 'YouTube.RVX.v21.45.90-Root.apk', package: 'com.google.android.youtube', version: '21.45.90', label: 'YouTube', isRoot: true, hasStockCache: true, bytes: 115008353 }] }) };
+      }
+      if (url === '/api/v1/module/config' && init.method === 'PUT') {
+        return { ok: true, json: async () => ({ success: true }) };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    },
+    window: {
+      RVXNativeBridge: {
+        getInstallCapabilities: pkg => {
+          capArg = pkg;
+          return JSON.stringify({ rootAvailable: true });
+        }
+      }
+    },
+    document: {
+      readyState: 'complete',
+      createElement: () => ({ className: '', type: '', checked: false, textContent: '', addEventListener: () => {}, append: () => {}, appendChild: () => {} }),
+      getElementById: id => elements.get(id) || null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(uiMmSrc, sandbox);
+  await sandbox.window.openModuleMakerModal();
+  assert.equal(calls.some(c => c.url === '/api/v1/module/candidates'), true);
+  assert.equal(elements.get('mmModuleId').value, 'YouTube-RVext');
+  assert.equal(capArg, 'com.google.android.youtube');
+  assert.match(elements.get('mmPropPreview').textContent, /^id=YouTube-RVext$/m);
+
+  await listeners.get('btnMmSaveProfile:click')();
+  assert.equal(calls.some(c => c.url === '/api/v1/module/config' && c.method === 'PUT'), true);
+  assert.match(elements.get('mmStatusAlert').textContent, /tersimpan/i);
+});
