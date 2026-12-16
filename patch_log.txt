@@ -1,147 +1,733 @@
-Root Access: true
-Architecture: arm64-v8a
-App: YouTube v21.39.525
-CLI: assets/Morphe-CLI-v2.3.0.jar
-Patches: assets/Anddea/Patches-v4.4.0-dev.8.mpp
-Arguments: -e Disable edge-to-edge display -e Override certificate pinning -e Spoof Wi-Fi connection -e Spoof signature -OpackageName= -OcertificateData= -e Ambient mode control -e App refresh rate -e Bypass URL redirects -e Bypass image region restrictions -e Captions -e Change form factor -e Change player flyout menu toggles -e Change share sheet -e Change start page -e Copy text -e Custom DPI -e Custom Shorts action buttons -OiconType=cairo -e Custom double tap length -OdoubleTapLengthArrays=3, 5, 10, 15, 20, 30, 60, 120, 180 -e DeArrow -e Description components -e Disable QUIC protocol -e Disable auto feed refresh -e Disable forced auto captions -e Disable haptic feedback -e Disable layout updates -e Disable playlist autoplay -e Disable resuming Miniplayer on startup -e Disable resuming Shorts on startup -e Disable scrolling speed limit -e Disable sign in to TV popup -e Download post images -e Enable debug logging -e Enable gradient loading screen -e Feed video actions -e Force original audio -e Fullscreen components -e Fullscreen video scale -e Gemini -e GmsCore support -OgmsCoreVendorGroupId=app.revanced -OcheckGmsCore=true -OdisableCoreServices=false -OpackageNameYouTube=anddea.youtube -OpackageNameYouTubeMusic=anddea.youtube.music -OpatchAllManifest=false -e Hide action buttons -e Hide ads -e Hide comments components -e Hide feed components -e Hide feed flyout menu -e Hide layout components -e Hide player buttons -e Hide player flyout menu -e Hook download actions -e Miniplayer -e Navigation bar components -e Open channel of live avatar -e Open links externally -e Overlay buttons -OiconType=rounded -ObottomMargin=2.5dip -OwiderButtonsSpace=false -OchangeTopButtons=true -e Override YouTube Music buttons -e Picture-in-picture button -e Playback buffer -e Playback in feeds -e Player components -e Playlist improvements -e PoToken provider -e Preferred caption language -e Reload video -e Remember livestream playback position -e Remove background playback restrictions -e Remove viewer discretion dialog -e Restore original titles -e Return YouTube Dislike -e Return YouTube Username -e Sanitize sharing links -e Save to Watch later -e Search comments -e Seekbar components -e Set transcript cookies -e Settings for YouTube -OrvxSettingsLabel=RVX -e Settings menu filter -e Shorts components -e Skip silence -e Snack bar components -OcornerRadius=8.0dip -OapplyCornerRadiusToPlaylistBottomBar=false -OdarkThemeBackgroundColor=@color/yt_black3 -OlightThemeBackgroundColor=@color/yt_white3 -OstrokeColor= -e SponsorBlock -ONewSegmentAlignment=right -e Spoof app version -e Spoof video streams -e Spoof watch history -e Swipe controls -e Theme -OdarkThemeColor=#FF000000 -OlightThemeColor=#FFFFFFFF -OprecompileLegacyThemes=false -e Toolbar components -e Translate live chat -e Translations for YouTube -OcustomTranslations= -OselectedTranslations=ar, az-rAZ, be-rBY, bg-rBG, cs-rCZ, da-rDK, de-rDE, el-rGR, en-rGB, en-rUS, es-rES, es-rUS, fa-rIR, fil-rPH, fr-rFR, ga-rIE, hu-rHU, id-rID, in, it-rIT, iw-rIL, ja-rJP, ko-rKR, lo-rLA, my-rMM, nl-rNL, pa-rIN, pl-rPL, pt-rBR, ru-rRU, sk-rSK, sv-rSE, ta-rIN, tr-rTR, uk-rUA, ur-rPK, uz-rUZ, vi-rVN, zh-rCN, zh-rTW -OselectedStringResources=af, am, ar, ar-rXB, as, az, b+es+419, b+sr+Latn, be, bg, bn, bs, ca, cs, da, de, el, en-rAU, en-rCA, en-rGB, en-rIN, en-rXA, en-rXC, es, es-rUS, et, eu, fa, fi, fil-rPH, fr, fr-rCA, gl, gu, hi, hr, hu, hy, id, in, is, it, iw, ja, ka, kk, km, kn, ko, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, nb, ne, nl, no, or, pa, pl, pt, pt-rBR, pt-rPT, ro, ru, si, sk, sl, sq, sr, sv, sw, ta, te, th, tl, tr, uk, ur, uz, vi, zh, zh-rCN, zh-rHK, zh-rTW, zu -e Ungroup notifications -e Unlock queue -e Video playback -e Visual preferences icons for YouTube -OsettingsMenuIcon=extension -OapplyToAll=true -e Voice Over Translation -e Wide search bar -e Hide Shorts dimming -e Hide accessibility controls dialog -e Hide shortcuts -Oexplore=false -Osubscriptions=false -Osearch=false -Oshorts=false
+=== RVext Patcher — Ringkasan & Log Patch ===
+Aplikasi        : com.google.android.youtube -> anddea.youtube
+Versi           : 21.45.90
+Mode            : Non-root
+Mesin           : Reseam
+Sumber Patch    : anddea/revanced-patches (v5.0.0-dev.2)
+SHA-256 Bundle  : 5e3c313161abdc69f4cdeef70386a0a7d38faa2f5b421e9a1719c40fd578805e
+SHA-256 Output  : ec5df28ec367055dc72a05cc63855604e7d87f19705a4a6f7d08e08ebb41f084
+Patch Aktif (98) : app.morphe.patches.all.misc.display.edgetoedge.edgeToEdgeDisplayPatch, app.morphe.patches.all.misc.network.overrideCertificatePinningPatch, app.morphe.patches.all.misc.connectivity.wifi.spoof.spoofWifiPatch, app.morphe.patches.all.misc.signature.spoofSignaturePatch, app.morphe.patches.youtube.player.ambientmode.ambientModeSwitchPatch, app.morphe.patches.youtube.misc.refreshrate.appRefreshRatePatch, app.morphe.patches.youtube.misc.openlinks.directly.bypassURLRedirectsPatch, app.morphe.patches.youtube.alternative.thumbnails.bypassImageRegionRestrictionsPatch, app.morphe.patches.youtube.general.autocaptions.captionsPatch, app.morphe.patches.youtube.general.formfactor.changeFormFactorPatch, app.morphe.patches.youtube.player.flyoutmenu.toggle.changeTogglePatch, app.morphe.patches.youtube.misc.share.shareSheetPatch, app.morphe.patches.youtube.general.startpage.changeStartPagePatch, app.morphe.patches.youtube.interaction.copytext.copyTextPatch, app.morphe.patches.youtube.general.dpi.customDpiPatch, app.morphe.patches.youtube.layout.actionbuttons.shortsActionButtonsPatch, app.morphe.patches.youtube.layout.doubletaplength.doubleTapLengthPatch, app.morphe.patches.youtube.layout.dearrow.deArrowPatch, app.morphe.patches.youtube.player.descriptions.descriptionComponentsPatch, app.morphe.patches.youtube.misc.quic.quicProtocolPatch, app.morphe.patches.youtube.layout.feedrefresh.disableAutoFeedRefreshPatch, app.morphe.patches.youtube.general.autocaptions.autoCaptionsPatch, app.morphe.patches.youtube.player.hapticfeedback.hapticFeedbackPatch, app.morphe.patches.youtube.general.updates.layoutUpdatesPatch, app.morphe.patches.youtube.layout.playlistautoplay.disablePlaylistAutoplayPatch, app.morphe.patches.youtube.player.miniplayer.startup.resumingMiniplayerOnStartupPatch, app.morphe.patches.youtube.shorts.startupshortsreset.resumingShortsOnStartupPatch, app.morphe.patches.youtube.layout.scrolling.disableScrollSpeedLimitPatch, app.morphe.patches.youtube.general.signintotvpopup.signInToTvPopupPatch, app.morphe.patches.youtube.interaction.postimages.postImageDownloadPatch, app.morphe.patches.youtube.misc.debugging.debuggingPatch, app.morphe.patches.youtube.general.loadingscreen.gradientLoadingScreenPatch, app.morphe.patches.youtube.interaction.feedactions.feedVideoActionsPatch, app.morphe.patches.youtube.general.audiotracks.audioTracksPatch, app.morphe.patches.youtube.player.fullscreen.fullscreenComponentsPatch, app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScalePatch, app.morphe.patches.youtube.video.gemini.geminiPatch, app.morphe.patches.youtube.player.action.actionButtonsPatch, app.morphe.patches.youtube.ads.general.adsPatch, app.morphe.patches.youtube.player.comments.commentsComponentPatch, app.morphe.patches.youtube.feed.components.feedComponentsPatch, app.morphe.patches.youtube.feed.flyoutmenu.feedFlyoutMenuPatch, app.morphe.patches.youtube.general.components.layoutComponentsPatch, app.morphe.patches.youtube.player.buttons.playerButtonsPatch, app.morphe.patches.youtube.player.flyoutmenu.hide.playerFlyoutMenuPatch, app.morphe.patches.youtube.general.downloads.downloadActionsPatch, app.morphe.patches.youtube.player.miniplayer.general.miniplayerPatch, app.morphe.patches.youtube.general.navigation.navigationBarComponentsPatch, app.morphe.patches.youtube.layout.livering.openChannelOfLiveAvatarPatch, app.morphe.patches.youtube.misc.openlinks.externally.openLinksExternallyPatch, app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsPatch, app.morphe.patches.youtube.layout.music.overrideYouTubeMusicButtonsPatch, app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonPatch, app.morphe.patches.youtube.video.buffer.playbackBufferPatch, app.morphe.patches.youtube.layout.playbackinfeeds.playbackInFeedsPatch, app.morphe.patches.youtube.player.components.playerComponentsPatch, app.morphe.patches.youtube.interaction.playlist.playlistPatch, app.morphe.patches.youtube.misc.potoken.poTokenProviderPatch, app.morphe.patches.youtube.general.autocaptions.preferredCaptionLanguagePatch, app.morphe.patches.youtube.interaction.reload.reloadVideoPatch, app.morphe.patches.youtube.video.livestreams.rememberLivestreamPositionPatch, app.morphe.patches.youtube.misc.backgroundplayback.backgroundPlaybackPatch, app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogPatch, app.morphe.patches.youtube.layout.originaltitles.restoreOriginalTitlesPatch, app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikePatch, app.morphe.patches.youtube.utils.returnyoutubeusername.returnYouTubeUsernamePatch, app.morphe.patches.youtube.misc.tracking.sanitizeUrlQueryPatch, app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonPatch, app.morphe.patches.youtube.interaction.searchcomments.searchCommentsPatch, app.morphe.patches.youtube.player.seekbar.seekbarComponentsPatch, app.morphe.patches.youtube.general.transcript.autoCaptionsPatch, app.morphe.patches.youtube.utils.settings.settingsPatch, app.morphe.patches.youtube.layout.hide.settingsmenu.hideSettingsMenuFilterPatch, app.morphe.patches.youtube.shorts.components.shortsComponentPatch, app.morphe.patches.youtube.video.audio.skipSilencePatch, app.morphe.patches.youtube.general.snackbar.snackBarComponentsPatch, app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockPatch, app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionPatch, app.morphe.patches.youtube.utils.fix.streamingdata.spoofStreamingDataPatch, app.morphe.patches.youtube.misc.watchhistory.watchHistoryPatch, app.morphe.patches.youtube.swipe.controls.swipeControlsPatch, app.morphe.patches.youtube.layout.theme.themePatch, app.morphe.patches.youtube.general.toolbar.toolBarComponentsPatch, app.morphe.patches.youtube.player.livechat.liveChatTranslatePatch, app.morphe.patches.youtube.layout.translations.translationsPatch, app.morphe.patches.youtube.layout.notifications.ungroupNotificationsPatch, app.morphe.patches.youtube.interaction.queue.unlockQueuePatch, app.morphe.patches.youtube.video.playback.videoPlaybackPatch, app.morphe.patches.youtube.layout.visual.visualPreferencesIconsPatch, app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationPatch, app.morphe.patches.youtube.layout.widesearchbar.wideSearchBarPatch, app.morphe.patches.youtube.layout.dimming.shortsDimmingPatch, app.morphe.patches.youtube.misc.accessibility.accessibilityPatch, app.morphe.patches.youtube.layout.shortcut.shortcutPatch, app.morphe.patches.youtube.layout.music.overrideYouTubeMusicManifestPatch, app.morphe.patches.youtube.layout.glassmenus.glassMenusPatch, app.morphe.patches.youtube.utils.settings.offlineActivityManifestPatch, app.morphe.patches.youtube.utils.gms.gmsCoreSupportPatch
+Patch Nonaktif (3): Change installer package name, Change version code, Custom branding for YouTube
 
-Logs:
-
-INFO: Morphe data root: /data/data/com.termux/files/home/Revancify-Xisr/assets/morphe-data (JAR-adjacent)
-INFO: Initializing patcher...
-INFO: Loading patches from 1 bundle(s)...
-INFO: Filtering patches for com.google.android.youtube v21.39.525...
-INFO: Skipping disabled: Change installer package name (default)
-INFO: Skipping disabled: Change version code (default)
-INFO: Skipping disabled: Custom branding for YouTube (default)
-INFO: Applying 95 patches...
-INFO: Deleting existing temporary files directory
-INFO: Decoding the manifest
-INFO: Decoding resources on request, 17313 files can be decoded
-INFO: Executing patches
-INFO: Building instruction indexes for 55872 classes...
-INFO: Applied: Ambient mode control
-INFO: Applied: App refresh rate
-INFO: Applied: Bypass URL redirects
-INFO: Applied: Bypass image region restrictions
-INFO: Applied: Captions
-INFO: Applied: Change form factor
-WARN: "Change player flyout menu toggles" is not supported in this version. Use YouTube versions up to 21.04.
-INFO: Applied: Change player flyout menu toggles
-INFO: Applied: Change share sheet
-INFO: Applied: Change start page
-INFO: Applied: Copy text
-INFO: Applied: Custom DPI
-INFO: Custom Shorts action buttons: added 0 drawable aliases, skipped 28 existing aliases.
-INFO: Applied: Custom Shorts action buttons
-INFO: Applied: Custom double tap length
-INFO: Applied: DeArrow
-INFO: Applied: Description components
-INFO: Applied: Disable QUIC protocol
-INFO: Applied: Disable auto feed refresh
-INFO: Applied: Disable edge-to-edge display
-INFO: Applied: Disable forced auto captions
-INFO: Applied: Disable haptic feedback
-INFO: Applied: Disable layout updates
-INFO: Applied: Disable playlist autoplay
-INFO: Applied: Disable resuming Miniplayer on startup
-INFO: Applied: Disable resuming Shorts on startup
-INFO: Applied: Disable scrolling speed limit
-INFO: Applied: Disable sign in to TV popup
-INFO: Applied: Download post images
-INFO: Applied: Enable gradient loading screen
-INFO: Applied: Feed video actions
-INFO: Applied: Force original audio
-WARN: "Disable landscape mode" is not supported in this version. Use YouTube versions up to 20.51.
-INFO: Applied: Fullscreen components
-INFO: Applied: Fullscreen video scale
-INFO: Applied: Gemini
-INFO: Applied: GmsCore support
-INFO: Applied: Hide Shorts dimming
-WARN: "Hide accessibility controls dialog" is not supported in this version. Use YouTube 20.45 or earlier.
-INFO: Applied: Hide accessibility controls dialog
-INFO: Applied: Hide action buttons
-INFO: Applied: Hide ads
-INFO: Applied: Hide comments components
-INFO: Applied: Hide feed components
-INFO: Applied: Hide feed flyout menu
-WARN: "Disable PiP notification" is not supported in this version. Use YouTube versions up to 20.51.
-INFO: Applied: Hide layout components
-INFO: Applied: Hide player buttons
-INFO: Applied: Hide player flyout menu
-INFO: Applied: Hide shortcuts
-INFO: Applied: Hook download actions
-INFO: Applied: Miniplayer
-INFO: Applied: Navigation bar components
-INFO: Applied: Open channel of live avatar
-INFO: Applied: Open links externally
-INFO: Applied: Overlay buttons
-INFO: Applied: Override YouTube Music buttons
-INFO: Applied: Override certificate pinning
-INFO: Applied: Picture-in-picture button
-INFO: Applied: Playback buffer
-INFO: Applied: Playback in feeds
-INFO: Applied: Player components
-INFO: Applied: Playlist improvements
-INFO: Applied: PoToken provider
-INFO: Applied: Preferred caption language
-INFO: Applied: Remember livestream playback position
-INFO: Applied: Remove background playback restrictions
-INFO: Applied: Remove viewer discretion dialog
-INFO: Applied: Restore original titles
-INFO: Applied: Return YouTube Dislike
-INFO: Applied: Return YouTube Username
-INFO: Applied: Sanitize sharing links
-INFO: Applied: Save to Watch later
-INFO: Applied: Search comments
-INFO: Applied: Seekbar components
-INFO: Applied: Set transcript cookies
-INFO: Applied: Settings menu filter
-INFO: Applied: Shorts components
-INFO: Applied: Skip silence
-INFO: Applied: Snack bar components
-INFO: Applied: SponsorBlock
-INFO: Applied: Spoof Wi-Fi connection
-INFO: Applied: Spoof app version
-WARN: Invalid package name or certificate data, skipping patch
-INFO: Applied: Spoof signature
-INFO: Applied: Spoof video streams
-INFO: Applied: Spoof watch history
-INFO: Applied: Swipe controls
-INFO: Applied: Theme
-INFO: Applied: Toolbar components
-INFO: Applied: Translate live chat
-INFO: Applied: Translations for YouTube
-INFO: Applied: Ungroup notifications
-INFO: Applied: Unlock queue
-INFO: Applied: Video playback
-INFO: Applied: Voice Over Translation
-INFO: Applied: Wide search bar
-INFO: Applied: Visual preferences icons for YouTube
-INFO: Applied: Reload video
-INFO: Applied: Enable debug logging
-INFO: Applied: Settings for YouTube
-INFO: Rebuilding APK...
-INFO: Compiling patched dex files (mode: STRIP_FAST)
-INFO: Copied 10299 unchanged extension classes to 4 DEX files
-INFO: Changed 1412 of 66230 classes to mutable
-INFO: Writing 1412 new classes to new DEX files
-INFO: Processing 1412 classes in parallel (4 threads)
-INFO: Wrote 4 dex files to /data/data/com.termux/files/home/Revancify-Xisr/assets/morphe-data/tmp/patching-1795357929184/patcher/patched/newDex
-INFO: Stripped 1353 modified classes from 7 original DEX files
-INFO: Compiling modified resources
-INFO: Stripping libs (keeping architectures arm64-v8a, armeabi-v7a, x86, x86_64)
-INFO: Stripped 0 lib files
-INFO: Decoded 21 of 17313 files on request
-INFO: Unescaping strings
-INFO: Post-processing package name change
-INFO: Processing aapt macros
-INFO: Generating new resource IDs
-INFO: Writing resource APK
-INFO: Encoded 66046 of 69116 values in 33 files, 464 resource files and 0 configurations of patches for com.google.android.youtube
-INFO: Reusing 17050 unchanged archive entries, rebuilding 466 entries, dropping 0 entries, leaving out 7 replaced entries
-INFO: Resource APK scan: 5.2s write: 4.8s
-INFO: Default keystore credentials failed (Keystore does not contain entry with alias Morphe). Retrying with legacy credentials
-INFO: Signing APK
-INFO: Saved to /data/data/com.termux/files/home/Revancify-Xisr/apps/YouTube/21.39.525-Anddea.apk
-INFO: Patching took 100.5 seconds
+=== Log Proses ===
+Memulai proses patch com.google.android.youtube v21.45.90 (Non-root, sumber: anddea/revanced-patches v5.0.0-dev.2)
+DEPENDENCY_STATUS|apk|checking|Memeriksa paket dan versi APK asli
+DEPENDENCY_STATUS|apk|ready|APK asli dengan paket dan versi yang dipilih sudah tervalidasi
+DEPENDENCY_STATUS|cli|checking|Memverifikasi biner native mesin Reseam
+DEPENDENCY_STATUS|cli|ready|Mesin Reseam terverifikasi dan siap dijalankan
+📦 Resolving Reseam patch bundle for source 'anddea/revanced-patches'...
+⚠️ Selected source did not provide a SHA-256; origin cannot be cryptographically verified.
+DEPENDENCY_STATUS|bundle|ready|Bundle diunduh dan strukturnya diperiksa
+BUNDLE_PROVENANCE|5e3c313161abdc69f4cdeef70386a0a7d38faa2f5b421e9a1719c40fd578805e|false
+DEPENDENCIES_READY|APK, mesin native Reseam, dan struktur bundle telah diperiksa
+🔑 Menggunakan Keystore Workspace: /storage/emulated/0/Rvext/Workspace/keystore/morphe.keystore
+PIPELINE_STAGE|patch|Menerapkan fitur patch dengan mesin native Reseam
+⚡ Executing Reseam Android host bridge...
+🔑 Menyiapkan tanda tangan RSA (CN=Morphe · SHA-256 40b7780a6d7d…) dari morphe.keystore
+Menggunakan kunci penandatangan bundle (db2e5a51daef…)
+Reseam Android Host: memproses 1 bundle pada ART VM
+PATCH_PROGRESS|phase|LOAD_BUNDLES|Memuat runtime & bundle patch|46
+⚙️ Memuat runtime & bundle patch
+PATCH_PROGRESS|phase|APPLY_PATCHES|Menerapkan patch bytecode & resource|55
+⚙️ Menerapkan patch bytecode & resource
+PATCH_PROGRESS|patch_start|app.morphe.patches.all.misc.connectivity.wifi.spoof.spoofWifiPatch|0|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.all.misc.connectivity.wifi.spoof.spoofWifiPatch|applied|1|98|55
+✓ app.morphe.patches.all.misc.connectivity.wifi.spoof.spoofWifiPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.all.misc.display.edgetoedge.edgeToEdgeDisplayPatch|1|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.all.misc.display.edgetoedge.edgeToEdgeDisplayPatch|applied|2|98|55
+✓ app.morphe.patches.all.misc.display.edgetoedge.edgeToEdgeDisplayPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.all.misc.network.overrideCertificatePinningPatch|2|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.all.misc.network.overrideCertificatePinningPatch|applied|3|98|55
+✓ app.morphe.patches.all.misc.network.overrideCertificatePinningPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.all.misc.signature.spoofSignaturePatch|3|98
+[WARN] app.morphe.patches.all.misc.signature.spoofSignaturePatch: Invalid package name or certificate data, skipping patch
+PATCH_PROGRESS|patch_done|app.morphe.patches.all.misc.signature.spoofSignaturePatch|applied|4|98|56
+✓ app.morphe.patches.all.misc.signature.spoofSignaturePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.music.utils.playservice.versionCheckPatch|4|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.music.utils.playservice.versionCheckPatch|applied|5|98|56
+✓ app.morphe.patches.music.utils.playservice.versionCheckPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.morpheOrderPatch|5|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.drawable.drawableColorHookPatch|5|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.imageurl.imageUrlHookPatch|5|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.layout.branding.customBrandingSplashThemePatch|5|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.litho.context.conversionContextPatch|5|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.litho.context.conversionContextPatch|applied|6|98|56
+✓ app.morphe.patches.shared.litho.context.conversionContextPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.litho.relayout.lithoRelayoutPatch|6|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.litho.relayout.lithoRelayoutPatch|applied|7|98|57
+✓ app.morphe.patches.shared.litho.relayout.lithoRelayoutPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.mapping.resourceMappingPatch|7|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.mapping.resourceMappingPatch|applied|8|98|57
+✓ app.morphe.patches.shared.mapping.resourceMappingPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.misc.fix.proto.fixProtoLibraryPatch|8|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.misc.fix.proto.fixProtoLibraryPatch|applied|9|98|57
+✓ app.morphe.patches.shared.misc.fix.proto.fixProtoLibraryPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.misc.request.buildRequestPatch|9|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.misc.request.mediaRequestPatch|9|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.misc.request.mediaRequestPatch|applied|10|98|58
+✓ app.morphe.patches.shared.misc.request.mediaRequestPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.misc.spoof.spoofVideoStreamsResourcePatch|10|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.misc.spoof.spoofVideoStreamsResourcePatch|applied|11|98|58
+✓ app.morphe.patches.shared.misc.spoof.spoofVideoStreamsResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.settings.baseSettingsPatch|11|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.settings.baseSettingsPatch|applied|12|98|58
+✓ app.morphe.patches.shared.settings.baseSettingsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.trackingurlhook.trackingUrlHookPatch|12|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.trackingurlhook.trackingUrlHookPatch|applied|13|98|58
+✓ app.morphe.patches.shared.trackingurlhook.trackingUrlHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.viewgroup.viewGroupMarginLayoutParamsHookPatch|13|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.viewgroup.viewGroupMarginLayoutParamsHookPatch|applied|14|98|59
+✓ app.morphe.patches.shared.viewgroup.viewGroupMarginLayoutParamsHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.captionWindowMeasurePatch|14|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.captionWindowMeasurePatch|applied|15|98|59
+✓ app.morphe.patches.youtube.general.autocaptions.captionWindowMeasurePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionHookPatch|15|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionHookPatch|applied|16|98|59
+✓ app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.reload.backButtonKeepsActivityPatch|16|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.reload.backButtonKeepsActivityPatch|applied|17|98|60
+✓ app.morphe.patches.youtube.interaction.reload.backButtonKeepsActivityPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.searchcomments.searchCommentsResourcesPatch|17|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.searchcomments.searchCommentsResourcesPatch|applied|18|98|60
+✓ app.morphe.patches.youtube.interaction.searchcomments.searchCommentsResourcesPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.quic.quicProtocolHookPatch|18|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.quic.quicProtocolHookPatch|applied|19|98|60
+✓ app.morphe.patches.youtube.misc.quic.quicProtocolHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.overlaybuttons.geminiButton|19|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.overlaybuttons.geminiButton|applied|20|98|61
+✓ app.morphe.patches.youtube.player.overlaybuttons.geminiButton diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.bottomsheet.bottomSheetFlyoutMenuPatch|20|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.bottomsheet.bottomSheetFlyoutMenuPatch|applied|21|98|61
+✓ app.morphe.patches.youtube.utils.bottomsheet.bottomSheetFlyoutMenuPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.extension.sharedExtensionPatch|21|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.bottomui.cfBottomUIPatch|21|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.bottomui.cfBottomUIPatch|applied|22|98|61
+✓ app.morphe.patches.youtube.utils.fix.bottomui.cfBottomUIPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.endscreensuggestedvideo.endScreenSuggestedVideoPatch|22|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.endscreensuggestedvideo.endScreenSuggestedVideoPatch|applied|23|98|62
+✓ app.morphe.patches.youtube.utils.fix.endscreensuggestedvideo.endScreenSuggestedVideoPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.fullscreen.fixFullscreenMoreVideosPatch|23|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.fullscreen.fixFullscreenMoreVideosPatch|applied|24|98|62
+✓ app.morphe.patches.youtube.utils.fix.fullscreen.fixFullscreenMoreVideosPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.shortsplayback.shortsPlaybackPatch|24|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.shortsplayback.shortsPlaybackPatch|applied|25|98|62
+✓ app.morphe.patches.youtube.utils.fix.shortsplayback.shortsPlaybackPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.streamingdata.spoofUserAgentPatch|25|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.streamingdata.spoofUserAgentPatch|applied|26|98|62
+✓ app.morphe.patches.youtube.utils.fix.streamingdata.spoofUserAgentPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.gms.deviceComplianceCheckPatch|26|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.gms.deviceComplianceCheckPatch|applied|27|98|63
+✓ app.morphe.patches.youtube.utils.gms.deviceComplianceCheckPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.lockmodestate.lockModeStateHookPatch|27|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.lockmodestate.lockModeStateHookPatch|applied|28|98|63
+✓ app.morphe.patches.youtube.utils.lockmodestate.lockModeStateHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.lottie.lottieAnimationViewHookPatch|28|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.lottie.lottieAnimationViewHookPatch|applied|29|98|63
+✓ app.morphe.patches.youtube.utils.lottie.lottieAnimationViewHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.playservice.versionCheckPatch|29|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.playservice.versionCheckPatch|applied|30|98|64
+✓ app.morphe.patches.youtube.utils.playservice.versionCheckPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.settings.youtubeSettings|30|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playback.opusCodecsPatch|30|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playback.opusCodecsPatch|applied|31|98|64
+✓ app.morphe.patches.youtube.video.playback.opusCodecsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playback.drcAudioHookPatch|31|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playback.drcAudioHookPatch|applied|32|98|64
+✓ app.morphe.patches.youtube.video.playback.drcAudioHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.mainactivity.mainActivityResolvePatch|32|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.mainactivity.mainActivityResolvePatch|applied|33|98|65
+✓ app.morphe.patches.youtube.utils.mainactivity.mainActivityResolvePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.recyclerview.recyclerViewTreeObserverPatch|33|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.recyclerview.recyclerViewTreeObserverPatch|applied|34|98|65
+✓ app.morphe.patches.youtube.utils.recyclerview.recyclerViewTreeObserverPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.imageurl.cronetRequestImageUrlHookPatch|34|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.imageurl.cronetRequestImageUrlHookPatch|applied|35|98|65
+✓ app.morphe.patches.shared.imageurl.cronetRequestImageUrlHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.comments.commentsPanelPatch|35|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.comments.commentsPanelPatch|applied|36|98|66
+✓ app.morphe.patches.shared.comments.commentsPanelPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.resourceid.sharedResourceIdPatch|36|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.resourceid.sharedResourceIdPatch|applied|37|98|66
+✓ app.morphe.patches.youtube.utils.resourceid.sharedResourceIdPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsCustomActionsResourcesPatch|37|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsCustomActionsResourcesPatch|applied|38|98|66
+✓ app.morphe.patches.youtube.shorts.components.shortsCustomActionsResourcesPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.commandrouter.commandRouterHookPatch|38|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.commandrouter.commandRouterHookPatch|applied|39|98|66
+✓ app.morphe.patches.youtube.utils.commandrouter.commandRouterHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.contentprovider.contentProviderNullMapEntryReproPatch|39|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.contentprovider.contentProviderNullMapEntryReproPatch|applied|40|98|67
+✓ app.morphe.patches.youtube.utils.fix.contentprovider.contentProviderNullMapEntryReproPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.litho.node.treeNodeElementHookPatch|40|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.litho.node.treeNodeElementHookPatch|applied|41|98|67
+✓ app.morphe.patches.youtube.utils.litho.node.treeNodeElementHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.navigation.browseIdHookPatch|41|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.navigation.browseIdHookPatch|applied|42|98|67
+✓ app.morphe.patches.youtube.utils.navigation.browseIdHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.proto.elementProtoParserHookPatch|42|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.webview.webViewPatch|42|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.webview.webViewPatch|applied|43|98|68
+✓ app.morphe.patches.youtube.utils.webview.webViewPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.format.videoFormatPatch|43|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.format.videoFormatPatch|applied|44|98|68
+✓ app.morphe.patches.youtube.video.format.videoFormatPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playback.disableHdrPatch|44|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playback.disableHdrPatch|applied|45|98|68
+✓ app.morphe.patches.youtube.video.playback.disableHdrPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.textcomponent.textComponentPatch|45|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.youtubeBaseAutoCaptionsPatch|45|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.youtubeBaseAutoCaptionsPatch|applied|46|98|69
+✓ app.morphe.patches.youtube.general.autocaptions.youtubeBaseAutoCaptionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogHookPatch|46|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogHookPatch|applied|47|98|69
+✓ app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.navigation.navigationBarComponentsResourcePatch|47|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.navigation.navigationBarComponentsResourcePatch|applied|48|98|69
+✓ app.morphe.patches.youtube.general.navigation.navigationBarComponentsResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.spoofappversion.clientContextHookPatch|48|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.theme.sharedThemePatch|48|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.theme.sharedThemePatch|applied|49|98|70
+✓ app.morphe.patches.youtube.layout.theme.sharedThemePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.theme.elementsForegroundColorBytecodePatch|49|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.theme.elementsForegroundColorBytecodePatch|applied|50|98|70
+✓ app.morphe.patches.youtube.layout.theme.elementsForegroundColorBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.fullscreen.openVideosFullscreenHookPatch|50|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.fullscreen.openVideosFullscreenHookPatch|applied|51|98|70
+✓ app.morphe.patches.youtube.player.fullscreen.openVideosFullscreenHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsTimeStampPatch|51|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsTimeStampPatch|applied|52|98|70
+✓ app.morphe.patches.youtube.shorts.components.shortsTimeStampPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsToolBarPatch|52|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsToolBarPatch|applied|53|98|71
+✓ app.morphe.patches.youtube.shorts.components.shortsToolBarPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.auth.authHookPatch|53|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.auth.authHookPatch|applied|54|98|71
+✓ app.morphe.patches.youtube.utils.auth.authHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.bottomsheet.bottomSheetHookPatch|54|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.bottomsheet.bottomSheetHookPatch|applied|55|98|71
+✓ app.morphe.patches.youtube.utils.bottomsheet.bottomSheetHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.componentlist.lazilyConvertedElementHookPatch|55|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.componentlist.lazilyConvertedElementHookPatch|applied|56|98|72
+✓ app.morphe.patches.youtube.utils.componentlist.lazilyConvertedElementHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.dismiss.dismissPlayerHookPatch|56|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.dismiss.dismissPlayerHookPatch|applied|57|98|72
+✓ app.morphe.patches.youtube.utils.dismiss.dismissPlayerHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.hype.hypeButtonIconResourcePatch|57|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.hype.hypeButtonIconResourcePatch|applied|58|98|72
+✓ app.morphe.patches.youtube.utils.fix.hype.hypeButtonIconResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.mediasession.fixMediaSessionStopPatch|58|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.mediasession.fixMediaSessionStopPatch|applied|59|98|73
+✓ app.morphe.patches.youtube.utils.fix.mediasession.fixMediaSessionStopPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.padding.fixPagePaddingPatch|59|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.padding.fixPagePaddingPatch|applied|60|98|73
+✓ app.morphe.patches.youtube.utils.fix.padding.fixPagePaddingPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.preference.fixPreferenceIconPatch|60|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.preference.fixPreferenceIconPatch|applied|61|98|73
+✓ app.morphe.patches.youtube.utils.fix.preference.fixPreferenceIconPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.splash.darkModeSplashScreenPatch|61|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fullscreen.fullscreenButtonHookPatch|61|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fullscreen.fullscreenButtonHookPatch|applied|62|98|73
+✓ app.morphe.patches.youtube.utils.fullscreen.fullscreenButtonHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.litho.rendernext.disableRenderNextPatch|62|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.litho.rendernext.disableRenderNextPatch|applied|63|98|74
+✓ app.morphe.patches.youtube.utils.litho.rendernext.disableRenderNextPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.pip.pipStateHookPatch|63|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.pip.pipStateHookPatch|applied|64|98|74
+✓ app.morphe.patches.youtube.utils.pip.pipStateHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.playertype.legacyPlayerStatePatch|64|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.playertype.legacyPlayerStatePatch|applied|65|98|74
+✓ app.morphe.patches.youtube.utils.playertype.legacyPlayerStatePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikeRollingNumberPatch|65|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikeRollingNumberPatch|applied|66|98|75
+✓ app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikeRollingNumberPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playback.customPlaybackSpeedHookPatch|66|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playback.customPlaybackSpeedHookPatch|applied|67|98|75
+✓ app.morphe.patches.youtube.video.playback.customPlaybackSpeedHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playbackstart.playbackStartDescriptorPatch|67|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playbackstart.playbackStartDescriptorPatch|applied|68|98|75
+✓ app.morphe.patches.youtube.video.playbackstart.playbackStartDescriptorPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playerresponse.playerResponseMethodHookPatch|68|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.settings.patchInformationPatch|68|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsRepeatPatch|68|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsRepeatPatch|applied|69|98|76
+✓ app.morphe.patches.youtube.shorts.components.shortsRepeatPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.litho.lithoLayoutPatch|69|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.litho.lithoLayoutPatch|applied|70|98|76
+✓ app.morphe.patches.youtube.utils.fix.litho.lithoLayoutPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.castbutton.castButtonPatch|70|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.castbutton.castButtonPatch|applied|71|98|76
+✓ app.morphe.patches.youtube.utils.castbutton.castButtonPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.engagement.engagementPanelHookPatch|71|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.attributes.themeAttributesPatch|71|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.attributes.themeAttributesPatch|applied|72|98|77
+✓ app.morphe.patches.youtube.utils.fix.attributes.themeAttributesPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.flyoutmenu.flyoutMenuHookPatch|72|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.flyoutmenu.flyoutMenuHookPatch|applied|73|98|77
+✓ app.morphe.patches.youtube.utils.flyoutmenu.flyoutMenuHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.gms.accountCredentialsInvalidTextPatch|73|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.gms.accountCredentialsInvalidTextPatch|applied|74|98|77
+✓ app.morphe.patches.youtube.utils.gms.accountCredentialsInvalidTextPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.playercontrols.playerControlsPatch|74|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.settings.settingsBytecodePatch|74|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.settings.settingsBytecodePatch|applied|75|98|77
+✓ app.morphe.patches.youtube.utils.settings.settingsBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.toolbar.toolBarHookPatch|75|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.toolbar.toolBarHookPatch|applied|76|98|78
+✓ app.morphe.patches.youtube.utils.toolbar.toolBarHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.contentprovider.fixContentProviderPatch|76|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.contentprovider.fixContentProviderPatch|applied|77|98|78
+✓ app.morphe.patches.youtube.utils.fix.contentprovider.fixContentProviderPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.returnyoutubeusername.baseReturnYouTubeUsernamePatch|77|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.returnyoutubeusername.baseReturnYouTubeUsernamePatch|applied|78|98|78
+✓ app.morphe.patches.shared.returnyoutubeusername.baseReturnYouTubeUsernamePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.spans.inclusiveSpanPatch|78|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.shared.textcomponent.copytext.lithoSpannableStringPatch|78|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.textcomponent.copytext.lithoSpannableStringPatch|applied|79|98|79
+✓ app.morphe.patches.shared.textcomponent.copytext.lithoSpannableStringPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.components.speedOverlayPatch|79|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.components.speedOverlayPatch|applied|80|98|79
+✓ app.morphe.patches.youtube.player.components.speedOverlayPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.litho.lithoFilterPatch|80|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.videoid.videoIdPatch|80|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.playertype.playerTypeHookPatch|80|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.playertype.playerTypeHookPatch|applied|81|98|79
+✓ app.morphe.patches.youtube.utils.playertype.playerTypeHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.chapters.chaptersHookPatch|81|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.chapters.chaptersHookPatch|applied|82|98|80
+✓ app.morphe.patches.youtube.misc.chapters.chaptersHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.captionViewportPatch|82|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.captionViewportPatch|applied|83|98|80
+✓ app.morphe.patches.youtube.general.autocaptions.captionViewportPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.playbackspeed.playbackSpeedWhilePlayingPatch|83|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.playbackspeed.playbackSpeedWhilePlayingPatch|applied|84|98|80
+✓ app.morphe.patches.youtube.utils.fix.playbackspeed.playbackSpeedWhilePlayingPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.navigation.navigationBarHookPatch|84|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.navigation.navigationBarHookPatch|applied|85|98|81
+✓ app.morphe.patches.youtube.utils.navigation.navigationBarHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.information.videoInformationPatch|85|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.settings.settingsPatch|85|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.settings.settingsPatch|applied|86|98|81
+✓ app.morphe.patches.youtube.utils.settings.settingsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsNavigationBarPatch|86|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsNavigationBarPatch|applied|87|98|81
+✓ app.morphe.patches.youtube.shorts.components.shortsNavigationBarPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsBytecodePatch|87|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsBytecodePatch|applied|88|98|81
+✓ app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsCustomActionsPatch|88|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsCustomActionsPatch|applied|89|98|82
+✓ app.morphe.patches.youtube.shorts.components.shortsCustomActionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.feedcards.feedVideoCardsHookPatch|89|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.feedcards.feedVideoCardsHookPatch|applied|90|98|82
+✓ app.morphe.patches.youtube.utils.feedcards.feedVideoCardsHookPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.playlist.playlistPatch|90|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.playlist.playlistPatch|applied|91|98|82
+✓ app.morphe.patches.youtube.utils.playlist.playlistPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockBytecodePatch|91|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockBytecodePatch|applied|92|98|83
+✓ app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationBytecodePatch|92|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationBytecodePatch|applied|93|98|83
+✓ app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.ads.general.adsPatch|93|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.ads.general.adsPatch|applied|94|98|83
+✓ app.morphe.patches.youtube.ads.general.adsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.alternative.thumbnails.bypassImageRegionRestrictionsPatch|94|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.alternative.thumbnails.bypassImageRegionRestrictionsPatch|applied|95|98|84
+✓ app.morphe.patches.youtube.alternative.thumbnails.bypassImageRegionRestrictionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.feed.components.feedComponentsPatch|95|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.feed.components.feedComponentsPatch|applied|96|98|84
+✓ app.morphe.patches.youtube.feed.components.feedComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.feed.flyoutmenu.feedFlyoutMenuPatch|96|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.feed.flyoutmenu.feedFlyoutMenuPatch|applied|97|98|84
+✓ app.morphe.patches.youtube.feed.flyoutmenu.feedFlyoutMenuPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.audiotracks.audioTracksPatch|97|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.audiotracks.audioTracksPatch|applied|98|98|85
+✓ app.morphe.patches.youtube.general.audiotracks.audioTracksPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.preferredCaptionLanguagePatch|98|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.preferredCaptionLanguagePatch|applied|99|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.preferredCaptionLanguagePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.components.layoutComponentsPatch|99|98
+[WARN] app.morphe.patches.youtube.general.components.layoutComponentsPatch: "Disable PiP notification" is not supported in this version. Use YouTube versions up to 20.51.
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.components.layoutComponentsPatch|applied|100|98|85
+✓ app.morphe.patches.youtube.general.components.layoutComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogPatch|100|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogPatch|applied|101|98|85
+✓ app.morphe.patches.youtube.general.dialog.viewerDiscretionDialogPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.dpi.customDpiPatch|101|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.dpi.customDpiPatch|applied|102|98|85
+✓ app.morphe.patches.youtube.general.dpi.customDpiPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.loadingscreen.gradientLoadingScreenPatch|102|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.loadingscreen.gradientLoadingScreenPatch|applied|103|98|85
+✓ app.morphe.patches.youtube.general.loadingscreen.gradientLoadingScreenPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.navigation.navigationBarComponentsPatch|103|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.navigation.navigationBarComponentsPatch|applied|104|98|85
+✓ app.morphe.patches.youtube.general.navigation.navigationBarComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.signintotvpopup.signInToTvPopupPatch|104|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.signintotvpopup.signInToTvPopupPatch|applied|105|98|85
+✓ app.morphe.patches.youtube.general.signintotvpopup.signInToTvPopupPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.snackbar.snackBarComponentsBytecodePatch|105|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.snackbar.snackBarComponentsBytecodePatch|applied|106|98|85
+✓ app.morphe.patches.youtube.general.snackbar.snackBarComponentsBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.splashanimation.splashScreenAnimationBytecodePatch|106|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.splashanimation.splashScreenAnimationBytecodePatch|applied|107|98|85
+✓ app.morphe.patches.youtube.general.splashanimation.splashScreenAnimationBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionBytecodePatch|107|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionBytecodePatch|applied|108|98|85
+✓ app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.startpage.changeStartPagePatch|108|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.startpage.changeStartPagePatch|applied|109|98|85
+✓ app.morphe.patches.youtube.general.startpage.changeStartPagePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.toolbar.toolBarComponentsPatch|109|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.toolbar.toolBarComponentsPatch|applied|110|98|85
+✓ app.morphe.patches.youtube.general.toolbar.toolBarComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.transcript.autoCaptionsPatch|110|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.transcript.autoCaptionsPatch|applied|111|98|85
+✓ app.morphe.patches.youtube.general.transcript.autoCaptionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.updates.layoutUpdatesPatch|111|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.updates.layoutUpdatesPatch|applied|112|98|85
+✓ app.morphe.patches.youtube.general.updates.layoutUpdatesPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.copytext.copyTextPatch|112|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.copytext.copyTextPatch|applied|113|98|85
+✓ app.morphe.patches.youtube.interaction.copytext.copyTextPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonResourcePatch|113|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonResourcePatch|applied|114|98|85
+✓ app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.playlist.playlistPatch|114|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.playlist.playlistPatch|applied|115|98|85
+✓ app.morphe.patches.youtube.interaction.playlist.playlistPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.queue.unlockQueuePatch|115|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.queue.unlockQueuePatch|applied|116|98|85
+✓ app.morphe.patches.youtube.interaction.queue.unlockQueuePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.reload.reloadVideoResourcePatch|116|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.reload.reloadVideoResourcePatch|applied|117|98|85
+✓ app.morphe.patches.youtube.interaction.reload.reloadVideoResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonResourcePatch|117|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonResourcePatch|applied|118|98|85
+✓ app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.searchcomments.searchCommentsPatch|118|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.searchcomments.searchCommentsPatch|applied|119|98|85
+✓ app.morphe.patches.youtube.interaction.searchcomments.searchCommentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.actionbuttons.shortsActionButtonsPatch|119|98
+[INFO] app.morphe.patches.youtube.layout.actionbuttons.shortsActionButtonsPatch: Custom Shorts action buttons: added 12 drawable aliases, skipped 16 existing aliases.
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.actionbuttons.shortsActionButtonsPatch|applied|120|98|85
+✓ app.morphe.patches.youtube.layout.actionbuttons.shortsActionButtonsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.dearrow.deArrowResourcePatch|120|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.dimming.shortsDimmingPatch|120|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.dimming.shortsDimmingPatch|applied|121|98|85
+✓ app.morphe.patches.youtube.layout.dimming.shortsDimmingPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.doubletaplength.doubleTapLengthPatch|121|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.doubletaplength.doubleTapLengthPatch|applied|122|98|85
+✓ app.morphe.patches.youtube.layout.doubletaplength.doubleTapLengthPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.feedrefresh.disableAutoFeedRefreshPatch|122|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.feedrefresh.disableAutoFeedRefreshPatch|applied|123|98|85
+✓ app.morphe.patches.youtube.layout.feedrefresh.disableAutoFeedRefreshPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.glassmenus.glassMenusPatch|123|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.glassmenus.glassMenusPatch|applied|124|98|85
+✓ app.morphe.patches.youtube.layout.glassmenus.glassMenusPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.hide.settingsmenu.hideSettingsMenuFilterPatch|124|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.hide.settingsmenu.hideSettingsMenuFilterPatch|applied|125|98|85
+✓ app.morphe.patches.youtube.layout.hide.settingsmenu.hideSettingsMenuFilterPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.music.overrideYouTubeMusicButtonsPatch|125|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.music.overrideYouTubeMusicButtonsPatch|applied|126|98|85
+✓ app.morphe.patches.youtube.layout.music.overrideYouTubeMusicButtonsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.notifications.ungroupNotificationsPatch|126|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.notifications.ungroupNotificationsPatch|applied|127|98|85
+✓ app.morphe.patches.youtube.layout.notifications.ungroupNotificationsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.originaltitles.restoreOriginalTitlesPatch|127|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.originaltitles.restoreOriginalTitlesPatch|applied|128|98|85
+✓ app.morphe.patches.youtube.layout.originaltitles.restoreOriginalTitlesPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.playbackinfeeds.playbackInFeedsPatch|128|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.playbackinfeeds.playbackInFeedsPatch|applied|129|98|85
+✓ app.morphe.patches.youtube.layout.playbackinfeeds.playbackInFeedsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.playlistautoplay.disablePlaylistAutoplayPatch|129|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.playlistautoplay.disablePlaylistAutoplayPatch|applied|130|98|85
+✓ app.morphe.patches.youtube.layout.playlistautoplay.disablePlaylistAutoplayPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.scrolling.disableScrollSpeedLimitPatch|130|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.scrolling.disableScrollSpeedLimitPatch|applied|131|98|85
+✓ app.morphe.patches.youtube.layout.scrolling.disableScrollSpeedLimitPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.shortcut.shortcutPatch|131|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.shortcut.shortcutPatch|applied|132|98|85
+✓ app.morphe.patches.youtube.layout.shortcut.shortcutPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.theme.runtimeThemeBytecodePatch|132|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.theme.runtimeThemeBytecodePatch|applied|133|98|85
+✓ app.morphe.patches.youtube.layout.theme.runtimeThemeBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.theme.newContentIndicatorBytecodePatch|133|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.theme.newContentIndicatorBytecodePatch|applied|134|98|85
+✓ app.morphe.patches.youtube.layout.theme.newContentIndicatorBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.translations.translationsPatch|134|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.translations.translationsPatch|applied|135|98|85
+✓ app.morphe.patches.youtube.layout.translations.translationsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.visual.visualPreferencesIconsPatch|135|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.widesearchbar.wideSearchBarPatch|135|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.widesearchbar.wideSearchBarPatch|applied|136|98|85
+✓ app.morphe.patches.youtube.layout.widesearchbar.wideSearchBarPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.accessibility.accessibilityPatch|136|98
+[WARN] app.morphe.patches.youtube.misc.accessibility.accessibilityPatch: "Hide accessibility controls dialog" is not supported in this version. Use YouTube 20.45 or earlier.
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.accessibility.accessibilityPatch|applied|137|98|85
+✓ app.morphe.patches.youtube.misc.accessibility.accessibilityPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.backgroundplayback.backgroundPlaybackPatch|137|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.backgroundplayback.backgroundPlaybackPatch|applied|138|98|85
+✓ app.morphe.patches.youtube.misc.backgroundplayback.backgroundPlaybackPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.debugging.debuggingPatch|138|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.debugging.debuggingPatch|applied|139|98|85
+✓ app.morphe.patches.youtube.misc.debugging.debuggingPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.openlinks.directly.bypassURLRedirectsPatch|139|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.openlinks.directly.bypassURLRedirectsPatch|applied|140|98|85
+✓ app.morphe.patches.youtube.misc.openlinks.directly.bypassURLRedirectsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.openlinks.externally.openLinksExternallyPatch|140|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.openlinks.externally.openLinksExternallyPatch|applied|141|98|85
+✓ app.morphe.patches.youtube.misc.openlinks.externally.openLinksExternallyPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.potoken.poTokenProviderPatch|141|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.potoken.poTokenProviderPatch|applied|142|98|85
+✓ app.morphe.patches.youtube.misc.potoken.poTokenProviderPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.quic.quicProtocolPatch|142|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.quic.quicProtocolPatch|applied|143|98|85
+✓ app.morphe.patches.youtube.misc.quic.quicProtocolPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.refreshrate.appRefreshRatePatch|143|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.refreshrate.appRefreshRatePatch|applied|144|98|85
+✓ app.morphe.patches.youtube.misc.refreshrate.appRefreshRatePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.share.shareSheetPatch|144|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.share.shareSheetPatch|applied|145|98|85
+✓ app.morphe.patches.youtube.misc.share.shareSheetPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.tracking.sanitizeUrlQueryPatch|145|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.tracking.sanitizeUrlQueryPatch|applied|146|98|85
+✓ app.morphe.patches.youtube.misc.tracking.sanitizeUrlQueryPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.misc.watchhistory.watchHistoryPatch|146|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.misc.watchhistory.watchHistoryPatch|applied|147|98|85
+✓ app.morphe.patches.youtube.misc.watchhistory.watchHistoryPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.action.restoreOldVideoActionBarPatch|147|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.action.restoreOldVideoActionBarPatch|applied|148|98|85
+✓ app.morphe.patches.youtube.player.action.restoreOldVideoActionBarPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.ambientmode.ambientModeSwitchPatch|148|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.ambientmode.ambientModeSwitchPatch|applied|149|98|85
+✓ app.morphe.patches.youtube.player.ambientmode.ambientModeSwitchPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.buttons.playerButtonsPatch|149|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.buttons.playerButtonsPatch|applied|150|98|85
+✓ app.morphe.patches.youtube.player.buttons.playerButtonsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.comments.commentsComponentPatch|150|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.comments.commentsComponentPatch|applied|151|98|85
+✓ app.morphe.patches.youtube.player.comments.commentsComponentPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.components.playerComponentsPatch|151|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.components.playerComponentsPatch|applied|152|98|85
+✓ app.morphe.patches.youtube.player.components.playerComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.flyoutmenu.hide.playerFlyoutMenuPatch|152|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.flyoutmenu.hide.playerFlyoutMenuPatch|applied|153|98|85
+✓ app.morphe.patches.youtube.player.flyoutmenu.hide.playerFlyoutMenuPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.flyoutmenu.toggle.changeTogglePatch|153|98
+[WARN] app.morphe.patches.youtube.player.flyoutmenu.toggle.changeTogglePatch: "Change player flyout menu toggles" is not supported in this version. Use YouTube versions up to 21.04.
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.flyoutmenu.toggle.changeTogglePatch|applied|154|98|85
+✓ app.morphe.patches.youtube.player.flyoutmenu.toggle.changeTogglePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.fullscreen.fullscreenComponentsPatch|154|98
+[WARN] app.morphe.patches.youtube.player.fullscreen.fullscreenComponentsPatch: "Disable landscape mode" is not supported in this version. Use YouTube versions up to 20.51.
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.fullscreen.fullscreenComponentsPatch|applied|155|98|85
+✓ app.morphe.patches.youtube.player.fullscreen.fullscreenComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.hapticfeedback.hapticFeedbackPatch|155|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.hapticfeedback.hapticFeedbackPatch|applied|156|98|85
+✓ app.morphe.patches.youtube.player.hapticfeedback.hapticFeedbackPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.livechat.liveChatTranslatePatch|156|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.livechat.liveChatTranslatePatch|applied|157|98|85
+✓ app.morphe.patches.youtube.player.livechat.liveChatTranslatePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.miniplayer.general.miniplayerPatch|157|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.miniplayer.general.miniplayerPatch|applied|158|98|85
+✓ app.morphe.patches.youtube.player.miniplayer.general.miniplayerPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.miniplayer.startup.resumingMiniplayerOnStartupPatch|158|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.miniplayer.startup.resumingMiniplayerOnStartupPatch|applied|159|98|85
+✓ app.morphe.patches.youtube.player.miniplayer.startup.resumingMiniplayerOnStartupPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.overlaybuttons.legacyOverlayButtonsPatch|159|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.overlaybuttons.legacyOverlayButtonsPatch|applied|160|98|85
+✓ app.morphe.patches.youtube.player.overlaybuttons.legacyOverlayButtonsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.seekbar.seekbarComponentsPatch|160|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.seekbar.seekbarComponentsPatch|applied|161|98|85
+✓ app.morphe.patches.youtube.player.seekbar.seekbarComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsAnimationPatch|161|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsAnimationPatch|applied|162|98|85
+✓ app.morphe.patches.youtube.shorts.components.shortsAnimationPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsAutoplayPatch|162|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsAutoplayPatch|applied|163|98|85
+✓ app.morphe.patches.youtube.shorts.components.shortsAutoplayPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.startupshortsreset.resumingShortsOnStartupPatch|163|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.startupshortsreset.resumingShortsOnStartupPatch|applied|164|98|85
+✓ app.morphe.patches.youtube.shorts.startupshortsreset.resumingShortsOnStartupPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.hype.hypeButtonIconPatch|164|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.hype.hypeButtonIconPatch|applied|165|98|85
+✓ app.morphe.patches.youtube.utils.fix.hype.hypeButtonIconPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.fix.streamingdata.spoofStreamingDataPatch|165|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.streamingdata.spoofStreamingDataPatch|applied|166|98|85
+✓ app.morphe.patches.youtube.utils.fix.streamingdata.spoofStreamingDataPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.returnyoutubeusername.returnYouTubeUsernamePatch|166|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.returnyoutubeusername.returnYouTubeUsernamePatch|applied|167|98|85
+✓ app.morphe.patches.youtube.utils.returnyoutubeusername.returnYouTubeUsernamePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.settings.offlineActivityManifestPatch|167|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.settings.offlineActivityManifestPatch|applied|168|98|85
+✓ app.morphe.patches.youtube.utils.settings.offlineActivityManifestPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.audio.skipSilencePatch|168|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.audio.skipSilencePatch|applied|169|98|85
+✓ app.morphe.patches.youtube.video.audio.skipSilencePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.audio.soundBoostPatch|169|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.audio.soundBoostPatch|applied|170|98|85
+✓ app.morphe.patches.youtube.video.audio.soundBoostPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.buffer.playbackBufferPatch|170|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.buffer.playbackBufferPatch|applied|171|98|85
+✓ app.morphe.patches.youtube.video.buffer.playbackBufferPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.livestreams.rememberLivestreamPositionPatch|171|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.livestreams.rememberLivestreamPositionPatch|applied|172|98|85
+✓ app.morphe.patches.youtube.video.livestreams.rememberLivestreamPositionPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.quality.prioritizeVideoQualityPatch|172|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.quality.prioritizeVideoQualityPatch|applied|173|98|85
+✓ app.morphe.patches.youtube.video.quality.prioritizeVideoQualityPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockPatch|173|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockPatch|applied|174|98|85
+✓ app.morphe.patches.youtube.utils.sponsorblock.sponsorBlockPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.voiceovertranslation.votOriginalVolumeBytecodePatch|174|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.voiceovertranslation.votOriginalVolumeBytecodePatch|applied|175|98|85
+✓ app.morphe.patches.youtube.video.voiceovertranslation.votOriginalVolumeBytecodePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.autoTranslateCaptionsPatch|175|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.autoTranslateCaptionsPatch|applied|176|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.autoTranslateCaptionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.translatedCaptionPensPatch|176|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.translatedCaptionPensPatch|applied|177|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.translatedCaptionPensPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.snackbar.snackBarComponentsPatch|177|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.snackbar.snackBarComponentsPatch|applied|178|98|85
+✓ app.morphe.patches.youtube.general.snackbar.snackBarComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionPatch|178|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionPatch|applied|179|98|85
+✓ app.morphe.patches.youtube.general.spoofappversion.spoofAppVersionPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.reload.reloadVideoPatch|179|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.music.overrideYouTubeMusicManifestPatch|179|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.music.overrideYouTubeMusicManifestPatch|applied|180|98|85
+✓ app.morphe.patches.youtube.layout.music.overrideYouTubeMusicManifestPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.dearrow.deArrowPatch|180|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.dearrow.deArrowPatch|applied|181|98|85
+✓ app.morphe.patches.youtube.layout.dearrow.deArrowPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.theme.themePatch|181|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.theme.themePatch|applied|182|98|85
+✓ app.morphe.patches.youtube.layout.theme.themePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.formfactor.changeFormFactorPatch|182|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.formfactor.changeFormFactorPatch|applied|183|98|85
+✓ app.morphe.patches.youtube.general.formfactor.changeFormFactorPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikePatch|183|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikePatch|applied|184|98|85
+✓ app.morphe.patches.youtube.utils.returnyoutubedislike.returnYouTubeDislikePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsPatch|184|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsPatch|applied|185|98|85
+✓ app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.shorts.components.shortsComponentPatch|185|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.shorts.components.shortsComponentPatch|applied|186|98|85
+✓ app.morphe.patches.youtube.shorts.components.shortsComponentPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.action.actionButtonsPatch|186|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.action.actionButtonsPatch|applied|187|98|85
+✓ app.morphe.patches.youtube.player.action.actionButtonsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.descriptions.descriptionComponentsPatch|187|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.descriptions.descriptionComponentsPatch|applied|188|98|85
+✓ app.morphe.patches.youtube.player.descriptions.descriptionComponentsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.downloads.native.nativeDownloadsPatch|188|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.downloads.native.nativeDownloadsPatch|applied|189|98|85
+✓ app.morphe.patches.youtube.general.downloads.native.nativeDownloadsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.utils.gms.gmsCoreSupportPatch|189|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.gms.gmsCoreSupportPatch|applied|190|98|85
+✓ app.morphe.patches.youtube.utils.gms.gmsCoreSupportPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.swipe.controls.swipeControlsPatch|190|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.swipe.controls.swipeControlsPatch|applied|191|98|85
+✓ app.morphe.patches.youtube.swipe.controls.swipeControlsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.playback.videoPlaybackPatch|191|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playback.videoPlaybackPatch|applied|192|98|85
+✓ app.morphe.patches.youtube.video.playback.videoPlaybackPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.autoCaptionsPatch|192|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.autoCaptionsPatch|applied|193|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.autoCaptionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.captionTrackCapturePatch|193|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.captionTrackCapturePatch|applied|194|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.captionTrackCapturePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScaleResourcePatch|194|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScaleResourcePatch|applied|195|98|85
+✓ app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScaleResourcePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationPatch|195|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationPatch|applied|196|98|85
+✓ app.morphe.patches.youtube.video.voiceovertranslation.voiceOverTranslationPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.layout.livering.openChannelOfLiveAvatarPatch|196|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.livering.openChannelOfLiveAvatarPatch|applied|197|98|85
+✓ app.morphe.patches.youtube.layout.livering.openChannelOfLiveAvatarPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.video.gemini.geminiPatch|197|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.gemini.geminiPatch|applied|198|98|85
+✓ app.morphe.patches.youtube.video.gemini.geminiPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.downloads.downloadActionsPatch|198|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.downloads.downloadActionsPatch|applied|199|98|85
+✓ app.morphe.patches.youtube.general.downloads.downloadActionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.stableCaptionBlocksPatch|199|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.stableCaptionBlocksPatch|applied|200|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.stableCaptionBlocksPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScalePatch|200|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScalePatch|applied|201|98|85
+✓ app.morphe.patches.youtube.player.fullscreen.fullscreenVideoScalePatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.feedactions.feedVideoActionsPatch|201|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.feedactions.feedVideoActionsPatch|applied|202|98|85
+✓ app.morphe.patches.youtube.interaction.feedactions.feedVideoActionsPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonPatch|202|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.postimages.postImageDownloadPatch|202|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.postimages.postImageDownloadPatch|applied|203|98|85
+✓ app.morphe.patches.youtube.interaction.postimages.postImageDownloadPatch diterapkan
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonPatch|203|98
+PATCH_PROGRESS|patch_start|app.morphe.patches.youtube.general.autocaptions.captionsPatch|203|98
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.autocaptions.captionsPatch|applied|204|98|85
+✓ app.morphe.patches.youtube.general.autocaptions.captionsPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonPatch|applied|205|98|85
+✓ app.morphe.patches.youtube.interaction.pictureinpicture.pictureinPictureButtonPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.reload.reloadVideoPatch|applied|206|98|85
+✓ app.morphe.patches.youtube.interaction.reload.reloadVideoPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonPatch|applied|207|98|85
+✓ app.morphe.patches.youtube.interaction.savetowatchlater.saveToWatchLaterButtonPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.visual.visualPreferencesIconsPatch|applied|208|98|85
+✓ app.morphe.patches.youtube.layout.visual.visualPreferencesIconsPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.layout.dearrow.deArrowResourcePatch|applied|209|98|85
+✓ app.morphe.patches.youtube.layout.dearrow.deArrowResourcePatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.layout.branding.customBrandingSplashThemePatch|applied|210|98|85
+✓ app.morphe.patches.shared.layout.branding.customBrandingSplashThemePatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.spans.inclusiveSpanPatch|applied|211|98|85
+✓ app.morphe.patches.shared.spans.inclusiveSpanPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.imageurl.imageUrlHookPatch|applied|212|98|85
+✓ app.morphe.patches.shared.imageurl.imageUrlHookPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.drawable.drawableColorHookPatch|applied|213|98|85
+✓ app.morphe.patches.shared.drawable.drawableColorHookPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.general.spoofappversion.clientContextHookPatch|applied|214|98|85
+✓ app.morphe.patches.youtube.general.spoofappversion.clientContextHookPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.textcomponent.textComponentPatch|applied|215|98|85
+✓ app.morphe.patches.shared.textcomponent.textComponentPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.proto.elementProtoParserHookPatch|applied|216|98|85
+✓ app.morphe.patches.youtube.utils.proto.elementProtoParserHookPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.playercontrols.playerControlsPatch|applied|217|98|85
+✓ app.morphe.patches.youtube.utils.playercontrols.playerControlsPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.information.videoInformationPatch|applied|218|98|85
+✓ app.morphe.patches.youtube.video.information.videoInformationPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.misc.request.buildRequestPatch|applied|219|98|85
+✓ app.morphe.patches.shared.misc.request.buildRequestPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.fix.splash.darkModeSplashScreenPatch|applied|220|98|85
+✓ app.morphe.patches.youtube.utils.fix.splash.darkModeSplashScreenPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.settings.patchInformationPatch|applied|221|98|85
+✓ app.morphe.patches.youtube.utils.settings.patchInformationPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.videoid.videoIdPatch|applied|222|98|85
+✓ app.morphe.patches.youtube.video.videoid.videoIdPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.engagement.engagementPanelHookPatch|applied|223|98|85
+✓ app.morphe.patches.youtube.utils.engagement.engagementPanelHookPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.settings.youtubeSettings|applied|224|98|85
+✓ app.morphe.patches.youtube.utils.settings.youtubeSettings diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.video.playerresponse.playerResponseMethodHookPatch|applied|225|98|85
+✓ app.morphe.patches.youtube.video.playerresponse.playerResponseMethodHookPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.shared.morpheOrderPatch|applied|226|98|85
+✓ app.morphe.patches.shared.morpheOrderPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.litho.lithoFilterPatch|applied|227|98|85
+✓ app.morphe.patches.youtube.utils.litho.lithoFilterPatch diterapkan
+PATCH_PROGRESS|patch_done|app.morphe.patches.youtube.utils.extension.sharedExtensionPatch|applied|228|98|85
+✓ app.morphe.patches.youtube.utils.extension.sharedExtensionPatch diterapkan
+PATCH_PROGRESS|phase|WRITE_UNSIGNED_ARTIFACTS|Menulis artefak hasil patch|86
+⚙️ Menulis artefak hasil patch
+PATCH_PROGRESS|phase|LOAD_SIGNING_KEY|Menyiapkan kunci penandatanganan|90
+⚙️ Menyiapkan kunci penandatanganan
+PATCH_PROGRESS|phase|SIGN_ARTIFACTS|Menandatangani APK hasil patch|96
+⚙️ Menandatangani APK hasil patch
+🔑 Menandatangani APK dengan morphe.keystore (CN=Morphe · SHA-256 40b7780a6d7d…)…
+PATCH_PROGRESS|summary|228|0|0|27687
+✅ Reseam selesai: 228 diterapkan, 0 dilewati, 0 gagal (27.7 detik)
+BUILD_PROVENANCE|/storage/emulated/0/Rvext/Workspace/metadata/YouTube.RVX.v21.45.90-NonRoot.provenance.json
+✓ Output APK generated: /storage/emulated/0/Rvext/Output/YouTube/YouTube.RVX.v21.45.90-NonRoot.apk
