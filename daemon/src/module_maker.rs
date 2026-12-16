@@ -382,6 +382,27 @@ pub fn resolve_effective_prop_and_zip_name(
     )
 }
 
+const SHELL_SHARED_DB_HELPERS: &str = r#"find_sqlite3_bin() {
+  for CAND in "$MODPATH/bin/sqlite3" "$(command -v sqlite3 2>/dev/null || true)" /data/adb/modules/*/system/bin/sqlite3 /data/adb/modules/*/bin/sqlite3 /data/data/com.termux/files/usr/bin/sqlite3 /system/bin/sqlite3 /system/xbin/sqlite3 /vendor/bin/sqlite3; do
+    if [ -n "$CAND" ] && [ -x "$CAND" ]; then
+      printf '%s\n' "$CAND"
+      return 0
+    fi
+  done
+  return 1
+}
+
+find_vending_db_dirs() {
+  if [ -d /data/data/com.android.vending/databases ]; then
+    printf '%s\n' "/data/data/com.android.vending/databases"
+  elif [ -d /data/user/0/com.android.vending/databases ]; then
+    printf '%s\n' "/data/user/0/com.android.vending/databases"
+  fi
+  for SEC_DB in /data/user/[1-9]*/com.android.vending/databases; do
+    [ -d "$SEC_DB" ] && printf '%s\n' "$SEC_DB"
+  done
+}"#;
+
 fn playstore_guard_shell_block(
     targets: &[ModuleAppTarget],
     cfg: &ModuleMakerConfig,
@@ -411,65 +432,99 @@ fn playstore_guard_shell_block(
         r#"EXCLUDE_APPS="{packages}"
 PLAYSTORE_MODE="{mode}"
 
-find_sqlite3_bin() {{
-  for CAND in "$MODPATH/bin/sqlite3" "$(command -v sqlite3 2>/dev/null || true)" /data/adb/modules/*/system/bin/sqlite3 /data/adb/modules/*/bin/sqlite3 /data/data/com.termux/files/usr/bin/sqlite3 /system/bin/sqlite3 /system/xbin/sqlite3 /vendor/bin/sqlite3; do
-    if [ -n "$CAND" ] && [ -x "$CAND" ]; then
-      printf '%s\n' "$CAND"
-      return 0
-    fi
-  done
-  return 1
-}}
+{shared_helpers}
 
 apply_playstore_guard() {{
   [ -n "$EXCLUDE_APPS" ] || return 0
   [ "$PLAYSTORE_MODE" = "off" ] && return 0
 
+  ZYGISK_OK=0
   if [ "$PLAYSTORE_MODE" = "auto" ]; then
     DETACH_CLI=$(command -v detach 2>/dev/null || true)
     if [ -n "$DETACH_CLI" ] && [ -x "$DETACH_CLI" ]; then
       for APP in $EXCLUDE_APPS; do
         "$DETACH_CLI" "$APP" >/dev/null 2>&1 || true
       done
-      {print_fn} "- Play Store Guard: Zygisk-Detach CLI disinkronkan."
-    elif [ -d /data/adb/modules/zygisk_detach ] || [ -d /data/adb/zygisk-detach ]; then
-      DETACH_TXT="/data/adb/zygisk-detach/detach.txt"
-      [ -d /data/adb/zygisk-detach ] || mkdir -p /data/adb/zygisk-detach 2>/dev/null || true
-      if [ -d /data/adb/zygisk-detach ]; then
-        touch "$DETACH_TXT" 2>/dev/null || true
-        for APP in $EXCLUDE_APPS; do
-          grep -qxF "$APP" "$DETACH_TXT" 2>/dev/null || printf '%s\n' "$APP" >> "$DETACH_TXT"
-        done
-        {print_fn} "- Play Store Guard: daftar paket ditambahkan ke $DETACH_TXT"
-      fi
+      ZYGISK_OK=1
+      {print_fn} "- Play Store Guard (Lapisan 1): Zygisk-Detach CLI disinkronkan."
+    else
+      for DET_MOD in /data/adb/modules/zygisk_detach /data/adb/modules/zygisk-detach; do
+        if [ -d "$DET_MOD" ] && [ ! -f "$DET_MOD/disable" ] && [ ! -f "$DET_MOD/remove" ]; then
+          DETACH_DIR="/data/adb/zygisk-detach"
+          DETACH_TXT="$DETACH_DIR/detach.txt"
+          mkdir -p "$DETACH_DIR" 2>/dev/null || true
+          if [ -d "$DETACH_DIR" ]; then
+            touch "$DETACH_TXT" 2>/dev/null || true
+            for APP in $EXCLUDE_APPS; do
+              grep -qxF "$APP" "$DETACH_TXT" 2>/dev/null || printf '%s\n' "$APP" >> "$DETACH_TXT"
+            done
+            ZYGISK_OK=1
+            {print_fn} "- Play Store Guard (Lapisan 1): daftar paket ditambahkan ke $DETACH_TXT"
+          fi
+          break
+        fi
+      done
     fi
   fi
 
-  DB_DIR="/data/data/com.android.vending/databases"
-  APPSTATE_DB="$DB_DIR/localappstate.db"
-  [ -f "$APPSTATE_DB" ] || return 0
+  DB_DIRS=$(find_vending_db_dirs || true)
+  [ -n "$DB_DIRS" ] || return 0
 
   SQLITE_BIN=$(find_sqlite3_bin || true)
   if [ -z "$SQLITE_BIN" ]; then
-    {print_fn} "- Peringatan Play Store Guard: binary sqlite3 tidak ditemukan; pertimbangkan modul zygisk-detach jika update Play Store muncul kembali."
+    {print_fn} "- Peringatan Play Store Guard: binary sqlite3 tidak ditemukan; mengandalkan proteksi APK dasar (ori/)."
     return 0
   fi
 
   am force-stop com.android.vending 2>/dev/null || true
-  TBL=$("$SQLITE_BIN" "$APPSTATE_DB" "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('appstate','app_state') LIMIT 1;" 2>/dev/null | head -n 1)
-  [ -n "$TBL" ] || TBL="appstate"
 
-  for APP in $EXCLUDE_APPS; do
-    OUT=$("$SQLITE_BIN" "$APPSTATE_DB" "UPDATE $TBL SET auto_update=2, desired_version=-1, update_discovered_version_code=0 WHERE package_name='$APP';" 2>&1) || true
-    if [ "$PLAYSTORE_MODE" = "sqlite_library" ] && [ -f "$DB_DIR/library.db" ]; then
-      mkdir -p "$MODPATH/.rvx-backup" 2>/dev/null || true
-      [ -f "$MODPATH/.rvx-backup/library.db.bak" ] || cp -p "$DB_DIR/library.db" "$MODPATH/.rvx-backup/library.db.bak" 2>/dev/null || true
-      "$SQLITE_BIN" "$DB_DIR/library.db" "DELETE FROM ownership WHERE doc_id='$APP';" >/dev/null 2>&1 || true
+  NEED_LIBRARY=0
+  if [ "$PLAYSTORE_MODE" = "sqlite_library" ]; then
+    NEED_LIBRARY=1
+  elif [ "$PLAYSTORE_MODE" = "auto" ] && [ "$ZYGISK_OK" -eq 0 ]; then
+    NEED_LIBRARY=1
+    {print_fn} "- Play Store Guard: Zygisk-Detach tidak aktif; lanjut otomatis ke Lapisan 2 & 3 (appstate + library.db)."
+  fi
+
+  for DB_DIR in $DB_DIRS; do
+    APPSTATE_DB="$DB_DIR/localappstate.db"
+    if [ -f "$APPSTATE_DB" ]; then
+      TBL=$("$SQLITE_BIN" "$APPSTATE_DB" "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('appstate','app_state') LIMIT 1;" 2>/dev/null | head -n 1)
+      [ -n "$TBL" ] || TBL="appstate"
+      for APP in $EXCLUDE_APPS; do
+        OUT=$("$SQLITE_BIN" "$APPSTATE_DB" "UPDATE $TBL SET auto_update=2, desired_version=-1, update_discovered_version_code=0, last_notified_version=-1 WHERE package_name='$APP';" 2>&1) || true
+        if [ -n "$OUT" ]; then
+          OUT=$("$SQLITE_BIN" "$APPSTATE_DB" "UPDATE $TBL SET auto_update=2, desired_version=-1, update_discovered_version_code=0 WHERE package_name='$APP';" 2>&1) || true
+        fi
+        if [ -n "$OUT" ]; then
+          OUT=$("$SQLITE_BIN" "$APPSTATE_DB" "UPDATE $TBL SET auto_update=2 WHERE package_name='$APP';" 2>&1) || true
+        fi
+        if [ -n "$OUT" ]; then
+          {print_fn} "- Play Store DB ($APP): $OUT"
+        else
+          {print_fn} "- Play Store Guard (Lapisan 2): auto-update dimatikan di $TBL untuk $APP"
+        fi
+      done
+      "$SQLITE_BIN" "$APPSTATE_DB" "PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null 2>&1 || true
     fi
-    if [ -n "$OUT" ]; then
-      {print_fn} "- Play Store DB ($APP): $OUT"
-    else
-      {print_fn} "- Play Store Guard: auto-update dimatikan di $TBL untuk $APP"
+
+    LIB_DB="$DB_DIR/library.db"
+    if [ "$NEED_LIBRARY" -eq 1 ] && [ -f "$LIB_DB" ]; then
+      mkdir -p "$MODPATH/.rvx-backup" 2>/dev/null || true
+      [ -f "$MODPATH/.rvx-backup/library.db.bak" ] || cp -p "$LIB_DB" "$MODPATH/.rvx-backup/library.db.bak" 2>/dev/null || true
+      for APP in $EXCLUDE_APPS; do
+        BK_SQL="$MODPATH/.rvx-backup/ownership-$APP.sql"
+        if [ ! -s "$BK_SQL" ]; then
+          "$SQLITE_BIN" "$LIB_DB" ".mode insert ownership" "SELECT * FROM ownership WHERE doc_id='$APP';" > "$BK_SQL" 2>/dev/null || true
+        fi
+        LIB_OUT=$("$SQLITE_BIN" "$LIB_DB" "DELETE FROM ownership WHERE doc_id='$APP';" 2>&1) || true
+        if [ -n "$LIB_OUT" ]; then
+          {print_fn} "- Play Store Library ($APP): $LIB_OUT"
+        else
+          {print_fn} "- Play Store Guard (Lapisan 3): ownership Play Store dilepas untuk $APP"
+        fi
+      done
+      "$SQLITE_BIN" "$LIB_DB" "PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null 2>&1 || true
     fi
   done
   sync
@@ -477,6 +532,7 @@ apply_playstore_guard() {{
 "#,
         packages = packages_joined,
         mode = mode,
+        shared_helpers = SHELL_SHARED_DB_HELPERS,
         print_fn = print_fn
     )
 }
@@ -886,14 +942,17 @@ fi
         ps_action = ps_action
     );
 
-    let uninstall_sh = r#"#!/system/bin/sh
-MODPATH=${0%/*}
+    let uninstall_sh = format!(
+        r#"#!/system/bin/sh
+MODPATH=${{0%/*}}
 MANIFEST="$MODPATH/app_manifest.tsv"
+{shared_helpers}
+
 if [ -f "$MANIFEST" ]; then
   while IFS='|' read -r PKGNAME _VER _RVREL _STOCKREL; do
     [ -n "$PKGNAME" ] || continue
     grep -F "/$PKGNAME" /proc/mounts 2>/dev/null | while read -r LINE; do
-      MP=$(printf '%s\n' "$LINE" | awk '{print $2}')
+      MP=$(printf '%s\n' "$LINE" | awk '{{print $2}}')
       [ -n "$MP" ] && (umount "$MP" 2>/dev/null || umount -l "$MP" 2>/dev/null || true)
     done
     STOCK_PATH=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
@@ -903,8 +962,27 @@ if [ -f "$MANIFEST" ]; then
     am force-stop "$PKGNAME" 2>/dev/null || true
   done < "$MANIFEST"
 fi
-"#
-    .to_string();
+
+if [ -d "$MODPATH/.rvx-backup" ]; then
+  SQLITE_BIN=$(find_sqlite3_bin || true)
+  DB_DIRS=$(find_vending_db_dirs || true)
+  if [ -n "$SQLITE_BIN" ] && [ -n "$DB_DIRS" ]; then
+    am force-stop com.android.vending 2>/dev/null || true
+    for DB_DIR in $DB_DIRS; do
+      LIB_DB="$DB_DIR/library.db"
+      if [ -f "$LIB_DB" ]; then
+        for SQL_BK in "$MODPATH"/.rvx-backup/ownership-*.sql; do
+          [ -s "$SQL_BK" ] || continue
+          sed 's/^INSERT INTO /INSERT OR IGNORE INTO /' "$SQL_BK" | "$SQLITE_BIN" "$LIB_DB" >/dev/null 2>&1 || true
+        done
+        "$SQLITE_BIN" "$LIB_DB" "PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null 2>&1 || true
+      fi
+    done
+  fi
+fi
+"#,
+        shared_helpers = SHELL_SHARED_DB_HELPERS
+    );
 
     ModuleZipScripts {
         update_binary,
@@ -1242,8 +1320,12 @@ mod tests {
         assert!(scripts.app_manifest_tsv.contains("com.google.android.youtube|21.45.90|app/YouTube-RVext-21.45.90.apk|ori/com.google.android.youtube-21.45.90.apk"));
         assert!(scripts.app_manifest_tsv.contains("com.google.android.apps.youtube.music|8.10.52|app/YTMusic-RVext-8.10.52.apk|"));
         assert!(scripts.service_sh.contains("UPDATE $TBL SET auto_update=2"));
+        assert!(scripts.service_sh.contains("ZYGISK_OK=0"));
+        assert!(scripts.service_sh.contains("elif [ \"$PLAYSTORE_MODE\" = \"auto\" ] && [ \"$ZYGISK_OK\" -eq 0 ]; then"));
+        assert!(scripts.service_sh.contains("ownership-$APP.sql"));
         assert!(scripts.service_sh.contains("am force-stop com.android.vending"));
         assert!(scripts.service_sh.contains("EXCLUDE_APPS=\"com.google.android.apps.youtube.music com.google.android.youtube com.reddit.frontpage\""));
+        assert!(scripts.uninstall_sh.contains("INSERT OR IGNORE INTO"));
         assert!(scripts.customize_sh.contains("rm -rf \"/data/adb/modules/YouTube-RVX\""));
         assert!(!scripts.customize_sh.contains("com.example.app2"));
     }

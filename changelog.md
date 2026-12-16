@@ -1,3 +1,6 @@
+## v2.2.10 (2026-12-16)
+- **Play Store Guard Mode Auto Bertingkat (4 Lapisan):** Memperkuat mode `auto` pada **Module Maker** agar otomatis berjenjang: Lapisan 1 (**Zygisk-Detach** aktif) → Lapisan 2 (**SQLite `localappstate.db`** `auto_update=2` lintas profil pengguna + *WAL checkpoint*) → Lapisan 3 (**SQLite `library.db`** pelepasan *ownership* otomatis bila *Zygisk-Detach* tidak terpasang/nonaktif, lengkap dengan cadangan `.sql` per aplikasi yang dipulihkan kembali di `uninstall.sh`) → Lapisan 4 (**APK dasar `ori/`** & `action.sh`).
+
 ## v2.2.9 (2026-12-16)
 - **Perbaikan Koneksi Same-Origin & Tata Letak Modal Module Maker:** Memperbaiki deteksi koneksi lokal pada jendela **Module Maker (`*-RVext`)** agar langsung memuat daftar APK, menyimpan profil (`Simpan Profil`), dan mengekspor ZIP modul pada runtime aplikasi Android (`same-origin`), serta membuat header modal tetap terjepit rapi saat isi formulir digulir di layar ponsel.
 

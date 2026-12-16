@@ -2556,8 +2556,11 @@ test('Module Maker standardizes *-RVext naming, dynamic module.prop, Play Store 
   assert.match(mmSrc, /module_id = format!\("\{\}-RVext"/);
   assert.match(mmSrc, /"YouTube-RVX".to_string\(\)/);
   assert.match(mmSrc, /UPDATE \$TBL SET auto_update=2/);
+  assert.match(mmSrc, /ZYGISK_OK/);
+  assert.match(mmSrc, /ownership-\$APP\.sql/);
   assert.match(mmSrc, /am force-stop com\.android\.vending/);
   assert.match(mmSrc, /zygisk-detach/);
+  assert.match(indexHtml, /Auto Bertingkat: Zygisk-Detach/);
   assert.match(mmSrc, /app_manifest\.tsv/);
   assert.match(packSrc, /"app_manifest\.tsv"/);
   assert.match(rootSrc, /crate::module_maker::build_module_scripts/);
