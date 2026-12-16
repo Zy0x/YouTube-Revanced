@@ -1,7 +1,15 @@
 {
-  "version": "v21.39.525",
-  "versionCode": 20261122,
-  "zipUrl": "https://github.com/Zy0x/YouTube-Revanced/releases/download/v21.39.525-R1/YouTube.RVX.v21.39.525-R1.zip",
+  "version": "v21.45.90",
+  "versionCode": 20261216,
+  "zipUrl": "https://github.com/Zy0x/YouTube-Revanced/releases/download/v21.45.90/YouTube-RVext-v21.45.90.zip",
   "changelog": "https://raw.githubusercontent.com/Zy0x/YouTube-Revanced/main/changelog.md",
-  "releaseType": "beta"
+  "releaseType": "stable",
+  "tagName": "v21.45.90",
+  "htmlUrl": "https://github.com/Zy0x/YouTube-Revanced/releases/tag/v21.45.90",
+  "nonrootApks": [
+    {
+      "name": "YouTube-RVext-v21.45.90-NonRoot.apk",
+      "url": "https://github.com/Zy0x/YouTube-Revanced/releases/download/v21.45.90/YouTube-RVext-v21.45.90-NonRoot.apk"
+    }
+  ]
 }

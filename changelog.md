@@ -1,3 +1,18 @@
+## v21.45.90 (2026-12-16)
+
+### Update
+- Built with **RVext Patcher v2.2.9 (BETA)** released soon for public access (**with Reseam and Morphe** engine)
+- Bumped YouTube to **`v21.45.90`**
+- Based on **[Anddea Patches v5.0.0-dev.2](https://github.com/anddea/revanced-patches/releases/tag/v5.0.0-dev.2)** (`.reseam`)
+- **Non-Root (`YouTube.RVX.v21.45.90-NonRoot.apk`):** Full patches (excl. *Change installer package name*, *Change version code*, *Custom branding*), signed with persistent Morphe keystore for direct updates. Requires **GmsCore**.
+- **Root (`YouTube-RVext-v21.45.90.zip`):** **`YouTube-RVext`** standalone bind-mount module (Magisk / KernelSU / APatch) with Play Store Guard & auto-cleanup for legacy `YouTube-RVX` modules.
+- Highlights from Anddea: Reseam migration, **Glass menus**, **Use app theme color**, Voice-over & IPv6 fixes. Check [Log Patch](https://github.com/Zy0x/YouTube-Revanced/blob/main/patch_log.txt).
+
+### Notes & Fixes
+- **Breaking (Anddea v5.0.0+):** Settings backup format changed from `.txt` to `.json`.
+- **Non-Root playback/seek error:** Disable **PoToken Provider** under **RVX → Misc** and spoof video stream to another client.
+- More fixes: read the **[README](https://github.com/Zy0x/YouTube-Revanced/tree/main#%EF%B8%8F-fix--problem)**.
+
 ## v2.2.10 (2026-12-16)
 - **Play Store Guard Mode Auto Bertingkat (4 Lapisan):** Memperkuat mode `auto` pada **Module Maker** agar otomatis berjenjang: Lapisan 1 (**Zygisk-Detach** aktif) → Lapisan 2 (**SQLite `localappstate.db`** `auto_update=2` lintas profil pengguna + *WAL checkpoint*) → Lapisan 3 (**SQLite `library.db`** pelepasan *ownership* otomatis bila *Zygisk-Detach* tidak terpasang/nonaktif, lengkap dengan cadangan `.sql` per aplikasi yang dipulihkan kembali di `uninstall.sh`) → Lapisan 4 (**APK dasar `ori/`** & `action.sh`).
 
