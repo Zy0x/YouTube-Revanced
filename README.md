@@ -1,105 +1,95 @@
-<h1 align="center">📺 YouTube ReVanced (RVX) Builder</h1>
+<div align="center">
 
-<p align="center">
-  <b>A patched version of YouTube with ad-free experience, AMOLED dark theme, and premium features powered by Morphe CLI & Anddea Patches</b>  
-</p>
+<img src="web/assets/branding/rvext-patcher-logo.png" alt="YouTube RVext & RVext Patcher Logo" width="108"/>
 
-‎
+# YouTube RVext & RVext Patcher
 
-## ⚠️ Disclaimer  
-> **I only patch for personal use. Please use at your own risk!**  
+### Ad-free **YouTube RVext** releases (Root & Non-Root) & an on-device dual-engine Android patcher (`Reseam` + `Morphe`).
 
-‎
+[![Latest Release](https://img.shields.io/github/v/release/Zy0x/YouTube-Revanced?style=flat-square&color=E11D48&label=YouTube%20RVext)](https://github.com/Zy0x/YouTube-Revanced/releases/latest)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-10B981?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
+[![Root](https://img.shields.io/badge/Root-Magisk%20%7C%20KernelSU%20%7C%20APatch-F59E0B?style=flat-square)](https://github.com/topjohnwu/Magisk)
+[![Engines](https://img.shields.io/badge/Engine-Reseam%20%2B%20Morphe-6366F1?style=flat-square)](#documentation-book)
 
-## 📌 About  
-This project provides a **YouTube ReVanced** patch that enables an ad-free experience and premium features **without a subscription**.  
-Supports both **ROOT** and **NON-ROOT** versions! 🚀  
+[**Download Releases**](https://github.com/Zy0x/YouTube-Revanced/releases/latest) &nbsp;&bull;&nbsp; [**GmsCore (Required for Non-Root)**](#-gmscore--microg-non-root-requirement) &nbsp;&bull;&nbsp; [**Quick Start**](#-quick-start) &nbsp;&bull;&nbsp; [**Documentation Book**](#-documentation-book) &nbsp;&bull;&nbsp; [**Fix & Problem**](#%EF%B8%8F-fix--problem)
 
-‎
+</div>
 
-## 🔧 Requirements  
-
-<h4>🎭 Root Users 🎭</h4>
-
-✅ **Required:**  
-> - **KSU / Magisk / Apatch**  
-> - ❌ Do not flash module on **TWRP** or other Custom Recovery!  
-
-🛠️ **Minimum Supported Versions:**  
-> - **Magisk**: `24200`  
-> - **KSU**: `11425`
+> **Disclaimer:** Built primarily for personal use. Flash, patch, and use at your own risk.
 
 ---
 
-<h4>🌈 Non-Root Users 🌈</h4>
+## 🎯 What's Inside
 
-✅ **Required:**  
-> - **GmsCore (MicroG)** → Required for logging into a Google Account  
-> - **YouTube ReVanced (Non-Root Version)**  
+This repository (`Zy0x/YouTube-Revanced`) provides two core components:
 
-‎
+* **YouTube RVext (Pre-built Releases)** — Ready-to-use **Non-Root APKs** and **Root Bind-Mount Modules (`YouTube-RVext-*.zip`)**. The exact engine and patch source used in each release are listed directly inside the release notes and [`patch_log.txt`](patch_log.txt).
+* **RVext Patcher (Android App + Native Rust Core)** — On-device patcher designed around **YouTube** while also supporting **other Android apps** depending on the chosen engine (**Reseam** native or **Morphe CLI**) and patch source. Includes built-in **Module Maker (`*-RVext` & Multi-App `Suite-RVext`)** and a **4-Layer Cascading Play Store Guard**.
 
-## 📥 Download GmsCore/MicroG  
+---
 
-| Source | Download Link |
+## 🔑 GmsCore / MicroG (Non-Root Requirement)
+
+Non-Root **YouTube RVext** cannot use Google Play Services directly. You **must install GmsCore / MicroG** before opening Non-Root YouTube RVext (or your Google account login and playback will fail).
+
+| Variant | Notes | Download |
+|---|---|---|
+| **MicroG-RE (Morphe)** | Recommended for Morphe / Reseam builds | [Latest Release](https://github.com/MorpheApp/MicroG-RE/releases/latest) |
+| **MicroG-RE (WSTxda)** | Alternative UI & builds | [Latest Release](https://github.com/wstxda/microg-re/releases/latest) |
+| **ReVanced GmsCore** | Official ReVanced GmsCore | [Latest Release](https://github.com/revanced/gmscore/releases/latest) |
+| **GmsCore (YT-Advanced)** | Community / Huawei-friendly builds | [Latest Release](https://github.com/yt-advanced/gmscore/releases/latest) |
+
+> **Root users:** GmsCore is **not** needed when mounting the **Root** module over stock YouTube.
+
+---
+
+## 🚀 Quick Start
+
+### 🌈 Non-Root (`YouTube-RVext-*-NonRoot.apk`)
+1. Install **GmsCore** from the table above.
+2. Download and install the latest **`-NonRoot.apk`** from [Releases](https://github.com/Zy0x/YouTube-Revanced/releases/latest).
+3. Launch **YouTube RVext** and sign in ✨
+
+### 🎭 Root (`YouTube-RVext-*.zip`)
+> Requires **Magisk 24.2+**, **KernelSU / KSUN 11425+**, or **APatch**. **Do not** flash via TWRP.
+
+1. Download **`YouTube-RVext-*.zip`** from [Releases](https://github.com/Zy0x/YouTube-Revanced/releases/latest).
+2. Flash in **Magisk / KernelSU / APatch**, then reboot *(or tap **Action** in your root manager)*.
+3. Stock base APK fallback (`ori/`), legacy module cleanup, and the **4-Layer Play Store Guard** are built in.
+
+### 📱 RVext Patcher (Self-Patch on Device)
+Install `RVext-Patcher-*-release.apk` to patch **YouTube** or other compatible apps directly on Android using your preferred engine and patch source. See **[RVext Patcher Handbook](docs/RVEXT_PATCHER_GUIDE.md)**.
+
+---
+
+## 📚 Documentation Book
+
+Detailed manuals are kept outside `README.md` inside [`docs/`](docs/):
+
+| Guide | Topics Covered |
 |---|---|
-| **MicroG-RE (Morphe)** | 🔗 [Download](https://github.com/MorpheApp/MicroG-RE/releases/latest) |
-| **MicroG-RE (Better UI)** | 🔗 [Download](https://github.com/wstxda/microg-re/releases/latest) |
-| **GmsCore from ReVanced** | 🔗 [Download](https://github.com/revanced/gmscore/releases/latest) |
-| **GmsCore from YT-Advanced** | 🔗 [Download](https://github.com/yt-advanced/gmscore/releases/latest) |
-
-> [!NOTE]
-> Recommended to use MicroG-RE (Morphe)!
-
-‎
-
-## 🚀 Installation Guide  
-
-<h3>🎭 Root</h3>  
-
-1. **Download** the [module](https://github.com/Zy0x/YouTube-Revanced/releases/latest) (**Root Version**)  
-2. **Install** via **Magisk** / **KSU** / **Apatch**  
-3. **Export settings** (Optional)  
-4. Enjoy ✨  
-
-### 📱 On-Device WebUI Patcher & Native Rust Core (`rvx-daemon`)
-After flashing the module in **KernelSU**, **APatch**, or **Magisk**:
-- **KernelSU / APatch**: Tap the **WebUI** button inside the module card.
-- **Magisk**: Tap the **Action** button in Magisk to open `http://127.0.0.1:8088` in your browser.
-- **Features**:
-  - ⚡ **Native Rust Multi-Call Engine**: Zero-overhead service, action, installer, uninstaller, and packager.
-  - 💻 **Live Terminal Console**: Real-time streaming Morphe CLI logs.
-  - 🚀 **Instant Hot-Mount**: Bind mount patched APK directly without rebooting.
-  - 📦 **In-Memory ZIP Packaging**: Hyper-fast module compression using native Rust DEFLATE engine.
-  - 💾 **Export Flashable ZIP**: Direct export to `/sdcard/Download/`.  
-
-### 🌐 Universal single-file WebUI
-
-Run `node tools/build-single-html.mjs` to generate `web/rvx-local.html`. The resulting file embeds the UI, styles, source registry, application catalog, and presets so it can be stored and opened as one local HTML file. Root patching continues through the module daemon. Browser-only APK patching requires the Morphe patch engine to be ported from Kotlin/JVM to WebAssembly; the single-file UI does not claim patch completion until that engine is available.
+| **[Installation Guide](docs/INSTALL.md)** | GmsCore setup, Non-Root vs Root module installation, OTA `update.json` |
+| **[RVext Patcher Handbook](docs/RVEXT_PATCHER_GUIDE.md)** | 4-Stage Wizard, multi-app support, engines & sources, Module Maker `*-RVext`, Play Store Guard |
+| **[Architecture & Internals](docs/ARCHITECTURE.md)** | Android wrapper, Rust `rvx-daemon`, WebUI, build scripts & technical docs index |
+| **[FAQ & Troubleshooting](docs/FAQ.md)** | GmsCore issues, buffering/PoToken fixes, backup format changes, root mount checks |
+| **[YouTube RVext Changelog](changelog.md)** | Release history for YouTube RVext APKs and Root modules |
+| **[RVext Patcher Changelog](docs/PATCHER_CHANGELOG.md)** | Version history for the RVext Patcher app |
 
 ---
-
-<h3>🌈 Non-Root</h3>  
-
-1. **Install GmsCore ([MicroG](https://github.com/Zy0x/YouTube-Revanced/blob/main/README.md#-download-gmscoremicrog))**
-2. **Download & Install [YouTube ReVanced](https://github.com/Zy0x/YouTube-Revanced/releases/latest) (Non-Root Version)**  
-3. **Export settings** (Optional)  
-4. Enjoy ✨
-
-‎
 
 ## 🛠️ Fix & Problem
-- If YouTube is having problems (module not working) try to use the action button in magisk (root user).
-- There have been many reports from some clients about buffering issues and video not playing (only sound). You can try the previous version or try downloading a different [GMS Core](https://github.com/Zy0x/YouTube-Revanced#-download-gmscoremicrog) . Every user's situation is different!
-- FIX Problem for Buffering Issue: Change spoof client — Go to Settings > ReVanced > Misc > Spoof client, and try switching to a different client (e.g., Android VR, iOS, or Android TV). Some clients handle seeking/forwarding better than others.
-- For Non-Root, if during installation it displays "Package incompatible" or something similar, try uninstalling the old version first and reinstalling it cleanly.
-- New Issue For Non-Root Devices, If you encounter a "Playback ID: XXXXX" error or experience problems while seeking video, try going to RVX - Misc and disabling the PoToken Provider, then spoofing the video stream with another client.
 
-‎
+* **Playback ID error / buffering / seeking issues (Non-Root):** Open **Settings → RVX → Misc**, disable **PoToken Provider**, then switch **Spoof client** (e.g., *Android VR*, *iOS*, or *Android TV*).
+* **Non-Root `"Package incompatible"` error:** Uninstall the older version first if its signing certificate differs, then install cleanly.
+* **Root module unmounted or Play Store prompts an update:** Tap **Action** on the `YouTube-RVext` module card in Magisk / KernelSU / APatch to re-mount and re-apply the 4-layer Play Store Guard.
+* **Settings backup fails to import on newer patch sources:** Newer patch releases switched backup formats from `.txt` to `.json`; re-configure or re-export in `.json` if needed.
 
-## 📜 Sources & References  
-- 🔧 [Revancify Tools](https://github.com/decipher3114/Revancify)
-- 🔧 [Revancify Xisr Tools](https://github.com/Xisrr1/Revancify-Xisr)
-- 📺 [YouTube ReVanced Patches](https://github.com/revanced)  
-- 🛠️ [Anddea Patch](https://github.com/anddea/revanced-patches)
-- ⚙️ [Morphe CLI](https://github.com/MorpheApp/morphe-cli)
+> More answers in **[FAQ & Troubleshooting](docs/FAQ.md)** &bull; Patch list per release in **[patch_log.txt](patch_log.txt)**.
+
+---
+
+## 📜 Sources & Credits
+
+* **[ReVanced Ecosystem](https://github.com/revanced)** &bull; **[Reseam](https://reseam.app/)** &bull; **[Morphe CLI](https://github.com/MorpheApp/morphe-cli)**
+* **[Revancify](https://github.com/decipher3114/Revancify)** &bull; **[Revancify-Xisr](https://github.com/Xisrr1/Revancify-Xisr)**
+* **Patch source authors** are credited directly in each individual [GitHub Release](https://github.com/Zy0x/YouTube-Revanced/releases).
