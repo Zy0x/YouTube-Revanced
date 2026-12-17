@@ -53,7 +53,8 @@ jobs:
           rm -rf webroot
           mkdir -p webroot
           cp -r web/. webroot/
-          zip -r9 YouTube-RVX-Root-Module.zip module.prop customize.sh service.sh action.sh uninstall.sh META-INF bin webroot
+          (cd tools/legacy-module-template && zip -r9 ../../YouTube-RVX-Root-Module.zip module.prop customize.sh service.sh action.sh uninstall.sh META-INF)
+          zip -r9 YouTube-RVX-Root-Module.zip bin webroot
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
