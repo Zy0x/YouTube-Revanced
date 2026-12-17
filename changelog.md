@@ -13,6 +13,9 @@
 - **Non-Root playback/seek error:** Disable **PoToken Provider** under **RVX → Misc** and spoof video stream to another client.
 - More fixes: read the **[README](https://github.com/Zy0x/YouTube-Revanced/tree/main#%EF%B8%8F-fix--problem)**.
 
+## v2.2.11 (2026-12-16)
+- **Penyeragaman Output `*-RVext` & Matcher Auto-Update Fleksibel:** Menyeragamkan penamaan output APK patcher menjadi `{App}-RVext-v{ver}-Root.apk` dan `{App}-RVext-v{ver}-NonRoot.apk` agar selaras dengan modul ZIP `*-RVext-v{ver}.zip`, sekaligus memperbarui pencocokan aset Non-Root di daemon & add-on pengecek update agar fleksibel mengenali pemisah versi (`.v` / `-v` / `_v` maupun angka versi langsung) dan variasi penamaan `RVext`/`RVX`/umum.
+
 ## v2.2.10 (2026-12-16)
 - **Play Store Guard Mode Auto Bertingkat (4 Lapisan):** Memperkuat mode `auto` pada **Module Maker** agar otomatis berjenjang: Lapisan 1 (**Zygisk-Detach** aktif) → Lapisan 2 (**SQLite `localappstate.db`** `auto_update=2` lintas profil pengguna + *WAL checkpoint*) → Lapisan 3 (**SQLite `library.db`** pelepasan *ownership* otomatis bila *Zygisk-Detach* tidak terpasang/nonaktif, lengkap dengan cadangan `.sql` per aplikasi yang dipulihkan kembali di `uninstall.sh`) → Lapisan 4 (**APK dasar `ori/`** & `action.sh`).
 

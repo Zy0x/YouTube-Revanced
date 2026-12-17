@@ -616,7 +616,7 @@ final class UpdateNetworkClient {
 
         for (String repo : targetRepos) {
             try {
-                Pattern pVer = Pattern.compile(Pattern.quote(repo) + "/patches-(?:v)?([0-9a-zA-Z._-]+)\\.mpp");
+                Pattern pVer = Pattern.compile(Pattern.quote(repo) + "/(?:patches|rvx-patches)-(?:v)?([0-9a-zA-Z._-]+)\\.(?:mpp|reseam)");
                 Matcher mVer = pVer.matcher(body);
                 if (mVer.find()) {
                     String ver = mVer.group(1);
@@ -647,7 +647,7 @@ final class UpdateNetworkClient {
         // Strict brand-aware fallback: NEVER cross Morphe and RVX
         if (isAnddea) {
             try {
-                Pattern pAnyVer = Pattern.compile("(lavinhoque33|anddea)/[^/\\s]+/patches-(?:v)?([0-9a-zA-Z._-]+)\\.mpp");
+                Pattern pAnyVer = Pattern.compile("(lavinhoque33|anddea)/[^/\\s]+/(?:patches|rvx-patches)-(?:v)?([0-9a-zA-Z._-]+)\\.(?:mpp|reseam)");
                 Matcher mAnyVer = pAnyVer.matcher(body);
                 if (mAnyVer.find()) {
                     String owner = mAnyVer.group(1);
@@ -704,15 +704,18 @@ final class UpdateNetworkClient {
         String exactArchUrl = null;
         String universalUrl = null;
         String fallbackArchUrl = null;
+        String genericFallbackUrl = null;
 
         for (String url : urls) {
             if (url == null || url.isEmpty()) continue;
             String name = url.toLowerCase(Locale.ROOT);
             int lastSlash = name.lastIndexOf('/');
             if (lastSlash != -1) name = name.substring(lastSlash + 1);
+            int queryIdx = name.indexOf('?');
+            if (queryIdx != -1) name = name.substring(0, queryIdx);
 
-            // 1. Only look for non-root .apk packages; strictly ignore Magisk/KernelSU .zip modules
-            if (!name.endsWith(".apk") || name.contains("module") || name.endsWith(".zip")) {
+            // 1. Only look for non-root app .apk packages; strictly ignore .zip modules & patcher app APKs
+            if (!name.endsWith(".apk") || name.contains("module") || name.endsWith(".zip") || name.contains("patcher")) {
                 continue;
             }
 
@@ -720,37 +723,42 @@ final class UpdateNetworkClient {
             if (isMusic && !name.contains("music")) continue;
             if (!isMusic && name.contains("music")) continue;
 
-            // 3. Brand separation (RVX/RVext vs Morphe):
+            // 3. Brand separation (RVX / RVext / generic YouTube Non-Root vs Morphe):
             if (isRvx) {
                 if (name.contains("morphe")) continue;
-                if (!name.contains("rvx") && !name.contains("rvext")) continue;
+                boolean matchesRvxBrand = name.contains("rvx")
+                    || name.contains("rvext")
+                    || name.contains("extended")
+                    || name.contains("youtube")
+                    || name.contains("nonroot");
+                if (!matchesRvxBrand) continue;
             } else {
                 if (!name.contains("morphe")) continue;
                 if (name.contains("revanced-extended") || name.contains("extended")) continue;
             }
 
-            // 4. Architecture matching (arm64-v8a vs arm-v7a vs all):
+            // 4. Architecture matching (arm64-v8a vs arm-v7a vs universal vs generic non-root):
             boolean isArm64Asset = name.contains("arm64") || name.contains("aarch64");
             boolean isArmV7Asset = name.contains("arm-v7a") || name.contains("armeabi-v7a") || name.contains("armv7");
-            boolean isUniversalAsset = name.contains("-all.") || name.contains("universal") || name.contains("-nonroot");
+            boolean isUniversalAsset = name.contains("-all.")
+                || name.contains("_all.")
+                || name.contains(".all.")
+                || name.contains("universal")
+                || name.contains("nonroot");
 
             if (is64Bit) {
-                // 64-bit device:
-                // Primary: arm64
-                // Secondary: universal (-all)
-                // Fallback: arm-v7a (32-bit compat)
+                // 64-bit device: arm64 > universal/nonroot > arm-v7a > generic matching .apk
                 if (isArm64Asset) {
                     exactArchUrl = url;
                 } else if (isUniversalAsset) {
                     universalUrl = url;
                 } else if (isArmV7Asset) {
                     fallbackArchUrl = url;
+                } else if (genericFallbackUrl == null) {
+                    genericFallbackUrl = url;
                 }
             } else {
-                // 32-bit device:
-                // Primary: arm-v7a
-                // Secondary: universal (-all)
-                // STRICTLY DISALLOW arm64 (cannot run on 32-bit hardware)
+                // 32-bit device: arm-v7a > universal/nonroot > generic matching .apk (never arm64)
                 if (isArm64Asset) {
                     continue;
                 }
@@ -758,13 +766,16 @@ final class UpdateNetworkClient {
                     exactArchUrl = url;
                 } else if (isUniversalAsset) {
                     universalUrl = url;
+                } else if (genericFallbackUrl == null) {
+                    genericFallbackUrl = url;
                 }
             }
         }
 
         if (exactArchUrl != null) return exactArchUrl;
         if (universalUrl != null) return universalUrl;
-        return fallbackArchUrl;
+        if (fallbackArchUrl != null) return fallbackArchUrl;
+        return genericFallbackUrl;
     }
 
     private static String findMatchingAsset(Context context, JSONArray assets) {
@@ -782,8 +793,11 @@ final class UpdateNetworkClient {
 
     private static String extractVersionFromUrl(String url) {
         try {
-            Matcher matcher = Pattern.compile("(?i)\\.v([0-9]+(?:\\.[0-9]+){1,3})")
-                .matcher(url == null ? "" : url);
+            String target = url == null ? "" : url;
+            int lastSlash = target.lastIndexOf('/');
+            if (lastSlash != -1) target = target.substring(lastSlash + 1);
+            Matcher matcher = Pattern.compile("(?i)(?:^|[._-])v?([0-9]+\\.[0-9]+(?:\\.[0-9]+)+)")
+                .matcher(target);
             if (matcher.find()) return matcher.group(1);
         } catch (Throwable ignored) {}
         return "";

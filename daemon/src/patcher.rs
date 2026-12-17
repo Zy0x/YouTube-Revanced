@@ -162,9 +162,9 @@ pub(crate) fn app_alias_for_package(package_name: &str) -> String {
 
 pub(crate) fn output_file_name(app_alias: &str, target_version: &str, is_root: bool) -> String {
     if is_root {
-        format!("{}.RVX.v{}-Root.apk", app_alias, target_version)
+        format!("{}-RVext-v{}-Root.apk", app_alias, target_version)
     } else {
-        format!("{}.RVX.v{}-NonRoot.apk", app_alias, target_version)
+        format!("{}-RVext-v{}-NonRoot.apk", app_alias, target_version)
     }
 }
 
@@ -1087,11 +1087,11 @@ mod config_fingerprint_tests {
     fn root_and_non_root_outputs_have_distinct_names() {
         assert_eq!(
             output_file_name("YouTube", "21.13.164", true),
-            "YouTube.RVX.v21.13.164-Root.apk"
+            "YouTube-RVext-v21.13.164-Root.apk"
         );
         assert_eq!(
             output_file_name("YouTube", "21.13.164", false),
-            "YouTube.RVX.v21.13.164-NonRoot.apk"
+            "YouTube-RVext-v21.13.164-NonRoot.apk"
         );
         assert_eq!(
             super::app_output_dir(

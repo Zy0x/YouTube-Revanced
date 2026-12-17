@@ -1028,7 +1028,7 @@ fn extract_youtube_nonroot_version(asset_name: &str) -> Option<String> {
     if !lower.ends_with(".apk") || lower.contains("patcher") {
         return None;
     }
-    for marker in [".v", "-v"] {
+    for marker in [".v", "-v", "_v"] {
         if let Some(pos) = lower.find(marker) {
             let start = pos + marker.len();
             let rest = &asset_name[start..];
@@ -1036,9 +1036,20 @@ fn extract_youtube_nonroot_version(asset_name: &str) -> Option<String> {
                 .chars()
                 .take_while(|c| c.is_ascii_digit() || *c == '.')
                 .collect();
-            if parse_numeric_semver(&digits).is_some_and(|parts| parts.len() >= 2) {
-                return Some(digits);
+            let digits = digits.trim_end_matches('.');
+            if parse_numeric_semver(digits).is_some_and(|parts| parts.len() >= 2) {
+                return Some(digits.to_string());
             }
+        }
+    }
+    let stem = asset_name
+        .strip_suffix(".apk")
+        .or_else(|| asset_name.strip_suffix(".APK"))
+        .unwrap_or(asset_name);
+    for token in stem.split(['-', '_']) {
+        let candidate = token.trim_start_matches(['v', 'V']);
+        if parse_numeric_semver(candidate).is_some_and(|parts| parts.len() >= 2) {
+            return Some(candidate.to_string());
         }
     }
     None
@@ -1098,9 +1109,14 @@ fn select_nonroot_apk_asset(assets: &[Value]) -> Option<(String, String, String)
             continue;
         }
         let ver = extract_youtube_nonroot_version(name).unwrap_or_default();
-        let rank = if lower.contains("arm64") {
+        let rank = if lower.contains("arm64") || lower.contains("aarch64") {
             3
-        } else if lower.contains("-nonroot") || lower.contains("-all") {
+        } else if lower.contains("nonroot")
+            || lower.contains("-all")
+            || lower.contains("_all")
+            || lower.contains(".all")
+            || lower.contains("universal")
+        {
             2
         } else {
             1
@@ -1532,5 +1548,47 @@ mod manifest_proxy_tests {
         assert!(super::is_newer_semver("v2.3.0", "2.2.99"));
         assert!(!super::is_newer_semver("2.2.3", "2.2.3"));
         assert!(!super::is_newer_semver("2.2.2", "2.2.3"));
+    }
+
+    #[test]
+    fn selects_and_parses_flexible_nonroot_youtube_apk_names() {
+        for name in [
+            "YouTube-RVext-v21.45.90-NonRoot.apk",
+            "YouTube.RVext.v21.45.90-NonRoot.apk",
+            "YouTube.RVX.v21.45.90-NonRoot.apk",
+            "YouTube_21.45.90_universal.apk",
+        ] {
+            assert_eq!(
+                super::extract_youtube_nonroot_version(name).as_deref(),
+                Some("21.45.90"),
+                "failed to extract version from {name}"
+            );
+        }
+        assert_eq!(
+            super::extract_youtube_nonroot_version("RVext-Patcher-2.2.11-release.apk"),
+            None
+        );
+
+        let assets = vec![
+            serde_json::json!({
+                "name": "RVext-Patcher-2.2.11-release.apk",
+                "browser_download_url": "https://example.invalid/RVext-Patcher-2.2.11-release.apk"
+            }),
+            serde_json::json!({
+                "name": "YouTube-RVext-v21.45.90.zip",
+                "browser_download_url": "https://example.invalid/YouTube-RVext-v21.45.90.zip"
+            }),
+            serde_json::json!({
+                "name": "YTMusic-RVext-v8.10.52-NonRoot.apk",
+                "browser_download_url": "https://example.invalid/YTMusic-RVext-v8.10.52-NonRoot.apk"
+            }),
+            serde_json::json!({
+                "name": "YouTube-RVext-v21.45.90-NonRoot.apk",
+                "browser_download_url": "https://example.invalid/YouTube-RVext-v21.45.90-NonRoot.apk"
+            }),
+        ];
+        let picked = super::select_nonroot_apk_asset(&assets).unwrap();
+        assert_eq!(picked.0, "21.45.90");
+        assert_eq!(picked.1, "YouTube-RVext-v21.45.90-NonRoot.apk");
     }
 }

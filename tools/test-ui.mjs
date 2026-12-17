@@ -2570,7 +2570,12 @@ test('Module Maker standardizes *-RVext naming, dynamic module.prop, Play Store 
 
   // 2. Updater compatibility for legacy & *-RVext assets
   assert.match(updateYmlSrc, /YouTube\\\.RVX\\\.\.\+\|YouTube-RVext-/);
+  const patcherSrc = read('daemon/src/patcher.rs');
+  assert.match(patcherSrc, /-RVext-v\{\}-Root\.apk/);
+  assert.match(patcherSrc, /-RVext-v\{\}-NonRoot\.apk/);
   assert.match(javaUpdaterSrc, /name\.contains\("rvext"\)/);
+  assert.match(javaUpdaterSrc, /genericFallbackUrl/);
+  assert.match(javaUpdaterSrc, /\(\?:\^\|\[._-\]\)v\?\(\[0-9\]\+\\\\\.\[0-9\]\+/);
 
   // 3. UI DOM, navigation & live preview behavior
   assert.match(indexHtml, /id="moduleMakerModal"/);
