@@ -210,7 +210,7 @@ function detectPatchOptionControl(option) {
 }
 
 function patchOptionTypeLabel(control) {
-  return ({ boolean: 'Sakelar', choice: 'Pilihan', list: 'Daftar', integer: 'Angka bulat', decimal: 'Angka', folder: 'Folder', image: 'Gambar', file: 'Berkas', color: 'Warna', json: 'Data terstruktur', password: 'Rahasia', url: 'Alamat', multiline: 'Daftar teks', text: 'Teks' })[control] || 'Nilai';
+  return ({ boolean: 'Switch', choice: 'Choice', list: 'List', integer: 'Integer', decimal: 'Decimal', folder: 'Folder', image: 'Image', file: 'File', color: 'Color', json: 'Structured data', password: 'Secret', url: 'URL', multiline: 'Text list', text: 'Text' })[control] || 'Value';
 }
 
 function optionValueForInput(value) {
@@ -225,7 +225,7 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
   if (control === 'boolean') {
     const checked = currentValue === true || currentValue === 'true';
     return `<button type="button" class="option-smart-switch modal-opt-input" role="switch" aria-checked="${checked}" data-opt-key="${key}" data-opt-control="boolean">
-      <span class="option-switch-track"><span></span></span><span class="option-switch-label">${checked ? 'Aktif' : 'Nonaktif'}</span>
+      <span class="option-switch-track"><span></span></span><span class="option-switch-label">${checked ? 'Enabled' : 'Disabled'}</span>
     </button>`;
   }
   if (control === 'choice') {
@@ -240,11 +240,11 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
         ${previewChoices.map(item => {
           const active = String(item.value) === String(currentValue ?? '');
           return `<button type="button" class="option-visual-choice ${active ? 'active' : ''}" role="radio" aria-checked="${active}" data-opt-key="${key}" data-choice-value="${escapeHtml(String(item.value))}">
-            <span class="option-choice-preview ${item.preview ? '' : 'is-unavailable'}" ${item.preview ? `data-preview-kind="${item.preview.kind}" data-preview-url="${escapeHtml(item.preview.url)}" title="${escapeHtml(item.preview.path)}"` : ''}>${item.preview ? '' : '<small>Tanpa preview source</small>'}</span>
+            <span class="option-choice-preview ${item.preview ? '' : 'is-unavailable'}" ${item.preview ? `data-preview-kind="${item.preview.kind}" data-preview-url="${escapeHtml(item.preview.url)}" title="${escapeHtml(item.preview.path)}"` : ''}>${item.preview ? '' : '<small>No source preview</small>'}</span>
             <span>${escapeHtml(item.label)}</span>
           </button>`;
         }).join('')}
-        <small class="option-preview-source-note" title="${escapeHtml(provenance)}">Aset source terverifikasi · ${escapeHtml(provenance)}</small>
+        <small class="option-preview-source-note" title="${escapeHtml(provenance)}">Verified source asset · ${escapeHtml(provenance)}</small>
       </div>`;
     }
     const isEditablePreset = normalizePatchOptionType(option) === 'string'
@@ -259,14 +259,14 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
             const val = String(item.value);
             return `<option value="${escapeHtml(val)}" ${strVal === val ? 'selected' : ''}>${escapeHtml(item.label)}</option>`;
           }).join('')}
-          <option value="__rvx_custom__" ${showCustomInput ? 'selected' : ''}>Kustom (ketik manual)…</option>
+          <option value="__rvx_custom__" ${showCustomInput ? 'selected' : ''}>Custom (type manually)…</option>
         </select>
-        <input type="text" class="morphe-input modal-opt-input option-combo-input ${showCustomInput ? '' : 'hidden'}" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Masukkan nilai kustom…">
+        <input type="text" class="morphe-input modal-opt-input option-combo-input ${showCustomInput ? '' : 'hidden'}" data-opt-key="${key}" data-opt-control="text" value="${escapeHtml(strVal)}" placeholder="Enter custom value…">
       </div>`;
     }
     const hasCurrentChoice = choices.some(item => String(item.value) === String(currentValue ?? ''));
     return `<select class="morphe-select modal-opt-input option-smart-select" data-opt-key="${key}" data-opt-control="choice">
-      ${!hasCurrentChoice ? '<option value="__rvx_null__" selected>Belum dipilih</option>' : ''}
+      ${!hasCurrentChoice ? '<option value="__rvx_null__" selected>Not selected</option>' : ''}
       ${choices.map(item => `<option value="${escapeHtml(String(item.value))}" ${String(item.value) === String(currentValue ?? '') ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}
     </select>`;
   }
@@ -275,13 +275,13 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
     const hex = /^#[0-9a-f]{8}$/i.test(raw) ? `#${raw.slice(3)}` : /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#000000';
     const choices = getPatchOptionChoices(option);
     return `<div class="option-color-control">
-      ${choices.length ? `<select class="morphe-select option-color-preset" aria-label="Pilihan warna dari sumber patch">
-        <option value="">Kustom / referensi resource</option>
+      ${choices.length ? `<select class="morphe-select option-color-preset" aria-label="Color preset from patch source">
+        <option value="">Custom / resource reference</option>
         ${choices.map(item => `<option value="${escapeHtml(String(item.value))}" ${String(item.value) === raw ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join('')}
       </select>` : ''}
       <div class="option-color-value-row">
-        <input type="color" class="option-color-picker" value="${escapeHtml(hex)}" aria-label="Pilih warna">
-        <input type="text" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="color" value="${escapeHtml(raw)}" placeholder="#AARRGGBB atau @color/nama">
+        <input type="color" class="option-color-picker" value="${escapeHtml(hex)}" aria-label="Pick color">
+        <input type="text" class="morphe-input modal-opt-input" data-opt-key="${key}" data-opt-control="color" value="${escapeHtml(raw)}" placeholder="#AARRGGBB or @color/name">
         <span class="option-color-preview" style="--option-color:${escapeHtml(hex)}"></span>
       </div>
     </div>`;
@@ -291,16 +291,16 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
     const isImage = control === 'image';
     const accept = isFolder ? '.png,.webp,.xml,.json,.zip' : isImage ? 'image/png,image/webp,image/jpeg,image/svg+xml' : option.key.toLowerCase().includes('translation') ? '.xml,text/xml,application/xml' : '*/*';
     return `<div class="option-upload-control" data-upload-key="${key}" data-upload-mode="${control}">
-      <input type="text" class="morphe-input modal-opt-input option-upload-path" data-opt-key="${key}" data-opt-control="${control}" value="${escapeHtml(optionValueForInput(currentValue))}" placeholder="Pilih ${isFolder ? 'folder aset' : isImage ? 'gambar' : 'berkas'} atau masukkan path lokal">
+      <input type="text" class="morphe-input modal-opt-input option-upload-path" data-opt-key="${key}" data-opt-control="${control}" value="${escapeHtml(optionValueForInput(currentValue))}" placeholder="Select ${isFolder ? 'asset folder' : isImage ? 'image' : 'file'} or enter local path">
       <label class="option-upload-button">
         <input type="file" class="option-file-input" accept="${accept}" ${isFolder ? 'multiple webkitdirectory directory' : ''}>
-        <span>${isFolder ? 'Pilih folder' : isImage ? 'Pilih gambar' : 'Pilih berkas'}</span>
+        <span>${isFolder ? 'Select folder' : isImage ? 'Select image' : 'Select file'}</span>
       </label>
-      <small class="option-upload-summary">Belum ada aset baru dipilih</small>
+      <small class="option-upload-summary">No new asset selected</small>
     </div>`;
   }
   if (control === 'list' || control === 'multiline' || control === 'json') {
-    const placeholder = control === 'json' ? '{ "nilai": true }' : 'Pisahkan nilai dengan koma atau baris baru';
+    const placeholder = control === 'json' ? '{ "value": true }' : 'Separate values with commas or new lines';
     return `<textarea class="morphe-input modal-opt-input option-smart-textarea" data-opt-key="${key}" data-opt-control="${control}" rows="3" placeholder="${placeholder}">${escapeHtml(optionValueForInput(currentValue))}</textarea>`;
   }
   const inputType = control === 'integer' || control === 'decimal' ? 'number' : control === 'url' ? 'url' : control === 'password' ? 'password' : 'text';
@@ -331,7 +331,7 @@ function renderPatchOptionsForm(patch) {
 
   const options = Array.isArray(patch.options) ? patch.options : [];
   const requiredCount = options.filter(option => option.required).length;
-  if (metaEl) metaEl.textContent = `${options.length} konfigurasi${requiredCount ? ` · ${requiredCount} wajib` : ''}`;
+  if (metaEl) metaEl.textContent = `${options.length} setting(s)${requiredCount ? ` · ${requiredCount} required` : ''}`;
   options.forEach(opt => {
     const key = opt.key;
     const title = opt.title || key;
@@ -344,7 +344,7 @@ function renderPatchOptionsForm(patch) {
 
     optCard.innerHTML = `
       <div class="morphe-opt-header">
-        <span class="morphe-opt-title">${escapeHtml(title)}${opt.required ? '<em>Wajib</em>' : ''}</span>
+        <span class="morphe-opt-title">${escapeHtml(title)}${opt.required ? '<em>Required</em>' : ''}</span>
         <span class="morphe-opt-kind">${patchOptionTypeLabel(control)}</span>
       </div>
       ${opt.description ? `<p class="morphe-muted-hint">${escapeHtml(formatPatchOptionDescription(opt.description))}</p>` : ''}
@@ -419,7 +419,7 @@ function bindPatchOptionControls(patch) {
     button.addEventListener('click', () => {
       const checked = button.getAttribute('aria-checked') !== 'true';
       button.setAttribute('aria-checked', String(checked));
-      button.querySelector('.option-switch-label').textContent = checked ? 'Aktif' : 'Nonaktif';
+      button.querySelector('.option-switch-label').textContent = checked ? 'Enabled' : 'Disabled';
       STATE.patchOptionsDraft[button.dataset.optKey] = checked;
       validatePatchOptionsDraft(patch);
     });
@@ -498,7 +498,7 @@ function bindPatchOptionControls(patch) {
       if (!files.length) return;
       const total = files.reduce((sum, file) => sum + file.size, 0);
       STATE.patchOptionFiles[key] = { files, mode: wrap.dataset.uploadMode };
-      wrap.querySelector('.option-upload-summary').textContent = `${files.length} berkas · ${formatDownloadBytes(total)} · diunggah saat disimpan`;
+      wrap.querySelector('.option-upload-summary').textContent = `${files.length} file(s) · ${formatDownloadBytes(total)} · uploaded when saved`;
       wrap.classList.add('has-files');
       validatePatchOptionsDraft(patch);
     });
@@ -522,11 +522,11 @@ function validatePatchOptionsDraft(patch) {
     let error = '';
     const hasPendingFile = Boolean(STATE.patchOptionFiles[option.key]?.files?.length);
     const isKnownChoice = getPatchOptionChoices(option).some(item => String(item.value) === String(value));
-    if (option.required && !hasPendingFile && (value === null || value === undefined || String(value).trim() === '')) error = 'Nilai ini wajib diisi.';
-    if (!error && (control === 'integer' || control === 'decimal') && value !== null && !Number.isFinite(value)) error = 'Masukkan angka yang valid.';
-    if (!error && control === 'json' && value !== null && typeof value !== 'object') error = 'Format data belum valid. Gunakan JSON yang benar.';
+    if (option.required && !hasPendingFile && (value === null || value === undefined || String(value).trim() === '')) error = 'This value is required.';
+    if (!error && (control === 'integer' || control === 'decimal') && value !== null && !Number.isFinite(value)) error = 'Enter a valid number.';
+    if (!error && control === 'json' && value !== null && typeof value !== 'object') error = 'Invalid data format. Use valid JSON.';
     if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
-    if (!error && control === 'color' && value && !/^#[0-9a-f]{6,8}$/i.test(String(value)) && !/^@[\w.:/-]+$/.test(String(value))) error = 'Gunakan warna hex atau referensi resource Android.';
+    if (!error && control === 'color' && value && !/^#[0-9a-f]{6,8}$/i.test(String(value)) && !/^@[\w.:/-]+$/.test(String(value))) error = 'Use a hex color or Android resource reference.';
     card.classList.toggle('has-error', Boolean(error));
     if (message) {
       message.textContent = error;
@@ -546,7 +546,7 @@ async function uploadPatchOptionAsset(key, pending) {
   pending.files.forEach(file => form.append('files', file, file.name));
   const response = await fetch(`${STATE.daemonUrl}/api/v1/assets/upload`, { method: 'POST', headers: daemonAuthHeaders(), body: form });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `Gagal mengunggah aset ${key}`);
+  if (!response.ok) throw new Error(result.error || `Failed to upload asset ${key}`);
   return result.path;
 }
 
@@ -565,7 +565,7 @@ async function savePatchOptionsModal() {
   const save = document.getElementById('btnSavePatchOpts');
   const status = document.getElementById('patchOptionsSaveStatus');
   if (save) save.disabled = true;
-  if (status) status.textContent = Object.keys(STATE.patchOptionFiles).length ? 'Mengunggah aset lokal…' : 'Menyimpan konfigurasi…';
+  if (status) status.textContent = Object.keys(STATE.patchOptionFiles).length ? 'Uploading local assets…' : 'Saving configuration…';
   try {
     for (const [key, pending] of Object.entries(STATE.patchOptionFiles)) {
       STATE.patchOptionsDraft[key] = await uploadPatchOptionAsset(key, pending);
@@ -599,5 +599,5 @@ function resetPatchOptionsModal() {
   });
   renderPatchOptionsForm(patch);
   const status = document.getElementById('patchOptionsSaveStatus');
-  if (status) status.textContent = 'Nilai bawaan siap diterapkan.';
+  if (status) status.textContent = 'Default values ready to apply.';
 }

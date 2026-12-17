@@ -30,7 +30,7 @@ You can switch sources, add custom GitHub/GitLab patch repositories, or switch v
    - **Root:** Keeps original package name for systemless **bind-mount** over stock YouTube (includes a two-step guard if toggling GmsCore in Root mode).
 2. **Patches & Options:**
    - Sort patches (`A–Z`, `Z–A`, selected, or configurable options), filter by status, or edit per-patch options via smart dropdowns/toggles.
-   - Use **Presets** (`Rekomendasi`, `Minimalis`, `Lengkap`) or import a JSON/text preset generated from `patch_log.txt`.
+   - Use **Presets** (`Recommended`, `Minimal`, `Full`) or import a JSON/text preset generated from `patch_log.txt`.
    - Selections auto-save per app and source.
 
 ### Stage 3 — Advanced Engine & Storage
@@ -55,13 +55,13 @@ Open **⋮ Menu → Module Maker (`*-RVext`)** (or tap **Customize Module** afte
 - **Standardized Naming:** Single-app modules default to **`<App>-RVext`** (e.g., `YouTube-RVext`, `YTMusic-RVext`). Selecting 2+ patched APKs bundles them into **`Suite-RVext`**. Legacy `YouTube-RVX` / `rvx_patcher_*` modules are cleaned up automatically during flash.
 - **Dynamic `module.prop`:** Customize `id`, `name`, `version`, suffix (`R1`, etc.), `versionCode` (defaults to `YYYYMMDD`), `author`, `updateJson`, and `description` with live tokens (`{app}`, `{apps}`, `{version}`, `{source}`, `{tag}`, `{engine}`, `{patch_count}`, `{date}`).
 - **Optional `update.json` Generator:** Generates a companion `update.json` next to your ZIP in `Output/` for OTA distribution.
-- **Profile Persistence:** **Simpan Profil** saves your preferences to `Workspace/metadata/module-maker-profile.json` and reuses them automatically on future ZIP exports and Root mounts. Leaving fields empty safely uses automatic `*-RVext` defaults.
+- **Profile Persistence:** **Save Profile** saves your preferences to `Workspace/metadata/module-maker-profile.json` and reuses them automatically on future ZIP exports and Root mounts. Leaving fields empty safely uses automatic `*-RVext` defaults.
 
 ---
 
 ## 4. 4-Layer Cascading Play Store Guard (`auto` mode)
 
-Root bind-mount modules need protection so Google Play Store does not overwrite your mounted APK. In default **`Auto Bertingkat`** mode, `customize.sh`, `service.sh`, and `action.sh` apply four progressive layers:
+Root bind-mount modules need protection so Google Play Store does not overwrite your mounted APK. In default **`Auto Cascading`** mode, `customize.sh`, `service.sh`, and `action.sh` apply four progressive layers:
 
 1. **Layer 1 — `zygisk-detach` (if installed & active):** Syncs your target packages into `detach.txt` / CLI so Play Store RPCs never see pending updates.
 2. **Layer 2 — `localappstate.db` (`appstate`):** Finds `sqlite3` across Magisk/KSUN/APatch/system paths, stops Play Store, and sets `auto_update=2`, `desired_version=-1`, and `update_discovered_version_code=0` across primary and work-profile Play Store databases (with WAL checkpoint).

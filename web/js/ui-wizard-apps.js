@@ -216,8 +216,8 @@ function renderAppIcon(app) {
 
 function formatAppCoverage(app) {
   const sourceCount = app?.sourcesCount || 1;
-  if (app?.catalogCoverageUnknown) return `${sourceCount} sumber patch`;
-  return `${app?.patchCount || 0} patches • ${sourceCount} sumber`;
+  if (app?.catalogCoverageUnknown) return `${sourceCount} patch sources`;
+  return `${app?.patchCount || 0} patches • ${sourceCount} sources`;
 }
 
 function hydrateAppIcons(root) {
@@ -331,7 +331,7 @@ function appendWizardAppBatch(container, apps) {
   const loadMore = document.createElement('button');
   loadMore.type = 'button';
   loadMore.className = 'wizard-app-load-more';
-  loadMore.textContent = `Muat berikutnya · ${apps.length - end} tersisa`;
+  loadMore.textContent = `Load more · ${apps.length - end} remaining`;
   const appendNext = () => appendWizardAppBatch(container, apps);
   loadMore.addEventListener('click', appendNext, { once: true });
   container.appendChild(loadMore);
@@ -389,23 +389,23 @@ function renderWizardAppStep() {
   const missingBundleSources = STATE.sources.filter(source => source.bundleStatus === 'missing');
   const failedSources = [...new Map([...failedManifestSources, ...unverifiedBundleSources].map(source => [source.id, source])).values()];
   const noticeIssues = [
-    failedManifestSources.length ? `${failedManifestSources.length} manifest gagal dimuat` : '',
-    unverifiedBundleSources.length ? `${unverifiedBundleSources.length} rilis belum bisa diverifikasi` : '',
-    missingBundleSources.length ? `${missingBundleSources.length} sumber tidak menyediakan bundle .mpp yang bisa dipakai` : ''
+    failedManifestSources.length ? `${failedManifestSources.length} manifest(s) failed to load` : '',
+    unverifiedBundleSources.length ? `${unverifiedBundleSources.length} release(s) could not be verified yet` : '',
+    missingBundleSources.length ? `${missingBundleSources.length} source(s) provide no usable .mpp bundle` : ''
   ].filter(Boolean).join(' · ');
   if (notice) {
     notice.hidden = !noticeIssues;
     notice.innerHTML = noticeIssues ? `
       <div class="catalog-health-copy">
-        <strong>Katalog aplikasi mengikuti manifest sumber</strong>
-        <span>${noticeIssues}. Aplikasi yang tampil hanya berasal dari manifest valid.</span>
+        <strong>App catalog follows source manifests</strong>
+        <span>${noticeIssues}. Displayed apps only come from valid manifests.</span>
       </div>
-      ${failedManifestSources.length || unverifiedBundleSources.length ? '<button type="button" class="catalog-health-retry">Coba lagi</button>' : ''}
+      ${failedManifestSources.length || unverifiedBundleSources.length ? '<button type="button" class="catalog-health-retry">Retry</button>' : ''}
     ` : '';
     const retry = notice.querySelector('.catalog-health-retry');
     retry?.addEventListener('click', async () => {
       retry.disabled = true;
-      retry.textContent = 'Memuat…';
+      retry.textContent = 'Loading…';
       await Promise.all(failedSources.flatMap(source => [
         loadSourceManifest(source, true),
         loadSourceReleaseList(source, true)
@@ -418,13 +418,13 @@ function renderWizardAppStep() {
 
   const apps = STATE.availableApps || [];
   const count = document.getElementById('wizardAppCount');
-  const number = new Intl.NumberFormat('id-ID');
+  const number = new Intl.NumberFormat('en-US');
 
   if (apps.length === 0) {
-    if (count) count.textContent = '0 aplikasi';
+    if (count) count.textContent = '0 apps';
     container.innerHTML = failedSources.length
-      ? '<div class="morphe-ver-row"><span class="morphe-muted-hint">Belum ada aplikasi yang dapat diverifikasi. Periksa status sumber di atas, lalu coba muat ulang.</span></div>'
-      : '<div class="morphe-ver-row"><span class="morphe-muted-hint">Memuat aplikasi yang didukung...</span></div>';
+      ? '<div class="morphe-ver-row"><span class="morphe-muted-hint">No verifiable apps yet. Check source status above, then try reloading.</span></div>'
+      : '<div class="morphe-ver-row"><span class="morphe-muted-hint">Loading supported apps...</span></div>';
     return;
   }
 
@@ -442,11 +442,11 @@ function renderWizardAppStep() {
   const filteredApps = apps.filter(app => `${app.name} ${app.packageName}`.toLowerCase().includes(wizardAppSearchQuery));
   if (count) {
     count.textContent = wizardAppSearchQuery
-      ? `${number.format(filteredApps.length)} hasil dari ${number.format(apps.length)}`
-      : `${number.format(apps.length)} aplikasi`;
+      ? `${number.format(filteredApps.length)} results of ${number.format(apps.length)}`
+      : `${number.format(apps.length)} apps`;
   }
   if (filteredApps.length === 0) {
-    container.innerHTML = '<div class="morphe-ver-row"><span class="morphe-muted-hint">Tidak ada aplikasi yang cocok dengan pencarian.</span></div>';
+    container.innerHTML = '<div class="morphe-ver-row"><span class="morphe-muted-hint">No apps match your search.</span></div>';
     return;
   }
 
@@ -503,21 +503,21 @@ function renderOtherVersionsList({ recommendedMatchesCount = 0 } = {}) {
   }
 
   if (STATE.otherVersionsLoading && items.length === 0) {
-    status.textContent = 'Memuat versi yang diketahui…';
+    status.textContent = 'Loading known versions…';
   } else if (items.length === 0) {
     if (recommendedMatchesCount > 0) {
       status.textContent = STATE.otherVersionsNextOffset !== null
-        ? 'Hasil awal sudah tercantum di daftar rekomendasi di atas.'
+        ? 'Initial results are already shown in the recommended list above.'
         : '';
     } else {
       status.textContent = query
-        ? 'Tidak ada versi katalog yang cocok.'
-        : 'Belum ada versi tambahan yang dapat dimuat.';
+        ? 'No matching catalog versions.'
+        : 'No additional versions loaded yet.';
     }
   } else {
     status.textContent = STATE.otherVersionsTotal > items.length
-      ? `${items.length} dari ${STATE.otherVersionsTotal} versi tambahan`
-      : `${items.length} versi tambahan`;
+      ? `${items.length} of ${STATE.otherVersionsTotal} additional versions`
+      : `${items.length} additional versions`;
   }
 
   items.forEach(item => {
@@ -532,8 +532,8 @@ function renderOtherVersionsList({ recommendedMatchesCount = 0 } = {}) {
     const originLabel = item.origin === 'patch-registry' ? 'Registry patch' : item.origin === 'local-youtube-catalog' ? 'Katalog lokal' : 'Katalog registry';
     row.innerHTML = `
       <span class="version-choice-radio" aria-hidden="true">${selected ? SVG_CHECK : ''}</span>
-      <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${item.isBeta ? 'Beta / pra-rilis' : 'Stabil'} · ${originLabel}</small></span>
-      <span class="external-version-badge">Di luar rekomendasi</span>
+      <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${item.isBeta ? 'Beta / pre-release' : 'Stable'} · ${originLabel}</small></span>
+      <span class="external-version-badge">Outside recommended</span>
     `;
     row.addEventListener('click', () => showExternalVersionWarning(version));
     list.appendChild(row);
@@ -542,7 +542,7 @@ function renderOtherVersionsList({ recommendedMatchesCount = 0 } = {}) {
   const hasMore = STATE.otherVersionsNextOffset !== null && STATE.otherVersionsNextOffset !== undefined;
   loadMore.classList.toggle('hidden', !hasMore);
   loadMore.disabled = STATE.otherVersionsLoading;
-  loadMore.textContent = STATE.otherVersionsLoading ? 'Memuat…' : 'Muat berikutnya';
+  loadMore.textContent = STATE.otherVersionsLoading ? 'Loading…' : 'Load more';
 }
 
 async function loadOtherVersions({ reset = false, refresh = false } = {}) {
@@ -562,7 +562,7 @@ async function loadOtherVersions({ reset = false, refresh = false } = {}) {
   if (wizardVersionTab === 'all') renderWizardVersionStep({ preserveScroll: !reset });
   if (!result.ok) {
     const status = document.getElementById('otherVersionsStatus');
-    if (status) status.textContent = `Katalog tidak dapat diperbarui. ${STATE.otherVersions.length ? 'Data terakhir tetap ditampilkan.' : result.error}`;
+    if (status) status.textContent = `Catalog could not be updated. ${STATE.otherVersions.length ? 'Showing cached data.' : result.error}`;
   }
 }
 
@@ -572,7 +572,7 @@ function showExternalVersionWarning(version) {
   if (!candidate || !/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/.test(candidate)) {
     pendingExternalVersion = '';
     if (errEl) {
-      errEl.textContent = 'Masukkan nomor versi APK yang valid (contoh: 20.14.43).';
+      errEl.textContent = 'Enter a valid APK version number (example: 20.14.43).';
       errEl.classList.remove('hidden');
     }
     document.getElementById('inputManualVersion')?.focus();
@@ -585,7 +585,7 @@ function showExternalVersionWarning(version) {
   pendingExternalVersion = candidate;
   const warning = document.getElementById('externalVersionWarning');
   const title = document.getElementById('externalVersionWarningTitle');
-  if (title) title.textContent = `v${pendingExternalVersion} berada di luar rekomendasi sumber`;
+  if (title) title.textContent = `v${pendingExternalVersion} is outside source recommendations`;
   warning?.classList.remove('hidden');
   requestAnimationFrame(() => document.getElementById('btnConfirmExternalVersion')?.focus());
 }

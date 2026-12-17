@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Dynamic Patch Orchestrator for Morphe CLI & Multi-Source Patches
-Menghubungkan konfigurasi dinamis, manifest lintas sumber, dan pembuatan argumen Morphe CLI.
+Bridges dynamic configuration, cross-source manifests, and Morphe CLI argument generation.
 """
 
 import sys
@@ -70,7 +70,7 @@ def build_cli_arguments(patches_manifest, target_version, config_payload, is_roo
         or config_payload.get('includedPatches', [])
     )
 
-    # Jika payload tidak menentukan included_patches, gunakan semua patch valid sebagai default
+    # If payload omits included_patches, default to all valid patches
     if not included_from_payload:
         included_from_payload = set(valid_patch_names) - excluded_from_payload
 
@@ -95,7 +95,7 @@ def build_cli_arguments(patches_manifest, target_version, config_payload, is_roo
                 included_from_payload.add(r_name)
         excluded_from_payload = excluded_from_payload - included_from_payload
 
-    # Petakan opsi ke patch pemiliknya sesuai manifest
+    # Map option keys to owning patches according to manifest
     option_key_to_patches = {}
     for p in patches_manifest:
         p_name = p.get('name')
@@ -110,7 +110,7 @@ def build_cli_arguments(patches_manifest, target_version, config_payload, is_roo
     raw_options = config_payload.get('options', {})
     for k, v in raw_options.items():
         if isinstance(v, dict):
-            # Format berjenjang: { "Patch Name": { "key": "val" } }
+            # Nested format: { "Patch Name": { "key": "val" } }
             p_name = k
             if p_name not in patch_options:
                 patch_options[p_name] = {}
@@ -118,7 +118,7 @@ def build_cli_arguments(patches_manifest, target_version, config_payload, is_roo
                 if opt_v is not None and str(opt_v).strip() != "":
                     patch_options[p_name][opt_k] = str(opt_v).strip()
         else:
-            # Format rata (flat): { "key": "val" }
+            # Flat format: { "key": "val" }
             if v is not None and str(v).strip() != "":
                 matched_patches = option_key_to_patches.get(k, [])
                 for p_name in matched_patches:
@@ -127,9 +127,9 @@ def build_cli_arguments(patches_manifest, target_version, config_payload, is_roo
                             patch_options[p_name] = {}
                         patch_options[p_name][k] = str(v).strip()
 
-    # Sesuai picocli BNF di Morphe CLI:
+    # Follow Morphe CLI picocli BNF:
     # (-p=<patchesFile> [[[-O=<String=Object>]... (-e=<name> | --ei=<index>)] [(-d=<name> | --di=<index>)]]...)... <apk>
-    # 1. Enable patches (-e <name>) beserta opsi (-O <key=val>) yang mendahuluinya
+    # 1. Enable patches (-e <name>) preceded by their options (-O <key=val>)
     for p_name in sorted(list(included_from_payload)):
         if p_name in valid_patch_names and p_name not in excluded_from_payload:
             opts = patch_options.get(p_name, {})
@@ -137,7 +137,7 @@ def build_cli_arguments(patches_manifest, target_version, config_payload, is_roo
                 args.extend(["-O", f"{opt_k}={opt_v}"])
             args.extend(["-e", p_name])
 
-    # 2. Disable patches (-d <name>) - hanya untuk patch yang valid di manifest
+    # 2. Disable patches (-d <name>) - only for valid manifest patches
     for p_name in sorted(list(excluded_from_payload)):
         if p_name in valid_patch_names:
             args.extend(["-d", p_name])
@@ -186,7 +186,7 @@ def main():
             for a in args:
                 f.write(f"{a}\n")
 
-        print(f"[+] Berhasil men-generate {len(args)} argumen Morphe CLI ({'Root' if is_root else 'Non-Root'}) ke {out_file}")
+        print(f"[+] Generated {len(args)} Morphe CLI arguments ({'Root' if is_root else 'Non-Root'}) to {out_file}")
 
 if __name__ == '__main__':
     main()

@@ -18,7 +18,7 @@ function exportCurrentPatchPreset() {
 
   const patches = Array.from(STATE.selectedPatches || []);
   if (patches.length === 0) {
-    if (typeof showRvxToast === 'function') showRvxToast('Belum ada patch yang dipilih untuk diekspor.');
+    if (typeof showRvxToast === 'function') showRvxToast('No patches selected to export.');
     return;
   }
 
@@ -120,7 +120,7 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     STATE.activePreset = '';
     if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
     if (STATE.selectedPatches.size > 0 && typeof setText === 'function') {
-      setText('presetSelectionStatus', `Pilihan tersimpan dimuat otomatis · ${STATE.selectedPatches.size} patch aktif`);
+      setText('presetSelectionStatus', `Saved selections auto-loaded · ${STATE.selectedPatches.size} patches active`);
     }
     return STATE.selectedPatches.size > 0;
   } catch (_) {
@@ -155,7 +155,7 @@ function handlePresetFileSelected(event) {
       const data = JSON.parse(e.target.result);
       applyPatchPresetData(data);
     } catch (err) {
-      if (typeof showRvxToast === 'function') showRvxToast(`Gagal membaca berkas preset JSON: ${err.message}`);
+      if (typeof showRvxToast === 'function') showRvxToast(`Failed to read JSON preset file: ${err.message}`);
     }
   };
   reader.readAsText(file);
@@ -164,7 +164,7 @@ function handlePresetFileSelected(event) {
 
 function applyPatchPresetData(presetArray) {
   if (!Array.isArray(presetArray) || presetArray.length === 0) {
-    if (typeof showRvxToast === 'function') showRvxToast('Format preset tidak valid (harus array JSON standar Revancify).');
+    if (typeof showRvxToast === 'function') showRvxToast('Invalid preset format (must be a standard Revancify JSON array).');
     return;
   }
 
@@ -172,7 +172,7 @@ function applyPatchPresetData(presetArray) {
   const entry = presetArray.find(item => item.pkgName === pkgName);
 
   if (!entry || !Array.isArray(entry.patches)) {
-    if (typeof showRvxToast === 'function') showRvxToast('Tidak ditemukan data patch yang sesuai untuk aplikasi ini.');
+    if (typeof showRvxToast === 'function') showRvxToast('No matching patch data found for this app.');
     return;
   }
 
@@ -214,7 +214,7 @@ function applyPatchPresetData(presetArray) {
     updateWizardPatchStats();
   }
   if (typeof setText === 'function') {
-    setText('presetSelectionStatus', `Preset dimuat · ${matched} patch aktif`);
+    setText('presetSelectionStatus', `Preset loaded · ${matched} patches active`);
   }
   if (typeof syncAllSummaries === 'function') {
     syncAllSummaries();
@@ -225,7 +225,7 @@ function applyPatchPresetData(presetArray) {
 
   const notify = typeof showRvxToast === 'function' ? showRvxToast : (typeof showToast === 'function' ? showToast : null);
   if (notify) {
-    notify(`Preset dimuat: ${matched} patch aktif diterapkan.`);
+    notify(`Preset loaded: ${matched} active patches applied.`);
   }
 }
 
@@ -236,7 +236,7 @@ function applyCuratedPreset(type) {
   if (!Array.isArray(STATE.patches) || !STATE.patches.length) return;
   const selection = RVX_UI.preset(STATE.patches, type, STATE.targetMode);
   if (!selection.size) {
-    const message = 'Preset ini belum tersedia untuk sumber ini. Pilih fitur secara manual.';
+    const message = 'This preset is not available for this source yet. Select features manually.';
     setText('presetSelectionStatus', message);
     if (typeof showRvxToast === 'function') showRvxToast(message);
     return;
@@ -256,7 +256,7 @@ function applyCuratedPreset(type) {
     btn.setAttribute('aria-pressed', String(match));
   });
 
-  setText('presetSelectionStatus', `${type === 'minimal' ? 'Minimalis' : type === 'power' ? 'Lengkap' : 'Rekomendasi'} diterapkan · ${selection.size} patch aktif`);
+  setText('presetSelectionStatus', `${type === 'minimal' ? 'Minimal' : type === 'power' ? 'Full' : 'Recommended'} applied · ${selection.size} patches active`);
   const containerId = STATE.activeScreen === 'wizard' ? 'wizardPatchCategoriesContainer' : 'patchCategoriesContainer';
   if (typeof renderMorphePatchList === 'function') {
     renderMorphePatchList(containerId);
@@ -268,7 +268,7 @@ function applyCuratedPreset(type) {
     updateWizardNavigationState();
   }
   if (typeof showToast === 'function') {
-    const label = type === 'minimal' ? 'Minimalis' : type === 'power' ? 'Lengkap' : 'Rekomendasi';
+    const label = type === 'minimal' ? 'Minimal' : type === 'power' ? 'Full' : 'Recommended';
     showToast(`Preset diterapkan: ${label} (${STATE.selectedPatches.size} patch)`);
   }
 }

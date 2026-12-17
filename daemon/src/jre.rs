@@ -16,23 +16,23 @@ pub async fn ensure_jre_installed(
         state,
         "java",
         "checking",
-        "Memeriksa Java 21 dengan menjalankannya, bukan hanya mencari berkas",
+        "Verifying Java 21 by executing it rather than checking file presence alone",
     );
     if let Some(java) = get_java_binary_in(&state.modpath, workspace) {
         match probe_java(&java).await {
             Ok(()) => {
-                status(state, "java", "ready", "Java 21+ dapat dijalankan");
+                status(state, "java", "ready", "Java 21+ is executable and ready");
                 return Ok(());
             }
             Err(error) => status(state, "java", "invalid", &error),
         }
     }
     if !cfg!(all(target_os = "android", target_arch = "aarch64")) {
-        return Err("Java 21+ belum dapat dijalankan pada host ini. Pasang runtime yang sesuai dengan sistem operasi dan arsitekturnya.".into());
+        return Err("Java 21+ cannot be executed on this host. Install a runtime matching your OS and CPU architecture.".into());
     }
     let url = download_url.unwrap_or_else(|| JRE_DOWNLOAD_URL.into());
     if url != JRE_DOWNLOAD_URL {
-        return Err("Sumber runtime tidak cocok dengan rilis yang SHA-256-nya dipin".into());
+        return Err("Runtime source does not match the SHA-256 pinned release".into());
     }
     // Executables stay in private storage, never on Android's noexec shared volume.
     let runtime = &state.modpath;
@@ -53,7 +53,7 @@ pub async fn ensure_jre_installed(
             } else {
                 "retrying"
             },
-            "Menyiapkan runtime Android ARM64 yang terverifikasi",
+            "Preparing verified Android ARM64 runtime",
         );
         if crate::patcher::verify_file_sha256(&archive_path, Some(JRE_SHA256))
             .await
@@ -86,10 +86,10 @@ pub async fn ensure_jre_installed(
         .await
         .map_err(|e| e.to_string())?;
         if let Err(error) = unpacked {
-            last_error = format!("Arsip Java tidak dapat diekstrak: {}", error);
+            last_error = format!("Java archive could not be extracted: {}", error);
             continue;
         }
-        let home = find_jre_home(&staging).ok_or("Arsip Java tidak memiliki bin/java")?;
+        let home = find_jre_home(&staging).ok_or("Java archive does not contain bin/java")?;
         let java = home.join("bin/java");
         #[cfg(unix)]
         {
@@ -116,7 +116,7 @@ pub async fn ensure_jre_installed(
                 let _ = tokio::fs::rename(&backup, &target).await;
             }
             return Err(format!(
-                "Runtime tervalidasi tidak dapat diaktifkan: {}",
+                "Validated runtime could not be activated: {}",
                 error
             ));
         }
@@ -138,12 +138,12 @@ pub async fn ensure_jre_installed(
             state,
             "java",
             "ready",
-            "Runtime Android berhasil dipasang dan diuji jalankan",
+            "Android runtime installed and verified successfully",
         );
         return Ok(());
     }
     Err(format!(
-        "Runtime belum siap setelah dua percobaan: {}",
+        "Runtime not ready after two attempts: {}",
         last_error
     ))
 }

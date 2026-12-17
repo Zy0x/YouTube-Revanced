@@ -37,26 +37,26 @@ fn string_pool(bytes: &[u8], start: usize, size: usize) -> Result<Vec<String>, S
     let utf8 = u32_at(bytes, start + 16)? & 0x100 != 0;
     let data = u32_at(bytes, start + 20)?;
     if count > 100_000 || header + count * 4 > size {
-        return Err("String pool manifest tidak valid".into());
+        return Err("Invalid manifest string pool".into());
     }
     let mut strings = Vec::with_capacity(count);
     let chunk = bytes
         .get(start..start + size)
-        .ok_or("String pool manifest terpotong")?;
+        .ok_or("Truncated manifest string pool")?;
     for index in 0..count {
         let mut at = data
             .checked_add(u32_at(chunk, header + index * 4)?)
-            .ok_or("Offset string tidak valid")?;
+            .ok_or("Invalid string offset")?;
         let value = if utf8 {
             length8(chunk, &mut at)?;
             let len = length8(chunk, &mut at)?;
             String::from_utf8(
                 chunk
                     .get(at..at + len)
-                    .ok_or("String manifest terpotong")?
+                    .ok_or("Truncated manifest string")?
                     .to_vec(),
             )
-            .map_err(|_| "UTF-8 manifest tidak valid")?
+            .map_err(|_| "Invalid UTF-8 in manifest")?
         } else {
             let first = u16_at(chunk, at)?;
             at += 2;
@@ -68,15 +68,15 @@ fn string_pool(bytes: &[u8], start: usize, size: usize) -> Result<Vec<String>, S
                 first
             };
             if len > chunk.len() / 2 {
-                return Err("Panjang string manifest tidak valid".into());
+                return Err("Invalid manifest string length".into());
             }
             let words = chunk
                 .get(at..at + len * 2)
-                .ok_or("String manifest terpotong")?
+                .ok_or("Truncated manifest string")?
                 .chunks_exact(2)
                 .map(|b| u16::from_le_bytes([b[0], b[1]]))
                 .collect::<Vec<_>>();
-            String::from_utf16(&words).map_err(|_| "UTF-16 manifest tidak valid")?
+            String::from_utf16(&words).map_err(|_| "Invalid UTF-16 in manifest")?
         };
         strings.push(value);
     }
@@ -85,11 +85,11 @@ fn string_pool(bytes: &[u8], start: usize, size: usize) -> Result<Vec<String>, S
 
 pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
     if u16_at(bytes, 0)? != 3 {
-        return Err("AndroidManifest bukan binary XML Android".into());
+        return Err("AndroidManifest is not Android binary XML".into());
     }
     let end = u32_at(bytes, 4)?;
     if end > bytes.len() {
-        return Err("AndroidManifest terpotong".into());
+        return Err("Truncated AndroidManifest".into());
     }
     let mut at = u16_at(bytes, 2)?;
     let mut strings = Vec::new();
@@ -98,7 +98,7 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
         let header = u16_at(bytes, at + 2)?;
         let size = u32_at(bytes, at + 4)?;
         if size < 8 || header > size || at + size > end {
-            return Err("Chunk manifest tidak valid".into());
+            return Err("Invalid manifest chunk".into());
         }
         if kind == 1 {
             strings = string_pool(bytes, at, size)?;
@@ -110,7 +110,7 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
             let stride = u16_at(bytes, at + 26)?;
             let count = u16_at(bytes, at + 28)?;
             if stride < 20 || header + offset + count * stride > size {
-                return Err("Atribut manifest tidak valid".into());
+                return Err("Invalid manifest attributes".into());
             }
             let mut package = None;
             let mut version = None;
@@ -135,7 +135,7 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
                 if name == "split" && value.as_deref().is_some_and(|v| !v.is_empty())
                     || name == "isSplitRequired" && data == 1
                 {
-                    return Err("APK split memerlukan bundle lengkap; pilih APK universal".into());
+                    return Err("Split APKs require the full bundle; select a universal APK".into());
                 }
                 if name == "package" {
                     package = value.clone();
@@ -148,12 +148,12 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
                 (Some(package), Some(version)) if !package.is_empty() && !version.is_empty() => {
                     Ok(ApkIdentity { package, version })
                 }
-                _ => Err("Paket atau versi APK tidak dapat diverifikasi dari manifest".into()),
+                _ => Err("APK package name or version could not be verified from manifest".into()),
             };
         }
         at += size;
     }
-    Err("Elemen manifest APK tidak ditemukan".into())
+    Err("APK manifest element not found".into())
 }
 
 fn read_manifest_from_zip<R: std::io::Read + std::io::Seek>(
@@ -163,36 +163,36 @@ fn read_manifest_from_zip<R: std::io::Read + std::io::Seek>(
     {
         let mut entry = zip
             .by_name("AndroidManifest.xml")
-            .map_err(|_| "Berkas bukan APK mandiri. Pilih APK universal, bukan APKM/split APK.")?;
+            .map_err(|_| "File is not a standalone APK. Select a universal APK, not an APKM/split APK.")?;
         if entry.size() > 4 * 1024 * 1024 {
-            return Err("Manifest APK terlalu besar".into());
+            return Err("APK manifest is too large".into());
         }
         entry
             .read_to_end(&mut manifest)
-            .map_err(|e| format!("Manifest APK rusak: {}", e))?;
+            .map_err(|e| format!("Corrupted APK manifest: {}", e))?;
     }
     manifest_identity(&manifest)
 }
 
 pub fn inspect_apk_identity_fast(path: &Path) -> Result<ApkIdentity, String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("APK tidak dapat dibaca: {}", e))?;
+    let file = std::fs::File::open(path).map_err(|e| format!("APK cannot be read: {}", e))?;
     let mut zip = zip::ZipArchive::new(file)
-        .map_err(|e| format!("APK rusak atau unduhan belum lengkap: {}", e))?;
+        .map_err(|e| format!("APK is corrupted or download incomplete: {}", e))?;
     read_manifest_from_zip(&mut zip)
 }
 
 pub fn inspect_apk(path: &Path) -> Result<ApkIdentity, String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("APK tidak dapat dibaca: {}", e))?;
+    let file = std::fs::File::open(path).map_err(|e| format!("APK cannot be read: {}", e))?;
     let mut zip = zip::ZipArchive::new(file)
-        .map_err(|e| format!("APK rusak atau unduhan belum lengkap: {}", e))?;
+        .map_err(|e| format!("APK is corrupted or download incomplete: {}", e))?;
     let identity = read_manifest_from_zip(&mut zip)?;
     for i in 0..zip.len() {
         let mut entry = zip
             .by_index(i)
-            .map_err(|e| format!("Isi APK rusak: {}", e))?;
+            .map_err(|e| format!("Corrupted APK contents: {}", e))?;
         if !entry.is_dir() {
             std::io::copy(&mut entry, &mut std::io::sink())
-                .map_err(|e| format!("CRC APK tidak valid: {}", e))?;
+                .map_err(|e| format!("Invalid APK CRC: {}", e))?;
         }
     }
     Ok(identity)
@@ -202,7 +202,7 @@ pub fn validate_target(path: &Path, package: &str, version: &str) -> Result<(), 
     let identity = inspect_apk(path)?;
     if identity.package != package || identity.version != version {
         return Err(format!(
-            "APK berisi {} v{}, tetapi pilihan Anda {} v{}",
+            "APK contains {} v{}, while you selected {} v{}",
             identity.package, identity.version, package, version
         ));
     }
@@ -294,23 +294,23 @@ pub async fn locate_or_download_stock(
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
     {
-        return Err("Paket atau versi APK tidak valid".into());
+        return Err("Invalid APK package or version".into());
     }
     let target = cache_path(build_dir, package_name, version);
     if let Some(source) = find_local_stock(state, package_name, version, build_dir, input).await {
         if source != target {
-            state.log("DEPENDENCY_STATUS|apk|preparing|Menyalin APK terpasang/lokal yang paket dan versinya cocok");
+            state.log("DEPENDENCY_STATUS|apk|preparing|Copying matching installed/local APK");
             let part = target.with_extension("apk.import.part");
             tokio::fs::copy(&source, &part)
                 .await
-                .map_err(|e| format!("APK terpasang tidak dapat disalin: {}", e))?;
+                .map_err(|e| format!("Installed APK could not be copied: {}", e))?;
             tokio::fs::rename(&part, &target)
                 .await
-                .map_err(|e| format!("Tidak dapat menyimpan cache APK: {}", e))?;
+                .map_err(|e| format!("Failed to cache APK: {}", e))?;
         }
         return Ok(target);
     }
-    state.log("DEPENDENCY_STATUS|apk|downloading|APK yang sesuai belum tersedia; mencari unduhan versi yang dipilih");
+    state.log("DEPENDENCY_STATUS|apk|downloading|No matching local APK found; searching download for selected version");
     match crate::apkmirror::download_stock_apk_multi_source(state, package_name, version, &target)
         .await
     {
@@ -318,13 +318,13 @@ pub async fn locate_or_download_stock(
             Ok(()) => return Ok(path),
             Err(error) => {
                 return Err(format!(
-                    "APK asli {} v{} gagal diverifikasi: {}. Pilih berkas APK universal dari perangkat atau coba versi lain.",
+                    "Stock APK {} v{} failed verification: {}. Select a universal APK file from your device or try another version.",
                     package_name, version, error
                 ));
             }
         },
         Err(error) => Err(format!(
-            "APK asli {} v{} belum dapat diunduh otomatis ({}). Anda dapat langsung memilih berkas APK dari perangkat atau memilih versi yang tersedia di repositori.",
+            "Stock APK {} v{} could not be downloaded automatically ({}). You can pick an APK file from your device or select another version available in the repository.",
             package_name, version, error
         )),
     }

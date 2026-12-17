@@ -70,22 +70,22 @@ function getMorpheEngineSummaryText() {
   const parts = [];
 
   if (opts.keystoreMode === 'unsigned') {
-    parts.push('Tanpa Tanda Tangan');
+    parts.push('Unsigned');
   } else if (opts.keystoreMode === 'custom') {
-    parts.push('Keystore Kustom');
+    parts.push('Custom Keystore');
   } else {
-    parts.push('Keystore Persisten');
+    parts.push('Persistent Keystore');
   }
 
   if (opts.stripLibs && Array.isArray(opts.selectedArchs) && opts.selectedArchs.length > 0) {
     parts.push(opts.selectedArchs.join(', '));
   } else {
-    parts.push('Semua arsitektur');
+    parts.push('All architectures');
   }
 
   if (!isReseamEngineActive()) {
     if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
-      parts.push('Notif Update GitHub');
+      parts.push('GitHub Update Notifier');
     }
   }
 
@@ -115,49 +115,49 @@ function renderMorpheEnginePanel(container) {
       <!-- ACTIVE SUMMARY BAR -->
       <div class="engine-summary-bar">
         <div class="engine-summary-copy">
-          <span class="engine-summary-kicker">${isModified ? 'Pengaturan disesuaikan' : 'Pengaturan bawaan aktif'}</span>
+          <span class="engine-summary-kicker">${isModified ? 'Custom settings active' : 'Default settings active'}</span>
           <strong class="engine-summary-val" id="engineSummaryLiveText">${escapeHtml(getMorpheEngineSummaryText())}</strong>
         </div>
-        ${isModified ? '<button type="button" id="btnResetEngineDefaults" class="engine-reset-btn">Atur ulang</button>' : ''}
+        ${isModified ? '<button type="button" id="btnResetEngineDefaults" class="engine-reset-btn">Reset</button>' : ''}
       </div>
 
-      <!-- 01: TANDA TANGAN APK -->
+      <!-- 01: APK SIGNING -->
       <section class="engine-section" aria-labelledby="headingEngineKeystore">
         <div class="engine-section-head">
-          <h4 id="headingEngineKeystore">Tanda Tangan APK</h4>
-          <p class="engine-subtext">Menjaga identitas APK agar pembaruan berikutnya tetap bisa langsung dipasang.</p>
+          <h4 id="headingEngineKeystore">APK Signing</h4>
+          <p class="engine-subtext">Preserves APK identity so future updates can be installed cleanly over the existing app.</p>
         </div>
         <div class="engine-group-card">
-          <div class="engine-list-group" role="radiogroup" aria-label="Mode Keystore">
+          <div class="engine-list-group" role="radiogroup" aria-label="Keystore Mode">
             <label class="engine-list-row engine-radio-row ${opts.keystoreMode === 'persistent' ? 'active' : ''}">
               <input type="radio" name="optKeystoreMode" value="persistent" ${opts.keystoreMode === 'persistent' ? 'checked' : ''}>
               <div class="engine-row-copy">
                 <div class="engine-radio-title-row">
-                  <strong>Keystore Persisten</strong>
-                  <span class="engine-inline-pill is-recommended">Rekomendasi</span>
+                  <strong>Persistent Keystore</strong>
+                  <span class="engine-inline-pill is-recommended">Recommended</span>
                 </div>
-                <small>Update berikutnya bisa langsung ditimpa tanpa menghapus aplikasi lama.</small>
+                <small>Future updates can install directly without uninstalling the old app.</small>
               </div>
             </label>
             <label class="engine-list-row engine-radio-row ${opts.keystoreMode === 'custom' ? 'active' : ''}">
               <input type="radio" name="optKeystoreMode" value="custom" ${opts.keystoreMode === 'custom' ? 'checked' : ''}>
               <div class="engine-row-copy">
-                <strong>Keystore Kustom</strong>
-                <small>Gunakan berkas kunci milik Anda sendiri (.keystore, .jks, atau .p12).</small>
+                <strong>Custom Keystore</strong>
+                <small>Use your own signing key file (.keystore, .jks, or .p12).</small>
               </div>
             </label>
             <label class="engine-list-row engine-radio-row ${opts.keystoreMode === 'unsigned' ? 'active' : ''}">
               <input type="radio" name="optKeystoreMode" value="unsigned" ${opts.keystoreMode === 'unsigned' ? 'checked' : ''}>
               <div class="engine-row-copy">
-                <strong>Tanpa Tanda Tangan</strong>
-                <small>Hasilkan APK mentah untuk pemasangan root atau tanda tangan manual.</small>
+                <strong>Unsigned</strong>
+                <small>Produce a raw APK for root mounting or manual signing.</small>
               </div>
             </label>
           </div>
 
           <div id="engineCustomKeystorePanel" class="engine-inline-panel ${opts.keystoreMode === 'custom' ? '' : 'hidden'}">
             <div class="engine-field-row">
-              <label class="engine-label" for="inputEngineKeystorePath">Lokasi Berkas Keystore</label>
+              <label class="engine-label" for="inputEngineKeystorePath">Keystore File Path</label>
               <input type="text" id="inputEngineKeystorePath" class="morphe-input" placeholder="/sdcard/.../kunci.keystore" value="${escapeHtml(opts.customKeystorePath || '')}">
             </div>
             <div class="engine-fields-grid">
@@ -167,7 +167,7 @@ function renderMorpheEnginePanel(container) {
               </div>
               <div class="engine-field-row">
                 <label class="engine-label" for="inputEngineKeystorePass">Kata Sandi</label>
-                <input type="password" id="inputEngineKeystorePass" class="morphe-input" placeholder="Opsional jika kosong" value="${escapeHtml(opts.keystorePassword || '')}">
+                <input type="password" id="inputEngineKeystorePass" class="morphe-input" placeholder="Optional if empty" value="${escapeHtml(opts.keystorePassword || '')}">
               </div>
             </div>
           </div>
@@ -175,7 +175,7 @@ function renderMorpheEnginePanel(container) {
           ${opts.keystoreMode !== 'unsigned' ? `
           <details class="engine-disclosure" id="engineKeystoreManage">
             <summary class="engine-disclosure-summary">
-              <span>Kelola keystore &amp; nama penandatangan</span>
+              <span>Manage keystore &amp; signer name</span>
               <span class="engine-disclosure-chevron" aria-hidden="true">▾</span>
             </summary>
             <div class="engine-disclosure-body">
@@ -183,13 +183,13 @@ function renderMorpheEnginePanel(container) {
               <div id="enginePersistentKeystoreInfo" class="engine-ks-manage">
                 <div class="engine-keystore-head">
                   <span class="engine-keystore-label">Lokasi keystore lokal</span>
-                  <span class="engine-status-pill is-ok">Sinkron otomatis</span>
+                  <span class="engine-status-pill is-ok">Auto sync</span>
                 </div>
                 <div class="engine-keystore-path-row">
                   <code class="engine-keystore-path-text">${escapeHtml(getPersistentKeystorePath())}</code>
-                  <button type="button" id="btnExportKeystore" class="engine-mini-btn">Salin</button>
+                  <button type="button" id="btnExportKeystore" class="engine-mini-btn">Copy</button>
                 </div>
-                <button type="button" id="btnImportKeystore" class="engine-action-btn engine-action-full">Impor berkas keystore (.keystore / .jks / .p12)</button>
+                <button type="button" id="btnImportKeystore" class="engine-action-btn engine-action-full">Import keystore file (.keystore / .jks / .p12)</button>
               </div>
               ` : ''}
               <div class="engine-field-row">
@@ -202,22 +202,22 @@ function renderMorpheEnginePanel(container) {
         </div>
       </section>
 
-      <!-- 02: UKURAN APK & PROSESOR -->
+      <!-- 02: APK SIZE & ARCHITECTURE -->
       <section class="engine-section" aria-labelledby="headingEngineArch">
         <div class="engine-section-head">
-          <h4 id="headingEngineArch">Ukuran APK &amp; Prosesor</h4>
-          <p class="engine-subtext">Hemat ruang penyimpanan dengan hanya menyertakan dukungan prosesor perangkat Anda.</p>
+          <h4 id="headingEngineArch">APK Size &amp; Architecture</h4>
+          <p class="engine-subtext">Save storage space by keeping only native libraries for your device processor.</p>
         </div>
         <div class="engine-group-card">
           <div class="engine-list-row engine-toggle-row">
             <label class="engine-row-copy engine-toggle-label" for="toggleEngineStripLibs">
               <strong>Pangkas arsitektur CPU lain</strong>
-              <small>Mengurangi ukuran APK hingga ~50 MB dengan memilih prosesor target.</small>
+              <small>Reduces APK size by up to ~50 MB by targeting selected CPU ABIs.</small>
             </label>
             <input type="checkbox" id="toggleEngineStripLibs" class="engine-switch" ${opts.stripLibs ? 'checked' : ''}>
           </div>
           <div id="engineArchChipsContainer" class="engine-arch-panel ${opts.stripLibs ? '' : 'hidden'}">
-            <span class="engine-arch-caption">Pilih arsitektur yang dipertahankan:</span>
+            <span class="engine-arch-caption">Select architectures to keep:</span>
             <div class="engine-chips-wrapper">
               ${archs.map(arch => `
                 <button type="button" class="engine-chip-btn ${selectedArchs.has(arch) ? 'active' : ''}" data-arch="${arch}" aria-pressed="${selectedArchs.has(arch) ? 'true' : 'false'}">
@@ -232,11 +232,11 @@ function renderMorpheEnginePanel(container) {
       </section>
 
       ${STATE.targetMode === 'non-root' ? `
-      <!-- 03B: NOTIFIKASI UPDATE GITHUB (Non-root, Opsional per Aplikasi) -->
+      <!-- 03B: GITHUB UPDATE NOTIFICATIONS (Non-root, Optional per App) -->
       <section class="engine-section" aria-labelledby="headingEngineUpdateNotifier">
         <div class="engine-section-head">
           <h4 id="headingEngineUpdateNotifier">Notifikasi Update GitHub</h4>
-          <p class="engine-subtext">Cek pembaruan rilis Non-root otomatis via Atom/CDN (anti-limit GitHub).</p>
+          <p class="engine-subtext">Automatically check Non-root release updates via Atom/CDN (avoids GitHub rate limits).</p>
         </div>
         <div class="engine-group-card">
           ${!isReseam ? `
@@ -246,15 +246,15 @@ function renderMorpheEnginePanel(container) {
                 <strong>Sertakan Notifikasi Update GitHub</strong>
                 <span class="engine-inline-pill">Opsional</span>
               </div>
-              <small>Aktifkan hanya jika APK Non-root untuk ${escapeHtml(STATE.currentApp?.name || 'aplikasi ini')} Anda publikasikan di <code>Zy0x/YouTube-Revanced</code> (misalnya YouTube).</small>
+              <small>Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.</small>
             </label>
             <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
           </div>
           ` : `
           <div class="engine-list-row">
             <div class="engine-row-copy">
-              <strong>Khusus sumber Morphe (.mpp)</strong>
-              <small>Add-on Notifikasi Update GitHub belum mendukung bundel Reseam (.reseam).</small>
+              <strong>Morphe sources (.mpp) only</strong>
+              <small>GitHub Update Notifications add-on does not support Reseam (.reseam) bundles yet.</small>
             </div>
           </div>
           `}
@@ -262,39 +262,39 @@ function renderMorpheEnginePanel(container) {
       </section>
       ` : ''}
 
-      <!-- OPSI PENGEMBANG & DEBUG (Collapsible) -->
+      <!-- DEVELOPER & DEBUG OPTIONS (Collapsible) -->
       <section class="engine-section" aria-labelledby="headingEngineResilience">
         <div class="engine-group-card">
           <details class="engine-disclosure engine-disclosure-standalone" id="engineDevDisclosure" ${devActiveCount > 0 ? 'open' : ''}>
             <summary class="engine-disclosure-summary">
               <div class="engine-row-copy">
                 <div class="engine-radio-title-row">
-                  <strong id="headingEngineResilience">Opsi pengembang &amp; debug</strong>
-                  ${devActiveCount > 0 ? `<span class="engine-inline-pill is-recommended">${devActiveCount} aktif</span>` : ''}
+                  <strong id="headingEngineResilience">Developer &amp; debug options</strong>
+                  ${devActiveCount > 0 ? `<span class="engine-inline-pill is-recommended">${devActiveCount} active</span>` : ''}
                 </div>
-                <small>Toleransi gagal patch, paksa versi APK, dan simpan berkas kerja sementara.</small>
+                <small>Allow patch failure tolerance, force APK version, and keep temporary working files.</small>
               </div>
               <span class="engine-disclosure-chevron" aria-hidden="true">▾</span>
             </summary>
             <div class="engine-list-group engine-disclosure-list">
               <div class="engine-list-row engine-toggle-row">
                 <label class="engine-row-copy engine-toggle-label" for="toggleEngineContinueOnError">
-                  <strong>Lanjutkan jika ada patch gagal</strong>
-                  <small>Nonaktif secara bawaan. Jika aktif, fitur dari patch yang gagal tidak ikut terpasang.</small>
+                  <strong>Continue if a patch fails</strong>
+                  <small>Disabled by default. When enabled, features from failed patches are omitted.</small>
                 </label>
                 <input type="checkbox" id="toggleEngineContinueOnError" class="engine-switch" ${opts.continueOnError ? 'checked' : ''}>
               </div>
               <div class="engine-list-row engine-toggle-row">
                 <label class="engine-row-copy engine-toggle-label" for="toggleEngineForce">
-                  <strong>Abaikan cek kompatibilitas versi APK</strong>
-                  <small>Tetap lanjutkan patching walau versi APK tidak tercantum di daftar rekomendasi.</small>
+                  <strong>Bypass APK version compatibility checks</strong>
+                  <small>Continue patching even if the APK version is outside the recommended list.</small>
                 </label>
                 <input type="checkbox" id="toggleEngineForce" class="engine-switch" ${opts.force ? 'checked' : ''}>
               </div>
               <div class="engine-list-row engine-toggle-row">
                 <label class="engine-row-copy engine-toggle-label" for="toggleEngineDisablePurge">
-                  <strong>Simpan berkas kerja sementara</strong>
-                  <small>Pertahankan berkas hasil bongkar APK untuk keperluan pemeriksaan atau debug.</small>
+                  <strong>Keep temporary working files</strong>
+                  <small>Retain extracted APK workspace files for inspection or debugging.</small>
                 </label>
                 <input type="checkbox" id="toggleEngineDisablePurge" class="engine-switch" ${opts.disablePurge ? 'checked' : ''}>
               </div>
@@ -303,7 +303,7 @@ function renderMorpheEnginePanel(container) {
                 <div class="engine-field-row">
                   <label class="engine-label" for="inputSecondaryBundle">
                     <span>Bundle Patch Sekunder (Eksperimental)</span>
-                    <small class="engine-field-help">Path berkas .mpp tambahan untuk dimuat bersamaan.</small>
+                    <small class="engine-field-help">Path to an extra .mpp bundle file to load alongside.</small>
                   </label>
                   <input type="text" id="inputSecondaryBundle" class="morphe-input" placeholder="/sdcard/.../extra-patches.mpp" value="${escapeHtml(opts.secondaryBundlePath || '')}">
                 </div>
@@ -318,17 +318,17 @@ function renderMorpheEnginePanel(container) {
       <!-- ROOT PERSISTENCE & UMOUNT (Root mode only) -->
       <section class="engine-section" aria-labelledby="headingEngineRootMount">
         <div class="engine-section-head">
-          <h4 id="headingEngineRootMount">Manajemen Mount Root</h4>
-          <p class="engine-subtext">Kelola status bind-mount aktif dan skrip boot otomatis Magisk, KernelSU, atau APatch.</p>
+          <h4 id="headingEngineRootMount">Root Mount Management</h4>
+          <p class="engine-subtext">Manage active bind-mount state and automatic boot scripts for Magisk, KernelSU, or APatch.</p>
         </div>
         <div class="engine-group-card engine-root-card">
           <div class="engine-keystore-head">
-            <span class="engine-keystore-label">Status boot persistence</span>
+            <span class="engine-keystore-label">Boot persistence status</span>
             <span id="rootPersistenceBadge" class="engine-status-pill is-info">service.d &amp; post-fs-data.d</span>
           </div>
           <div class="engine-action-row">
-            <button type="button" id="btnTriggerUmount" class="engine-action-btn is-danger">Lepas Mount</button>
-            <button type="button" id="btnCheckMountStatus" class="engine-action-btn">Cek Status</button>
+            <button type="button" id="btnTriggerUmount" class="engine-action-btn is-danger">Unmount</button>
+            <button type="button" id="btnCheckMountStatus" class="engine-action-btn">Check Status</button>
           </div>
         </div>
       </section>
@@ -358,7 +358,7 @@ function bindMorpheEngineEvents(container) {
       STATE.morpheEngineOptions = { ...DEFAULT_ENGINE_OPTIONS, selectedArchs: ['arm64-v8a'] };
       saveMorpheEngineOptions();
       renderMorpheEnginePanel(container);
-      notifyEngineToast('Pengaturan lanjutan dikembalikan ke bawaan.');
+      notifyEngineToast('Advanced settings reset to defaults.');
     };
   }
 
@@ -465,7 +465,7 @@ function bindMorpheEngineEvents(container) {
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       refreshEngineSummaryUi(container);
       notifyEngineToast(toggleUpdateNotifier.checked
-        ? `Notifikasi Update GitHub diaktifkan untuk ${STATE.currentApp?.name || 'aplikasi ini'}.`
+        ? `GitHub Update Notifications enabled for ${STATE.currentApp?.name || 'this app'}.`
         : 'Notifikasi Update GitHub dinonaktifkan.');
     };
   }
@@ -485,11 +485,11 @@ function bindMorpheEngineEvents(container) {
       try {
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           await navigator.clipboard.writeText(ksPath);
-          notifyEngineToast('Path keystore disalin ke clipboard.');
+          notifyEngineToast('Keystore path copied to clipboard.');
           return;
         }
       } catch (_) {}
-      notifyEngineToast(`Keystore tersimpan di ${ksPath}`);
+      notifyEngineToast(`Keystore saved at ${ksPath}`);
     };
   }
 
@@ -512,7 +512,7 @@ function bindMorpheEngineEvents(container) {
         STATE.morpheEngineOptions.customKeystorePath = file.name;
         saveMorpheEngineOptions();
         renderMorpheEnginePanel(container);
-        notifyEngineToast(`Keystore kustom dipilih: ${file.name}`);
+        notifyEngineToast(`Custom keystore selected: ${file.name}`);
       };
       ksInput.value = '';
       ksInput.click();
@@ -524,7 +524,7 @@ function bindMorpheEngineEvents(container) {
     btnUmount.onclick = async () => {
       if (btnUmount.dataset.armed !== '1') {
         btnUmount.dataset.armed = '1';
-        btnUmount.textContent = 'Ketuk lagi untuk konfirmasi';
+        btnUmount.textContent = 'Tap again to confirm';
         setTimeout(() => {
           if (btnUmount.dataset.armed === '1') {
             btnUmount.dataset.armed = '0';
@@ -541,9 +541,9 @@ function bindMorpheEngineEvents(container) {
           headers: typeof daemonAuthHeaders === 'function' ? daemonAuthHeaders() : {}
         });
         const data = await res.json();
-        notifyEngineToast(data.success ? (data.message || 'Berhasil melepas mount.') : (data.error || 'Gagal melepas mount.'));
+        notifyEngineToast(data.success ? (data.message || 'Unmounted successfully.') : (data.error || 'Failed to unmount.'));
       } catch (err) {
-        notifyEngineToast(`Gagal melepas mount: ${err.message}`);
+        notifyEngineToast(`Failed to unmount: ${err.message}`);
       }
     };
   }
@@ -558,16 +558,16 @@ function bindMorpheEngineEvents(container) {
         if (badge) {
           badge.classList.remove('is-info', 'is-ok', 'is-danger');
           if (data.is_mounted) {
-            badge.textContent = `Aktif (${data.mounted_packages?.join(', ') || 'Mounted'})`;
+            badge.textContent = `Active (${data.mounted_packages?.join(', ') || 'Mounted'})`;
             badge.classList.add('is-ok');
           } else {
-            badge.textContent = 'Tidak ada mount aktif';
+            badge.textContent = 'No active mount';
             badge.classList.add('is-danger');
           }
         }
-        notifyEngineToast(data.is_mounted ? 'Mount terdeteksi aktif pada sistem.' : 'Tidak ada mount aktif saat ini.');
+        notifyEngineToast(data.is_mounted ? 'Active mount detected on system.' : 'No active mount currently.');
       } catch (err) {
-        notifyEngineToast(`Gagal memeriksa status mount: ${err.message}`);
+        notifyEngineToast(`Failed to check mount status: ${err.message}`);
       }
     };
   }

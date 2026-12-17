@@ -103,15 +103,15 @@ pub(crate) async fn probe_reseam(binary: &Path) -> Result<(), String> {
             .output(),
     )
     .await
-    .map_err(|_| "Pemeriksaan mesin Reseam melewati batas waktu".to_string())?
-    .map_err(|e| format!("Mesin Reseam tidak dapat dijalankan: {}", e))?;
+    .map_err(|_| "Reseam engine check timed out".to_string())?
+    .map_err(|e| format!("Failed to run Reseam engine: {}", e))?;
     let valid = output.status.success();
     remember("reseam", binary, valid);
     if valid {
         Ok(())
     } else {
         Err(format!(
-            "Uji jalankan mesin Reseam gagal: {}",
+            "Reseam engine dry run failed: {}",
             String::from_utf8_lossy(&output.stderr).trim()
         ))
     }
@@ -122,17 +122,17 @@ pub(crate) async fn ensure_reseam_ready(state: &AppState) -> Result<PathBuf, Str
         state,
         "cli",
         "checking",
-        "Memverifikasi biner native mesin Reseam",
+        "Verifying native Reseam engine binary",
     );
     let binary = resolve_reseam_binary(state).ok_or_else(|| {
-        "Biner native Reseam (libreseam.so) tidak ditemukan di perangkat".to_string()
+        "Native Reseam binary (libreseam.so) not found on device".to_string()
     })?;
     probe_reseam(&binary).await?;
     status(
         state,
         "cli",
         "ready",
-        "Mesin Reseam terverifikasi dan siap dijalankan",
+        "Reseam engine verified and ready",
     );
     Ok(binary)
 }
@@ -144,13 +144,13 @@ pub(crate) async fn validate_reseam_bundle(
 ) -> Result<(), String> {
     let meta = tokio::fs::metadata(path)
         .await
-        .map_err(|e| format!("Bundle .reseam tidak dapat dibaca: {}", e))?;
+        .map_err(|e| format!("Unable to read .reseam bundle: {}", e))?;
     if !meta.is_file() || meta.len() < 16 {
-        return Err("Berkas bundle .reseam kosong atau rusak".into());
+        return Err("The .reseam bundle file is empty or corrupted".into());
     }
     if let Some(key) = trust_key.map(str::trim).filter(|v| !v.is_empty()) {
         validate_sha256(key)
-            .map_err(|_| "Kunci publik Reseam harus berupa 64 karakter heksadesimal".to_string())?;
+            .map_err(|_| "Reseam public key must be 64 hexadecimal characters".to_string())?;
     }
     if let Some(bin) = reseam_bin {
         let mut cmd = reseam_command(bin);
@@ -163,11 +163,11 @@ pub(crate) async fn validate_reseam_bundle(
             cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output(),
         )
         .await
-        .map_err(|_| "Pemeriksaan metadata bundle .reseam melewati batas waktu".to_string())?
-        .map_err(|e| format!("Gagal menjalankan inspeksi bundle Reseam: {}", e))?;
+        .map_err(|_| ".reseam bundle metadata inspection timed out".to_string())?
+        .map_err(|e| format!("Failed to inspect Reseam bundle: {}", e))?;
         if !output.status.success() {
             return Err(format!(
-                "Bundle .reseam tidak valid: {}",
+                "Invalid .reseam bundle: {}",
                 String::from_utf8_lossy(&output.stderr).trim()
             ));
         }
@@ -553,7 +553,7 @@ async fn execute_reseam_via_android_host(
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .build()
-        .map_err(|e| format!("Gagal menyiapkan HTTP bridge Reseam: {}", e))?;
+        .map_err(|e| format!("Failed to initialize Reseam HTTP bridge: {}", e))?;
 
     let endpoint = format!("{}/reseam/patch", host_url.trim_end_matches('/'));
     let resp = client
@@ -562,13 +562,13 @@ async fn execute_reseam_via_android_host(
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Gagal menghubungi Reseam Android host: {}", e))?;
+        .map_err(|e| format!("Failed to connect to Reseam Android host: {}", e))?;
 
     if !resp.status().is_success() {
         let code = resp.status();
         let body = resp.text().await.unwrap_or_default();
         return Err(format!(
-            "Reseam Android host mengembalikan HTTP {}: {}",
+            "Reseam Android host returned HTTP {}: {}",
             code, body
         ));
     }
@@ -580,7 +580,7 @@ async fn execute_reseam_via_android_host(
     let mut done_received = false;
 
     while let Some(chunk_res) = stream.next().await {
-        let chunk = chunk_res.map_err(|e| format!("Aliran progres Reseam terputus: {}", e))?;
+        let chunk = chunk_res.map_err(|e| format!("Reseam progress stream interrupted: {}", e))?;
         buf.extend_from_slice(&chunk);
 
         while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
@@ -635,7 +635,7 @@ async fn execute_reseam_via_android_host(
                                 pct.min(85)
                             ));
                             match status {
-                                "applied" => state.log(format!("✓ {} diterapkan", id)),
+                                "applied" => state.log(format!("✓ {} applied", id)),
                                 "skipped" | "unmountable" => {
                                     if reason.is_empty() {
                                         state.log(format!("↷ {} ({})", id, status));
@@ -643,7 +643,7 @@ async fn execute_reseam_via_android_host(
                                         state.log(format!("↷ {} ({}: {})", id, status, reason));
                                     }
                                 }
-                                "failed" => state.log(format!("✗ {} gagal: {}", id, reason)),
+                                "failed" => state.log(format!("✗ {} failed: {}", id, reason)),
                                 _ => state.log(format!("• {} ({})", id, status)),
                             }
                         }
@@ -696,7 +696,7 @@ async fn execute_reseam_via_android_host(
                         if produced != output_apk && produced.exists() {
                             tokio::fs::copy(produced, output_apk).await.map_err(|e| {
                                 format!(
-                                    "Gagal menyalin APK hasil Reseam ke {}: {}",
+                                    "Failed to copy Reseam output APK to {}: {}",
                                     output_apk.display(),
                                     e
                                 )
@@ -716,7 +716,7 @@ async fn execute_reseam_via_android_host(
                         applied, skipped, failed, duration_ms
                     ));
                     state.log(format!(
-                        "✅ Reseam selesai: {} diterapkan, {} dilewati, {} gagal ({:.1} detik)",
+                        "✅ Reseam finished: {} applied, {} skipped, {} failed ({:.1}s)",
                         applied,
                         skipped,
                         failed,
@@ -740,7 +740,7 @@ async fn execute_reseam_via_android_host(
     }
 
     if !done_received {
-        return Err("Reseam Android host berhenti sebelum menyelesaikan output APK.".to_string());
+        return Err("Reseam Android host stopped before completing the output APK.".to_string());
     }
     Ok(())
 }
@@ -783,7 +783,7 @@ pub(crate) async fn execute_reseam_patch(
         let trimmed_url = host_url.trim();
         let trimmed_token = host_token.trim();
         if !trimmed_url.is_empty() && !trimmed_token.is_empty() {
-            state.log("PIPELINE_STAGE|patch|Menerapkan fitur patch dengan mesin native Reseam");
+            state.log("PIPELINE_STAGE|patch|Applying selected patches using native Reseam engine");
             state.log("⚡ Executing Reseam Android host bridge...");
             return execute_reseam_via_android_host(
                 state,
@@ -803,7 +803,7 @@ pub(crate) async fn execute_reseam_patch(
     let (args, keystore_pass) =
         build_reseam_patch_args(req, bundle_path, stock_apk, output_apk, identity_refs);
 
-    state.log("PIPELINE_STAGE|patch|Menerapkan fitur patch dengan mesin native Reseam");
+    state.log("PIPELINE_STAGE|patch|Applying selected patches using native Reseam engine");
     state.log("⚡ Executing Reseam native patcher...");
 
     let mut cmd = reseam_command(reseam_bin);

@@ -163,7 +163,7 @@ function renderReleaseNotesMarkdown(markdown) {
   }
   flushParagraph();
   flushList();
-  return blocks.join('') || '<p class="notes-empty">Rilis ini tidak menyertakan catatan changelog.</p>';
+  return blocks.join('') || '<p class="notes-empty">This release includes no changelog notes.</p>';
 }
 
 function getKnownSourceReleases(source) {
@@ -180,16 +180,16 @@ function getKnownLatestSourceRelease(source) {
 
 function formatSourceLatestRelease(source, release = null) {
   const latest = release || getKnownLatestSourceRelease(source);
-  if (!latest) return 'Rilis terbaru · tanggal belum tersedia';
-  const version = latest.tag_name || latest.name || 'Versi tidak diketahui';
+  if (!latest) return 'Latest release · date unavailable';
+  const version = latest.tag_name || latest.name || 'Unknown version';
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
   return `Rilis terbaru · ${version}${date ? ` · ${date}` : ''}`;
 }
 
 function renderSourceLatestRelease(source) {
   const latest = getKnownLatestSourceRelease(source);
-  if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Rilis terbaru · tanggal belum tersedia</span></span>`;
-  const version = latest.tag_name || latest.name || 'Versi tidak diketahui';
+  if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · date unavailable</span></span>`;
+  const version = latest.tag_name || latest.name || 'Unknown version';
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
   return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Rilis terbaru · ${escapeHtml(version)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
 }
@@ -215,7 +215,7 @@ function patchMatchesPackage(patch, packageName) {
 
 function formatSourceOptionDefault(value) {
   if (value === undefined || value === null || value === '') return '';
-  if (typeof value === 'boolean') return value ? 'Aktif (true)' : 'Nonaktif (false)';
+  if (typeof value === 'boolean') return value ? 'Enabled (true)' : 'Disabled (false)';
   if (Array.isArray(value)) return value.length ? value.join(', ') : '';
   if (typeof value === 'object') return value.value !== undefined ? formatSourceOptionDefault(value.value) : JSON.stringify(value);
   return String(value);
@@ -232,7 +232,7 @@ function normalizeSourceDetailOptions(patch) {
         : [];
     const defRaw = opt?.default !== undefined ? opt.default : opt?.default_value;
     return {
-      title: opt?.title || opt?.name || opt?.key || 'Opsi',
+      title: opt?.title || opt?.name || opt?.key || 'Option',
       description: opt?.description || '',
       defaultLabel: formatSourceOptionDefault(defRaw),
       choices
@@ -257,7 +257,7 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
     const empty = document.createElement('div');
     empty.className = 'wizard-source-patch-card';
     const msg = document.createElement('p');
-    msg.textContent = normalizedQuery ? 'Tidak ada patch atau opsi yang cocok dengan pencarian.' : 'Belum ada patch untuk filter ini.';
+    msg.textContent = normalizedQuery ? 'No patches or options match your search.' : 'No patches for this filter yet.';
     empty.appendChild(msg);
     container.appendChild(empty);
     return 0;
@@ -270,7 +270,7 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
     const head = document.createElement('div');
     head.className = 'source-details-patch-head';
     const title = document.createElement('h4');
-    title.textContent = patch.name || patch.id || 'Patch tanpa nama';
+    title.textContent = patch.name || patch.id || 'Unnamed patch';
     head.appendChild(title);
 
     const options = normalizeSourceDetailOptions(patch);
@@ -281,7 +281,7 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
     if (options.length) {
       const optBadge = document.createElement('span');
       optBadge.className = 'source-details-patch-badge is-opts';
-      optBadge.textContent = `${options.length} opsi`;
+      optBadge.textContent = `${options.length} option(s)`;
       badges.appendChild(optBadge);
     }
     if (matchesTarget && appDisplayName) {
@@ -294,14 +294,14 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
     card.appendChild(head);
 
     const description = document.createElement('p');
-    description.textContent = patch.description || 'Tidak ada deskripsi untuk patch ini.';
+    description.textContent = patch.description || 'No description provided for this patch.';
     card.appendChild(description);
 
     const compatible = document.createElement('p');
     compatible.className = 'wizard-source-patch-compat';
     compatible.textContent = compat.length
-      ? `Aplikasi: ${compat.join(', ')}${packageName && compat.includes(packageName) ? ' · cocok dengan pilihan' : ''}`
-      : 'Aplikasi: Semua aplikasi yang didukung';
+      ? `Apps: ${compat.join(', ')}${packageName && compat.includes(packageName) ? ' · matches selection' : ''}`
+      : 'Apps: All supported apps';
     card.appendChild(compatible);
 
     if (options.length) {
@@ -310,9 +310,9 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
       const optsHead = document.createElement('div');
       optsHead.className = 'source-details-options-head';
       const optTitle = document.createElement('strong');
-      optTitle.textContent = `Opsi (${options.length})`;
+      optTitle.textContent = `Options (${options.length})`;
       const optHint = document.createElement('small');
-      optHint.textContent = 'Dapat diatur di Fitur patch';
+      optHint.textContent = 'Configurable in Patch features';
       optsHead.append(optTitle, optHint);
       optsBox.appendChild(optsHead);
 
@@ -329,7 +329,7 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
         if (option.defaultLabel) {
           const defEl = document.createElement('span');
           defEl.className = 'source-details-option-default';
-          defEl.textContent = `Bawaan: ${option.defaultLabel}`;
+          defEl.textContent = `Default: ${option.defaultLabel}`;
           top.appendChild(defEl);
         }
         li.appendChild(top);
@@ -407,38 +407,38 @@ function renderSourceDetailsChannelNotes(channel, stableRelease, devRelease) {
   }
 
   if (!chosen) {
-    if (badge) { badge.textContent = 'Belum ada'; badge.className = 'source-details-notes-badge'; }
-    if (meta) meta.textContent = 'Belum ada catatan rilis yang tersedia dari sumber ini.';
+    if (badge) { badge.textContent = 'Unavailable'; badge.className = 'source-details-notes-badge'; }
+    if (meta) meta.textContent = 'No release notes available from this source yet.';
     if (body) body.textContent = '';
     if (expandBtn) expandBtn.classList.add('hidden');
     return;
   }
 
-  const tag = chosen.tag_name || chosen.name || 'Versi tidak diketahui';
+  const tag = chosen.tag_name || chosen.name || 'Unknown version';
   const isDev = Boolean(chosen.prerelease);
-  const dateText = formatCompactReleaseDate(chosen.published_at || chosen.created_at) || 'Tanggal tidak tersedia';
+  const dateText = formatCompactReleaseDate(chosen.published_at || chosen.created_at) || 'Date unavailable';
   if (badge) {
     badge.textContent = `${tag} · ${isDev ? 'Dev' : 'Stabil'}`;
     badge.className = `source-details-notes-badge ${isDev ? 'is-dev' : 'is-stable'}`;
   }
   if (meta) {
-    meta.textContent = `Versi ${tag} (${isDev ? 'Pra-rilis / Dev' : 'Rilis Stabil'} · ${dateText})`;
+    meta.textContent = `Version ${tag} (${isDev ? 'Pre-release / Dev' : 'Stable Release'} · ${dateText})`;
   }
   const rawBody = normalizeReleaseBodyToMarkdown(chosen.body || '');
   if (body) {
     if (rawBody) {
       body.innerHTML = renderReleaseNotesMarkdown(rawBody);
     } else {
-      body.textContent = 'Ringkasan rilis ini belum menyertakan catatan perubahan lengkap. Gunakan tombol Buka GitHub Releases di bawah untuk melihat changelog lengkap.';
+      body.textContent = 'This release summary does not include full release notes. Use Open GitHub Releases below to view the full changelog.';
     }
     const isLong = rawBody.length > 260 || rawBody.split('\n').length > 5;
     body.classList.toggle('is-collapsed', isLong);
     if (expandBtn) {
       expandBtn.classList.toggle('hidden', !isLong);
-      expandBtn.textContent = 'Lihat lengkap';
+      expandBtn.textContent = 'Show full notes';
       expandBtn.onclick = () => {
         const collapsed = body.classList.toggle('is-collapsed');
-        expandBtn.textContent = collapsed ? 'Lihat lengkap' : 'Tutup detail';
+        expandBtn.textContent = collapsed ? 'Show full notes' : 'Hide details';
       };
     }
   }
@@ -469,7 +469,7 @@ async function openWizardSourceDetails(source, returnFocus = null) {
   const btnScopeAll = document.getElementById('btnDetailsScopeAll');
 
   const packageName = STATE.currentApp?.packageName || '';
-  const appDisplayName = STATE.currentApp?.name || packageName || 'aplikasi terpilih';
+  const appDisplayName = STATE.currentApp?.name || packageName || 'selected app';
   let loadedPatches = [];
   let activeScope = packageName ? 'app' : 'all';
   let notesChannel = 'dev';
@@ -486,14 +486,14 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     engineBadge.textContent = engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe';
     engineBadge.classList.remove('hidden');
   }
-  if (compatTitle) compatTitle.textContent = packageName ? `Kecocokan untuk ${appDisplayName}` : 'Cakupan patch sumber';
-  if (compatPill) compatPill.textContent = 'Memeriksa…';
-  if (compatNote) compatNote.textContent = 'Memuat rilis terbaru dan daftar patch…';
+  if (compatTitle) compatTitle.textContent = packageName ? `Compatibility for ${appDisplayName}` : 'Source patch coverage';
+  if (compatPill) compatPill.textContent = 'Checking…';
+  if (compatNote) compatNote.textContent = 'Loading latest release and patch list…';
   if (patchCountBadge) patchCountBadge.textContent = '';
   if (patchSearchInput) patchSearchInput.value = '';
   if (patchClearBtn) patchClearBtn.hidden = true;
   if (btnScopeApp) {
-    btnScopeApp.textContent = packageName ? `Khusus ${appDisplayName}` : 'Khusus aplikasi';
+    btnScopeApp.textContent = packageName ? `${appDisplayName} only` : 'App-specific';
     btnScopeApp.hidden = !packageName;
     btnScopeApp.classList.toggle('active', activeScope === 'app');
     btnScopeApp.setAttribute('aria-pressed', String(activeScope === 'app'));
@@ -503,12 +503,12 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     btnScopeAll.setAttribute('aria-pressed', String(activeScope === 'all'));
   }
   if (copyBtn) {
-    copyBtn.textContent = source.repository ? 'Salin slug repo' : 'Salin URL manifest';
+    copyBtn.textContent = source.repository ? 'Copy repo slug' : 'Copy manifest URL';
     copyBtn.onclick = () => {
       const val = source.repository || source.manifestUrl || source.id || '';
       navigator.clipboard?.writeText(val).catch(() => {});
-      copyBtn.textContent = 'Tersalin ✓';
-      setTimeout(() => { copyBtn.textContent = source.repository ? 'Salin slug repo' : 'Salin URL manifest'; }, 1400);
+      copyBtn.textContent = 'Copied ✓';
+      setTimeout(() => { copyBtn.textContent = source.repository ? 'Copy repo slug' : 'Copy manifest URL'; }, 1400);
     };
   }
   if (releaseLink) {
@@ -519,14 +519,14 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     releaseLink.classList.toggle('hidden', !href);
     if (href) {
       releaseLink.href = href;
-      releaseLink.textContent = validRepo ? 'Buka GitHub Releases ↗' : 'Buka Manifest ↗';
+      releaseLink.textContent = validRepo ? 'Open GitHub Releases ↗' : 'Open Manifest ↗';
     } else {
       releaseLink.removeAttribute('href');
     }
   }
 
   list.replaceChildren();
-  status.textContent = 'Memuat rilis dan daftar patch…';
+  status.textContent = 'Loading releases and patch list…';
   setSourceDetailsTab('summary');
   document.getElementById('btnSourceDetailsTabSummary').onclick = () => setSourceDetailsTab('summary');
   document.getElementById('btnSourceDetailsTabPatches').onclick = () => setSourceDetailsTab('patches');
@@ -538,14 +538,14 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     if (requestId !== wizardSourceDetailsRequestId || modal.classList.contains('hidden')) return;
 
     const { stable, dev, latest } = splitLatestSourceChannelReleases(source, releases);
-    document.getElementById('wizardSourceDetailsStableTag').textContent = stable ? (stable.tag_name || stable.name || 'Ada') : 'Belum ada';
+    document.getElementById('wizardSourceDetailsStableTag').textContent = stable ? (stable.tag_name || stable.name || 'Available') : 'None';
     document.getElementById('wizardSourceDetailsStableDate').textContent = stable
-      ? (formatCompactReleaseDate(stable.published_at || stable.created_at) || 'Tanggal belum tersedia')
-      : 'Tidak ada rilis stabil';
-    document.getElementById('wizardSourceDetailsDevTag').textContent = dev ? (dev.tag_name || dev.name || 'Ada') : 'Belum ada';
+      ? (formatCompactReleaseDate(stable.published_at || stable.created_at) || 'Date unavailable')
+      : 'No stable release';
+    document.getElementById('wizardSourceDetailsDevTag').textContent = dev ? (dev.tag_name || dev.name || 'Available') : 'None';
     document.getElementById('wizardSourceDetailsDevDate').textContent = dev
-      ? (formatCompactReleaseDate(dev.published_at || dev.created_at) || 'Tanggal belum tersedia')
-      : 'Tidak ada rilis dev';
+      ? (formatCompactReleaseDate(dev.published_at || dev.created_at) || 'Date unavailable')
+      : 'No dev release';
 
     if (engineBadge) {
       const engine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(source, latest) : 'morphe';
@@ -577,30 +577,30 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     if (requestId !== wizardSourceDetailsRequestId || modal.classList.contains('hidden')) return;
 
     const patches = getManifestPatchList(data, tag);
-    if (!patches) throw new Error('Manifest patch tidak dapat dimuat dari sumber ini.');
+    if (!patches) throw new Error('Patch manifest could not be loaded from this source.');
     loadedPatches = patches;
     const matching = packageName ? loadedPatches.filter(p => patchMatchesPackage(p, packageName)) : loadedPatches;
     const withOpts = matching.filter(p => normalizeSourceDetailOptions(p).length > 0).length;
     if (patchCountBadge) patchCountBadge.textContent = `(${loadedPatches.length})`;
     if (compatPill) {
-      compatPill.textContent = packageName ? `${matching.length} patch cocok` : `${loadedPatches.length} patch`;
+      compatPill.textContent = packageName ? `${matching.length} matching patch(es)` : `${loadedPatches.length} patch(es)`;
     }
     if (compatNote) {
       let recText = '';
       if (packageName && typeof extractVersionsForApp === 'function') {
         const rec = extractVersionsForApp(matching, packageName)?.recommendedVersion;
-        if (rec) recText = `Rekomendasi APK: v${rec} · `;
+        if (rec) recText = `Recommended APK: v${rec} · `;
       }
       compatNote.textContent = packageName
-        ? `${recText}${matching.length} dari ${loadedPatches.length} patch mendukung ${appDisplayName} (${withOpts} beropsi).`
-        : `${loadedPatches.length} total patch tersedia (${withOpts} memiliki opsi konfigurasi).`;
+        ? `${recText}${matching.length} of ${loadedPatches.length} patches support ${appDisplayName} (${withOpts} with options).`
+        : `${loadedPatches.length} total patches available (${withOpts} have configuration options).`;
     }
 
     const refreshPatchTab = () => {
       const q = patchSearchInput?.value || '';
       if (patchClearBtn) patchClearBtn.hidden = !q.trim();
       const shown = renderWizardSourcePatchDetails(loadedPatches, packageName, appDisplayName, activeScope, q);
-      status.textContent = `${shown} patch ditampilkan${packageName && activeScope === 'app' ? ` khusus ${appDisplayName}` : ' (semua aplikasi)'}`;
+      status.textContent = `${shown} patch(es) shown${packageName && activeScope === 'app' ? ` for ${appDisplayName}` : ' (all apps)'}`;
     };
     if (patchSearchInput) patchSearchInput.oninput = refreshPatchTab;
     if (patchClearBtn) {
@@ -633,9 +633,9 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     refreshPatchTab();
   } catch (error) {
     if (requestId !== wizardSourceDetailsRequestId) return;
-    if (compatPill) compatPill.textContent = 'Gagal memuat';
-    if (compatNote) compatNote.textContent = error?.message || 'Informasi patch tidak dapat dimuat.';
-    status.textContent = error?.message || 'Informasi patch tidak dapat dimuat.';
+    if (compatPill) compatPill.textContent = 'Failed to load';
+    if (compatNote) compatNote.textContent = error?.message || 'Patch info could not be loaded.';
+    status.textContent = error?.message || 'Patch info could not be loaded.';
   }
 }
 
@@ -646,8 +646,8 @@ function updatePendingReleaseAction(tag) {
   const selected = String(tag || '').trim();
   button.disabled = !selected || Boolean(STATE.channelLoading);
   const label = button.querySelector('span');
-  if (label) label.textContent = 'Lanjut ke versi APK';
-  if (status) status.textContent = selected ? `Rilis dipilih: ${selected}` : 'Belum dipilih';
+  if (label) label.textContent = 'Continue to APK version';
+  if (status) status.textContent = selected ? `Selected release: ${selected}` : 'Not selected';
 }
 
 function syncReleasePickerSearchToggle(queryText = null) {
@@ -676,10 +676,10 @@ function renderEmptyReleasePickerState(listContainer, activeSrc, totalReleases =
   if (!listContainer) return;
   const canLoadMore = Boolean(activeSrc && typeof getSourceReleasePaginationState === 'function' && getSourceReleasePaginationState(activeSrc).hasMore);
   const message = totalReleases === 0
-    ? 'Sumber ini tidak menyediakan data rilis.'
+    ? 'This source does not provide release data.'
     : canLoadMore
-      ? `Belum ada rilis yang cocok di ${totalReleases} entri yang dimuat.`
-      : 'Tidak ada rilis yang cocok dengan filter atau pencarian.';
+      ? `No matching releases found in ${totalReleases} loaded entries.`
+      : 'No releases match your filter or search.';
   listContainer.innerHTML = `<div class="tag-picker-item" style="justify-content:center;color:#94A3B8;padding:24px 12px;"><span class="morphe-muted-hint">${escapeHtml(message)}</span></div>`;
   appendReleaseLoadMoreFooter(listContainer, activeSrc, 0);
 }
@@ -699,7 +699,7 @@ function appendReleaseLoadMoreFooter(listContainer, activeSrc, filteredCount = 0
     hint.textContent = paging.error;
     hint.classList.add('is-error');
   } else if (filteredCount === 0 && totalLoaded > 0) {
-    hint.textContent = 'Coba muat halaman rilis sebelumnya untuk mencari versi yang lebih lama.';
+    hint.textContent = 'Try loading older releases to search earlier versions.';
   } else {
     hint.textContent = `${totalLoaded} rilis dimuat`;
   }
@@ -711,14 +711,14 @@ function appendReleaseLoadMoreFooter(listContainer, activeSrc, filteredCount = 0
   btn.className = 'wizard-app-load-more';
   btn.disabled = Boolean(paging.loading);
   btn.textContent = paging.loading
-    ? 'Memuat rilis sebelumnya…'
+    ? 'Loading previous releases…'
     : paging.error
-      ? 'Coba muat rilis lebih lama lagi'
-      : 'Muat rilis lebih lama';
+      ? 'Try loading older releases'
+      : 'Load older releases';
   btn.addEventListener('click', async () => {
     if (btn.disabled) return;
     btn.disabled = true;
-    btn.textContent = 'Memuat rilis sebelumnya…';
+    btn.textContent = 'Loading previous releases…';
     const result = await loadOlderSourceReleases(activeSrc);
     if (STATE.currentSource === activeSrc.id && Array.isArray(result?.releases)) {
       const bundleReleases = typeof sourceReleaseBundleAsset === 'function'

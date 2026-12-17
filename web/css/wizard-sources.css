@@ -162,7 +162,7 @@
   border: 1px solid rgba(240, 120, 102, 0.2);
 }
 
-/* Clean Stacked Dual Selector (Terbaru vs Pilih Versi/Kustom) */
+/* Clean Stacked Dual Selector (Latest vs Choose Version/Custom) */
 .channel-dual-selector {
   display: flex;
   flex-direction: column;

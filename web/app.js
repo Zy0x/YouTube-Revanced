@@ -270,7 +270,7 @@ function initEventListeners() {
     const customVer = input.value.trim().replace(/^v/i, '');
     if (!customVer) return;
     if (!/^\d+(\.\d+)+$/.test(customVer)) {
-      alert('Format versi tidak valid. Contoh: 21.13.164');
+      alert('Invalid version format. Example: 21.13.164');
       return;
     }
     if (!STATE.availableVersions.some(x => x.version === customVer)) {
@@ -425,7 +425,7 @@ function initEventListeners() {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(() => {
         setText('copyBtnLabel', 'Tersalin');
-        setTimeout(() => setText('copyBtnLabel', 'Salin log'), 1500);
+        setTimeout(() => setText('copyBtnLabel', 'Copy log'), 1500);
       });
     }
   });
@@ -437,13 +437,13 @@ function initEventListeners() {
     const alertBox = document.getElementById('heroMountAlert');
     if (alertBox) {
       alertBox.textContent = installOnBoot
-        ? 'Memasang hasil ke perangkat dan menyiapkan skrip boot…'
-        : 'Memasang hasil ke perangkat untuk sesi ini (tanpa skrip boot)…';
+        ? 'Installing output to device and preparing boot script…'
+        : 'Installing output to device for this session (no boot script)…';
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
     try {
-      if (STATE.daemonStatus?.is_android !== true || !(STATE.daemonStatus?.root_available || STATE.daemonStatus?.root_installer_available)) throw new Error('Pengelola root tidak tersedia.');
+      if (STATE.daemonStatus?.is_android !== true || !(STATE.daemonStatus?.root_available || STATE.daemonStatus?.root_installer_available)) throw new Error('Root manager is unavailable.');
       const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/mount`, {
         method: 'POST', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ apk_path: STATE.buildSession.path, install_on_boot: Boolean(installOnBoot) })
@@ -457,8 +457,8 @@ function initEventListeners() {
         renderBuildResult();
         if (alertBox) {
           alertBox.textContent = data.message || (installOnBoot
-            ? 'APK terpasang melalui root dan aktif otomatis saat boot.'
-            : 'APK terpasang melalui root untuk sesi ini.');
+            ? 'APK mounted via root and auto-activated at boot.'
+            : 'APK mounted via root for this session.');
           alertBox.className = 'morphe-alert text-success';
         }
       } else {
@@ -466,7 +466,7 @@ function initEventListeners() {
       }
     } catch (err) {
       if (alertBox) {
-        alertBox.textContent = `Pemasangan gagal: ${err.message}`;
+        alertBox.textContent = `Installation failed: ${err.message}`;
         alertBox.className = 'morphe-alert text-danger';
       }
     }
@@ -487,7 +487,7 @@ function initEventListeners() {
     if (!hasCurrentBuildResult()) return;
     const alertBox = document.getElementById('heroMountAlert');
     if (alertBox) {
-      alertBox.textContent = 'Menyiapkan modul ZIP…';
+      alertBox.textContent = 'Preparing ZIP module…';
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
@@ -508,7 +508,7 @@ function initEventListeners() {
       }
     } catch (err) {
       if (alertBox) {
-        alertBox.textContent = `Ekspor gagal: ${err.message}`;
+        alertBox.textContent = `Export failed: ${err.message}`;
         alertBox.className = 'morphe-alert text-danger';
       }
     }
@@ -533,15 +533,15 @@ function initEventListeners() {
       const data = await res.json();
       if (res.ok && data.success) {
         if (alertBox) {
-          alertBox.textContent = 'Aplikasi berhasil dipasang dengan hak root!';
+          alertBox.textContent = 'App successfully installed with root privileges!';
           alertBox.className = 'morphe-alert text-success';
         }
       } else {
-        throw new Error(data.error || 'Gagal root install');
+        throw new Error(data.error || 'Root installation failed');
       }
     } catch (err) {
       if (alertBox) {
-        alertBox.textContent = `Pemasangan root gagal: ${err.message}`;
+        alertBox.textContent = `Root installation failed: ${err.message}`;
         alertBox.className = 'morphe-alert text-danger';
       }
     }
@@ -576,7 +576,7 @@ function initEventListeners() {
 
     if (!destDir) {
       if (alertBox) {
-        alertBox.textContent = 'Harap isi direktori tujuan.';
+        alertBox.textContent = 'Please enter a destination directory.';
         alertBox.className = 'morphe-alert text-danger';
         alertBox.classList.remove('hidden');
       }
@@ -589,7 +589,7 @@ function initEventListeners() {
       : (STATE.lastOutputApkPath || STATE.buildSession?.path || `${outDir}/YouTube/YouTube.RVX-NonRoot.apk`);
 
     if (alertBox) {
-      alertBox.textContent = `Sedang ${action === 'move' ? 'memindahkan' : 'menyalin'} berkas...`;
+      alertBox.textContent = `${action === 'move' ? 'Moving' : 'Copying'} files...`;
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
@@ -598,7 +598,7 @@ function initEventListeners() {
       try {
         window.RVXNativeBridge.copyOrMoveFile(srcPath, destDir, action === 'move');
         if (alertBox) {
-          alertBox.textContent = `Proses ${action === 'move' ? 'pindah' : 'salin'} dikirim ke sistem.`;
+          alertBox.textContent = `${action === 'move' ? 'Move' : 'Copy'} operation submitted to system.`;
           alertBox.className = 'morphe-alert text-success';
         }
         return;
@@ -614,11 +614,11 @@ function initEventListeners() {
       const data = await res.json();
       if (res.ok && data.success) {
         if (alertBox) {
-          alertBox.textContent = `Selesai! Berkas tersimpan di: ${data.path}`;
+          alertBox.textContent = `Done! File saved at: ${data.path}`;
           alertBox.className = 'morphe-alert text-success';
         }
       } else {
-        throw new Error(data.error || 'Gagal memproses berkas');
+        throw new Error(data.error || 'Failed to process file');
       }
     } catch (err) {
       if (alertBox) {
@@ -711,7 +711,7 @@ function initEventListeners() {
     const button = event.currentTarget;
     const originalText = button.textContent;
     button.disabled = true;
-    button.textContent = 'Menyiapkan patch…';
+    button.textContent = 'Preparing patches…';
     const ready = await fetchAndRenderPatches(STATE.currentSource);
     button.textContent = originalText;
     if (ready) goToWizardStep(3);
@@ -830,7 +830,7 @@ function initEventListeners() {
 
     if (!token) {
       if (alertBox) {
-        alertBox.textContent = 'Personal Access Token (PAT) wajib diisi.';
+        alertBox.textContent = 'Personal Access Token (PAT) is required.';
         alertBox.className = 'morphe-alert text-danger';
         alertBox.classList.remove('hidden');
       }
@@ -838,7 +838,7 @@ function initEventListeners() {
     }
 
     if (alertBox) {
-      alertBox.textContent = 'Mengirim release dispatch...';
+      alertBox.textContent = 'Sending release dispatch...';
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
@@ -858,7 +858,7 @@ function initEventListeners() {
         }
       });
       if (alertBox) {
-        alertBox.textContent = 'Dispatch berhasil dikirim ke GitHub Actions!';
+        alertBox.textContent = 'Dispatch sent to GitHub Actions!';
         alertBox.className = 'morphe-alert text-success';
       }
     } catch (err) {

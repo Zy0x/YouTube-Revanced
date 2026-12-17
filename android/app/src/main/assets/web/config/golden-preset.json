@@ -2,7 +2,7 @@
   "name": "Golden Preset (Zy0x Default - 81 Patches)",
   "source": "anddea",
   "app": "com.google.android.youtube",
-  "description": "Preset kustomisasi terbaik dengan ikon Cairo, AMOLED Pure Black (#000000), alignment SponsorBlock kanan, dan terjemahan lengkap.",
+  "description": "Best customization preset with Cairo icons, AMOLED Pure Black (#000000), right-aligned SponsorBlock, and full feature tuning.",
   "excludedPatches": [
     "Disable edge-to-edge display",
     "Override certificate pinning",

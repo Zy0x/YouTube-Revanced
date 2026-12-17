@@ -62,7 +62,7 @@ fn quote(text: &str) -> String {
 
 pub async fn root_command(script: &str) -> Result<String, String> {
     if !cfg!(target_os = "android") {
-        return Err("Pemasangan root hanya tersedia pada Android".into());
+        return Err("Root installation is only available on Android".into());
     }
     let mut command = if crate::api::storage::runtime_has_root_access()
         && in_global_mount_namespace()
@@ -79,7 +79,7 @@ pub async fn root_command(script: &str) -> Result<String, String> {
         c.args(["-c", script]);
         c
     } else {
-        return Err("Akses root belum tersedia untuk aplikasi ini. Pada APatch atau KernelSU, izinkan RVext Patcher di halaman Superuser, lalu buka ulang aplikasi.".into());
+        return Err("Root access is not granted for this app yet. In APatch or KernelSU, allow RVext Patcher on the Superuser tab, then reopen the app.".into());
     };
     let output = tokio::time::timeout(
         std::time::Duration::from_secs(90),
@@ -90,8 +90,8 @@ pub async fn root_command(script: &str) -> Result<String, String> {
             .output(),
     )
     .await
-    .map_err(|_| "Pemasangan root melewati batas waktu; periksa izin root".to_string())?
-    .map_err(|e| format!("Tidak dapat membuka sesi root: {}", e))?;
+    .map_err(|_| "Root installation timed out; check root permissions".to_string())?
+    .map_err(|e| format!("Failed to open root session: {}", e))?;
     let text = format!(
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
@@ -99,7 +99,7 @@ pub async fn root_command(script: &str) -> Result<String, String> {
     );
     if !output.status.success() {
         return Err(format!(
-            "Operasi root gagal ({}): {}",
+            "Root operation failed ({}): {}",
             output.status.code().unwrap_or(-1),
             text.trim()
         ));
@@ -116,11 +116,11 @@ pub async fn install(
 ) -> Result<serde_json::Value, String> {
     let _guard = INSTALL_LOCK.lock().await;
     if state.is_patching() {
-        return Err("Tunggu proses patch selesai sebelum memasang hasil".into());
+        return Err("Wait for patching to finish before installing".into());
     }
     let apk = tokio::fs::canonicalize(input)
         .await
-        .map_err(|e| format!("APK hasil tidak dapat dibaca: {}", e))?;
+        .map_err(|e| format!("Patched APK cannot be read: {}", e))?;
     let selection = crate::api::storage::read_storage_selection(state).await;
     let output = selection
         .as_ref()
@@ -135,7 +135,7 @@ pub async fn install(
         }
     }
     if !allowed || apk.extension().is_none_or(|e| e != "apk") {
-        return Err("Pilih APK hasil build dari folder hasil yang disetujui".into());
+        return Err("Select a built APK from an approved output folder".into());
     }
     let candidate = apk.clone();
     let identity = tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&candidate))
@@ -144,7 +144,7 @@ pub async fn install(
     if !crate::module_maker::is_safe_module_token(&identity.package, false)
         || !crate::module_maker::is_safe_module_token(&identity.version, true)
     {
-        return Err("Identitas APK tidak valid untuk pemasangan root".into());
+        return Err("Invalid APK identity for root installation".into());
     }
     let package = &identity.package;
     let workspace = selection
@@ -262,8 +262,8 @@ if [ -n "$EXISTING_TARGET" ]; then
  done
 fi
 if [ "$CURRENT" != '{version}' ] || [ "$COUNT" != 1 ]; then
- [ -n "$ORIGINAL" ] && [ -f "$ORIGINAL" ] || {{ echo "APK dasar $PKG versi {version} tidak ditemukan di cache (terpasang: $CURRENT)"; exit 1; }}
- echo 'Menyiapkan APK dasar yang sesuai sebelum mount root'
+ [ -n "$ORIGINAL" ] && [ -f "$ORIGINAL" ] || {{ echo "Base APK $PKG v{version} not found in cache (installed: $CURRENT)"; exit 1; }}
+ echo 'Preparing matching base APK before root mount'
  TMP_BASE=/data/local/tmp/rvx-stock-base.apk
  cp "$ORIGINAL" "$TMP_BASE"
  chmod 644 "$TMP_BASE"
@@ -306,10 +306,10 @@ fi
 rm -f /data/adb/service.d/mount_{raw_pkg}.sh
 {legacy_cleanup}
 STOCKAPK=$(pm path "$PKG" | sed -n 's/^package://p' | head -n 1)
-[ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ echo 'Jalur APK dasar tidak ditemukan'; exit 1; }}
+[ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ echo 'Base APK path not found'; exit 1; }}
 mount -o bind "$MOD/app/$APK_REL" "$STOCKAPK"
 [ "$(stat -c '%d:%i' "$MOD/app/$APK_REL")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || {{
- echo 'Verifikasi bind-mount gagal' >&2; exit 1;
+ echo 'Bind-mount verification failed' >&2; exit 1;
 }}
 am force-stop "$PKG" 2>/dev/null || true
 RVX_NO_LAUNCH=1 /system/bin/sh "$MOD/action.sh" >/dev/null 2>&1 || true
@@ -336,17 +336,17 @@ echo "ROOT_INSTALL_VERIFIED|$PKG|{version}|$STOCKAPK"
         "ROOT_INSTALL_VERIFIED|{}|{}|",
         package, identity.version
     )) {
-        return Err("Sesi root berakhir tanpa bukti pemasangan".into());
+        return Err("Root session ended without installation verification".into());
     }
     state.log(text.trim());
     let summary_msg = if install_on_boot {
         format!(
-            "Modul {} terpasang melalui root, diverifikasi, dan aktif otomatis saat boot",
+            "Module {} installed via root, verified, and auto-enabled on boot",
             module_id
         )
     } else {
         format!(
-            "Modul {} terpasang melalui root dan diverifikasi untuk sesi ini (tanpa skrip boot)",
+            "Module {} installed via root and verified for this session (without boot script)",
             module_id
         )
     };
@@ -387,7 +387,7 @@ echo "ROOT_INSTALL_VERIFIED|$PKG|{version}|$STOCKAPK"
         .await
         .map_err(|e| {
             format!(
-                "Mount aktif, tetapi catatan pemasangan tidak dapat disimpan: {}",
+                "Mount is active, but the install record could not be saved: {}",
                 e
             )
         })?;
@@ -401,7 +401,7 @@ pub async fn inspect_install(state: &AppState, remove: bool) -> Result<serde_jso
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
         Err(_) => {
             return Ok(
-                serde_json::json!({"mounted":false,"apps":[],"message":"Belum ada pemasangan root yang tercatat"}),
+                serde_json::json!({"mounted":false,"apps":[],"message":"No root installation recorded yet"}),
             )
         }
     };
@@ -435,7 +435,7 @@ pub async fn inspect_install(state: &AppState, remove: bool) -> Result<serde_jso
 
     if records.is_empty() {
         return Ok(
-            serde_json::json!({"mounted":false,"apps":[],"message":"Belum ada pemasangan root yang tercatat"}),
+            serde_json::json!({"mounted":false,"apps":[],"message":"No root installation recorded yet"}),
         );
     }
 
@@ -473,7 +473,7 @@ if [ -f "$APK" ] && [ -n "$TARGET" ] && [ -f "$TARGET" ] && [ "$(stat -c '%d:%i'
         ))
         .await?;
         if remove && !text.contains("ROOT_INSTALL_DETACHED") {
-            return Err(format!("Pelepasan mount {} belum terverifikasi", package));
+            return Err(format!("Unmount for {} could not be verified", package));
         }
         if !remove && text.contains("ROOT_INSTALL_ACTIVE=1") {
             mounted_apps.push(package.clone());
@@ -483,7 +483,7 @@ if [ -f "$APK" ] && [ -n "$TARGET" ] && [ -f "$TARGET" ] && [ "$(stat -c '%d:%i'
     if remove {
         let _ = tokio::fs::remove_file(record_path).await;
         return Ok(
-            serde_json::json!({"success":true,"verified":true,"mounted":false,"message":"Mount hasil patch dilepas dan pemasangan boot dinonaktifkan"}),
+            serde_json::json!({"success":true,"verified":true,"mounted":false,"message":"Patched mount detached and boot mounting disabled"}),
         );
     }
 

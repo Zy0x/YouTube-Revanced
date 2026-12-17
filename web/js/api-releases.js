@@ -333,7 +333,7 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
     sourceConfig.releaseStatus = sourceConfig.manifestUrl ? (manifestOk ? 'ready' : 'error') : 'error';
     sourceConfig.releaseMeta = {
       status: sourceConfig.manifestUrl ? (manifestOk ? 'live' : 'error') : 'error',
-      error: sourceConfig.manifestUrl ? (manifestOk ? '' : 'Gagal memperbarui manifest URL') : 'Repositori tidak valid',
+      error: sourceConfig.manifestUrl ? (manifestOk ? '' : 'Failed to refresh manifest URL') : 'Invalid repository',
       retryAfterSec: 0,
       checkedAt: Date.now()
     };
@@ -423,7 +423,7 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
     mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceConfig.releaseMeta = {
       status: bestResult?.status === 'rate-limited' ? 'rate-limited' : 'error',
-      error: bestResult?.error || 'Gagal memuat daftar rilis terbaru',
+      error: bestResult?.error || 'Failed to load latest releases',
       retryAfterSec: bestResult?.retryAfterSec || 0,
       checkedAt: Date.now()
     };
@@ -437,7 +437,7 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
 async function loadOlderSourceReleases(sourceConfig) {
   const repo = sourceConfig?.repository || '';
   if (!sourceConfig?.id || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
-    return { ok: false, added: 0, hasMore: false, error: 'Repositori tidak mendukung halaman lanjutan.' };
+    return { ok: false, added: 0, hasMore: false, error: 'Repository does not support pagination.' };
   }
   const paging = getSourceReleasePaginationState(sourceConfig);
   const targetPage = Math.max(2, paging.nextPage || 2);
@@ -462,7 +462,7 @@ async function loadOlderSourceReleases(sourceConfig) {
           bestResult = result;
         }
       } catch (err) {
-        if (!bestResult) bestResult = { ok: false, status: 'error', error: err.message || 'Gagal memuat rilis lama' };
+        if (!bestResult) bestResult = { ok: false, status: 'error', error: err.message || 'Failed to load older releases' };
       }
     }
 
@@ -492,7 +492,7 @@ async function loadOlderSourceReleases(sourceConfig) {
 
     const errMsg = bestResult?.status === 'rate-limited'
       ? `GitHub membatasi permintaan sementara (${bestResult.retryAfterSec || 60} dtk).`
-      : (bestResult?.error || 'Gagal memuat rilis sebelumnya.');
+      : (bestResult?.error || 'Failed to load previous releases.');
     sourceReleasePaging.set(sourceConfig.id, { nextPage: targetPage, hasMore: paging.hasMore, loading: false, error: errMsg });
     return { ok: false, added: 0, hasMore: paging.hasMore, error: errMsg, rateLimited: bestResult?.status === 'rate-limited' };
   })();
@@ -579,7 +579,7 @@ function scheduleWizardSourcePickerAutoRefresh() {
   if (!hasSeedOnly && Date.now() - lastStep2AutoRefreshAt < RELEASE_PASSIVE_COOLDOWN_MS) return;
 
   step2AutoRefreshInFlight = true;
-  if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus('Memeriksa rilis terbaru…');
+  if (typeof updateWizardRefreshStatus === 'function') updateWizardRefreshStatus('Checking latest releases…');
   refreshPatchSourcesCatalogAndReleases({
     force: false,
     compatibleOnly: true,
@@ -634,10 +634,10 @@ async function refreshWizardStep2({ snapshot, contextIsCurrent }) {
   lastStep2AutoRefreshAt = Date.now();
 
   if (summary.total > 0 && summary.updated === 0 && summary.rateLimited > 0 && !summary.catalogUpdated) {
-    throw new Error(`Limit API GitHub tercapai. Coba lagi dalam ${summary.retryAfterSec || 60} detik.`);
+    throw new Error(`GitHub API rate limit reached. Try again in ${summary.retryAfterSec || 60} seconds.`);
   }
   if (summary.total > 0 && summary.updated === 0 && !summary.catalogUpdated) {
-    throw new Error('Gagal memeriksa rilis terbaru dari sumber patch.');
+    throw new Error('Failed to check latest releases from patch source.');
   }
 
   let ok = true;

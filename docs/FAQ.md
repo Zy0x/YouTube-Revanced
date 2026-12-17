@@ -31,7 +31,7 @@ Recent major patch updates (e.g., migrating to newer Reseam-based releases) chan
 ### `"App not installed as package appears to be invalid"` or `"Package incompatible"`
 This happens when upgrading a Non-Root APK signed with a different keystore than the currently installed APK:
 1. Export your settings if needed.
-2. **Uninstall** the currently installed Non-Root YouTube app (or tap **Hapus Versi Lama & Pasang** inside RVext Patcher).
+2. **Uninstall** the currently installed Non-Root YouTube app (or tap **Uninstall Old Version & Install** inside RVext Patcher).
 3. Install the new Non-Root APK. Future builds created with your persistent `Workspace/keystore/morphe.keystore` will upgrade in-place cleanly.
 
 ### Why didn't an old Non-Root build detect a newer release automatically?
@@ -43,7 +43,7 @@ This happens when upgrading a Non-Root APK signed with a different keystore than
 ## Root Module & Play Store Auto-Update
 
 ### Play Store still shows an Update button or overwrote my Root YouTube
-- In **Module Maker**, keep Play Store Guard on **`Auto Bertingkat`** (default).
+- In **Module Maker**, keep Play Store Guard on **`Auto Cascading`** (default).
 - If `zygisk-detach` is not installed, `YouTube-RVext` automatically uses Layer 2 (`localappstate.db`) + Layer 3 (`library.db` ownership backup/detach) as long as `sqlite3` is present in Magisk/KSU/APatch/system paths.
 - Tap the **Action** button on the `YouTube-RVext` module card in **Magisk / KernelSU / APatch** to force-stop Play Store, re-apply the database guard, and re-bind the patched APK immediately.
 - If Play Store updated YouTube in the background before reboot, rebooting or running **Action** restores the bundled stock APK from `ori/` and re-mounts cleanly.

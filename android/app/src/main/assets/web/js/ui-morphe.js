@@ -30,8 +30,8 @@ function renderAppCards() {
     card.style.setProperty('--app-bg-gradient', app.gradient);
     const versionText = app.recommendedVersion ? `v${escapeHtml(app.recommendedVersion)} • ` : '';
     const coverageText = app.catalogCoverageUnknown
-      ? `${app.sourcesCount || 1} sumber patch tersedia`
-      : `${app.patchCount} patch tersedia`;
+      ? `${app.sourcesCount || 1} patch sources available`
+      : `${app.patchCount} patches available`;
 
     card.innerHTML = `
       ${renderAppIcon(app)}
@@ -65,12 +65,12 @@ function renderSourceCards() {
   if (!container) return;
   container.innerHTML = '';
 
-  setText('modalSourcesCountSub', `${STATE.sources.length} sumber aktif`);
+  setText('modalSourcesCountSub', `${STATE.sources.length} active sources`);
 
   STATE.sources.forEach(s => {
     const isActive = s.id === STATE.currentSource;
     const shortTitle = getSourceDisplayName(s.id);
-    const repo = s.repository || (s.manifestUrl ? 'Sumber kustom' : `${s.id}/patches`);
+    const repo = s.repository || (s.manifestUrl ? 'Custom source' : `${s.id}/patches`);
     const avatar = s.avatarText || shortTitle.charAt(0).toUpperCase() || 'P';
     const avatarBg = s.avatarColor || '#3182CE';
 
@@ -83,7 +83,7 @@ function renderSourceCards() {
       <div class="source-card-avatar" style="background: ${avatarBg}">${avatar}</div>
       <div class="source-card-meta">
         <span class="source-card-title">${escapeHtml(shortTitle)}</span>
-        <span class="source-card-tag">${s.isPreinstalled !== false ? 'Bawaan' : 'Kustom'}</span>
+        <span class="source-card-tag">${s.isPreinstalled !== false ? 'Built-in' : 'Custom'}</span>
       </div>
       <span class="source-card-check">${isActive ? '✓' : ''}</span>
     `;
@@ -180,7 +180,7 @@ function renderActiveSourceDetails() {
       ${!isPre ? `
         <button type="button" id="btnDeleteActiveSource" class="source-btn-delete" title="Delete custom source" aria-label="Delete source">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-        <span>Hapus</span>
+        <span>Remove</span>
         </button>
       ` : ''}
     </div>
@@ -188,10 +188,10 @@ function renderActiveSourceDetails() {
     <!-- Material 3 Switches (1:1 with 01-sources-sheet.jpg) -->
     <div class="morphe-switch-row">
       <div class="morphe-switch-label">
-        <span class="morphe-switch-title">Patch prarilis</span>
-        <span class="morphe-switch-desc">Tampilkan versi patch eksperimental lebih awal.</span>
+        <span class="morphe-switch-title">Pre-release patches</span>
+        <span class="morphe-switch-desc">Show experimental patch versions earlier.</span>
       </div>
-      <label class="morphe-switch" aria-label="Tampilkan patch prarilis">
+      <label class="morphe-switch" aria-label="Show pre-release patches">
         <input type="checkbox" id="togglePreReleasePatches" ${STATE.preReleasePatches ? 'checked' : ''}>
         <span class="morphe-switch-slider"></span>
       </label>
@@ -372,7 +372,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
 
   if (filtered.length === 0) {
     container.innerHTML = isWizardList
-      ? '<div class="wizard-patch-empty"><strong>Tidak ada patch yang cocok</strong><span>Ubah pencarian atau filter untuk melihat patch lainnya.</span></div>'
+      ? '<div class="wizard-patch-empty"><strong>No matching patches</strong><span>Change your search or filter to view other patches.</span></div>'
       : '<div class="morphe-alert">No matching patches.</div>';
     if (isWizardList && typeof updateWizardPatchStats === 'function') updateWizardPatchStats(0);
     return;
@@ -399,16 +399,16 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       <span class="wizard-patch-copy">
       <span class="wizard-patch-title-line">
           <strong>${escapeHtml(patch.name)}</strong>
-        ${isRequiredNonRootGms ? '<span class="patch-options-badge is-required-gms">Wajib Non-root</span>' : ''}
-        ${hasOptions && patchHasCustomizedOptions(patch) ? '<span class="patch-options-badge is-customized">Diatur</span>' : ''}
+        ${isRequiredNonRootGms ? '<span class="patch-options-badge is-required-gms">Required Non-root</span>' : ''}
+        ${hasOptions && patchHasCustomizedOptions(patch) ? '<span class="patch-options-badge is-customized">Configured</span>' : ''}
         </span>
-        <span class="wizard-patch-description">${escapeHtml(patch.description || 'Tidak ada deskripsi dari sumber patch.')}</span>
+        <span class="wizard-patch-description">${escapeHtml(patch.description || 'No description from patch source.')}</span>
       </span>
-      ${hasOptions ? `<button type="button" id="patchOptBtn-${STATE.patches.indexOf(patch)}" class="morphe-patch-gear-btn wizard-patch-options" title="Atur ${escapeHtml(patch.name)}" aria-label="Atur ${escapeHtml(patch.name)}">${SVG_GEAR}<span>Atur</span></button>` : ''}
+      ${hasOptions ? `<button type="button" id="patchOptBtn-${STATE.patches.indexOf(patch)}" class="morphe-patch-gear-btn wizard-patch-options" title="Configure ${escapeHtml(patch.name)}" aria-label="Configure ${escapeHtml(patch.name)}">${SVG_GEAR}<span>Configure</span></button>` : ''}
     ` : `
       <div class="morphe-circle-check" aria-hidden="true">${SVG_CHECK}</div>
       <div class="patch-info">
-        <div class="patch-title">${escapeHtml(patch.name)}${isRequiredNonRootGms ? ' <span class="patch-options-badge is-required-gms">Wajib Non-root</span>' : ''}</div>
+        <div class="patch-title">${escapeHtml(patch.name)}${isRequiredNonRootGms ? ' <span class="patch-options-badge is-required-gms">Required Non-root</span>' : ''}</div>
         <div class="patch-desc">${escapeHtml(patch.description || 'No description available')}</div>
       </div>
       ${hasOptions ? `<button type="button" class="morphe-patch-gear-btn" title="Configure ${escapeHtml(patch.name)}" aria-label="Configure ${escapeHtml(patch.name)}">${SVG_GEAR}</button>` : ''}
@@ -423,14 +423,14 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
       const willBeChecked = !STATE.selectedPatches.has(patch.name);
       if (isRequiredNonRootGms && !willBeChecked) {
         if (typeof showRvxToast === 'function') {
-          showRvxToast('Patch GmsCore wajib aktif di mode Non-root agar bisa login Google.');
+          showRvxToast('GmsCore patch must stay enabled in Non-root mode for Google sign-in.');
         }
         return;
       }
       if (STATE.targetMode === 'root' && isGmsPatch && willBeChecked && typeof requestRootGmsCoreConfirmation === 'function') {
         requestRootGmsCoreConfirmation(patch.name, () => {
           STATE.activePreset = '';
-          setText('presetSelectionStatus', 'Pilihan kustom');
+          setText('presetSelectionStatus', 'Custom selection');
           STATE.selectedPatches.add(patch.name);
           if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
           if (isWizardList) renderMorphePatchList(containerId);
@@ -443,7 +443,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
         return;
       }
       STATE.activePreset = '';
-      setText('presetSelectionStatus', 'Pilihan kustom');
+      setText('presetSelectionStatus', 'Custom selection');
       if (STATE.selectedPatches.has(patch.name)) {
         STATE.selectedPatches.delete(patch.name);
         card.classList.remove('selected');
@@ -480,8 +480,8 @@ function syncAllSummaries() {
   const active = STATE.selectedPatches.size;
   const ver = STATE.currentVersion || '—';
   const srcName = getSourceDisplayName(STATE.currentSource);
-  const appName = STATE.currentApp?.name || 'Belum dipilih';
-  const statusSuffix = STATE.installedVersion ? 'Terpasang' : 'Siap dipatch';
+  const appName = STATE.currentApp?.name || 'Not selected';
+  const statusSuffix = STATE.installedVersion ? 'Installed' : 'Ready to patch';
 
   setText('homeCardMeta', `v${ver} • ${statusSuffix}`);
   setText('expertAppName', appName);
@@ -503,28 +503,28 @@ function syncAllSummaries() {
     }
   }
 
-  setText('infoTargetVersion', STATE.currentVersion ? `v${ver}` : 'Belum dipilih');
-  setText('infoActiveSource', STATE.currentSource ? `${srcName}${STATE.patchTag ? ` · ${STATE.patchTag}` : ''}` : 'Belum dipilih');
-  setText('infoActivePatches', total ? `${active} / ${total}` : 'Belum dipilih');
+  setText('infoTargetVersion', STATE.currentVersion ? `v${ver}` : 'Not selected');
+  setText('infoActiveSource', STATE.currentSource ? `${srcName}${STATE.patchTag ? ` · ${STATE.patchTag}` : ''}` : 'Not selected');
+  setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
   setText(
     'infoEngineStatus',
     STATE.engineMode === 'local'
       ? `Root/native · Morphe ${STATE.daemonVersion}`
       : STATE.engineMode === 'browser'
-        ? `Browser lokal · ${window.RVX_RUNTIME?.supportsThreads ? 'multithread' : 'single thread'}`
-        : 'Tidak tersedia'
+        ? `Local browser · ${window.RVX_RUNTIME?.supportsThreads ? 'multithread' : 'single thread'}`
+        : 'Unavailable'
   );
   const accessModeLabels = {
-    'root-integrated': 'Root terintegrasi',
-    'local-companion': 'Companion non-root',
-    'desktop-local': 'Desktop lokal',
-    'browser-local': 'HTML lokal',
-    'browser-only': 'Browser saja',
-    'standalone-browser': 'HTML lokal',
-    'hosted-browser': 'PWA lokal',
-    'root-helper-unavailable': 'Helper root tidak tersedia'
+    'root-integrated': 'Integrated root',
+    'local-companion': 'Non-root companion',
+    'desktop-local': 'Local desktop',
+    'browser-local': 'Local HTML',
+    'browser-only': 'Browser only',
+    'standalone-browser': 'Local HTML',
+    'hosted-browser': 'Local PWA',
+    'root-helper-unavailable': 'Root helper unavailable'
   };
-  setText('infoDeviceAccessMode', accessModeLabels[STATE.deviceAccessMode] || 'Browser lokal');
+  setText('infoDeviceAccessMode', accessModeLabels[STATE.deviceAccessMode] || 'Local browser');
 
   setText('tuiDialogSubtitle', `${appName} v${ver} • ${srcName} (${active}/${total})`);
   if (typeof updateWizardNavigationState === 'function') updateWizardNavigationState();
@@ -647,7 +647,7 @@ function createLocalPatchPayload() {
 
 function formatDownloadBytes(bytes) {
   const value = Number(bytes);
-  if (!Number.isFinite(value) || value < 0) return 'ukuran belum tersedia';
+  if (!Number.isFinite(value) || value < 0) return 'size unavailable';
   if (value === 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
   const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
@@ -683,8 +683,8 @@ async function triggerBrowserPatchBuild(plan, apkFile) {
   STATE.browserPatchAbortController = controller;
   switchScreen('progress');
   if (typeof showProgressTerminalAfterResourcesReady === 'function') showProgressTerminalAfterResourcesReady();
-  setLocalBuildProgress(1, 'Menyiapkan pemrosesan lokal');
-  appendTerminalLog('APK tetap berada di perangkat ini.', 'I');
+  setLocalBuildProgress(1, 'Preparing local processing');
+  appendTerminalLog('APK stays on this device.', 'I');
   try {
     const output = await RVX_LOCAL_ENGINE.run({
       plan,
@@ -696,30 +696,30 @@ async function triggerBrowserPatchBuild(plan, apkFile) {
           const total = Number(detail.artifactTotal || detail.total || 0);
           const received = Number(detail.artifactReceived || detail.received || 0);
           const percentage = total > 0 ? Math.min(35, Math.round((received / total) * 35)) : 3;
-          setLocalBuildProgress(percentage, detail.artifact === 'engine' ? 'Menyiapkan mesin lokal' : 'Menyiapkan artefak source');
+          setLocalBuildProgress(percentage, detail.artifact === 'engine' ? 'Preparing local engine' : 'Preparing source artifacts');
           return;
         }
         const stageLabels = {
-          'validate-input': 'Memvalidasi APK',
-          prepare: 'Menyiapkan file lokal',
-          decode: 'Membaca DEX dan resource',
-          apply: 'Menerapkan patch',
-          rebuild: 'Membangun APK',
-          sign: 'Menandatangani APK',
-          verify: 'Memverifikasi hasil',
-          save: 'Menyiapkan hasil'
+          'validate-input': 'Validating APK',
+          prepare: 'Preparing local files',
+          decode: 'Reading DEX and resources',
+          apply: 'Applying patches',
+          rebuild: 'Rebuilding APK',
+          sign: 'Signing APK',
+          verify: 'Verifying output',
+          save: 'Preparing output'
         };
-        setLocalBuildProgress(Math.max(36, Math.round(Number(detail.progress || 0) * 100)), stageLabels[detail.stage] || 'Memproses secara lokal');
+        setLocalBuildProgress(Math.max(36, Math.round(Number(detail.progress || 0) * 100)), stageLabels[detail.stage] || 'Processing locally');
       }
     });
-    setLocalBuildProgress(100, 'APK selesai dan terverifikasi');
+    setLocalBuildProgress(100, 'APK completed and verified');
     finishBuildSession({ blob: output });
-    appendTerminalLog('APK selesai. Pilih Simpan APK untuk menyimpan hasil.', 'I');
+    appendTerminalLog('APK finished. Choose Save APK to save the output.', 'I');
   } catch (error) {
-    if (error?.name === 'AbortError') failBuildSession('Proses dibatalkan. Konfigurasi Anda tetap tersedia.', 'cancelled');
+    if (error?.name === 'AbortError') failBuildSession('Process cancelled. Your configuration is still preserved.', 'cancelled');
     else {
       failBuildSession(error.message);
-      appendTerminalLog(`Build browser dihentikan: ${error.message}`, 'E');
+      appendTerminalLog(`Browser build stopped: ${error.message}`, 'E');
       setLocalBuildProgress(0, error.message);
     }
   } finally {
@@ -758,13 +758,13 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
 
   const heroCard = document.getElementById('postPatchHeroCard');
   if (heroCard) heroCard.classList.add('hidden');
-  setLocalBuildProgress(3, 'Memulai proses lokal');
+  setLocalBuildProgress(3, 'Starting local process');
   setText('telemetryCpuVal', '—');
   setText('telemetryIoVal', '—');
   setText('telemetryMemVal', '—');
 
-  const appName = STATE.currentApp?.name || 'Aplikasi';
-  appendTerminalLog(`Memulai patch ${appName} v${STATE.currentVersion}`, 'I');
+  const appName = STATE.currentApp?.name || 'App';
+  appendTerminalLog(`Starting patch for ${appName} v${STATE.currentVersion}`, 'I');
   window.RVXNativeBridge?.setKeepScreenOn?.(true);
 
   try {
@@ -790,15 +790,15 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
           window.RVXNativeBridge?.setKeepScreenOn?.(false);
           STATE.lastOutputApkPath = lb.path;
           finishBuildSession({ path: lb.path, outputPackage: lb.output_package || '' });
-          setLocalBuildProgress(100, 'APK selesai dan siap digunakan');
-          appendTerminalLog(`Hasil akhir terverifikasi: ${lb.path}`, 'I');
+          setLocalBuildProgress(100, 'APK completed and ready to use');
+          appendTerminalLog(`Verified final output: ${lb.path}`, 'I');
           closeBuildWatchers();
           return true;
         }
         if (st?.is_patching === false && lb && lb.status === 'failed') {
           window.RVXNativeBridge?.setKeepScreenOn?.(false);
-          failBuildSession(lb.error || 'Proses gagal.');
-          setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
+          failBuildSession(lb.error || 'Process failed.');
+          setText('progressStatusSub', 'Process failed. Check details below.');
           closeBuildWatchers();
           return true;
         }
@@ -853,8 +853,8 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         STATE.lastOutputApkPath = path;
         if (outPkg && STATE.buildSession) STATE.buildSession.outputPackage = outPkg;
         if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
-        setLocalBuildProgress(99, `Hasil ${formatDownloadBytes(size)} disimpan ke ${path}`);
-        appendTerminalLog(`Hasil akhir: ${path} (${formatDownloadBytes(size)})`, 'I');
+        setLocalBuildProgress(99, `Output ${formatDownloadBytes(size)} saved to ${path}`);
+        appendTerminalLog(`Final output: ${path} (${formatDownloadBytes(size)})`, 'I');
 
         return;
       }
@@ -863,32 +863,32 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
 
       appendTerminalLog(line, isErr ? '!' : (isOk ? 'I' : 'I'));
 
-      if (line.includes('Checking Java')) setLocalBuildProgress(5, 'Memeriksa Java Runtime');
-      else if (line.includes('Morphe CLI is ready')) setLocalBuildProgress(30, 'Mesin Morphe siap');
-      else if (line.includes('Using cached patch bundle')) setLocalBuildProgress(48, 'Bundle patch diambil dari cache');
-      else if (line.includes('Resolving patch bundle')) setLocalBuildProgress(32, 'Menyiapkan bundle patch');
-      else if (line.includes('Executing Morphe CLI')) setLocalBuildProgress(62, 'Menerapkan patch');
+      if (line.includes('Checking Java')) setLocalBuildProgress(5, 'Checking Java Runtime');
+      else if (line.includes('Morphe CLI is ready')) setLocalBuildProgress(30, 'Morphe engine ready');
+      else if (line.includes('Using cached patch bundle')) setLocalBuildProgress(48, 'Loaded patch bundle from cache');
+      else if (line.includes('Resolving patch bundle')) setLocalBuildProgress(32, 'Preparing patch bundle');
+      else if (line.includes('Executing Morphe CLI')) setLocalBuildProgress(62, 'Applying patches');
       else if (line.includes('Output APK generated')) {
         if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
-        setLocalBuildProgress(96, 'Menyelesaikan APK hasil patch');
+        setLocalBuildProgress(96, 'Finalizing patched APK');
       }
 
       if (line.includes('Patching process completed successfully')) {
         window.RVXNativeBridge?.setKeepScreenOn?.(false);
         finishBuildSession({ path: STATE.lastOutputApkPath, outputPackage: STATE.buildSession?.outputPackage || '' });
-        setLocalBuildProgress(100, STATE.buildSession.status === 'succeeded' ? 'APK selesai dan siap digunakan' : 'Hasil belum dapat diverifikasi');
+        setLocalBuildProgress(100, STATE.buildSession.status === 'succeeded' ? 'APK completed and ready to use' : 'Output could not be verified yet');
         if (STATE.eventSource) STATE.eventSource.close();
       } else if (line.includes('Patching failed') && STATE.buildSession.status === 'running') {
         window.RVXNativeBridge?.setKeepScreenOn?.(false);
         failBuildSession(line);
-        setText('progressStatusSub', 'Proses gagal. Periksa detail di bawah.');
+        setText('progressStatusSub', 'Process failed. Check details below.');
         if (STATE.eventSource) STATE.eventSource.close();
       }
     }).then(async () => {
       if (STATE.buildSession.status === 'running') {
         const reconciled = await reconcileBuildFromDaemonStatus();
         if (!reconciled && STATE.buildSession.status === 'running') {
-          failBuildSession('Koneksi log berakhir sebelum hasil terverifikasi. Periksa proses pada perangkat sebelum memulai lagi.');
+          failBuildSession('Log connection ended before output was verified. Check running device tasks before retrying.');
         }
       }
       if (statusPollTimer) { clearInterval(statusPollTimer); statusPollTimer = null; }
@@ -898,8 +898,8 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
       if (error.name !== 'AbortError') {
         const reconciled = await reconcileBuildFromDaemonStatus();
         if (!reconciled && STATE.buildSession.status === 'running') {
-          failBuildSession(`Koneksi terputus: ${error.message}. Proses pada perangkat mungkin masih berjalan.`);
-          appendTerminalLog(`Log stream terputus: ${error.message}`, '!');
+          failBuildSession(`Connection lost: ${error.message}. On-device processing may still be running.`);
+          appendTerminalLog(`Log stream disconnected: ${error.message}`, '!');
         }
       }
     });
@@ -908,7 +908,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
     STATE.eventSource?.close();
     appendTerminalLog(`Failed to start patching: ${err.message}`, '!');
     failBuildSession(err.message);
-    setText('progressStatusSub', 'Gagal memulai proses');
+    setText('progressStatusSub', 'Failed to start process');
   }
 }
 
@@ -1049,7 +1049,7 @@ function processPatchTelemetryEvent(line) {
     const shortId = id.includes('.') ? id.split('.').pop() : id;
     setText('telemetryCurrentPatch', `${status === 'failed' ? '✗' : (status === 'applied' ? '✓' : '↷')} ${shortId || id}`);
     if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
-    setLocalBuildProgress(pct, `Menerapkan patch (${completed}/${Math.max(total, completed)})`);
+    setLocalBuildProgress(pct, `Applying patches (${completed}/${Math.max(total, completed)})`);
     return true;
   }
 
@@ -1063,9 +1063,9 @@ function processPatchTelemetryEvent(line) {
     setText('telemetryAppliedCount', String(stats.applied));
     setText('telemetrySkippedCount', String(stats.skipped));
     setText('telemetryFailedCount', String(stats.failed));
-    setText('telemetryCurrentPatch', `Selesai dalam ${sec} detik`);
+    setText('telemetryCurrentPatch', `Finished in ${sec}s`);
     if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
-    setLocalBuildProgress(94, 'Memvalidasi dan menyimpan APK akhir');
+    setLocalBuildProgress(94, 'Validating and saving final APK');
     return true;
   }
   return false;
@@ -1080,7 +1080,7 @@ function appendTerminalLog(rawLine, type = 'I') {
 
   STATE.logHistory.push({ type, text: line });
 
-  setText('logLineCountPill', `${STATE.logHistory.length} baris`);
+  setText('logLineCountPill', `${STATE.logHistory.length} line(s)`);
 
   const list = document.getElementById('morpheStructuredLogs');
   const feed = document.getElementById('terminalBody');
@@ -1160,7 +1160,7 @@ function showPatchNotesModal(specificTag) {
 
   if (foundRelease) {
     const channelTag = foundRelease.prerelease ? 'Dev' : 'Stabil';
-    if (title) title.textContent = `Catatan Rilis · ${foundRelease.name || foundRelease.tag_name}`;
+    if (title) title.textContent = `Release Notes · ${foundRelease.name || foundRelease.tag_name}`;
     content.innerHTML = `<div class="notes-release-tag">${escapeHtml(foundRelease.tag_name)} · ${channelTag}</div>${renderReleaseNotesMarkdown(foundRelease.body)}`;
   } else {
     if (title) title.textContent = `Release Notes (${currentTag.toUpperCase()})`;

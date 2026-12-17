@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Multi-Channel Fallback Downloader untuk Stock YouTube APK
-Cerdas, otomatis memfilter Standalone APK vs BUNDLE, dan mendukung ekstraksi base.apk.
+Multi-Channel Fallback Downloader for Stock YouTube APK
+Automatically filters Standalone APK vs BUNDLE and supports base.apk extraction.
 """
 
 import sys
@@ -18,8 +18,8 @@ USER_AGENTS = [
 
 def validate_and_fix_apk(file_path):
     """
-    Memastikan file APK memiliki AndroidManifest.xml di root.
-    Jika file ternyata merupakan APKM / Bundle ZIP, otomatis ekstrak base.apk di dalamnya.
+    Ensures the APK contains AndroidManifest.xml at the root.
+    If the file is an APKM / Bundle ZIP, extracts base.apk automatically.
     """
     if not os.path.exists(file_path) or os.path.getsize(file_path) < 20 * 1024 * 1024:
         return False
@@ -70,7 +70,7 @@ def scrape_apkmirror(version, output_path):
         s.headers.update({'User-Agent': USER_AGENTS[0]})
 
         url = f"https://www.apkmirror.com/apk/google-inc/youtube/youtube-{v_slug}-release/"
-        print(f"[*] Mencari di APKMirror: {url}")
+        print(f"[*] Searching APKMirror: {url}")
         res = s.get(url, timeout=20)
         if res.status_code != 200:
             return False
@@ -78,7 +78,7 @@ def scrape_apkmirror(version, output_path):
         soup = BeautifulSoup(res.text, 'html.parser')
         rows = soup.find_all('div', class_='table-row')
         
-        # Prioritas 1: Cari baris dengan badge "APK" murni (bukan BUNDLE)
+        # Priority 1: Find row with standalone "APK" badge (not BUNDLE)
         apk_detail_link = None
         bundle_detail_link = None
 
@@ -97,7 +97,7 @@ def scrape_apkmirror(version, output_path):
         if not chosen_link:
             return False
 
-        print(f"[*] Mengambil halaman unduh: {chosen_link}")
+        print(f"[*] Fetching download page: {chosen_link}")
         res2 = s.get(chosen_link, timeout=20)
         soup2 = BeautifulSoup(res2.text, 'html.parser')
 

@@ -33,7 +33,7 @@
         }
       };
       request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('Penyimpanan lokal tidak dapat dibuka'));
+      request.onerror = () => reject(request.error || new Error('Local storage could not be opened'));
     });
   }
 
@@ -56,7 +56,7 @@
         resolve(result);
       };
       transaction.onerror = () => {
-        const error = transaction.error || new Error('Operasi penyimpanan lokal gagal');
+        const error = transaction.error || new Error('Local storage operation failed');
         database.close();
         reject(error);
       };
@@ -82,24 +82,24 @@
   }
 
   function validateManifest(manifest) {
-    if (!manifest || manifest.schemaVersion !== 1) throw new Error('Schema artefak tidak didukung');
-    if (!/^[a-f0-9]{64}$/i.test(manifest.sha256 || '')) throw new Error('Hash artefak tidak valid');
-    if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) throw new Error('Manifest tidak memiliki chunk');
+    if (!manifest || manifest.schemaVersion !== 1) throw new Error('Unsupported artifact schema');
+    if (!/^[a-f0-9]{64}$/i.test(manifest.sha256 || '')) throw new Error('Invalid artifact hash');
+    if (!Array.isArray(manifest.chunks) || manifest.chunks.length === 0) throw new Error('Manifest has no chunks');
     let expectedOffset = 0;
     manifest.chunks.forEach((chunk, index) => {
       if (!chunk || !chunk.url || !/^[a-f0-9]{64}$/i.test(chunk.sha256 || '')) {
-        throw new Error(`Metadata chunk ${index + 1} tidak valid`);
+        throw new Error(`Invalid metadata for chunk ${index + 1}`);
       }
       if (!Number.isSafeInteger(chunk.size) || chunk.size <= 0) {
-        throw new Error(`Ukuran chunk ${index + 1} tidak valid`);
+        throw new Error(`Invalid size for chunk ${index + 1}`);
       }
       if (chunk.offset !== undefined && chunk.offset !== expectedOffset) {
-        throw new Error(`Offset chunk ${index + 1} tidak berurutan`);
+        throw new Error(`Out-of-order offset for chunk ${index + 1}`);
       }
       expectedOffset += chunk.size;
     });
     if (Number.isSafeInteger(manifest.size) && manifest.size !== expectedOffset) {
-      throw new Error('Total ukuran artefak tidak cocok dengan daftar chunk');
+      throw new Error('Total artifact size does not match chunk list');
     }
     return manifest;
   }
@@ -141,7 +141,7 @@
       return cached.blob;
     }
     const response = await fetch(chunk.url, { signal, cache: 'no-store', credentials: 'omit' });
-    if (!response.ok) throw new Error(`Chunk ${index + 1} gagal diunduh (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`Chunk ${index + 1} download failed (HTTP ${response.status})`);
     const reader = response.body?.getReader();
     let received = 0;
     let blob;
@@ -160,10 +160,10 @@
       received = blob.size;
       onProgress?.({ phase: 'download', index, received, total: chunk.size, cached: false });
     }
-    if (blob.size !== chunk.size) throw new Error(`Ukuran chunk ${index + 1} tidak cocok`);
+    if (blob.size !== chunk.size) throw new Error(`Chunk ${index + 1} size mismatch`);
     const actualHash = await sha256(blob);
     if (actualHash.toLowerCase() !== chunk.sha256.toLowerCase()) {
-      throw new Error(`Hash chunk ${index + 1} tidak cocok`);
+      throw new Error(`Chunk ${index + 1} hash mismatch`);
     }
     await db.put(CHUNK_STORE, { key, artifactHash: manifest.sha256, index, sha256: actualHash, blob });
     return blob;
@@ -203,7 +203,7 @@
     const artifactHash = await sha256(artifactBlob);
     if (artifactHash.toLowerCase() !== manifest.sha256.toLowerCase()) {
       await removeArtifact(manifest.sha256);
-      throw new Error('Hash artefak gabungan tidak cocok');
+      throw new Error('Combined artifact hash mismatch');
     }
 
     let storage = 'indexeddb';

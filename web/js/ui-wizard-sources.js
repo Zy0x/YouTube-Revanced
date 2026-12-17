@@ -9,7 +9,7 @@ let wizardSourcePickerEventsBound = false;
 
 function renderWizardSourceStep() {
   const targetPkg = STATE.currentApp?.packageName || '';
-  const targetAppName = STATE.currentApp?.name || 'Belum dipilih';
+  const targetAppName = STATE.currentApp?.name || 'Not selected';
   const appLabel = document.getElementById('step2TargetAppName');
   if (appLabel) appLabel.textContent = targetAppName;
 
@@ -33,11 +33,11 @@ function renderWizardActiveSource() {
       avatar.textContent = '—';
       avatar.style.background = '#2b2824';
     }
-    if (name) name.textContent = 'Pilih sumber';
-    if (repo) repo.textContent = 'Belum ada sumber yang dipilih';
+    if (name) name.textContent = 'Select source';
+    if (repo) repo.textContent = 'No source selected';
     if (status) status.textContent = '';
     const compatibleCount = STATE.sources.filter(source => isSourceCompatibleWithApp(source.id, targetPkg)).length;
-    if (pickerSub) pickerSub.textContent = `${compatibleCount} sumber kompatibel • ${targetPkg}`;
+    if (pickerSub) pickerSub.textContent = `${compatibleCount} compatible sources • ${targetPkg}`;
     updateWizardNavigationState();
     return;
   }
@@ -56,23 +56,23 @@ function renderWizardActiveSource() {
   const bundleReady = activeSrc.bundleStatus === 'ready';
   const isUsable = manifestCompatible && bundleReady;
   const sourceStatus = STATE.sourceManifestStatus[activeSrc.id]?.status;
-  const statusText = isUsable ? 'Kompatibel'
-    : manifestCompatible && activeSrc.bundleStatus === 'unverified' ? 'Cocok · rilis belum terverifikasi'
-      : manifestCompatible && activeSrc.bundleStatus === 'missing' ? 'Cocok · bundle tidak ada'
-    : activeSrc.bundleStatus === 'unsupported' ? 'Format patch tidak didukung'
-      : activeSrc.bundleStatus === 'unverified' ? 'Rilis belum dapat diverifikasi'
-        : activeSrc.bundleStatus === 'missing' ? 'Bundle patch tidak tersedia'
-        : verified ? 'Tidak kompatibel' : sourceStatus === 'error' ? 'Manifest gagal dimuat' : 'Tidak terverifikasi';
-  if (status) status.textContent = `${statusText}${activeSrc.isPreinstalled === false ? ' · Kustom' : ''}`;
+  const statusText = isUsable ? 'Compatible'
+    : manifestCompatible && activeSrc.bundleStatus === 'unverified' ? 'Match · release unverified'
+      : manifestCompatible && activeSrc.bundleStatus === 'missing' ? 'Match · no bundle'
+    : activeSrc.bundleStatus === 'unsupported' ? 'Unsupported patch format'
+      : activeSrc.bundleStatus === 'unverified' ? 'Release not verifiable yet'
+        : activeSrc.bundleStatus === 'missing' ? 'Patch bundle unavailable'
+        : verified ? 'Incompatible' : sourceStatus === 'error' ? 'Manifest failed to load' : 'Unverified';
+  if (status) status.textContent = `${statusText}${activeSrc.isPreinstalled === false ? ' · Custom' : ''}`;
   const compatibleCount = STATE.sources.filter(source => isSourceCompatibleWithApp(source.id, targetPkg)).length;
-  if (pickerSub) pickerSub.textContent = `${STATE.currentApp?.name || targetPkg} · ${compatibleCount} sumber kompatibel`;
+  if (pickerSub) pickerSub.textContent = `${STATE.currentApp?.name || targetPkg} · ${compatibleCount} compatible source(s)`;
   const nextButton = document.getElementById('btnWizStep2Next');
   if (nextButton) {
     const canContinue = isUsable && Boolean(STATE.patchTag) && !STATE.channelLoading;
     nextButton.disabled = !canContinue;
     nextButton.title = canContinue ? '' : STATE.channelLoading
-      ? 'Sedang memverifikasi metadata sumber terpilih'
-      : 'Pilih sumber kompatibel dan saluran rilis terlebih dahulu';
+      ? 'Verifying selected source metadata'
+      : 'Select a compatible source and release channel first';
   }
 }
 
@@ -120,12 +120,12 @@ function renderWizardSourcePickerList() {
   container.innerHTML = '';
   if (matchingSources.length === 0) {
     const emptyMessage = wizardSourceReleaseFilter === 'stable'
-      ? 'Tidak ada sumber dengan rilis stabil yang terdata.'
+      ? 'No sources with stable releases found.'
       : wizardSourceReleaseFilter === 'dev'
-        ? 'Tidak ada sumber dengan rilis dev atau pra-rilis yang terdata.'
+        ? 'No sources with dev or pre-releases found.'
         : wizardSourcePickerFilter === 'compatible'
-          ? 'Tidak ada sumber yang terverifikasi kompatibel untuk aplikasi ini.'
-          : 'Tidak ada sumber yang cocok dengan pencarian.';
+          ? 'No verified compatible sources found for this app.'
+          : 'No sources match your search.';
     container.innerHTML = `<div class="wizard-source-empty">${emptyMessage}</div>`;
     if (pickerBody) pickerBody.scrollTop = 0;
     return;
@@ -141,17 +141,17 @@ function renderWizardSourcePickerList() {
     const displayName = src.name || getSourceDisplayName(src.id);
     const repoText = src.repository || src.manifestUrl || '';
     const sourcePatches = filterPatchesForApp(STATE.sourceManifestCache[src.id] || [], targetPkg);
-    const descriptions = { 'anddea/revanced-patches': 'Patch YouTube dan YouTube Music dengan pengaturan RVX.', 'MorpheApp/morphe-patches': 'Paket patch dari tim Morphe.' };
-    const sourceDescription = descriptions[src.repository] || String(src.description || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '').trim() || (sourcePatches.length ? `${sourcePatches.length} patch untuk ${STATE.currentApp?.name || 'aplikasi ini'}` : 'Daftar fitur mengikuti metadata sumber');
+    const descriptions = { 'anddea/revanced-patches': 'YouTube and YouTube Music patches with RVX customizations.', 'MorpheApp/morphe-patches': 'Patch bundle from the Morphe team.' };
+    const sourceDescription = descriptions[src.repository] || String(src.description || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '').trim() || (sourcePatches.length ? `${sourcePatches.length} patches for ${STATE.currentApp?.name || 'this app'}` : 'Feature list follows source metadata');
     const showCompatibilityTag = !isCompatible;
     const compatibilityLabel = isCompatible
-      ? 'Kompatibel'
-      : manifestCompatible && src.bundleStatus === 'unverified' ? 'Cocok · rilis belum terverifikasi'
-        : manifestCompatible && src.bundleStatus === 'missing' ? 'Cocok · bundle tidak ada'
-        : src.bundleStatus === 'unsupported' ? 'Format tidak didukung'
-        : src.bundleStatus === 'unverified' ? 'Rilis belum terverifikasi'
-        : src.bundleStatus === 'missing' ? 'Bundle tidak tersedia'
-          : isVerified ? 'Tidak kompatibel' : verification === 'error' ? 'Manifest gagal dimuat' : 'Memeriksa…';
+      ? 'Compatible'
+      : manifestCompatible && src.bundleStatus === 'unverified' ? 'Match · release unverified'
+        : manifestCompatible && src.bundleStatus === 'missing' ? 'Match · no bundle'
+        : src.bundleStatus === 'unsupported' ? 'Unsupported format'
+        : src.bundleStatus === 'unverified' ? 'Release unverified'
+        : src.bundleStatus === 'missing' ? 'Bundle unavailable'
+          : isVerified ? 'Incompatible' : verification === 'error' ? 'Manifest failed to load' : 'Checking…';
     const item = document.createElement('div');
     item.className = `wizard-source-item ${isActive ? 'active' : ''} ${!isCompatible ? 'incompatible' : ''}`;
     item.setAttribute('role', 'presentation');
@@ -163,15 +163,15 @@ function renderWizardSourcePickerList() {
     choose.setAttribute('aria-checked', String(isActive));
     item.dataset.sourceId = src.id;
     choose.disabled = !isCompatible;
-    choose.setAttribute('aria-label', `${displayName}, ${compatibilityLabel.toLowerCase()} dengan aplikasi ini`);
-    if (verification === 'error') choose.title = STATE.sourceManifestStatus[src.id]?.error || 'Manifest sumber tidak dapat dimuat';
+    choose.setAttribute('aria-label', `${displayName}, ${compatibilityLabel.toLowerCase()} with this app`);
+    if (verification === 'error') choose.title = STATE.sourceManifestStatus[src.id]?.error || 'Source manifest could not be loaded';
     choose.innerHTML = `
       <span class="source-item-radio" aria-hidden="true">${isActive ? '<span class="source-radio-dot"></span>' : ''}</span>
       <span class="source-item-main">
         <span class="source-item-title-row">
           <span class="source-item-name">${escapeHtml(displayName)}</span>
           ${showCompatibilityTag ? `<span class="source-item-tag ${isCompatible ? 'tag-rec' : manifestCompatible ? 'tag-unverified' : isVerified ? 'tag-incompatible' : 'tag-unverified'}">${compatibilityLabel}</span>` : ''}
-          ${isCustom ? '<span class="source-item-tag tag-custom">Kustom</span>' : ''}
+          ${isCustom ? '<span class="source-item-tag tag-custom">Custom</span>' : ''}
         </span>
         <span class="source-item-description">${escapeHtml(sourceDescription)}</span>
         <span class="source-item-repo">${escapeHtml(repoText)}</span>
@@ -187,8 +187,8 @@ function renderWizardSourcePickerList() {
     const infoButton = document.createElement('button');
     infoButton.type = 'button';
     infoButton.className = 'wizard-source-info';
-    infoButton.title = `Lihat informasi dan daftar patch ${displayName}`;
-    infoButton.setAttribute('aria-label', `Informasi lengkap sumber ${displayName}`);
+    infoButton.title = `View info and patch list for ${displayName}`;
+    infoButton.setAttribute('aria-label', `Full info for source ${displayName}`);
     infoButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
     infoButton.addEventListener('click', () => openWizardSourceDetails(src, infoButton));
     item.appendChild(infoButton);
@@ -197,22 +197,22 @@ function renderWizardSourcePickerList() {
       const deleteButton = document.createElement('button');
       deleteButton.type = 'button';
       deleteButton.className = 'btn-delete-custom-src';
-      deleteButton.title = `Hapus sumber ${displayName}`;
-      deleteButton.setAttribute('aria-label', `Hapus sumber ${displayName}`);
+      deleteButton.title = `Remove source ${displayName}`;
+      deleteButton.setAttribute('aria-label', `Remove source ${displayName}`);
       deleteButton.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
       deleteButton.addEventListener('click', async () => {
         if (deleteButton.dataset.confirmDelete !== 'true') {
           deleteButton.dataset.confirmDelete = 'true';
           deleteButton.classList.add('is-confirming');
-          deleteButton.title = `Ketuk lagi untuk menghapus ${displayName}`;
-          deleteButton.setAttribute('aria-label', `Konfirmasi hapus sumber ${displayName}`);
-          setText('wizardSourcePendingStatus', `Ketuk ikon hapus sekali lagi untuk menghapus "${displayName}".`);
+          deleteButton.title = `Tap again to remove ${displayName}`;
+          deleteButton.setAttribute('aria-label', `Confirm removing source ${displayName}`);
+          setText('wizardSourcePendingStatus', `Tap the delete icon again to remove "${displayName}".`);
           clearTimeout(Number(deleteButton.dataset.confirmTimer || 0));
           deleteButton.dataset.confirmTimer = String(setTimeout(() => {
             delete deleteButton.dataset.confirmDelete;
             deleteButton.classList.remove('is-confirming');
-            deleteButton.title = `Hapus sumber ${displayName}`;
-            deleteButton.setAttribute('aria-label', `Hapus sumber ${displayName}`);
+            deleteButton.title = `Remove source ${displayName}`;
+            deleteButton.setAttribute('aria-label', `Remove source ${displayName}`);
           }, 4000));
           return;
         }
@@ -242,11 +242,11 @@ function setWizardSourcePendingSelection(sourceId) {
     });
     const status = document.getElementById('wizardSourcePendingStatus');
     const confirm = document.getElementById('btnConfirmWizardSource');
-    if (status) status.textContent = 'Belum dipilih';
+    if (status) status.textContent = 'Not selected';
     if (confirm) {
       confirm.disabled = true;
       const label = confirm.querySelector('span');
-      if (label) label.textContent = 'Lanjut ke rilis';
+      if (label) label.textContent = 'Continue to releases';
     }
     return;
   }
@@ -263,7 +263,7 @@ function setWizardSourcePendingSelection(sourceId) {
   });
   const status = document.getElementById('wizardSourcePendingStatus');
   const confirm = document.getElementById('btnConfirmWizardSource');
-  if (status) status.textContent = 'Sumber dipilih';
+  if (status) status.textContent = 'Source selected';
   if (confirm) confirm.disabled = source.bundleStatus !== 'ready' || !isSourceCompatibleWithApp(source.id, STATE.currentApp?.packageName || '');
 }
 
@@ -274,7 +274,7 @@ function resetWizardSourcePickerView() {
   drawer?.classList.add('hidden');
   const title = document.getElementById('modalWizardSourceTitle');
   const subtitle = document.getElementById('modalWizardSourceSub');
-  if (title) title.textContent = `Sumber · ${STATE.currentApp?.name || 'Aplikasi'}`;
+  if (title) title.textContent = `Source · ${STATE.currentApp?.name || 'App'}`;
   const status = document.getElementById('wizardAddSourceStatus');
   if (status) status.textContent = '';
 }
@@ -340,7 +340,7 @@ function bindWizardSourceToolbar() {
       resetWizardSourcePickerView();
       pickerCard?.classList.remove('is-resetting');
       const confirmLabel = document.querySelector('#btnConfirmWizardSource span');
-      if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
+      if (confirmLabel) confirmLabel.textContent = 'Continue to releases';
       if (confirmSelection) confirmSelection.disabled = !wizardSourcePendingSelection;
       const input = document.getElementById('inputSearchWizardSource');
       if (input && !preservePickerState) input.value = '';
@@ -456,8 +456,8 @@ function bindWizardSourceToolbar() {
     drawer?.classList.remove('hidden');
     const title = document.getElementById('modalWizardSourceTitle');
     const subtitle = document.getElementById('modalWizardSourceSub');
-    if (title) title.textContent = 'Tambah sumber';
-    if (subtitle) subtitle.textContent = 'Isi repositori patch yang ingin ditambahkan.';
+    if (title) title.textContent = 'Add source';
+    if (subtitle) subtitle.textContent = 'Enter the patch repository you want to add.';
     const status = document.getElementById('wizardAddSourceStatus');
     if (status) status.textContent = '';
     const body = document.querySelector('.wizard-picker-body');
@@ -486,7 +486,7 @@ function bindWizardSourceToolbar() {
       const status = document.getElementById('wizardAddSourceStatus');
 
       if (!repo) {
-        if (status) status.textContent = 'Masukkan repositori GitHub atau URL manifest terlebih dahulu.';
+        if (status) status.textContent = 'Enter a GitHub repository or manifest URL first.';
         repoInput?.focus();
         return;
       }
@@ -498,7 +498,7 @@ function bindWizardSourceToolbar() {
         validManifestUrl = ['https:', 'http:'].includes(parsed.protocol) && /\.json(?:$|[?#])/i.test(parsed.href);
       } catch (_) {}
       if (!isRepo && !validManifestUrl) {
-        if (status) status.textContent = 'Gunakan format owner/repo atau URL HTTP(S) menuju manifest .json.';
+        if (status) status.textContent = 'Use owner/repo format or an HTTP(S) URL to a .json manifest.';
         repoInput?.focus();
         return;
       }
@@ -513,8 +513,8 @@ function bindWizardSourceToolbar() {
       if (added) {
         btnSave.disabled = true;
         const saveLabel = btnSave.querySelector('span');
-        if (saveLabel) saveLabel.textContent = 'Memeriksa sumber…';
-        if (status) status.textContent = 'Sumber disimpan. Memeriksa daftar patch dan bundle…';
+        if (saveLabel) saveLabel.textContent = 'Checking source…';
+        if (status) status.textContent = 'Source saved. Checking patch list and bundle…';
         const results = await Promise.allSettled([
           loadSourceManifest(added, true, ''),
           added.repository ? loadSourceReleaseList(added, true) : Promise.resolve([])
@@ -545,10 +545,10 @@ function bindWizardSourceToolbar() {
         const manifestReady = results[0].status === 'fulfilled' && Array.isArray(results[0].value);
         const pendingStatus = document.getElementById('wizardSourcePendingStatus');
         if (pendingStatus) pendingStatus.textContent = manifestReady
-          ? `Sumber ditambahkan · ${added.name}. Konfirmasi untuk menggunakannya.`
-          : `Sumber disimpan, tetapi metadata patch belum dapat diverifikasi · ${added.name}.`;
+          ? `Source added · ${added.name}. Confirm to use it.`
+          : `Source saved, but patch metadata could not be verified yet · ${added.name}.`;
         btnSave.disabled = false;
-        if (saveLabel) saveLabel.textContent = 'Tambahkan sumber';
+        if (saveLabel) saveLabel.textContent = 'Add source';
       }
     };
   }
@@ -566,8 +566,8 @@ function bindWizardSourceToolbar() {
       const sourceScrollTop = document.querySelector('.wizard-picker-body')?.scrollTop || 0;
       if (!keepCurrentRelease && !hasKnownBundleReleases) {
         confirmSelection.disabled = true;
-        confirmSelection.querySelector('span').textContent = 'Memeriksa sumber…';
-        if (pendingStatus) pendingStatus.textContent = 'Memeriksa rilis sumber yang dipilih…';
+        confirmSelection.querySelector('span').textContent = 'Checking source…';
+        if (pendingStatus) pendingStatus.textContent = 'Checking releases for the selected source…';
       }
       const ready = keepCurrentRelease
         ? true
@@ -579,12 +579,12 @@ function bindWizardSourceToolbar() {
         resetWizardSourcePickerView();
         syncSourcesUi();
         const confirmLabel = confirmSelection.querySelector('span');
-        if (confirmLabel) confirmLabel.textContent = 'Lanjut ke rilis';
+        if (confirmLabel) confirmLabel.textContent = 'Continue to releases';
         requestAnimationFrame(() => openPatchTagPickerModal());
       } else {
         if (previousSourceId && previousSourceId !== sourceId) await selectPatchSource(previousSourceId, { awaitFullReleases: false, skipSourceListRender: true });
-        confirmSelection.querySelector('span').textContent = 'Lanjut ke rilis';
-        if (pendingStatus) pendingStatus.textContent = 'Sumber belum siap digunakan. Periksa rilis dan bundle patch, lalu coba lagi.';
+        confirmSelection.querySelector('span').textContent = 'Continue to releases';
+        if (pendingStatus) pendingStatus.textContent = 'Source not ready yet. Check releases and patch bundle, then try again.';
         setWizardSourcePendingSelection(sourceId);
       }
     };
@@ -629,7 +629,7 @@ function bindWizardSourceToolbar() {
       sourceToolbar?.classList.remove('hidden');
       syncSourcesUi();
       btnReset?.setAttribute('aria-expanded', 'false');
-      if (resetStatus) resetStatus.textContent = 'Sumber bawaan dipulihkan. Pilih ulang sumber untuk melanjutkan.';
+      if (resetStatus) resetStatus.textContent = 'Default sources restored. Re-select a source to continue.';
       renderWizardSourcePickerList();
       setWizardSourcePendingSelection(null);
       renderWizardSourceStep();
@@ -665,17 +665,17 @@ function renderStep2ChannelSection() {
   const isLatest = Boolean(selectedTag && newestTag && selectedTag === newestTag);
 
   if (title) title.textContent = !hasSource
-    ? 'Pilih sumber terlebih dahulu'
+    ? 'Select a source first'
     : !currentTag
-      ? 'Pilih saluran rilis'
-      : `Rilis · ${selectedTag}`;
+      ? 'Select release channel'
+      : `Release · ${selectedTag}`;
   if (subtitle) {
     const activeEngine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(null, selectedRelease) : 'morphe';
     subtitle.textContent = !hasSource
-      ? 'Saluran tersedia setelah sumber dipilih'
+      ? 'Channel is available after selecting a source'
       : !currentTag
-        ? 'Belum ada saluran yang dipilih'
-        : `${selectedRelease?.prerelease ? 'Pra-rilis' : 'Stabil'} · ${activeEngine === 'reseam' ? 'Reseam' : 'Morphe'}${selectedDate ? ` · ${selectedDate}` : ''}`;
+        ? 'No channel selected yet'
+        : `${selectedRelease?.prerelease ? 'Pre-release' : 'Stable'} · ${activeEngine === 'reseam' ? 'Reseam' : 'Morphe'}${selectedDate ? ` · ${selectedDate}` : ''}`;
   }
   if (badge) badge.classList.toggle('hidden', !isLatest);
   if (loadStatus) {
@@ -687,13 +687,13 @@ function renderStep2ChannelSection() {
     loadStatus.classList.toggle('is-ready', hasVerifiedMetadata);
     loadStatus.classList.toggle('is-error', Boolean(currentTag && !STATE.channelLoading && !hasVerifiedMetadata));
     if (loadTitle) loadTitle.textContent = STATE.channelLoading
-      ? 'Memeriksa metadata rilis…'
-      : hasVerifiedMetadata ? 'Metadata rilis siap' : 'Metadata rilis belum tersedia';
+      ? 'Checking release metadata…'
+      : hasVerifiedMetadata ? 'Release metadata ready' : 'Release metadata unavailable';
     if (loadDetail) loadDetail.textContent = STATE.channelLoading
-      ? 'Hanya data kompatibilitas kecil. Bundle patch belum diunduh.'
+      ? 'Compatibility metadata only. Patch bundle is not downloaded yet.'
       : hasVerifiedMetadata
-        ? `${STATE.patches.length} patch terverifikasi · bundle belum diunduh`
-        : metadataError || 'Tidak ada bundle yang diunduh. Pilih ulang rilis atau coba lagi.';
+        ? `${STATE.patches.length} verified patches · bundle not downloaded yet`
+        : metadataError || 'No bundle downloaded. Re-select a release or try again.';
   }
   if (picker) {
     picker.disabled = !hasSource;
@@ -835,7 +835,7 @@ function renderFilteredTagsList() {
   listContainer.innerHTML = '';
   if (filtered.length === 0) {
     if (typeof renderEmptyReleasePickerState === 'function') renderEmptyReleasePickerState(listContainer, activeSrc, releases.length);
-    else listContainer.innerHTML = '<div class="tag-picker-item" style="justify-content:center;color:#94A3B8;padding:24px 12px;"><span class="morphe-muted-hint">Tidak ada rilis yang cocok dengan filter atau pencarian.</span></div>';
+    else listContainer.innerHTML = '<div class="tag-picker-item" style="justify-content:center;color:#94A3B8;padding:24px 12px;"><span class="morphe-muted-hint">No releases match your filter or search.</span></div>';
     return;
   }
 
@@ -860,7 +860,7 @@ function renderFilteredTagsList() {
         ? '<span class="tag-simple-badge badge-stable">Stabil terbaru</span>'
         : isLatestRelease
           ? '<span class="tag-simple-badge badge-latest">Terbaru</span>'
-          : `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pra-rilis' : 'Stabil'}</span>`;
+          : `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pre-release' : 'Stable'}</span>`;
 
     row.innerHTML = `
       <div class="tag-item-radio">
@@ -874,9 +874,9 @@ function renderFilteredTagsList() {
         </div>
         ${dateStr ? `<span class="tag-item-date">${escapeHtml(dateStr)}</span>` : ''}
       </div>
-      <button type="button" class="btn-tag-changelog" title="Catatan rilis untuk ${escapeHtml(tagName)}">
+      <button type="button" class="btn-tag-changelog" title="Release notes for ${escapeHtml(tagName)}">
         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        <span>Catatan</span>
+        <span>Notes</span>
       </button>
     `;
 
@@ -962,7 +962,7 @@ function openPatchTagPickerModal() {
     && STATE.activeScreen !== 'progress'
     && (needsUpgrade || stale);
   if (shouldRefreshTags) {
-    if (subEl) subEl.textContent = needsUpgrade ? `Memuat riwayat rilis ${sourceName}…` : `Memeriksa pembaruan ${sourceName}…`;
+    if (subEl) subEl.textContent = needsUpgrade ? `Loading ${sourceName} release history…` : `Checking ${sourceName} updates…`;
     loadSourceReleaseList(activeSrc, false).then(fullReleases => {
       if (STATE.currentSource !== activeSrc.id || STATE.wizardStep !== 2 || modal?.classList.contains('hidden')) return;
       const bundleReleases = fullReleases.filter(release => sourceReleaseBundleAsset(activeSrc, release));

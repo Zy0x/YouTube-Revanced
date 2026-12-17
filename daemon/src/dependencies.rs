@@ -166,8 +166,8 @@ async fn probe_java_uncached(java: &Path) -> Result<(), String> {
             .output(),
     )
     .await
-    .map_err(|_| "Pemeriksaan Java melewati batas 12 detik".to_string())?
-    .map_err(|e| format!("Java tidak dapat dijalankan: {}", e))?;
+    .map_err(|_| "Java check timed out (12s)".to_string())?
+    .map_err(|e| format!("Failed to run Java: {}", e))?;
     let text = format!(
         "{}\n{}",
         String::from_utf8_lossy(&output.stdout),
@@ -175,7 +175,7 @@ async fn probe_java_uncached(java: &Path) -> Result<(), String> {
     );
     if !output.status.success() {
         return Err(format!(
-            "Java gagal dijalankan: {}\nPeluncur: {}",
+            "Java failed to run: {}\nLauncher: {}",
             text.chars().take(2600).collect::<String>(),
             launch
         ));
@@ -183,29 +183,29 @@ async fn probe_java_uncached(java: &Path) -> Result<(), String> {
     match java_major(&text) {
         Some(major) if major >= 21 => Ok(()),
         Some(major) => Err(format!(
-            "Java {} terdeteksi; Morphe memerlukan Java 21 atau lebih baru",
+            "Java {} detected; Morphe requires Java 21 or newer",
             major
         )),
-        None => Err("Versi Java tidak dapat diverifikasi".into()),
+        None => Err("Java version could not be verified".into()),
     }
 }
 
 pub fn validate_zip(path: &Path, required: Option<&str>) -> Result<(), String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let mut zip =
-        zip::ZipArchive::new(file).map_err(|e| format!("Arsip rusak atau belum lengkap: {}", e))?;
+        zip::ZipArchive::new(file).map_err(|e| format!("Archive is corrupted or incomplete: {}", e))?;
     if zip.is_empty() {
-        return Err("Arsip kosong".into());
+        return Err("Archive is empty".into());
     }
     if let Some(name) = required {
         zip.by_name(name)
-            .map_err(|_| format!("Arsip tidak memiliki {}", name))?;
+            .map_err(|_| format!("Archive is missing {}", name))?;
     }
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
         if !entry.is_dir() {
             std::io::copy(&mut entry, &mut std::io::sink())
-                .map_err(|e| format!("Isi arsip/CRC tidak valid: {}", e))?;
+                .map_err(|e| format!("Invalid archive contents or CRC: {}", e))?;
         }
     }
     Ok(())
@@ -226,7 +226,7 @@ pub async fn ensure_cli(state: &AppState, java: &Path, jar: &Path) -> Result<(),
         state,
         "cli",
         "checking",
-        "Memverifikasi SHA-256 dan arsip mesin Morphe",
+        "Verifying Morphe engine SHA-256 and archive",
     );
     for attempt in 0..2 {
         if cli_valid(jar).await.is_err() {
@@ -238,7 +238,7 @@ pub async fn ensure_cli(state: &AppState, java: &Path, jar: &Path) -> Result<(),
                 } else {
                     "retrying"
                 },
-                "Mesin hilang atau rusak; mengunduh ulang versi terverifikasi",
+                "Engine missing or corrupted; re-downloading verified build",
             );
             crate::patcher::download_file(
                 &state.client,
@@ -265,11 +265,11 @@ pub async fn ensure_cli(state: &AppState, java: &Path, jar: &Path) -> Result<(),
                 .output(),
         )
         .await
-        .map_err(|_| "Pemeriksaan mesin Morphe melewati batas waktu".to_string())?
-        .map_err(|e| format!("Mesin Morphe tidak dapat dijalankan: {}", e))?;
+        .map_err(|_| "Morphe engine check timed out".to_string())?
+        .map_err(|e| format!("Failed to run Morphe engine: {}", e))?;
         if !output.status.success() {
             return Err(format!(
-                "Uji jalankan Morphe gagal: {}",
+                "Morphe dry run failed: {}",
                 String::from_utf8_lossy(&output.stderr)
                     .chars()
                     .take(1600)
@@ -280,11 +280,11 @@ pub async fn ensure_cli(state: &AppState, java: &Path, jar: &Path) -> Result<(),
             state,
             "cli",
             "ready",
-            "Mesin Morphe terverifikasi dan dapat dijalankan",
+            "Morphe engine verified and ready",
         );
         return Ok(());
     }
-    Err("Mesin Morphe belum siap".into())
+    Err("Morphe engine is not ready".into())
 }
 
 #[cfg(test)]

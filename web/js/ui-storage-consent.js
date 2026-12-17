@@ -3,7 +3,7 @@ let storageBrowseRequest = 0;
 let storageBrowseController = null;
 function storageSpaceText(bytes) {
   return typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0
-    ? `${formatDownloadBytes(bytes)} tersedia` : 'Ruang tersedia belum diketahui';
+    ? `${formatDownloadBytes(bytes)} available` : 'Available space unknown';
 }
 function closeStorageBrowser() {
   storageBrowseRequest++;
@@ -27,12 +27,12 @@ function renderStorageBrowser(data) {
 
   STATE.storageBrowsePath = data.current || '';
   STATE.storageBrowseParent = data.parent || '';
-  roots.innerHTML = (data.roots || []).map(root => `<button type="button" class="storage-root-chip" data-storage-path="${escapeHtml(root.path)}" title="${escapeHtml(root.path)}" aria-label="Buka ${escapeHtml(root.path)}" ${root.path === data.current ? 'aria-current="location"' : ''}>${escapeHtml(root.name || root.path)}</button>`).join('');
-  current.textContent = data.current || 'Pilih lokasi utama';
+  roots.innerHTML = (data.roots || []).map(root => `<button type="button" class="storage-root-chip" data-storage-path="${escapeHtml(root.path)}" title="${escapeHtml(root.path)}" aria-label="Open ${escapeHtml(root.path)}" ${root.path === data.current ? 'aria-current="location"' : ''}>${escapeHtml(root.name || root.path)}</button>`).join('');
+  current.textContent = data.current || 'Select main location';
   current.title = data.current || '';
   upButton.disabled = !data.parent;
   useButton.disabled = !data.canSelect || !data.current;
-  if (status) status.textContent = data.current ? data.canSelect ? storageSpaceText(data.availableBytes) : 'Folder ini hanya dapat dibaca. Pilih folder yang dapat ditulis.' : 'Pilih lokasi untuk melihat folder.';
+  if (status) status.textContent = data.current ? data.canSelect ? storageSpaceText(data.availableBytes) : 'This folder is read-only. Choose a writable folder.' : 'Select a location to browse folders.';
 
   const directories = Array.isArray(data.directories) ? data.directories : [];
   const search = document.getElementById('storageFolderSearch');
@@ -41,11 +41,11 @@ function renderStorageBrowser(data) {
     ? directories.length
       ? directories.map(directory => `<button type="button" class="storage-folder-row" data-storage-path="${escapeHtml(directory.path)}">
           <span class="storage-folder-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6.5h6l2 2h10v9.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6.5Z"/></svg></span>
-          <span><strong>${escapeHtml(directory.name)}</strong>${directory.writable === false ? '<small>Hanya baca</small>' : ''}</span>
+          <span><strong>${escapeHtml(directory.name)}</strong>${directory.writable === false ? '<small>Read-only</small>' : ''}</span>
           <span aria-hidden="true">›</span>
         </button>`).join('')
-      : '<div class="storage-browser-empty"><strong>Folder ini tidak memiliki subfolder</strong><small>Anda tetap dapat memilih folder saat ini.</small></div>'
-    : '<div class="storage-browser-empty"><strong>Pilih lokasi utama</strong><small>Hanya folder yang ditampilkan di sini.</small></div>';
+      : '<div class="storage-browser-empty"><strong>This folder has no subfolders</strong><small>You can still select the current folder.</small></div>'
+    : '<div class="storage-browser-empty"><strong>Select main location</strong><small>Only folders are displayed here.</small></div>';
 
   list.scrollTop = 0;
   list.setAttribute('aria-busy', 'false');
@@ -66,7 +66,7 @@ function filterStorageFolders() {
     if (match) shown++;
   });
   const count = document.getElementById('storageFolderCount');
-  if (count) count.textContent = query ? `${shown} dari ${rows.length} folder` : `${rows.length} folder`;
+  if (count) count.textContent = query ? `${shown} of ${rows.length} folders` : `${rows.length} folders`;
   document.getElementById('storageFolderNoResults')?.classList.toggle('hidden', !query || shown > 0);
 }
 
@@ -78,8 +78,8 @@ async function fetchStorageDirectory(path = '') {
   const list = document.getElementById('storageBrowserList');
   const status = document.getElementById('storageBrowserStatus');
   const useButton = document.getElementById('btnUseStorageFolder');
-  if (list) list.innerHTML = '<div class="storage-browser-empty"><span class="morphe-spinner"></span><strong>Membaca folder…</strong></div>';
-  if (status) status.textContent = 'Daemon sedang membaca daftar folder lokal.';
+  if (list) list.innerHTML = '<div class="storage-browser-empty"><span class="morphe-spinner"></span><strong>Reading folders…</strong></div>';
+  if (status) status.textContent = 'Daemon is reading local folder list.';
   if (useButton) useButton.disabled = true;
   document.getElementById('btnStorageBrowserUp').disabled = true;
   document.getElementById('storageFolderNoResults')?.classList.add('hidden');
@@ -102,13 +102,13 @@ async function fetchStorageDirectory(path = '') {
     if (previousPath) STATE.storageBrowseParent = previousPath;
     if (list) {
       list.setAttribute('aria-busy', 'false');
-      list.innerHTML = `<div class="storage-browser-empty is-error"><strong>Folder tidak dapat dibuka</strong><small>${escapeHtml(error.message)}</small><button type="button" class="btn-clean-ghost" id="btnRetryStorageBrowse">Coba lagi</button></div>`;
+      list.innerHTML = `<div class="storage-browser-empty is-error"><strong>Unable to open folder</strong><small>${escapeHtml(error.message)}</small><button type="button" class="btn-clean-ghost" id="btnRetryStorageBrowse">Retry</button></div>`;
       document.getElementById('btnRetryStorageBrowse')?.addEventListener('click', () => fetchStorageDirectory(path));
     }
     const current = document.getElementById('storageBrowserCurrent');
-    if (current) current.textContent = path || 'Pilih lokasi utama';
+    if (current) current.textContent = path || 'Select main location';
     document.getElementById('btnStorageBrowserUp').disabled = !STATE.storageBrowseParent;
-    if (status) status.textContent = 'Coba lagi atau pilih lokasi lain di atas.';
+    if (status) status.textContent = 'Try again or choose another location above.';
   }
 }
 
@@ -117,7 +117,7 @@ async function openStorageBrowser(kind = 'workspace') {
   STATE.storageBrowseKind = kind;
   STATE.storageBrowseReturnFocusId = kind === 'workspace' ? 'btnPickWizardWorkspace' : 'btnPickWizardOutput';
   const title = document.getElementById('storageBrowserTitle');
-  if (title) title.textContent = `Pilih folder ${kind === 'workspace' ? 'Workspace' : 'Output'}`;
+  if (title) title.textContent = `Select ${kind === 'workspace' ? 'Workspace' : 'Output'} folder`;
   document.getElementById('storageBrowserModal')?.classList.remove('hidden');
   const rootRequest = storageBrowseRequest + 1;
   await fetchStorageDirectory('');

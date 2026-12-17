@@ -326,7 +326,7 @@ window.RVXHandleBackGesture = function() {
   // -------------------------------------------------------------
   if (STATE?.activeScreen === 'progress') {
     if (STATE.buildSession?.status === 'running') {
-      showRvxToast('Proses patch masih berjalan.');
+      showRvxToast('A patch process is still running.');
       return true;
     }
     goToWizardStep(8);
@@ -441,10 +441,10 @@ function initRvxNavigation() {
     } else {
       const now = Date.now();
       if (now - rvxWebLastBackPressTime < 2000) {
-        showRvxToast('Menutup aplikasi…');
+        showRvxToast('Closing app…');
       } else {
         rvxWebLastBackPressTime = now;
-        showRvxToast('Tekan sekali lagi untuk keluar');
+        showRvxToast('Press again to exit');
         window.history.pushState({ rvxSub: true }, '');
       }
     }
@@ -497,16 +497,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.ok) {
         const data = await res.json();
         if (typeof showToast === 'function') {
-          showToast(`🧹 Berhasil membersihkan cache: ${data.freedFormatted || '0 MB'} dibebaskan!`);
+          showToast(`🧹 Cache cleared: ${data.freedFormatted || '0 MB'} freed!`);
         } else {
-          alert(`Pembersihan cache berhasil: ${data.freedFormatted || '0 MB'} dibebaskan!`);
+          alert(`Cache cleared: ${data.freedFormatted || '0 MB'} freed!`);
         }
         if (typeof updatePreflightDoctor === 'function') updatePreflightDoctor();
       } else {
-        if (typeof showToast === 'function') showToast('Pembersihan cache tidak dapat diselesaikan.', 'warning');
+        if (typeof showToast === 'function') showToast('Cache cleanup could not be completed.', 'warning');
       }
     } catch (e) {
-      if (typeof showToast === 'function') showToast(`Error membersihkan cache: ${e.message}`, 'error');
+      if (typeof showToast === 'function') showToast(`Error clearing cache: ${e.message}`, 'error');
     } finally {
       if (btn) btn.disabled = false;
     }

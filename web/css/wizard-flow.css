@@ -431,7 +431,7 @@
   #wizardStep4 .install-mode-copy small { font-size: 14px; line-height: 1.5; }
 }
 
-/* Redesigned Screen 4 (Proses Patch) */
+/* Redesigned Screen 4 (Patch Process) */
 #screenProgress.active {
   display: flex;
   flex-direction: column;

@@ -70,7 +70,7 @@ pub(crate) async fn create_download_plan(
 ) -> Response {
     let selection = match read_storage_selection(&state).await {
         Some(value) => value,
-        None => return (StatusCode::PRECONDITION_REQUIRED, Json(json!({"error": "Pilih lokasi workspace dan hasil terlebih dahulu", "code": "storage_required"}))).into_response(),
+        None => return (StatusCode::PRECONDITION_REQUIRED, Json(json!({"error": "Select workspace and output folders first", "code": "storage_required"}))).into_response(),
     };
     let workspace_id = request.workspace_location_id.as_deref().unwrap_or_default();
     let output_id = request.output_location_id.as_deref().unwrap_or_default();
@@ -92,7 +92,7 @@ pub(crate) async fn create_download_plan(
     {
         return (
             StatusCode::CONFLICT,
-            Json(json!({"error": "Pilihan penyimpanan berubah", "code": "storage_changed"})),
+            Json(json!({"error": "Storage selection changed", "code": "storage_changed"})),
         )
             .into_response();
     }
@@ -113,7 +113,7 @@ pub(crate) async fn create_download_plan(
     if ensure_writable_directory(&workspace).await.is_err()
         || ensure_writable_directory(&output).await.is_err()
     {
-        return (StatusCode::PRECONDITION_FAILED, Json(json!({"error": "Lokasi penyimpanan tidak dapat ditulis", "code": "storage_unwritable"}))).into_response();
+        return (StatusCode::PRECONDITION_FAILED, Json(json!({"error": "Selected storage location is not writable", "code": "storage_unwritable"}))).into_response();
     }
     let cache = workspace.join("cache");
     let _ = tokio::fs::create_dir_all(&cache).await;
@@ -121,7 +121,7 @@ pub(crate) async fn create_download_plan(
     if bundle_url.is_empty() {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error": "Bundle source belum tersedia"})),
+            Json(json!({"error": "Bundle source is not available yet"})),
         )
             .into_response();
     }
@@ -402,18 +402,18 @@ pub(crate) async fn create_download_plan(
         .is_some_and(|value| !value.trim().is_empty());
     items.push(json!({
         "id":"bundle-integrity",
-        "label":"Integritas bundle patch",
+        "label":"Patch bundle integrity",
         "state": if hash_is_pinned { "ready" } else { "unverified" },
         "detail": if hash_is_pinned {
-            "SHA-256 dari sumber akan diverifikasi sebelum patching."
+            "Source SHA-256 will be verified before patching."
         } else {
-            "Sumber tidak memberi SHA-256. Struktur berkas akan diperiksa dan hash aktual dicatat, tetapi asal berkas tidak dapat diverifikasi secara kriptografis."
+            "Source did not provide a SHA-256 digest. Archive structure will be checked and the actual hash recorded, though cryptographic origin cannot be verified."
         }
     }));
     let workspace_available = path_available_bytes(&workspace);
     if workspace_available > 0 && known_download_bytes > workspace_available {
         return (StatusCode::from_u16(507).unwrap(), Json(json!({
-            "error":"Ruang workspace tidak cukup untuk ukuran unduhan yang sudah diketahui",
+            "error":"Insufficient workspace storage for the known download size",
             "requiredBytes":known_download_bytes, "availableBytes":workspace_available, "code":"insufficient_storage"
         }))).into_response();
     }
@@ -477,7 +477,7 @@ pub(crate) async fn download_stock_apk(
     if target_file.is_file() {
         if let Ok(true) = crate::apkmirror::validate_apk_file(&target_file) {
             state.log(format!(
-                "✅ APK Stok sudah tersedia di cache: {}",
+                "✅ Stock APK already cached: {}",
                 target_file.display()
             ));
             return (
@@ -486,7 +486,7 @@ pub(crate) async fn download_stock_apk(
                     "success": true,
                     "cached": true,
                     "path": target_file.to_string_lossy(),
-                    "message": "APK sudah tersedia di cache"
+                    "message": "APK is already cached"
                 })),
             )
                 .into_response();
@@ -494,7 +494,7 @@ pub(crate) async fn download_stock_apk(
     }
 
     state.log(format!(
-        "📥 Memulai pencarian & unduhan otomatis APK {} v{}...",
+        "📥 Starting auto search & download for {} v{} APK...",
         app_alias, req.target_version
     ));
     let state_clone = state.clone();
@@ -512,10 +512,10 @@ pub(crate) async fn download_stock_apk(
         .await
         {
             Ok(p) => {
-                state_clone.log(format!("🎉 Berhasil mengunduh APK stok: {}", p.display()));
+                state_clone.log(format!("🎉 Stock APK downloaded: {}", p.display()));
             }
             Err(e) => {
-                state_clone.log(format!("❌ Gagal mengunduh APK stok: {}", e));
+                state_clone.log(format!("❌ Failed to download Stock APK: {}", e));
             }
         }
     });
@@ -526,7 +526,7 @@ pub(crate) async fn download_stock_apk(
             "success": true,
             "status": "downloading",
             "targetPath": target_file.to_string_lossy(),
-            "message": "Unduhan APK dimulai di latar belakang"
+            "message": "APK download started in background"
         })),
     )
         .into_response()
@@ -541,7 +541,7 @@ pub(crate) async fn import_local_apk(
     if let Err(err) = tokio::fs::create_dir_all(&cache).await {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({"error": format!("Gagal menyiapkan folder cache: {}", err)})),
+            Json(json!({"error": format!("Failed to prepare cache folder: {}", err)})),
         )
             .into_response();
     }
@@ -567,7 +567,7 @@ pub(crate) async fn import_local_apk(
                     return (
                         StatusCode::INTERNAL_SERVER_ERROR,
                         Json(
-                            json!({"error": format!("Gagal menyimpan berkas sementara: {}", err)}),
+                            json!({"error": format!("Failed to save temporary file: {}", err)}),
                         ),
                     )
                         .into_response();
@@ -578,7 +578,7 @@ pub(crate) async fn import_local_apk(
                     let _ = tokio::fs::remove_file(&part).await;
                     return (
                         StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(json!({"error": format!("Gagal menulis berkas APK: {}", err)})),
+                        Json(json!({"error": format!("Failed to write APK file: {}", err)})),
                     )
                         .into_response();
                 }
@@ -591,7 +591,7 @@ pub(crate) async fn import_local_apk(
     let Some(part_path) = saved_part else {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error": "Berkas APK tidak ditemukan dalam unggahan."})),
+            Json(json!({"error": "No APK file found in upload."})),
         )
             .into_response();
     };
@@ -620,7 +620,7 @@ pub(crate) async fn import_local_apk(
             StatusCode::BAD_REQUEST,
             Json(json!({
                 "error": format!(
-                    "APK berisi paket {}, bukan {} yang dipilih.",
+                    "APK contains package {}, not the selected {}.",
                     identity.package, expected_pkg
                 )
             })),
@@ -633,7 +633,7 @@ pub(crate) async fn import_local_apk(
             StatusCode::BAD_REQUEST,
             Json(json!({
                 "error": format!(
-                    "APK berisi versi {}, sedangkan pilihan Anda {}.",
+                    "APK contains version {}, while you selected {}.",
                     identity.version, expected_ver
                 )
             })),
@@ -650,7 +650,7 @@ pub(crate) async fn import_local_apk(
         let _ = tokio::fs::remove_file(&part_path).await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({"error": format!("Gagal menyimpan APK ke cache: {}", err)})),
+            Json(json!({"error": format!("Failed to save APK to cache: {}", err)})),
         )
             .into_response();
     }

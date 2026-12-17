@@ -13,14 +13,14 @@ self.onmessage = async event => {
     });
     const run = module.instance?.exports?.rvx_run;
     if (typeof run !== 'function') {
-      throw new Error('Artefak mesin tidak menyediakan rvx_run');
+      throw new Error('Engine artifact does not expose rvx_run');
     }
     /*
      * The production engine ABI owns memory transfer and returns an output
      * descriptor. Until an artifact implementing API v1 is published, the
      * registry keeps engine.available=false and this branch cannot be reached.
      */
-    throw new Error('Engine ABI v1 belum tersedia pada artefak yang dimuat');
+    throw new Error('Engine ABI v1 is not available in the loaded artifact yet');
   } catch (error) {
     self.postMessage({ type: 'error', error: error?.message || String(error) });
   }

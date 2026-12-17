@@ -17,12 +17,12 @@ function beginBuildSession() {
     heroAlert.className = 'morphe-alert hidden';
   }
   setText('resultActionStatus', '');
-  const appLabel = STATE.currentApp?.name || STATE.currentApp?.pkg || 'Aplikasi';
+  const appLabel = STATE.currentApp?.name || STATE.currentApp?.pkg || 'App';
   const versionLabel = STATE.currentVersion ? `v${STATE.currentVersion}` : 'Auto';
   const modeLabel = STATE.targetMode === 'root' ? 'Root' : 'Non-root';
   const engineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
   setText('progressTargetMeta', `${appLabel} ${versionLabel} · ${modeLabel} · ${engineLabel}`);
-  setText('logLineCountPill', '0 baris');
+  setText('logLineCountPill', '0 lines');
   if (typeof resetBuildDependencies === 'function') resetBuildDependencies();
   renderBuildResult();
   return true;
@@ -31,7 +31,7 @@ function beginBuildSession() {
 function finishBuildSession({ path = '', blob = null, outputPackage = '' } = {}) {
   if (STATE.buildSession?.status !== 'running') return;
   if (!path && !blob) {
-    failBuildSession('Proses berakhir tanpa berkas hasil yang terverifikasi.');
+    failBuildSession('Process ended without a verified output file.');
     return;
   }
   Object.assign(STATE.buildSession, {
@@ -103,12 +103,12 @@ function readSignatureConflict(apkPath, targetPkg) {
 
 function resolveNonRootInstallPlan(caps) {
   if (caps.shizukuRunning && caps.shizukuPermissionGranted) {
-    return { method: 'shizuku', installLabel: 'Pasang Instan (Shizuku)', reinstallLabel: 'Pasang Ulang (Shizuku)', hasSilent: true };
+    return { method: 'shizuku', installLabel: 'Instant Install (Shizuku)', reinstallLabel: 'Reinstall (Shizuku)', hasSilent: true };
   }
   if (caps.rootAvailable) {
-    return { method: 'root', installLabel: 'Pasang Instan (Root)', reinstallLabel: 'Pasang Ulang (Root)', hasSilent: true };
+    return { method: 'root', installLabel: 'Instant Install (Root)', reinstallLabel: 'Reinstall (Root)', hasSilent: true };
   }
-  return { method: 'system', installLabel: 'Pasang APK', reinstallLabel: 'Pasang Ulang APK', hasSilent: false };
+  return { method: 'system', installLabel: 'Install APK', reinstallLabel: 'Reinstall APK', hasSilent: false };
 }
 
 function renderBuildResult() {
@@ -117,9 +117,9 @@ function renderBuildResult() {
   const running = session.status === 'running';
   document.getElementById('postPatchHeroCard')?.classList.add('hidden');
   const hashNote = session.bundleHash
-    ? ` (SHA-256 bundle: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'terverifikasi sumber' : 'dicatat lokal'})`
+    ? ` (Bundle SHA-256: ${session.bundleHash.slice(0, 12)}… · ${session.bundleHashPinned ? 'source verified' : 'recorded locally'})`
     : '';
-  setText('buildResultDetail', session.path ? `${session.path}${hashNote}` : 'APK siap disimpan ke perangkat Anda.');
+  setText('buildResultDetail', session.path ? `${session.path}${hashNote}` : 'APK is ready to save to your device.');
   setText('buildFailureDetail', session.error || '');
 
   const stats = session.patchStats || {};
@@ -158,21 +158,21 @@ function renderBuildResult() {
 
     if (hasRoot) {
       const mounted = session.rootMounted === true;
-      setResultButtonState('btnResultMount', { visible: true, primary: !mounted, label: mounted ? 'Pasang Ulang (Root)' : 'Pasang APK (Root)' });
-      setResultButtonState('btnResultZip', { visible: true, primary: false, label: 'Simpan modul ZIP' });
-      setResultButtonState('btnResultOpenApp', { visible: canLaunch && (mounted || caps.targetInstalled), primary: mounted && canLaunch, label: 'Buka Aplikasi' });
+      setResultButtonState('btnResultMount', { visible: true, primary: !mounted, label: mounted ? 'Reinstall (Root)' : 'Mount APK (Root)' });
+      setResultButtonState('btnResultZip', { visible: true, primary: false, label: 'Save ZIP module' });
+      setResultButtonState('btnResultOpenApp', { visible: canLaunch && (mounted || caps.targetInstalled), primary: mounted && canLaunch, label: 'Open App' });
       if (pkgNote) {
         pkgNote.textContent = mounted
-          ? `Bind-mount Root aktif (${caps.rootManager || 'Root'}). Aplikasi hasil patch siap dibuka.`
-          : `Mode Root (${caps.rootManager || 'Root'}) · Pasang langsung (bind-mount) atau ekspor modul ZIP.`;
+          ? `Root bind-mount active (${caps.rootManager || 'Root'}). Patched app is ready to open.`
+          : `Root Mode (${caps.rootManager || 'Root'}) · Direct mount (bind-mount) or export ZIP module.`;
         pkgNote.classList.remove('hidden');
       }
     } else {
       setResultButtonState('btnResultMount', { visible: false });
-      setResultButtonState('btnResultZip', { visible: true, primary: true, label: 'Simpan modul ZIP' });
+      setResultButtonState('btnResultZip', { visible: true, primary: true, label: 'Save ZIP module' });
       setResultButtonState('btnResultOpenApp', { visible: false });
       if (pkgNote) {
-        pkgNote.textContent = 'Akses root tidak terdeteksi di perangkat ini. Simpan modul ZIP untuk dipasang lewat Magisk, KernelSU, atau APatch.';
+        pkgNote.textContent = 'Root access was not detected on this device. Save the ZIP module to flash via Magisk, KernelSU, or APatch.';
         pkgNote.classList.remove('hidden');
       }
     }
@@ -203,17 +203,17 @@ function renderBuildResult() {
     setResultButtonState('btnResultReplaceConflict', {
       visible: canInstallNative && hasSigConflict && typeof window.RVXNativeBridge?.replaceConflictingApk === 'function',
       primary: hasSigConflict,
-      label: plan.hasSilent ? 'Hapus Versi Lama & Pasang Instan' : 'Hapus Versi Lama & Pasang',
+      label: plan.hasSilent ? 'Uninstall Old & Instant Install' : 'Uninstall Old & Install',
     });
     setResultButtonState('btnResultOpenApp', {
       visible: canLaunch && installed,
       primary: installed && canLaunch && !hasSigConflict,
-      label: 'Buka Aplikasi',
+      label: 'Open App',
     });
     setResultButtonState('btnResultShizukuSetup', {
       visible: canInstallNative && !installed && !plan.hasSilent && (shizukuNeedsAuth || shizukuNeedsStart),
       primary: false,
-      label: shizukuNeedsAuth ? 'Izinkan Shizuku (Pasang Instan)' : 'Buka Shizuku',
+      label: shizukuNeedsAuth ? 'Authorize Shizuku (Instant Install)' : 'Open Shizuku',
     });
     document.getElementById('btnResultSystemInstaller')?.classList.toggle('hidden', !(canInstallNative && plan.hasSilent && !hasSigConflict && window.RVXNativeBridge?.installApk));
 
@@ -221,23 +221,23 @@ function renderBuildResult() {
     if (alertBox && hasSigConflict) {
       const oldShort = sigInfo?.installedCertSha256 ? ` (${sigInfo.installedCertSha256.slice(0, 10)}…)` : '';
       const newShort = sigInfo?.apkCertSha256 ? ` (${sigInfo.apkCertSha256.slice(0, 10)}…)` : '';
-      alertBox.textContent = `Tanda tangan APK baru${newShort} berbeda dengan versi yang sudah terpasang${oldShort}, sehingga Android tidak bisa menimpa langsung. Hapus versi lama terlebih dahulu agar tidak bentrok, atau aktifkan patch Clone app untuk memasang terpisah.`;
+      alertBox.textContent = `The new APK signature${newShort} differs from the installed version${oldShort}, so Android cannot update directly. Uninstall the old version first to avoid a conflict, or enable the Clone app patch to install side by side.`;
       alertBox.className = 'morphe-alert alert-warning';
       alertBox.classList.remove('hidden');
     }
 
     if (pkgNote) {
       if (hasSigConflict) {
-        pkgNote.textContent = `Konflik sertifikat pada ${targetPkg} · Diperlukan hapus versi lama sebelum memasang APK ini.`;
+        pkgNote.textContent = `Signature conflict on ${targetPkg} · Uninstall existing version before installing this APK.`;
       } else if (installed) {
         const verSuffix = caps.targetVersion ? ` v${caps.targetVersion}` : '';
-        pkgNote.textContent = `Terpasang di perangkat (${targetPkg}${verSuffix}) · Siap dibuka tanpa modul tambahan.`;
+        pkgNote.textContent = `Installed on device (${targetPkg}${verSuffix}) · Ready to open without extra modules.`;
       } else if (plan.method === 'shizuku') {
-        pkgNote.textContent = 'Mode Non-root · Shizuku aktif — pasang APK terpisah langsung tanpa dialog konfirmasi sistem.';
+        pkgNote.textContent = 'Non-root Mode · Shizuku active — install standalone APK directly without system prompts.';
       } else if (plan.method === 'root') {
-        pkgNote.textContent = `Mode Non-root · Akses ${caps.rootManager || 'Root'} terdeteksi — APK terpisah dapat dipasang instan tanpa modul.`;
+        pkgNote.textContent = `Non-root Mode · ${caps.rootManager || 'Root'} access detected — standalone APK can install silently without a module.`;
       } else {
-        pkgNote.textContent = 'Mode Non-root · APK terpisah dipasang ke sistem Android tanpa modul tambahan.';
+        pkgNote.textContent = 'Non-root Mode · Standalone APK installs via Android without extra modules.';
       }
       pkgNote.classList.remove('hidden');
     }
@@ -258,7 +258,7 @@ function renderBuildResult() {
 
   const back = document.getElementById('btnProgressBackHome');
   if (back) {
-    back.querySelector('span').textContent = running ? (STATE.engineMode === 'browser' ? 'Batalkan proses' : 'Proses sedang berjalan') : 'Kembali ke konfigurasi';
+    back.querySelector('span').textContent = running ? (STATE.engineMode === 'browser' ? 'Cancel process' : 'Process running') : 'Back to setup';
     back.disabled = running && STATE.engineMode !== 'browser';
   }
   const status = document.getElementById('screenProgress');
@@ -266,10 +266,10 @@ function renderBuildResult() {
   const badgeText = document.getElementById('progressStateBadgeText');
   if (badgeText) {
     badgeText.textContent = session.status === 'succeeded'
-      ? 'Selesai'
+      ? 'Completed'
       : (session.status === 'failed' || session.status === 'cancelled'
-        ? 'Gagal'
-        : (running ? (STATE.buildSession?.phase === 'patching' ? 'Berjalan' : 'Menyiapkan') : 'Siap'));
+        ? 'Failed'
+        : (running ? (STATE.buildSession?.phase === 'patching' ? 'Running' : 'Preparing') : 'Ready'));
   }
   if (session.status === 'succeeded' && typeof setBuildPhaseStepper === 'function') {
     setBuildPhaseStepper('done');
@@ -289,7 +289,7 @@ async function cancelBuildSession() {
     } else return; // The native helper does not expose cancellation.
     STATE.eventSource?.close();
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
-    failBuildSession('Proses dibatalkan. Konfigurasi Anda tetap tersedia.', 'cancelled');
+    failBuildSession('Process cancelled. Your configuration is still preserved.', 'cancelled');
     setText('progressStatusSub', 'Dibatalkan');
     return;
   }
@@ -299,17 +299,17 @@ async function cancelBuildSession() {
 
 function getBuildAvailability() {
   if (STATE.daemonOnline && STATE.engineMode === 'local') {
-    if (STATE.daemonStatus?.is_patching && STATE.buildSession.status !== 'running') return { ready: false, message: 'Perangkat masih menjalankan proses patch. Tunggu hingga selesai sebelum memulai lagi.' };
+    if (STATE.daemonStatus?.is_patching && STATE.buildSession.status !== 'running') return { ready: false, message: 'The device is still running a patch job. Wait for it to finish before starting another.' };
     return { ready: true, message: '' };
   }
   if (STATE.portableEngineManifest?.available !== true) return {
     ready: false,
-    message: 'Build belum tersedia di browser ini. Anda dapat menyimpan konfigurasi, lalu menggunakan aplikasi atau WebUI modul pada perangkat yang didukung.'
+    message: 'Builds are not available in this browser yet. You can save your configuration, then use the app or module WebUI on a supported device.'
   };
   const source = STATE.sources.find(item => item.id === STATE.currentSource);
   if (source && STATE.patchTag) {
     const capability = RVX_LOCAL_ENGINE.resolveReleaseCapability(source, STATE.selectedRelease || getSelectedSourceRelease());
-    if (!capability.portable.available) return { ready: false, message: 'Rilis ini memerlukan mesin native. Simpan konfigurasi dan buka melalui aplikasi atau WebUI modul.' };
+    if (!capability.portable.available) return { ready: false, message: 'This release requires the native engine. Save your configuration and open it in the app or module WebUI.' };
   }
   return { ready: true, message: '' };
 }
@@ -319,11 +319,11 @@ function renderRuntimeAvailability() {
   if (!notice || !STATE.runtimeCapabilities) return;
   const availability = getBuildAvailability();
   notice.classList.toggle('hidden', availability.ready || STATE.wizardStep === 8);
-  setText('wizardRuntimeNoticeText', availability.ready ? '' : 'Mode konfigurasi. Build memerlukan aplikasi atau WebUI modul; pilihan Anda dapat disimpan.');
+  setText('wizardRuntimeNoticeText', availability.ready ? '' : 'Configuration mode. Building requires the app or module WebUI; your selections can still be saved.');
 }
 
 function updatePresetPresentation() {
-  const labels = { balanced: 'Rekomendasi', minimal: 'Minimalis', power: 'Lengkap' };
+  const labels = { balanced: 'Recommended', minimal: 'Minimal', power: 'Full' };
   Object.entries({ balanced: 'btnPresetBalanced', minimal: 'btnPresetMinimal', power: 'btnPresetPower' }).forEach(([type, id]) => {
     const button = document.getElementById(id);
     if (!button) return;
@@ -343,7 +343,7 @@ function initWorkflowUI() {
   document.getElementById('btnResultSaveApk')?.addEventListener('click', async () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.blob) return;
     try { await rvxSaveBlob(STATE.buildSession.blob, `rvx-${STATE.currentApp?.alias || 'app'}-${STATE.currentVersion}.apk`, 'application/vnd.android.package-archive'); }
-    catch (error) { showRvxToast(`Berkas belum disimpan: ${error.message}`); }
+    catch (error) { showRvxToast(`File not saved: ${error.message}`); }
   });
   function setInstallFeedback(message, tone = '') {
     const alertBox = document.getElementById('heroMountAlert');
@@ -368,9 +368,9 @@ function initWorkflowUI() {
       }
       if (window.RVXNativeBridge?.installApk) {
         window.RVXNativeBridge.installApk(STATE.buildSession.path);
-        setInstallFeedback('Pemasang sistem Android dibuka. Setelah selesai, tekan Buka Aplikasi.');
+        setInstallFeedback('Android system installer opened. Once finished, tap Open App.');
       }
-    } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+    } catch (error) { showRvxToast(`Could not open installer: ${error.message}`); }
   });
   document.getElementById('btnResultReplaceConflict')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path) return;
@@ -383,13 +383,13 @@ function initWorkflowUI() {
         if (btn && plan.hasSilent) btn.disabled = true;
         setInstallFeedback(
           plan.hasSilent
-            ? 'Menghapus versi lama & memasang APK baru…'
-            : 'Ikuti dialog hapus aplikasi, lalu pemasang Android akan terbuka otomatis.'
+            ? 'Uninstalling old version & installing new APK…'
+            : 'Follow the uninstall prompt, then the Android installer will open automatically.'
         );
         window.RVXNativeBridge.replaceConflictingApk(STATE.buildSession.path, targetPkg, plan.method);
       }
     } catch (error) {
-      showRvxToast(`Gagal memproses penghapusan: ${error.message}`);
+      showRvxToast(`Failed to uninstall existing version: ${error.message}`);
     }
   });
   document.getElementById('btnResultSystemInstaller')?.addEventListener('click', () => {
@@ -397,7 +397,7 @@ function initWorkflowUI() {
     try {
       window.RVXNativeBridge.installApk(STATE.buildSession.path);
       setInstallFeedback('Pemasang standar Android dibuka.');
-    } catch (error) { showRvxToast(`Pemasang belum dapat dibuka: ${error.message}`); }
+    } catch (error) { showRvxToast(`Could not open installer: ${error.message}`); }
   });
   document.getElementById('btnResultShizukuSetup')?.addEventListener('click', () => {
     window.RVXNativeBridge?.requestShizukuPermission?.();
@@ -410,19 +410,19 @@ function initWorkflowUI() {
     const detail = event?.detail || {};
     if (detail.ok && detail.method !== 'system') {
       if (STATE.buildSession) STATE.buildSession.signatureConflict = false;
-      setInstallFeedback(detail.message || 'APK berhasil dipasang.', 'text-success');
+      setInstallFeedback(detail.message || 'APK installed successfully.', 'text-success');
     } else if (detail.signatureConflict) {
       if (STATE.buildSession) STATE.buildSession.signatureConflict = true;
-      setInstallFeedback('Tanda tangan APK berbeda dengan versi lama (paket bentrok). Gunakan tombol Hapus Versi Lama & Pasang.', 'text-danger');
+      setInstallFeedback('New APK signature differs from installed version (package conflict). Tap Uninstall Old & Install.', 'text-danger');
     } else if (!detail.ok && detail.fallbackOpened) {
-      setInstallFeedback(`Pasang instan belum tersedia (${detail.message || 'dialihkan'}). Pemasang Android dibuka.`, '');
+      setInstallFeedback(`Instant install unavailable (${detail.message || 'redirected'}). System installer opened.`, '');
     } else if (!detail.ok && detail.message) {
-      setInstallFeedback(`Pemasangan gagal: ${detail.message}`, 'text-danger');
+      setInstallFeedback(`Installation failed: ${detail.message}`, 'text-danger');
     }
     renderBuildResult();
   });
   window.addEventListener('rvx:shizuku_permission', event => {
-    if (event?.detail?.granted) showRvxToast('Izin Shizuku aktif. Siap pasang instan!');
+    if (event?.detail?.granted) showRvxToast('Shizuku permission granted. Ready for instant install!');
     if (hasCurrentBuildResult()) renderBuildResult();
   });
   window.addEventListener('rvx:app_resumed', () => {
@@ -432,7 +432,7 @@ function initWorkflowUI() {
     const pkg = STATE.buildSession?.outputPackage || (STATE.targetMode === 'root' ? STATE.currentApp?.packageName : '');
     if (!pkg || !window.RVXNativeBridge?.launchApp) return;
     const launched = window.RVXNativeBridge.launchApp(pkg);
-    if (!launched) showRvxToast(`Aplikasi ${pkg} belum terpasang di perangkat.`);
+    if (!launched) showRvxToast(`App ${pkg} is not installed on this device.`);
   });
   document.getElementById('btnResultToggleLogs')?.addEventListener('click', () => {
     if (typeof setProgressFocusStage === 'function') setProgressFocusStage('patch');
@@ -471,7 +471,7 @@ function initWorkflowUI() {
     if (!file || !STATE.daemonOnline) return;
     const btn = document.getElementById('btnImportLocalStockApk');
     const label = btn?.querySelector('span');
-    if (label) label.textContent = 'Menyimpan APK ke cache…';
+    if (label) label.textContent = 'Saving APK to cache…';
     try {
       const form = new FormData();
       form.append('packageName', STATE.currentApp?.packageName || '');
@@ -484,14 +484,14 @@ function initWorkflowUI() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      if (typeof showRvxToast === 'function') showRvxToast(`APK v${data.version} tersimpan di cache! Siap dipatch.`);
+      if (typeof showRvxToast === 'function') showRvxToast(`APK v${data.version} saved to cache! Ready to patch.`);
       if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
       switchScreen('wizard');
       goToWizardStep(8);
     } catch (error) {
-      if (typeof showRvxToast === 'function') showRvxToast(`Gagal memuat APK: ${error.message}`);
+      if (typeof showRvxToast === 'function') showRvxToast(`Failed to load APK: ${error.message}`);
     } finally {
-      if (label) label.textContent = 'Pilih APK dari perangkat';
+      if (label) label.textContent = 'Select APK from device';
     }
   });
   document.getElementById('homeAppSearch')?.addEventListener('input', event => {

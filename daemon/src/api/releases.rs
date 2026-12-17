@@ -406,7 +406,7 @@ pub(crate) async fn get_source_releases(
                 }
                 return (
                     StatusCode::TOO_MANY_REQUESTS,
-                    Json(json!({ "error": "GitHub sedang membatasi permintaan sementara.", "rate_limited": true, "retry_after_seconds": remaining })),
+                    Json(json!({ "error": "GitHub is temporarily rate-limiting requests.", "rate_limited": true, "retry_after_seconds": remaining })),
                 )
                     .into_response();
             }
@@ -656,7 +656,7 @@ pub(crate) async fn get_source_releases(
     if hit_rate_limit && final_releases.is_empty() {
         return (
             StatusCode::TOO_MANY_REQUESTS,
-            Json(json!({ "error": "GitHub sedang membatasi permintaan aset rilis.", "rate_limited": true, "retry_after_seconds": 60 })),
+            Json(json!({ "error": "GitHub is rate-limiting release asset requests.", "rate_limited": true, "retry_after_seconds": 60 })),
         )
             .into_response();
     }
@@ -766,12 +766,12 @@ fn manifest_response(value: Value, status_label: &str) -> Response {
 }
 
 fn is_allowed_manifest_url(raw: &str) -> Result<reqwest::Url, &'static str> {
-    let parsed = reqwest::Url::parse(raw.trim()).map_err(|_| "URL manifest tidak valid")?;
+    let parsed = reqwest::Url::parse(raw.trim()).map_err(|_| "Invalid manifest URL")?;
     if parsed.scheme() != "https" {
-        return Err("URL manifest harus menggunakan HTTPS");
+        return Err("Manifest URL must use HTTPS");
     }
     let Some(host) = parsed.host_str() else {
-        return Err("Host URL manifest tidak valid");
+        return Err("Invalid manifest URL host");
     };
     let lower = host.to_ascii_lowercase();
     let allowed_host = matches!(
@@ -785,7 +785,7 @@ fn is_allowed_manifest_url(raw: &str) -> Result<reqwest::Url, &'static str> {
             | "gitlab.com"
     ) || lower.ends_with(".github.io");
     if !allowed_host {
-        return Err("Host URL manifest tidak diizinkan untuk proxy lokal");
+        return Err("Manifest URL host is not allowed for local proxy");
     }
     Ok(parsed)
 }
@@ -894,7 +894,7 @@ pub(crate) async fn get_source_manifest(
         if len > MAX_MANIFEST_BYTES as u64 {
             return (
                 StatusCode::PAYLOAD_TOO_LARGE,
-                Json(json!({ "error": "Ukuran manifest patch terlalu besar" })),
+                Json(json!({ "error": "Patch manifest size is too large" })),
             )
                 .into_response();
         }
@@ -904,7 +904,7 @@ pub(crate) async fn get_source_manifest(
         Ok(_) => {
             return (
                 StatusCode::PAYLOAD_TOO_LARGE,
-                Json(json!({ "error": "Ukuran manifest patch melebihi batas 16 MB" })),
+                Json(json!({ "error": "Patch manifest exceeds the 16 MB limit" })),
             )
                 .into_response();
         }
@@ -930,14 +930,14 @@ pub(crate) async fn get_source_manifest(
         Ok(_) => {
             return (
                 StatusCode::BAD_GATEWAY,
-                Json(json!({ "error": "Format manifest patch tidak dikenali" })),
+                Json(json!({ "error": "Unrecognized patch manifest format" })),
             )
                 .into_response();
         }
         Err(error) => {
             return (
                 StatusCode::BAD_GATEWAY,
-                Json(json!({ "error": format!("Manifest bukan JSON valid: {error}") })),
+                Json(json!({ "error": format!("Manifest is not valid JSON: {error}") })),
             )
                 .into_response();
         }

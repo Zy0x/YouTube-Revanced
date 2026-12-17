@@ -12,7 +12,7 @@
     "badge": "Recommended",
     "avatarText": "A",
     "avatarGradient": "linear-gradient(135deg, #EF4444 0%, #991B1B 100%)",
-    "description": "Fitur kustomisasi terlengkap untuk YouTube RVX dengan update rutin paling aktif."
+    "description": "Comprehensive YouTube RVX customization features with the most active regular updates."
   },
   {
     "id": "morphe",
@@ -27,7 +27,7 @@
     "badge": "Morphe Team",
     "avatarText": "M",
     "avatarGradient": "linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)",
-    "description": "Patches resmi dari tim pengembang ekosistem Morphe Manager."
+    "description": "Official patches from the Morphe Manager development team."
   },
   {
     "id": "piko",
@@ -42,7 +42,7 @@
     "badge": "X & Instagram",
     "avatarText": "P",
     "avatarGradient": "linear-gradient(135deg, #6366F1 0%, #4338CA 100%)",
-    "description": "Patch komunitas untuk Twitter/X dan Instagram."
+    "description": "Community patches for Twitter/X and Instagram."
   },
   {
     "id": "de-vanced",
@@ -57,7 +57,7 @@
     "badge": "Community",
     "avatarText": "D",
     "avatarGradient": "linear-gradient(135deg, #14B8A6 0%, #0F766E 100%)",
-    "description": "Patch aplikasi Android lintas kategori dari De-Vanced."
+    "description": "Cross-category Android app patches from De-Vanced."
   },
   {
     "id": "tiktok-morphe",
@@ -72,7 +72,7 @@
     "badge": "TikTok",
     "avatarText": "T",
     "avatarGradient": "linear-gradient(135deg, #111827 0%, #0F766E 100%)",
-    "description": "Patch kompatibilitas TikTok untuk Morphe."
+    "description": "TikTok compatibility patches for Morphe."
   },
   {
     "id": "hoodles",
@@ -87,7 +87,7 @@
     "badge": "Community",
     "avatarText": "H",
     "avatarGradient": "linear-gradient(135deg, #0EA5E9 0%, #1D4ED8 100%)",
-    "description": "Koleksi patch Morphe untuk beragam aplikasi Android."
+    "description": "Morphe patch collection for various Android apps."
   },
   {
     "id": "rushiranpise",
@@ -102,7 +102,7 @@
     "badge": "Community",
     "avatarText": "R",
     "avatarGradient": "linear-gradient(135deg, #F97316 0%, #C2410C 100%)",
-    "description": "Koleksi patch Morphe lintas aplikasi yang diperbarui aktif."
+    "description": "Actively updated cross-app Morphe patch collection."
   },
   {
     "id": "durgesh0505",
@@ -117,7 +117,7 @@
     "badge": "Community",
     "avatarText": "C",
     "avatarGradient": "linear-gradient(135deg, #A855F7 0%, #6B21A8 100%)",
-    "description": "Patch Morphe untuk aplikasi Android pilihan."
+    "description": "Morphe patches for selected Android apps."
   },
   {
     "id": "arandomhooman",
@@ -132,7 +132,7 @@
     "badge": "Community",
     "avatarText": "H",
     "avatarGradient": "linear-gradient(135deg, #EC4899 0%, #9D174D 100%)",
-    "description": "Koleksi patch komunitas untuk aplikasi Android."
+    "description": "Community patch collection for Android apps."
   },
   {
     "id": "hxreborn",
@@ -147,7 +147,7 @@
     "badge": "Community",
     "avatarText": "HX",
     "avatarGradient": "linear-gradient(135deg, #6366F1 0%, #3730A3 100%)",
-    "description": "Koleksi patch lintas aplikasi dari HX Reborn."
+    "description": "Cross-app patch collection by HX Reborn."
   },
   {
     "id": "bholey",
@@ -162,7 +162,7 @@
     "badge": "Community",
     "avatarText": "X",
     "avatarGradient": "linear-gradient(135deg, #EAB308 0%, #A16207 100%)",
-    "description": "Patch tambahan untuk aplikasi dan utilitas Android."
+    "description": "Additional patches for Android apps and utilities."
   },
   {
     "id": "adobo",
@@ -177,7 +177,7 @@
     "badge": "Community",
     "avatarText": "A",
     "avatarGradient": "linear-gradient(135deg, #22C55E 0%, #166534 100%)",
-    "description": "Patch komunitas untuk Reddit dan aplikasi lainnya."
+    "description": "Community patches for Reddit and other apps."
   },
   {
     "id": "dhrubonai",
@@ -192,7 +192,7 @@
     "badge": "Community",
     "avatarText": "D",
     "avatarGradient": "linear-gradient(135deg, #06B6D4 0%, #155E75 100%)",
-    "description": "Patch komunitas untuk aplikasi Android."
+    "description": "Community patches for Android apps."
   },
   {
     "id": "froggo",
@@ -207,7 +207,7 @@
     "badge": "Community",
     "avatarText": "F",
     "avatarGradient": "linear-gradient(135deg, #84CC16 0%, #3F6212 100%)",
-    "description": "Patch komunitas untuk Facebook dan aplikasi sosial."
+    "description": "Community patches for Facebook and social apps."
   },
   {
     "id": "browzomje",
@@ -222,7 +222,7 @@
     "badge": "Community",
     "avatarText": "B",
     "avatarGradient": "linear-gradient(135deg, #F43F5E 0%, #9F1239 100%)",
-    "description": "Patch komunitas untuk aplikasi populer."
+    "description": "Community patches for popular apps."
   },
   {
     "id": "ftl-patches",
@@ -237,7 +237,7 @@
     "badge": "Community",
     "avatarText": "F",
     "avatarGradient": "linear-gradient(135deg, #64748B 0%, #1E293B 100%)",
-    "description": "Patch komunitas untuk pemutar media dan aplikasi Android."
+    "description": "Community patches for media players and Android apps."
   },
   {
     "id": "rikydev",
@@ -252,7 +252,7 @@
     "badge": "Community",
     "avatarText": "R",
     "avatarGradient": "linear-gradient(135deg, #F59E0B 0%, #92400E 100%)",
-    "description": "Patch komunitas untuk CapCut dan aplikasi lainnya."
+    "description": "Community patches for CapCut and other apps."
   },
   {
     "id": "miguelninja",
@@ -267,7 +267,7 @@
     "badge": "Community",
     "avatarText": "M",
     "avatarGradient": "linear-gradient(135deg, #8B5CF6 0%, #4C1D95 100%)",
-    "description": "Patch komunitas untuk gim Android yang didukung."
+    "description": "Community patches for supported Android games."
   },
   {
     "id": "hushfeed",
@@ -282,7 +282,7 @@
     "badge": "Community",
     "avatarText": "H",
     "avatarGradient": "linear-gradient(135deg, #14B8A6 0%, #115E59 100%)",
-    "description": "Patch feed untuk TikTok dan aplikasi sosial."
+    "description": "Feed patches for TikTok and social apps."
   },
   {
     "id": "hushfacebook",
@@ -297,7 +297,7 @@
     "badge": "Community",
     "avatarText": "H",
     "avatarGradient": "linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%)",
-    "description": "Patch khusus untuk aplikasi Facebook."
+    "description": "Dedicated patches for the Facebook app."
   },
   {
     "id": "hushthreads",
@@ -312,7 +312,7 @@
     "badge": "Community",
     "avatarText": "H",
     "avatarGradient": "linear-gradient(135deg, #A855F7 0%, #6B21A8 100%)",
-    "description": "Patch untuk Threads."
+    "description": "Patches for Threads."
   },
   {
     "id": "dmoniak",
@@ -327,7 +327,7 @@
     "badge": "Community",
     "avatarText": "D",
     "avatarGradient": "linear-gradient(135deg, #EF4444 0%, #7F1D1D 100%)",
-    "description": "Koleksi patch komunitas untuk banyak aplikasi Android."
+    "description": "Community patch collection for multiple Android apps."
   },
   {
     "id": "bearinmindcat",
@@ -342,7 +342,7 @@
     "badge": "Community",
     "avatarText": "B",
     "avatarGradient": "linear-gradient(135deg, #F97316 0%, #9A3412 100%)",
-    "description": "Patch komunitas untuk peta dan navigasi."
+    "description": "Community patches for maps and navigation."
   },
   {
     "id": "jasonwu-gboard",
@@ -357,6 +357,6 @@
     "badge": "Gboard",
     "avatarText": "G",
     "avatarGradient": "linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)",
-    "description": "Patch yang ditujukan untuk Gboard."
+    "description": "Patches dedicated to Gboard."
   }
 ]

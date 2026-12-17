@@ -12,7 +12,7 @@
 
   async function verifySignedArtifactManifest(manifest) {
     if (!manifest?.signedPayload || !manifest?.signature || !engineManifest?.registryPublicKey) {
-      throw new Error('Artefak portable tidak memiliki signature registry');
+      throw new Error('Portable artifact has no registry signature');
     }
     const publicKey = await crypto.subtle.importKey(
       'raw',
@@ -27,10 +27,10 @@
       decodeBase64(manifest.signature),
       new TextEncoder().encode(manifest.signedPayload)
     );
-    if (!valid) throw new Error('Signature artefak portable tidak valid');
+    if (!valid) throw new Error('Invalid portable artifact signature');
     const payload = JSON.parse(manifest.signedPayload);
     if (payload.sha256 !== manifest.sha256 || payload.size !== manifest.size) {
-      throw new Error('Payload signature tidak cocok dengan artefak');
+      throw new Error('Signature payload does not match artifact');
     }
     return true;
   }
@@ -41,9 +41,9 @@
     manifestPromise = (async () => {
       const suffix = refresh ? `?refresh=${Date.now()}` : '';
       const response = await fetch(`${ENGINE_MANIFEST_URL}${suffix}`, { cache: refresh ? 'reload' : 'default' });
-      if (!response.ok) throw new Error(`Manifest mesin lokal tidak tersedia (HTTP ${response.status})`);
+      if (!response.ok) throw new Error(`Local engine manifest unavailable (HTTP ${response.status})`);
       const data = await response.json();
-      if (data.schemaVersion !== 1) throw new Error('Versi manifest mesin tidak didukung');
+      if (data.schemaVersion !== 1) throw new Error('Unsupported engine manifest version');
       engineManifest = data;
       return data;
     })().finally(() => { manifestPromise = null; });
@@ -91,7 +91,7 @@
       return {
         ready: false,
         code: 'browser-unsupported',
-        reason: 'Browser ini belum menyediakan WebAssembly, Worker, WebCrypto, dan penyimpanan lokal yang diperlukan.',
+        reason: 'This browser does not provide the required WebAssembly, Worker, WebCrypto, and local storage support.',
         runtime,
         capabilities,
         manifest
@@ -101,7 +101,7 @@
       return {
         ready: false,
         code: 'engine-unavailable',
-        reason: manifest.statusMessage || 'Mesin patch portable belum diterbitkan.',
+        reason: manifest.statusMessage || 'Portable patch engine has not been published yet.',
         runtime,
         capabilities,
         manifest
@@ -111,7 +111,7 @@
       return {
         ready: false,
         code: 'release-native-only',
-        reason: 'Release source ini belum memiliki artefak portable terverifikasi dan hanya dapat dibangun melalui Root WebUI.',
+        reason: 'This source release has no verified portable artifact yet and can only be built via Root WebUI.',
         runtime,
         capabilities,
         manifest
@@ -121,7 +121,7 @@
       return {
         ready: false,
         code: 'engine-api-mismatch',
-        reason: 'Artefak patch membutuhkan versi mesin lokal yang berbeda.',
+        reason: 'The patch artifact requires a different local engine version.',
         runtime,
         capabilities,
         manifest
@@ -131,9 +131,9 @@
   }
 
   async function loadArtifactManifest(url) {
-    if (!url) throw new Error('Manifest artefak portable tidak dicantumkan oleh release');
+    if (!url) throw new Error('Portable artifact manifest was not listed by this release');
     const response = await fetch(url, { cache: 'no-store', credentials: 'omit' });
-    if (!response.ok) throw new Error(`Manifest artefak gagal dimuat (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`Failed to load artifact manifest (HTTP ${response.status})`);
     const manifest = await response.json();
     RVX_ARTIFACT_STORE.validateManifest(manifest);
     await verifySignedArtifactManifest(manifest);
@@ -149,8 +149,8 @@
         knownDownloadBytes: 0,
         unknownSizeCount: 0,
         items: [
-          { label: 'Mesin patch browser', state: 'unavailable', downloadBytes: 0, storedBytes: 0, destination: 'Penyimpanan privat browser' },
-          { label: 'Artefak source', state: 'native-only', downloadBytes: 0, storedBytes: 0, destination: 'Belum tersedia untuk browser' }
+          { label: 'Browser patch engine', state: 'unavailable', downloadBytes: 0, storedBytes: 0, destination: 'Private browser storage' },
+          { label: 'Source artifact', state: 'native-only', downloadBytes: 0, storedBytes: 0, destination: 'Not available for browser yet' }
         ],
         storage: estimate
       };
@@ -158,7 +158,7 @@
     const variant = status.runtime.supportsThreads
       ? status.manifest.variants?.threaded
       : status.manifest.variants?.singleThread;
-    if (!variant?.artifactManifestUrl) throw new Error('Varian mesin yang sesuai tidak tersedia');
+    if (!variant?.artifactManifestUrl) throw new Error('No matching engine variant available');
     const [engineArtifact, patchArtifact] = await Promise.all([
       loadArtifactManifest(variant.artifactManifestUrl),
       loadArtifactManifest(status.capabilities.portable.artifactManifestUrl)
@@ -185,29 +185,29 @@
           state: engineCached ? 'cached' : 'download',
           downloadBytes: engineCached ? 0 : engineArtifact.size,
           storedBytes: engineCached ? engineArtifact.size : 0,
-          destination: 'Penyimpanan privat browser'
+          destination: 'Private browser storage'
         },
         {
-          label: 'Artefak source terverifikasi',
+          label: 'Verified source artifact',
           state: patchCached ? 'cached' : 'download',
           downloadBytes: patchCached ? 0 : patchArtifact.size,
           storedBytes: patchCached ? patchArtifact.size : 0,
-          destination: 'Penyimpanan privat browser'
+          destination: 'Private browser storage'
         },
         {
           label: 'Ruang sementara APK',
           state: 'generated',
           downloadBytes: 0,
           storedBytes: temporaryBytes,
-          destination: 'Dihapus setelah proses'
+          destination: 'Deleted after processing'
         }
       ]
     };
   }
 
   async function prepare(plan, onProgress, signal) {
-    if (!plan?.ready || !plan.engineArtifact || !plan.patchArtifact) throw new Error(plan?.reason || 'Rencana browser belum siap');
-    if (plan.enoughStorage === false) throw new Error('Ruang penyimpanan browser tidak mencukupi');
+    if (!plan?.ready || !plan.engineArtifact || !plan.patchArtifact) throw new Error(plan?.reason || 'Browser plan not ready');
+    if (plan.enoughStorage === false) throw new Error('Insufficient browser storage space');
     await rvxDetectCapabilities({ requestPersistence: true });
     const engineBlob = await RVX_ARTIFACT_STORE.downloadArtifact(plan.engineArtifact, {
       signal,
@@ -228,7 +228,7 @@
   }
 
   async function run({ plan, apkFile, job, onProgress, signal }) {
-    if (!(apkFile instanceof Blob)) throw new Error('Pilih APK target terlebih dahulu');
+    if (!(apkFile instanceof Blob)) throw new Error('Select target APK first');
     const prepared = await prepare(plan, onProgress, signal);
     const url = workerUrl();
     const worker = new Worker(url);
@@ -241,7 +241,7 @@
       };
       signal?.addEventListener('abort', () => {
         cleanup();
-        reject(new DOMException('Proses dibatalkan', 'AbortError'));
+        reject(new DOMException('Process cancelled', 'AbortError'));
       }, { once: true });
       worker.onmessage = event => {
         const message = event.data || {};
@@ -252,7 +252,7 @@
         }
         if (message.type === 'error') {
           cleanup();
-          reject(new Error(message.error || 'Mesin patch browser gagal'));
+          reject(new Error(message.error || 'Browser patch engine failed'));
         }
       };
       worker.onerror = event => {

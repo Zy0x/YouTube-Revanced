@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # ==============================================================================
 # YouTube RVX — Ultra-Thin POSIX Bridge to Native Rust Core
-# 100% Compatible with Magisk / KernelSU / APatch / Turunannya
+# 100% Compatible with Magisk / KernelSU / APatch & Derivatives
 # ==============================================================================
 
 MODPATH=${0%/*}

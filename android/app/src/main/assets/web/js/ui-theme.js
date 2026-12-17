@@ -22,8 +22,8 @@
     if (select && select.value !== preference) select.value = preference;
     const note = document.getElementById('themePreferenceNote');
     if (note) note.textContent = preference === 'system'
-      ? 'Tema mengikuti pengaturan perangkat Anda.'
-      : `Tema ${preference === 'light' ? 'terang' : 'gelap'} aktif di semua halaman.`;
+      ? 'Theme follows your device settings.'
+      : `${preference === 'light' ? 'Light' : 'Dark'} theme is active across all pages.`;
   }
 
   document.addEventListener('DOMContentLoaded', () => {

@@ -84,7 +84,7 @@ test('readiness requires verified dependencies for the selected mode', () => {
   const data = { jre_ready: true, cli_ready: true, root_available: false, storage_available_bytes: 3 * 1024 ** 3, microg_installed: true };
   assert.equal(model.diagnostics(data, { mode: 'non-root', packageName: 'com.google.android.youtube' }).state, 'ready');
   assert.equal(model.diagnostics(data, { mode: 'root' }).state, 'attention');
-  assert.equal(model.diagnostics(data, { mode: 'non-root', packageName: 'com.spotify.music' }).rows.microg.text, 'Tidak diperlukan');
+  assert.equal(model.diagnostics(data, { mode: 'non-root', packageName: 'com.spotify.music' }).rows.microg.text, 'Not required');
 });
 
 const state = () => ({ currentApp: { packageName: 'com.google.android.youtube' }, currentSource: 'anddea', patchTag: 'v1', currentVersion: '21.1', targetMode: 'root', selectedPatches: new Set(['Hide ads', 'SponsorBlock']), selectedOptions: { theme: 'dark' }, morpheEngineOptions: { bytecodeMode: 'STRIP_FAST' } });
@@ -158,7 +158,7 @@ test('patch source picker stages selection and exposes release filters plus the 
   assert.match(html, /data-release-filter="stable"/);
   assert.match(html, /data-release-filter="dev"/);
   assert.match(html, /id="btnConfirmWizardSource"/);
-  assert.match(html, /id="wizardSourceSort"[\s\S]*?<option value="latest">Terbaru<\/option>/);
+  assert.match(html, /id="wizardSourceSort"[\s\S]*?<option value="latest">Latest<\/option>/);
   assert.match(html, /id="wizAddSourceDrawer"[\s\S]*?id="wizardAddSourceStatus"/);
   assert.match(html, /wizard-full-page-overlay[\s\S]*?id="modalWizardSourcePicker"/);
   assert.match(html, /wizard-release-page-overlay[\s\S]*?id="modalPatchTagPicker"/);
@@ -175,16 +175,16 @@ test('patch source picker stages selection and exposes release filters plus the 
   assert.match(html, /id="btnWizardSourcesBackToTop"/);
   assert.match(html, /id="btnWizardReleasesBackToTop"/);
   assert.doesNotMatch(html, /wizardSourceConfirmRow[\s\S]*?btnWizToggleAddSource/);
-  assert.match(html, /class="wizard-pane-title sr-only"[^>]*>Pilih aplikasi/);
-  assert.doesNotMatch(html, /Cari aplikasi yang ingin Anda patch/);
-  assert.match(html, /Sumber · YouTube/);
+  assert.match(html, /class="wizard-pane-title sr-only"[^>]*>Select app/);
+  assert.doesNotMatch(html, /Search for the app you want to patch/);
+  assert.match(html, /Source · YouTube/);
   assert.doesNotMatch(html, /id="btnBackWizardSource"/);
   assert.doesNotMatch(html, /id="btnCloseWizardSourcePicker"|id="btnCloseTagPicker"/);
-  assert.match(html, /Lanjut ke rilis/);
-  assert.doesNotMatch(html, /Lanjut: saluran rilis|Pilih sumber yang ingin digunakan\./);
+  assert.match(html, /Continue to releases/);
+  assert.doesNotMatch(html, /Next: release channel|Select the source you want to use\./);
   assert.match(sources, /wizardSourcePendingSelection = sourceId/);
   assert.match(sources, /const returnToSource = \(\) =>/);
-  assert.match(sources, /Sumber dipilih/);
+  assert.match(sources, /Source selected/);
   assert.match(sources, /confirmSelection\.onclick = async/);
   assert.match(sources, /requestAnimationFrame\(\(\) => openPatchTagPickerModal\(\)\)/);
   assert.match(sources, /tagPickerPendingTag = tagName/);
@@ -207,7 +207,7 @@ test('wizard stage tabs use compact indicators and accessible full labels', () =
   const html = read('web/index.html');
   const styles = read('web/css/material3.css');
   assert.equal((html.match(/class="wizard-step-indicator"/g) || []).length, 4);
-  assert.match(html, /aria-label="Tahap 3: Penyimpanan"[^>]*>[\s\S]*?class="wizard-step-label">Simpan/);
+  assert.match(html, /aria-label="Step 3: Storage"[^>]*>[\s\S]*?class="wizard-step-label">Storage/);
   assert.match(html, /class="wizard-step-check" viewBox="0 0 24 24"/);
   assert.match(styles, /button\.completed \.wizard-step-check \{ display: block; \}/);
   assert.doesNotMatch(html, /wizard-step-completed-icon/);
@@ -374,7 +374,7 @@ test('configuration-only review lists requirements without downloading resources
   assert.equal(requests.length, 0);
   assert.equal(context.STATE.pendingDownloadPlan, null);
   assert.equal(context.isWizardReviewReady(), false);
-  assert.match(element('downloadPlanTotal').textContent, /belum ada unduhan/);
+  assert.match(element('downloadPlanTotal').textContent, /no downloads started yet/);
   context.startReviewedBuild();
   assert.equal(context.started.length, 0);
 });
@@ -383,7 +383,7 @@ test('a missing stock APK is diagnosed as an input dependency, never as a dev re
   const diagnosis = model.failureDiagnosis('Patching failed with error: Stock APK untuk com.google.android.youtube (v21.13.164) tidak ditemukan.');
   assert.equal(diagnosis.category, 'dependency');
   assert.equal(diagnosis.dependency, 'apk');
-  assert.equal(diagnosis.title, 'APK asli belum siap');
+  assert.equal(diagnosis.title, 'Stock APK not ready');
   assert.doesNotMatch(diagnosis.explanation, /beta|dev|smali/);
 });
 
@@ -403,7 +403,7 @@ test('unknown failures do not invent a patch compatibility explanation', () => {
 test('a present runtime is not marked ready before an execution check', () => {
   const report = model.diagnostics({ jre_ready: false, jre_present: true, cli_ready: false, cli_present: true }, { mode: 'root' });
   assert.equal(report.rows.jre.state, 'attention');
-  assert.equal(report.rows.jre.text, 'Perlu diperiksa');
+  assert.equal(report.rows.jre.text, 'Needs check');
   assert.equal(report.rows.engine.state, 'attention');
 });
 
@@ -510,7 +510,7 @@ test('dual-engine Reseam manifest normalization, release matching, and diagnosti
     { mode: 'non-root', packageName: 'com.google.android.apps.youtube.music', engine: 'reseam' }
   );
   assert.equal(reseamDiag.state, 'ready');
-  assert.match(reseamDiag.rows.jre.text, /Tidak diperlukan/i);
+  assert.match(reseamDiag.rows.jre.text, /Not required/i);
   assert.equal(reseamDiag.rows.engine.state, 'ready');
 
   const releaseUrl = 'https://github.com/anddea/revanced-patches/releases/download/v5.0.0-dev.1/patches.json';
@@ -816,9 +816,9 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
   ], 'com.google.android.youtube', 'YouTube', 'app', 'App Name');
   assert.equal(count, 1);
   const renderedText = flattenText(getEl('wizardSourcePatchList'));
-  assert.match(renderedText, /Opsi \(1\)/);
+  assert.match(renderedText, /Options \(1\)/);
   assert.match(renderedText, /App Name/);
-  assert.match(renderedText, /Bawaan: YouTube RVX/);
+  assert.match(renderedText, /Default: YouTube RVX/);
   assert.match(renderedText, /Launcher name/);
 });
 
@@ -896,7 +896,7 @@ test('older source releases paginate seamlessly without losing prior pages or ac
   sandbox.renderEmptyReleasePickerState(container, src, initial.length);
   const footer = container.children.find(c => c.className === 'tag-load-more-wrap');
   assert.ok(footer);
-  assert.equal(footer.children.find(c => c.id === 'btnLoadOlderReleases')?.textContent, 'Muat rilis lebih lama');
+  assert.equal(footer.children.find(c => c.id === 'btnLoadOlderReleases')?.textContent, 'Load older releases');
 
   const older = await sandbox.loadOlderSourceReleases(src);
   assert.equal(older.ok, true);
@@ -1347,7 +1347,7 @@ test('version picker validates manual input, syncs tab/search state, and preserv
 
   sandbox.renderOtherVersionsList({ recommendedMatchesCount: 1 });
   assert.equal(elements.get('btnLoadMoreVersions').classList.contains('hidden'), false);
-  assert.match(elements.get('otherVersionsStatus').textContent, /rekomendasi/i);
+  assert.match(elements.get('otherVersionsStatus').textContent, /recommended/i);
 });
 
 test('install mode page aligns radio in-flow, stacks nav dock, and detects GmsCore before Step 5', async () => {
@@ -1411,7 +1411,7 @@ test('install mode page aligns radio in-flow, stacks nav dock, and detects GmsCo
 
   sandbox.setTargetMode('non-root');
   assert.equal(elements.get('btnCheckModeMicrog').classList.contains('hidden'), false);
-  assert.match(elements.get('wizardModeHelpText').textContent, /GmsCore diperlukan/);
+  assert.match(elements.get('wizardModeHelpText').textContent, /GmsCore is required/);
   assert.equal(renderedPatchList, 0);
   assert.equal(focusedId, 'modeCardNonRoot');
 });
@@ -1480,7 +1480,7 @@ test('GmsCore manager includes Morphe MicroG RE and Reseam and resolves GitHub r
   assert.equal(fallbackRes.url, 'https://github.com/MorpheApp/MicroG-RE/releases/latest');
 
   assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(46258163), '44.1 MB');
-  assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(0), 'Ukuran tidak diketahui');
+  assert.equal(sandbox.RVX_MICROG.formatMicrogBytes(0), 'Unknown size');
 });
 
 test('Step 5 patch curation pins filter bar on scroll, stacks nav dock, and clears back-to-top FAB', () => {
@@ -1547,7 +1547,7 @@ test('GitHub patch_log preset JSON loads all patches and options via applyPatchP
   assert.equal(sandbox.STATE.selectedPatches.size, 95);
   assert.equal(sandbox.STATE.selectedOptions.darkThemeColor, '#FF000000');
   assert.equal(sandbox.STATE.selectedOptions.packageNameYouTube, 'anddea.youtube');
-  assert.match(toastMsg, /95 patch aktif diterapkan/);
+  assert.match(toastMsg, /95 active patches applied/);
 
   const presetSrc = read('web/js/ui-preset.js');
   assert.doesNotMatch(presetSrc, /\balert\(/);
@@ -1596,11 +1596,11 @@ test('Step 6 advanced settings uses clean grouped layout, progressive disclosure
   assert.doesNotMatch(renderedHtml, /Mode Kompilasi Bytecode/);
   assert.doesNotMatch(renderedHtml, /Bundle Patch Sekunder/);
   assert.match(renderedHtml, /engine-summary-bar/);
-  assert.match(renderedHtml, /Pengaturan bawaan aktif/);
+  assert.match(renderedHtml, /Default settings active/);
   assert.match(renderedHtml, /engine-arch-panel hidden/);
-  assert.match(renderedHtml, /Kelola keystore &amp; nama penandatangan/);
-  assert.match(renderedHtml, /Opsi pengembang &amp; debug/);
-  assert.match(renderedHtml, /Sinkron otomatis/);
+  assert.match(renderedHtml, /Manage keystore &amp; signer name/);
+  assert.match(renderedHtml, /Developer &amp; debug options/);
+  assert.match(renderedHtml, /Auto sync/);
   assert.match(renderedHtml, />✓</);
 });
 
@@ -1625,7 +1625,7 @@ test('GmsCore guard requires 2-step confirmation in Root mode and locks GmsCore 
   const morpheJs = read('web/js/ui-morphe.js');
   const html = read('web/index.html');
   assert.match(html, /id="rootGmsConfirmModal"/);
-  assert.match(morpheJs, /Wajib Non-root/);
+  assert.match(morpheJs, /Required Non-root/);
   assert.match(morpheJs, /requestRootGmsCoreConfirmation\(/);
 
   const makeEl = () => {
@@ -1670,12 +1670,12 @@ test('GmsCore guard requires 2-step confirmation in Root mode and locks GmsCore 
   let confirmed = 0;
   sandbox.requestRootGmsCoreConfirmation('GmsCore support', () => { confirmed++; });
   assert.equal(els.get('rootGmsConfirmModal').classList.contains('hidden'), false);
-  assert.match(els.get('rootGmsConfirmStep').textContent, /1 dari 2/);
+  assert.match(els.get('rootGmsConfirmStep').textContent, /1 of 2/);
 
   // Click 1 -> moves to step 2, not yet confirmed
   els.get('btnRootGmsProceed').onclick();
   assert.equal(confirmed, 0);
-  assert.match(els.get('rootGmsConfirmStep').textContent, /2 dari 2/);
+  assert.match(els.get('rootGmsConfirmStep').textContent, /2 of 2/);
 
   // Click 2 -> confirms and closes modal
   els.get('btnRootGmsProceed').onclick();
@@ -1853,8 +1853,8 @@ test('Step 8 review removes duplicate build listener, detects Root-GmsCore confl
 
   sandbox.renderWizardReviewCompatAlert();
   assert.match(alertEl.className, /is-danger/);
-  assert.match(alertEl.innerHTML, /Konflik Mode Root/);
-  assert.match(alertEl.innerHTML, /Matikan GmsCore otomatis/);
+  assert.match(alertEl.innerHTML, /Root Mode Conflict/);
+  assert.match(alertEl.innerHTML, /Disable GmsCore automatically/);
 
   sandbox.renderWizardResourcePlan({
     knownDownloadBytes: 0,
@@ -1865,7 +1865,7 @@ test('Step 8 review removes duplicate build listener, detects Root-GmsCore confl
     ]
   });
   assert.doesNotMatch(planList.innerHTML, /Java Runtime/);
-  assert.match(totalText, /2 berkas perlu diunduh/);
+  assert.match(totalText, /2 file\(s\) to download/);
   assert.match(read('web/index.html'), /class="summary-item-copy"/);
   assert.match(read('web/index.html'), /wizard-nav-dock-review[\s\S]*review-bottom-consent/);
   assert.match(read('web/css/wizard-flow.css'), /#wizardStep8 \.wizard-pane-scrollable/);
@@ -1964,10 +1964,10 @@ test('Step 8 resource plan displays real storedBytes for ready/cached items and 
       { id: 'apk', label: 'APK com.google.android.youtube', state: 'required', storedBytes: null, downloadBytes: 140 * 1024 * 1024 }
     ]
   });
-  assert.match(planList.innerHTML, /256 KB · Tersedia di memori & cache\./);
-  assert.match(planList.innerHTML, /15360 KB · Tersedia di perangkat\./);
-  assert.match(planList.innerHTML, /8192 KB · Tersedia di perangkat\./);
-  assert.match(planList.innerHTML, /143360 KB untuk diunduh\./);
+  assert.match(planList.innerHTML, /256 KB · Available in memory & cache\./);
+  assert.match(planList.innerHTML, /15360 KB · Available on device\./);
+  assert.match(planList.innerHTML, /8192 KB · Available on device\./);
+  assert.match(planList.innerHTML, /143360 KB to download\./);
   assert.match(read('web/index.html'), /id="downloadPlanList"[\s\S]*review-total-footer[\s\S]*id="downloadPlanTotal"/);
   assert.doesNotMatch(read('web/index.html'), /id="btnWizardFinish"/);
   assert.match(read('web/index.html'), /id="btnImportLocalStockApk"/);
@@ -2146,33 +2146,33 @@ test('smart Non-root and Root result flow adapts to Shizuku, Root, and installed
   assert.equal(els.get('btnResultMount').classList.contains('hidden'), true);
   assert.equal(els.get('btnResultInstallApk').classList.contains('hidden'), false);
   assert.equal(els.get('btnResultInstallApk').classList.contains('morphe-pill-sky'), true);
-  assert.equal(els.get('btnResultInstallApk').textContent, 'Pasang APK');
+  assert.equal(els.get('btnResultInstallApk').textContent, 'Install APK');
   assert.equal(els.get('btnResultOpenApp').classList.contains('hidden'), true);
   assert.equal(els.get('btnResultShizukuSetup').classList.contains('hidden'), true);
 
-  // 2. Non-root with Shizuku running but unpermitted -> shows Izinkan Shizuku prompt
+  // 2. Non-root with Shizuku running but unpermitted -> shows Authorize Shizuku prompt
   caps = { ...caps, shizukuInstalled: true, shizukuRunning: true, shizukuPermissionGranted: false };
   sandbox.renderBuildResult();
   assert.equal(els.get('btnResultShizukuSetup').classList.contains('hidden'), false);
-  assert.equal(els.get('btnResultShizukuSetup').textContent, 'Izinkan Shizuku (Pasang Instan)');
+  assert.equal(els.get('btnResultShizukuSetup').textContent, 'Authorize Shizuku (Instant Install)');
 
-  // 3. Non-root with Shizuku granted -> Pasang Instan (Shizuku) primary + system fallback link, still NO ZIP
+  // 3. Non-root with Shizuku granted -> Instant Install (Shizuku) primary + system fallback link, still NO ZIP
   caps = { ...caps, shizukuPermissionGranted: true };
   sandbox.renderBuildResult();
-  assert.equal(els.get('btnResultInstallApk').textContent, 'Pasang Instan (Shizuku)');
+  assert.equal(els.get('btnResultInstallApk').textContent, 'Instant Install (Shizuku)');
   assert.equal(els.get('btnResultInstallApk').classList.contains('morphe-pill-sky'), true);
   assert.equal(els.get('btnResultSystemInstaller').classList.contains('hidden'), false);
   assert.equal(els.get('btnResultZip').classList.contains('hidden'), true);
 
-  // 4. Non-root after package becomes installed -> Buka Aplikasi promoted to primary, Install demoted
+  // 4. Non-root after package becomes installed -> Open App promoted to primary, Install demoted
   caps = { ...caps, targetInstalled: true, targetVersion: '21.13.164' };
   sandbox.renderBuildResult();
   assert.equal(els.get('btnResultOpenApp').classList.contains('hidden'), false);
   assert.equal(els.get('btnResultOpenApp').classList.contains('morphe-pill-sky'), true);
   assert.equal(els.get('btnResultInstallApk').classList.contains('morphe-pill-outline'), true);
-  assert.equal(els.get('btnResultInstallApk').textContent, 'Pasang Ulang (Shizuku)');
+  assert.equal(els.get('btnResultInstallApk').textContent, 'Reinstall (Shizuku)');
 
-  // 5. Root mode when Root is unavailable -> Pasang APK (Root) hidden, Simpan modul ZIP promoted to primary
+  // 5. Root mode when Root is unavailable -> Mount APK (Root) hidden, Save ZIP module promoted to primary
   sandbox.STATE.targetMode = 'root';
   sandbox.STATE.buildSession.outputPackage = 'com.google.android.youtube';
   caps = { ...caps, rootAvailable: false, targetInstalled: true };
@@ -2181,7 +2181,7 @@ test('smart Non-root and Root result flow adapts to Shizuku, Root, and installed
   assert.equal(els.get('btnResultZip').classList.contains('hidden'), false);
   assert.equal(els.get('btnResultZip').classList.contains('morphe-pill-sky'), true);
 
-  // 6. Root mode when Root is available and mounted -> Buka Aplikasi primary, Pasang Ulang (Root) + ZIP secondary
+  // 6. Root mode when Root is available and mounted -> Open App primary, Reinstall (Root) + ZIP secondary
   sandbox.STATE.daemonStatus.root_available = true;
   sandbox.STATE.daemonStatus.root_installer_available = true;
   sandbox.STATE.buildSession.rootMounted = true;
@@ -2190,7 +2190,7 @@ test('smart Non-root and Root result flow adapts to Shizuku, Root, and installed
   assert.equal(els.get('btnResultOpenApp').classList.contains('morphe-pill-sky'), true);
   assert.equal(els.get('btnResultMount').classList.contains('hidden'), false);
   assert.equal(els.get('btnResultMount').classList.contains('morphe-pill-outline'), true);
-  assert.equal(els.get('btnResultMount').textContent, 'Pasang Ulang (Root)');
+  assert.equal(els.get('btnResultMount').textContent, 'Reinstall (Root)');
   assert.equal(els.get('btnResultZip').classList.contains('hidden'), false);
 });
 
@@ -2205,7 +2205,7 @@ test('Step 8 auto-recovers daemon connection after startup restart and highlight
   assert.match(apiSrc, /const timeouts = \[2200, 3000, 3500\]/);
   assert.match(flowSrc, /window\.rvxStoragePermissionUpdated = async function/);
   assert.match(flowSrc, /if \(\(!STATE\.daemonOnline \|\| STATE\.engineMode !== 'local'\) && window\.RVX_RUNTIME\?\.allowsNativeBridge && typeof checkDaemonStatus === 'function'\)/);
-  assert.match(wizardSrc, /Setujui unduhan di atas dulu/);
+  assert.match(wizardSrc, /Agree to download notice above first/);
   assert.match(wizardSrc, /is-needs-consent/);
 
   const consentSmall = { textContent: '' };
@@ -2329,14 +2329,14 @@ test('Step 8 auto-recovers daemon connection after startup restart and highlight
   assert.equal(calls[2], '/api/v1/downloads/plan');
   assert.equal(sandbox.STATE.wizardStorageValidated, true);
   assert.equal(buildBtn.disabled, true);
-  assert.equal(destEl.textContent, 'Setujui unduhan di atas dulu');
+  assert.equal(destEl.textContent, 'Agree to download notice above first');
   assert.equal(consentClasses.has('is-needs-consent'), true);
   assert.match(consentSmall.textContent, /APK com\.google\.android\.youtube/);
 
   checkbox.checked = true;
   assert.equal(sandbox.updateWizardBuildValidation(), true);
   assert.equal(buildBtn.disabled, false);
-  assert.equal(destEl.textContent, 'Unduh resource & buat APK');
+  assert.equal(destEl.textContent, 'Download resources & build APK');
 });
 
 test('Dependency panel displays per-item progress bar, percentage, and byte counters during APK and dependency downloads', () => {
@@ -2380,11 +2380,11 @@ test('Dependency panel displays per-item progress bar, percentage, and byte coun
 
   sandbox.updateDependencyDownloadProgress('jre', 20 * 1024 * 1024, 0);
   assert.match(depList.innerHTML, /data-dep="java"/);
-  assert.match(depList.innerHTML, /Mengunduh · 20\.0 MB/);
+  assert.match(depList.innerHTML, /Downloading · 20\.0 MB/);
   assert.match(depList.innerHTML, /is-indeterminate/);
 
-  sandbox.processDependencyEvent('DEPENDENCY_STATUS|apk|ready|APK asli siap dipakai');
-  assert.match(depList.innerHTML, /Terverifikasi · 100\.0 MB/);
+  sandbox.processDependencyEvent('DEPENDENCY_STATUS|apk|ready|Stock APK ready');
+  assert.match(depList.innerHTML, /Verified · 100\.0 MB/);
   assert.match(depList.innerHTML, /style="width:100%"/);
 });
 
@@ -2418,10 +2418,10 @@ test('Optional GitHub Update Notifier defaults off, persists per-app, and priori
   };
   vm.createContext(sandbox);
   vm.runInContext(engineSrc, sandbox);
-  assert.match(sandbox.getMorpheEngineSummaryText(), /Notif Update GitHub/);
+  assert.match(sandbox.getMorpheEngineSummaryText(), /GitHub Update Notifier/);
 
   sandbox.STATE.targetMode = 'root';
-  assert.doesNotMatch(sandbox.getMorpheEngineSummaryText(), /Notif Update GitHub/);
+  assert.doesNotMatch(sandbox.getMorpheEngineSummaryText(), /GitHub Update Notifier/);
 });
 
 test('Non-root result flow detects APK signature conflicts and Reseam shares morphe.keystore', () => {
@@ -2513,7 +2513,7 @@ test('Non-root result flow detects APK signature conflicts and Reseam shares mor
 
   assert.equal(els.get('btnResultInstallApk').classList.contains('hidden'), true);
   assert.equal(els.get('btnResultReplaceConflict').classList.contains('hidden'), false);
-  assert.equal(els.get('btnResultReplaceConflict').textContent, 'Hapus Versi Lama & Pasang');
+  assert.equal(els.get('btnResultReplaceConflict').textContent, 'Uninstall Old & Install');
   assert.match(els.get('heroMountAlert').textContent, /40b7780a6d/);
   assert.match(els.get('heroMountAlert').textContent, /a177349d4e/);
 });
@@ -2560,7 +2560,7 @@ test('Module Maker standardizes *-RVext naming, dynamic module.prop, Play Store 
   assert.match(mmSrc, /ownership-\$APP\.sql/);
   assert.match(mmSrc, /am force-stop com\.android\.vending/);
   assert.match(mmSrc, /zygisk-detach/);
-  assert.match(indexHtml, /Auto Bertingkat: Zygisk-Detach/);
+  assert.match(indexHtml, /Auto Tiered: Zygisk-Detach/);
   assert.match(mmSrc, /app_manifest\.tsv/);
   assert.match(packSrc, /"app_manifest\.tsv"/);
   assert.match(rootSrc, /crate::module_maker::build_module_scripts/);
@@ -2711,5 +2711,5 @@ test('Module Maker connects on same-origin Android WebView (daemonOnline=true wi
 
   await listeners.get('btnMmSaveProfile:click')();
   assert.equal(calls.some(c => c.url === '/api/v1/module/config' && c.method === 'PUT'), true);
-  assert.match(elements.get('mmStatusAlert').textContent, /tersimpan/i);
+  assert.match(elements.get('mmStatusAlert').textContent, /saved/i);
 });

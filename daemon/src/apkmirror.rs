@@ -115,7 +115,7 @@ pub async fn scrape_and_download_apkmirror(
 ) -> Result<PathBuf, String> {
     let (org_slug, app_slug) = apkmirror_slugs(package_name).ok_or_else(|| {
         format!(
-            "Sumber APKMirror belum memiliki pemetaan slug untuk {}",
+            "APKMirror source does not have a slug mapping for {} yet",
             package_name
         )
     })?;
@@ -126,7 +126,7 @@ pub async fn scrape_and_download_apkmirror(
         org_slug, app_slug, app_slug, v_slug
     );
 
-    state.log(format!("🔍 Mencari rilis di APKMirror: {}", initial_url));
+    state.log(format!("🔍 Searching APKMirror release: {}", initial_url));
 
     let res1 = state
         .client
@@ -135,20 +135,20 @@ pub async fn scrape_and_download_apkmirror(
         .header("Cache-Control", "no-cache")
         .send()
         .await
-        .map_err(|e| format!("Gagal memuat halaman utama APKMirror: {}", e))?;
+        .map_err(|e| format!("Failed to load APKMirror release page: {}", e))?;
 
     if !res1.status().is_success() {
-        return Err(format!("APKMirror mengembalikan status {}", res1.status()));
+        return Err(format!("APKMirror returned status {}", res1.status()));
     }
 
     let html1 = res1.text().await.map_err(|e| e.to_string())?;
 
     // Step 1: Prefer standalone APK variant over BUNDLE (.apkm)
     let variant_url = pick_apkmirror_apk_variant(&html1).ok_or_else(|| {
-        "Tidak menemukan link varian APK pada halaman rilis APKMirror".to_string()
+        "No standalone APK variant link found on APKMirror release page".to_string()
     })?;
 
-    state.log(format!("📄 Mengambil detail varian: {}", variant_url));
+    state.log(format!("📄 Fetching variant details: {}", variant_url));
 
     let res2 = state
         .client
@@ -158,7 +158,7 @@ pub async fn scrape_and_download_apkmirror(
         .header("Referer", &initial_url)
         .send()
         .await
-        .map_err(|e| format!("Gagal memuat halaman varian: {}", e))?;
+        .map_err(|e| format!("Failed to load variant page: {}", e))?;
 
     let html2 = res2.text().await.map_err(|e| e.to_string())?;
 
@@ -179,9 +179,9 @@ pub async fn scrape_and_download_apkmirror(
     }
 
     let download_page_url = download_page_url
-        .ok_or_else(|| "Tidak menemukan tombol unduh pada halaman varian APKMirror".to_string())?;
+        .ok_or_else(|| "Download button not found on APKMirror variant page".to_string())?;
 
-    state.log("📥 Mengambil link direct download...");
+    state.log("📥 Resolving direct download link...");
 
     let res3 = state
         .client
@@ -191,7 +191,7 @@ pub async fn scrape_and_download_apkmirror(
         .header("Referer", &variant_url)
         .send()
         .await
-        .map_err(|e| format!("Gagal memuat halaman unduh: {}", e))?;
+        .map_err(|e| format!("Failed to load download page: {}", e))?;
 
     let html3 = res3.text().await.map_err(|e| e.to_string())?;
 
@@ -211,9 +211,9 @@ pub async fn scrape_and_download_apkmirror(
     }
 
     let direct_dl_url = direct_dl_url
-        .ok_or_else(|| "Tidak menemukan direct link download.php dari APKMirror".to_string())?;
+        .ok_or_else(|| "Direct download.php link not found on APKMirror".to_string())?;
 
-    state.log("⬇️ Mengunduh Stock APK dari APKMirror...");
+    state.log("⬇️ Downloading Stock APK from APKMirror...");
 
     let res4 = state
         .client
@@ -223,7 +223,7 @@ pub async fn scrape_and_download_apkmirror(
         .header("Referer", &download_page_url)
         .send()
         .await
-        .map_err(|e| format!("Gagal memulai unduhan APK: {}", e))?;
+        .map_err(|e| format!("Failed to start APK download: {}", e))?;
 
     if !res4.status().is_success() {
         return Err(format!("Download stream error: HTTP {}", res4.status()));
@@ -234,7 +234,7 @@ pub async fn scrape_and_download_apkmirror(
     let part = target_file.with_extension("apk.source.part");
     let mut file = tokio::fs::File::create(&part)
         .await
-        .map_err(|e| format!("Gagal membuat berkas target: {}", e))?;
+        .map_err(|e| format!("Failed to create target file: {}", e))?;
 
     let mut downloaded: u64 = 0;
     let mut last_progress = 0;
@@ -260,7 +260,7 @@ pub async fn scrape_and_download_apkmirror(
     drop(file);
     if downloaded == 0 || total_size > 0 && downloaded != total_size {
         return Err(format!(
-            "Unduhan APK terpotong: {} dari {} byte",
+            "Truncated APK download: {} of {} bytes",
             downloaded, total_size
         ));
     }
@@ -425,7 +425,7 @@ async fn download_direct_apk_url(
     target_file: &Path,
 ) -> Result<PathBuf, String> {
     state.log(format!(
-        "⬇️ Mengunduh Stock APK {} v{} dari {}...",
+        "⬇️ Downloading Stock APK {} v{} from {}...",
         package_name, version, source_name
     ));
     let res = state
@@ -435,10 +435,10 @@ async fn download_direct_apk_url(
         .header("User-Agent", USER_AGENT)
         .send()
         .await
-        .map_err(|e| format!("Gagal mengunduh dari {}: {}", source_name, e))?;
+        .map_err(|e| format!("Failed to download from {}: {}", source_name, e))?;
     if !res.status().is_success() {
         return Err(format!(
-            "{} mengembalikan HTTP {}",
+            "{} returned HTTP {}",
             source_name,
             res.status()
         ));
@@ -448,16 +448,16 @@ async fn download_direct_apk_url(
     let part = target_file.with_extension("apk.source.part");
     let mut file = tokio::fs::File::create(&part)
         .await
-        .map_err(|e| format!("Gagal membuat berkas target: {}", e))?;
+        .map_err(|e| format!("Failed to create target file: {}", e))?;
 
     let mut downloaded: u64 = 0;
     let mut last_progress: u64 = 0;
     state.log(format!("DOWNLOAD_PROGRESS|apk|0|{}", total_size));
     while let Some(chunk_res) = stream.next().await {
-        let chunk = chunk_res.map_err(|e| format!("Unduhan terputus: {}", e))?;
+        let chunk = chunk_res.map_err(|e| format!("Download interrupted: {}", e))?;
         file.write_all(&chunk)
             .await
-            .map_err(|e| format!("Gagal menulis berkas APK: {}", e))?;
+            .map_err(|e| format!("Failed to write APK file: {}", e))?;
         downloaded += chunk.len() as u64;
         if downloaded.saturating_sub(last_progress) >= (total_size / 100).max(256 * 1024)
             || (total_size > 0 && downloaded >= total_size)
@@ -472,7 +472,7 @@ async fn download_direct_apk_url(
     if downloaded == 0 || (total_size > 0 && downloaded != total_size) {
         let _ = tokio::fs::remove_file(&part).await;
         return Err(format!(
-            "Unduhan APK dari {} terpotong: {} dari {} byte",
+            "Truncated APK download from {}: {} of {} bytes",
             source_name, downloaded, total_size
         ));
     }
@@ -500,7 +500,7 @@ pub async fn download_stock_apk_multi_source(
 ) -> Result<PathBuf, String> {
     let mut errors = Vec::new();
     state.log(format!(
-        "🔍 Memeriksa repositori Aptoide untuk {} v{}...",
+        "🔍 Checking Aptoide repository for {} v{}...",
         package_name, version
     ));
     if let Some(matched) = resolve_aptoide_apk(&state.client, package_name, version).await {
@@ -518,7 +518,7 @@ pub async fn download_stock_apk_multi_source(
             Err(err) => errors.push(format!("Aptoide: {}", err)),
         }
     } else {
-        errors.push(format!("Aptoide belum memiliki versi {}", version));
+        errors.push(format!("Aptoide does not have version {} yet", version));
     }
 
     match scrape_and_download_apkmirror(state, package_name, version, target_file).await {

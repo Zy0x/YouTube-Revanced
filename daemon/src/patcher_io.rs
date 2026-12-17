@@ -95,7 +95,7 @@ pub(crate) async fn download_file(
                 label,
                 "retrying",
                 &format!(
-                    "Mengulang unduhan {}/3 setelah gangguan jaringan atau berkas terpotong",
+                    "Retrying download {}/3 after network interruption or truncated file",
                     attempt + 1
                 ),
             );
@@ -107,13 +107,13 @@ pub(crate) async fn download_file(
                 .timeout(std::time::Duration::from_secs(600))
                 .send()
                 .await
-                .map_err(|e| (true, format!("Koneksi unduhan gagal: {}", e)))?;
+                .map_err(|e| (true, format!("Download connection failed: {}", e)))?;
             let status = response.status();
             if !status.is_success() {
                 return Err((
                     status.is_server_error() || status.as_u16() == 429 || status.as_u16() == 408,
                     format!(
-                        "Sumber unduhan mengembalikan HTTP {}: {}",
+                        "Download source returned HTTP {}: {}",
                         status.as_u16(),
                         url
                     ),
@@ -127,22 +127,22 @@ pub(crate) async fn download_file(
             if content_type.contains("text/html") || content_type.contains("application/json") {
                 return Err((
                     false,
-                    "Server memberikan halaman HTML/JSON, bukan berkas dependency".into(),
+                    "Server returned an HTML/JSON page instead of a dependency binary".into(),
                 ));
             }
             let total = response.content_length().unwrap_or(0);
             let mut file = tokio::fs::File::create(&part)
                 .await
-                .map_err(|e| (false, format!("Cache tidak dapat ditulis: {}", e)))?;
+                .map_err(|e| (false, format!("Cache directory is not writable: {}", e)))?;
             let mut stream = response.bytes_stream();
             let mut received = 0u64;
             let mut reported = 0u64;
             state.log(format!("DOWNLOAD_PROGRESS|{}|0|{}", label, total));
             while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(|e| (true, format!("Unduhan terputus: {}", e)))?;
+                let chunk = chunk.map_err(|e| (true, format!("Download interrupted: {}", e)))?;
                 file.write_all(&chunk)
                     .await
-                    .map_err(|e| (false, format!("Cache tidak dapat ditulis: {}", e)))?;
+                    .map_err(|e| (false, format!("Cache directory is not writable: {}", e)))?;
                 received += chunk.len() as u64;
                 if received.saturating_sub(reported) >= (total / 100).max(256 * 1024)
                     || total > 0 && received >= total
@@ -157,7 +157,7 @@ pub(crate) async fn download_file(
             if received == 0 || total > 0 && received != total {
                 return Err((
                     true,
-                    format!("Unduhan belum lengkap: {} dari {} byte", received, total),
+                    format!("Incomplete download: {} of {} bytes", received, total),
                 ));
             }
             file.flush().await.map_err(|e| (false, e.to_string()))?;
@@ -171,7 +171,7 @@ pub(crate) async fn download_file(
             }
             tokio::fs::rename(&part, target)
                 .await
-                .map_err(|e| (false, format!("Tidak dapat mengaktifkan unduhan: {}", e)))?;
+                .map_err(|e| (false, format!("Failed to finalize downloaded file: {}", e)))?;
             state.log(format!(
                 "DOWNLOAD_PROGRESS|{}|{}|{}",
                 label, received, total

@@ -35,9 +35,9 @@ function renderBuildDependencies() {
   if (!list) return;
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   const labels = isReseam
-    ? { apk: 'APK asli', cli: 'Mesin Reseam', bundle: 'Bundle patch' }
-    : { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch' };
-  const states = { waiting: 'Menunggu', checking: 'Memeriksa', preparing: 'Menyiapkan', downloading: 'Mengunduh', retrying: 'Mengulang', invalid: 'Bermasalah', ready: 'Terverifikasi', failed: 'Gagal' };
+    ? { apk: 'Stock APK', cli: 'Reseam Engine', bundle: 'Patch bundle' }
+    : { apk: 'Stock APK', java: 'Java Runtime', cli: 'Morphe Engine', bundle: 'Patch bundle' };
+  const states = { waiting: 'Waiting', checking: 'Checking', preparing: 'Preparing', downloading: 'Downloading', retrying: 'Retrying', invalid: 'Issue', ready: 'Verified', failed: 'Failed' };
   const rows = Object.entries(labels);
   const progressMap = STATE.buildSession?.downloadProgress || {};
   list.innerHTML = rows.map(([key, label]) => {
@@ -53,9 +53,9 @@ function renderBuildDependencies() {
     let statusText = states[phase] || phase;
     if (phase === 'downloading') {
       if (received > 0 && total > 0) statusText = `${knownPct}% · ${formatDependencyBytes(received)} / ${formatDependencyBytes(total)}`;
-      else if (received > 0) statusText = `Mengunduh · ${formatDependencyBytes(received)}`;
+      else if (received > 0) statusText = `Downloading · ${formatDependencyBytes(received)}`;
     } else if (phase === 'ready' && prog && received > 0) {
-      statusText = `Terverifikasi · ${formatDependencyBytes(total || received)}`;
+      statusText = `Verified · ${formatDependencyBytes(total || received)}`;
     }
 
     const barHtml = hasProgressBar
@@ -71,10 +71,10 @@ function renderBuildDependencies() {
       badge.textContent = 'Terhenti';
       badge.classList.add('is-error');
     } else if (values.every(v => v === 'ready')) {
-      badge.textContent = 'Semua siap';
+      badge.textContent = 'All ready';
       badge.classList.add('is-ready');
     } else {
-      badge.textContent = 'Memeriksa';
+      badge.textContent = 'Checking';
     }
   }
 }
@@ -116,7 +116,7 @@ function setProgressFocusStage(stage) {
   if (backResultBtn) {
     const canReturn = ['succeeded', 'failed', 'cancelled'].includes(status);
     backResultBtn.classList.toggle('hidden', !(safeStage === 'patch' && canReturn));
-    backResultBtn.textContent = status === 'succeeded' ? '← Kembali ke hasil' : '← Kembali ke ringkasan';
+    backResultBtn.textContent = status === 'succeeded' ? '← Back to results' : '← Back to review';
   }
 }
 
@@ -137,14 +137,14 @@ function resetBuildDependencies() {
   STATE.buildSession.downloadProgress = {};
   STATE.buildSession.patchStats = { applied: 0, skipped: 0, failed: 0, total: 0 };
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
-  setText('progressProcessTitle', 'Memeriksa kesiapan source');
-  setText('progressStateBadgeText', 'Memeriksa');
+  setText('progressProcessTitle', 'Checking source readiness');
+  setText('progressStateBadgeText', 'Checking');
   setText('buildDependencyTitle', 'Kesiapan resource');
   setText(
     'buildDependencyDetail',
     isReseam
-      ? 'Memverifikasi APK asli, mesin Reseam, dan bundle sebelum patching dimulai.'
-      : 'Memverifikasi APK asli, Java, mesin Morphe, dan bundle sebelum patching dimulai.'
+      ? 'Verifying stock APK, Reseam engine, and bundle before patching starts.'
+      : 'Verifying stock APK, Java, Morphe engine, and bundle before patching starts.'
   );
   document.getElementById('progressTelemetryRow')?.classList.add('hidden');
   setText('telemetryAppliedCount', '0');
@@ -174,8 +174,8 @@ function processDependencyEvent(line) {
     STATE.buildSession.bundleHashPinned = pinned;
     appendTerminalLog(
       pinned
-        ? `Integritas bundle SHA-256 terverifikasi (${sha256.slice(0, 12)}…).`
-        : `Hash SHA-256 bundle dicatat lokal (${sha256.slice(0, 12)}… · sumber belum menyertakan hash).`,
+        ? `Bundle SHA-256 integrity verified (${sha256.slice(0, 12)}…).`
+        : `Bundle SHA-256 hash recorded locally (${sha256.slice(0, 12)}… · source did not provide a hash).`,
       'I'
     );
     return true;
@@ -189,8 +189,8 @@ function processDependencyEvent(line) {
   if (line.startsWith('DEPENDENCIES_READY|')) {
     STATE.buildSession.phase = 'prepared';
     showProgressTerminalAfterResourcesReady();
-    setLocalBuildProgress(35, 'Seluruh resource terverifikasi');
-    setText('progressProcessTitle', 'Menyiapkan mesin patch');
+    setLocalBuildProgress(35, 'All resources verified');
+    setText('progressProcessTitle', 'Preparing patch engine');
     setText('buildDependencyDetail', 'Seluruh resource lolos pemeriksaan. Mesin build siap dijalankan.');
     setBuildPhaseStepper('patch');
     return true;
@@ -198,10 +198,10 @@ function processDependencyEvent(line) {
   if (line.startsWith('PIPELINE_STAGE|patch|')) {
     STATE.buildSession.phase = 'patching';
     showProgressTerminalAfterResourcesReady();
-    setText('progressProcessTitle', 'Menerapkan patch');
+    setText('progressProcessTitle', 'Applying patches');
     setText('progressStateBadgeText', 'Berjalan');
     setBuildPhaseStepper('patch');
-    setLocalBuildProgress(40, 'Menerapkan fitur patch');
+    setLocalBuildProgress(40, 'Applying patch features');
     return true;
   }
   if (line.startsWith('DEPENDENCY_ERROR|')) {
@@ -214,9 +214,9 @@ function processDependencyEvent(line) {
     failBuildSession(diagnosis.message);
     renderBuildDependencies();
     setProgressFocusStage('failure');
-    setText('buildDependencyTitle', 'Resource belum siap');
-    setText('buildDependencyDetail', 'Persiapan berhenti pada berkas yang ditandai di atas.');
-    setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Proses terhenti. Periksa penyebabnya.' : 'Persiapan resource terhenti. Patch belum dimulai.');
+    setText('buildDependencyTitle', 'Resources not ready');
+    setText('buildDependencyDetail', 'Preparation stopped on the item highlighted above.');
+    setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Process stopped. Check the cause.' : 'Resource preparation stopped. Patching has not started.');
     document.getElementById('btnImportLocalStockApk')?.classList.toggle('hidden', !(diagnosis.dependency === 'apk' && STATE.daemonOnline && STATE.engineMode === 'local'));
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     STATE.eventSource?.close();

@@ -30,7 +30,7 @@ async function verifyGithubToken(token) {
       return true;
     }
   } catch (_) {}
-  if (statusText) statusText.textContent = 'Tidak valid';
+  if (statusText) statusText.textContent = 'Invalid';
   return false;
 }
 
@@ -409,7 +409,7 @@ function normalizeVersionSearchQuery(raw) {
 
 async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refresh = false, append = false } = {}) {
   const packageName = STATE.currentApp?.packageName;
-  if (!packageName) return { ok: false, error: 'Aplikasi belum dipilih' };
+  if (!packageName) return { ok: false, error: 'No app selected' };
   const reqId = ++otherVersionsRequestSeq;
   STATE.otherVersionsLoading = true;
   const normalizedQuery = normalizeVersionSearchQuery(q);
@@ -470,7 +470,7 @@ async function fetchKnownAppVersions({ offset = 0, q = '', channel = 'all', refr
     return { ok: true, data };
   } catch (error) {
     if (reqId !== otherVersionsRequestSeq) return { ok: true, stale: true };
-    return { ok: false, error: error.message || 'Katalog versi tidak dapat dimuat' };
+    return { ok: false, error: error.message || 'Unable to load version catalog' };
   } finally {
     if (reqId === otherVersionsRequestSeq) STATE.otherVersionsLoading = false;
   }
@@ -746,7 +746,7 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
       return patches;
     }
     const patches = getManifestPatchList(data, resolvedTag);
-    if (!patches) throw new Error(`Metadata rilis ${resolvedTag || STATE.patchTag || ''} tidak dapat diverifikasi`);
+    if (!patches) throw new Error(`Release metadata for ${resolvedTag || STATE.patchTag || ''} could not be verified`);
     // A slower request for the same source must never overwrite a newer tag.
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
     const fetchMeta = data?._rvxFetchMeta || {};
@@ -843,7 +843,7 @@ function normalizeRegistrySource(entry) {
     badge: 'Registry',
     avatarText: name.slice(0, 2).toUpperCase(),
     avatarGradient: 'linear-gradient(135deg, #475569 0%, #1E293B 100%)',
-    description: entry.description || `Sumber Morphe terverifikasi dari ${entry.sourceUrl || entry.repository}`,
+    description: entry.description || `Verified Morphe source from ${entry.sourceUrl || entry.repository}`,
     registryPatchCount: entry.patchCount || 0,
     iconUrl: entry.iconUrl || entry.ownerAvatarUrl || null,
     catalogRelease: release,

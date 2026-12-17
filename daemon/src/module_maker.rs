@@ -268,9 +268,9 @@ fn resolve_description(targets: &[ModuleAppTarget], version_tag: &str, cfg: &Mod
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| {
             if targets.len() == 1 {
-                "{app} v{version} · Sumber {source} ({tag}) · Mesin {engine} · Bind-mount & Play Store Guard oleh RVext Patcher".to_string()
+                "{app} v{version} · Source {source} ({tag}) · Engine {engine} · Bind-mount & Play Store Guard by RVext Patcher".to_string()
             } else {
-                "RVext Multi-App Module: {apps} · Mount otomatis & Play Store Guard".to_string()
+                "RVext Multi-App Module: {apps} · Auto-mount & Play Store Guard".to_string()
             }
         });
 
@@ -446,7 +446,7 @@ apply_playstore_guard() {{
         "$DETACH_CLI" "$APP" >/dev/null 2>&1 || true
       done
       ZYGISK_OK=1
-      {print_fn} "- Play Store Guard (Lapisan 1): Zygisk-Detach CLI disinkronkan."
+      {print_fn} "- Play Store Guard (Layer 1): Zygisk-Detach CLI synced."
     else
       for DET_MOD in /data/adb/modules/zygisk_detach /data/adb/modules/zygisk-detach; do
         if [ -d "$DET_MOD" ] && [ ! -f "$DET_MOD/disable" ] && [ ! -f "$DET_MOD/remove" ]; then
@@ -459,7 +459,7 @@ apply_playstore_guard() {{
               grep -qxF "$APP" "$DETACH_TXT" 2>/dev/null || printf '%s\n' "$APP" >> "$DETACH_TXT"
             done
             ZYGISK_OK=1
-            {print_fn} "- Play Store Guard (Lapisan 1): daftar paket ditambahkan ke $DETACH_TXT"
+            {print_fn} "- Play Store Guard (Layer 1): packages added to $DETACH_TXT"
           fi
           break
         fi
@@ -472,7 +472,7 @@ apply_playstore_guard() {{
 
   SQLITE_BIN=$(find_sqlite3_bin || true)
   if [ -z "$SQLITE_BIN" ]; then
-    {print_fn} "- Peringatan Play Store Guard: binary sqlite3 tidak ditemukan; mengandalkan proteksi APK dasar (ori/)."
+    {print_fn} "- Play Store Guard Warning: sqlite3 binary not found; falling back to base APK (ori/) protection."
     return 0
   fi
 
@@ -483,7 +483,7 @@ apply_playstore_guard() {{
     NEED_LIBRARY=1
   elif [ "$PLAYSTORE_MODE" = "auto" ] && [ "$ZYGISK_OK" -eq 0 ]; then
     NEED_LIBRARY=1
-    {print_fn} "- Play Store Guard: Zygisk-Detach tidak aktif; lanjut otomatis ke Lapisan 2 & 3 (appstate + library.db)."
+    {print_fn} "- Play Store Guard: Zygisk-Detach inactive; automatically falling through to Layers 2 & 3 (appstate + library.db)."
   fi
 
   for DB_DIR in $DB_DIRS; do
@@ -502,7 +502,7 @@ apply_playstore_guard() {{
         if [ -n "$OUT" ]; then
           {print_fn} "- Play Store DB ($APP): $OUT"
         else
-          {print_fn} "- Play Store Guard (Lapisan 2): auto-update dimatikan di $TBL untuk $APP"
+          {print_fn} "- Play Store Guard (Layer 2): auto-update disabled in $TBL for $APP"
         fi
       done
       "$SQLITE_BIN" "$APPSTATE_DB" "PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null 2>&1 || true
@@ -521,7 +521,7 @@ apply_playstore_guard() {{
         if [ -n "$LIB_OUT" ]; then
           {print_fn} "- Play Store Library ($APP): $LIB_OUT"
         else
-          {print_fn} "- Play Store Guard (Lapisan 3): ownership Play Store dilepas untuk $APP"
+          {print_fn} "- Play Store Guard (Layer 3): Play Store ownership detached for $APP"
         fi
       done
       "$SQLITE_BIN" "$LIB_DB" "PRAGMA wal_checkpoint(TRUNCATE);" >/dev/null 2>&1 || true
@@ -626,13 +626,13 @@ pub fn build_module_scripts(
 SKIPUNZIP=0
 
 if [ "${{BOOTMODE:-false}}" = "false" ]; then
-  ui_print "- Pemasangan lewat TWRP tidak didukung"
-  ui_print "- Pasang modul ini melalui Magisk / KernelSU / APatch Manager"
-  abort "- Membatalkan pemasangan !!"
+  ui_print "- Installing via TWRP is not supported"
+  ui_print "- Flash this module using Magisk / KernelSU / APatch Manager"
+  abort "- Aborting installation !!"
 fi
 
 MANIFEST="$MODPATH/app_manifest.tsv"
-[ -f "$MANIFEST" ] || abort "- app_manifest.tsv tidak ditemukan di modul!"
+[ -f "$MANIFEST" ] || abort "- app_manifest.tsv not found in module!"
 AUTO_LAUNCH="{auto_launch}"
 
 unmount_pkg() {{
@@ -661,7 +661,7 @@ install_base_apk_for() {{
     done
   fi
   [ -n "$BASE_APK" ] || return 1
-  ui_print "- Memasang APK dasar $TARGET_PKG v$TARGET_VER..."
+  ui_print "- Installing base APK $TARGET_PKG v$TARGET_VER..."
   SESSION=$(pm install-create -r -d 2>/dev/null | grep -oE '[0-9]+' | head -n 1 || true)
   if [ -n "$SESSION" ]; then
     SIZE=$(stat -c '%s' "$BASE_APK" 2>/dev/null || wc -c < "$BASE_APK" 2>/dev/null | tr -d ' \n')
@@ -695,7 +695,7 @@ MOUNTED_COUNT=0
 while IFS='|' read -r PKGNAME RVAPPVER RVREL STOCKREL; do
   [ -n "$PKGNAME" ] || continue
   RVAPK="$MODPATH/$RVREL"
-  ui_print "- Memasang $PKGNAME v$RVAPPVER (via bind-mount)..."
+  ui_print "- Installing $PKGNAME v$RVAPPVER (via bind-mount)..."
   unmount_pkg "$PKGNAME"
 
   STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
@@ -703,28 +703,28 @@ while IFS='|' read -r PKGNAME RVAPPVER RVREL STOCKREL; do
 
   if [ -z "$STOCKAPPVER" ] || [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
     if ! install_base_apk_for "$PKGNAME" "$RVAPPVER" "$STOCKREL"; then
-      ui_print "- APK dasar $PKGNAME v$RVAPPVER belum terpasang (terpasang: ${{STOCKAPPVER:-tidak ada}}, split count: $PKGCOUNT)"
-      abort "- Pasang APK stok v$RVAPPVER terlebih dahulu atau ekspor ulang modul dengan APK dasar!"
+      ui_print "- Base APK $PKGNAME v$RVAPPVER is not installed yet (installed: ${{STOCKAPPVER:-none}}, split count: $PKGCOUNT)"
+      abort "- Install stock APK v$RVAPPVER first or re-export the module with Base APK included!"
     fi
     STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
     PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
   fi
 
   if [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
-    ui_print "- Versi atau tipe APK tidak cocok untuk $PKGNAME: terpasang=$STOCKAPPVER (count=$PKGCOUNT), target=$RVAPPVER"
-    abort "- Membatalkan pemasangan agar aplikasi tidak crash !!"
+    ui_print "- APK version or type mismatch for $PKGNAME: installed=$STOCKAPPVER (count=$PKGCOUNT), target=$RVAPPVER"
+    abort "- Aborting installation to prevent app crashes !!"
   fi
 
-  [ -f "$RVAPK" ] || abort "- APK hasil patch tidak ditemukan: $RVAPK"
+  [ -f "$RVAPK" ] || abort "- Patched APK not found: $RVAPK"
   STOCKAPK=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-  [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || abort "- Jalur base.apk target $PKGNAME tidak ditemukan!"
+  [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || abort "- Target base.apk path for $PKGNAME not found!"
 
   unmount_pkg "$PKGNAME"
   chmod 644 "$RVAPK"
   chown system:system "$RVAPK" 2>/dev/null || true
   chcon u:object_r:apk_data_file:s0 "$RVAPK" 2>/dev/null || true
-  mount -o bind "$RVAPK" "$STOCKAPK" || abort "- Gagal melakukan bind-mount ke $STOCKAPK"
-  [ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || abort "- Verifikasi inode bind-mount gagal untuk $PKGNAME!"
+  mount -o bind "$RVAPK" "$STOCKAPK" || abort "- Failed to bind-mount onto $STOCKAPK"
+  [ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || abort "- Bind-mount inode verification failed for $PKGNAME!"
   am force-stop "$PKGNAME" 2>/dev/null || true
   MOUNTED_COUNT=$((MOUNTED_COUNT + 1))
   [ -n "$FIRST_PKG" ] || FIRST_PKG="$PKGNAME"
@@ -732,7 +732,7 @@ done < "$MANIFEST"
 
 touch "$MODPATH/skip_mount"
 if [ -e /data/local/tmp/magisk ]; then
-  ui_print "- TempRoot terdeteksi; mode wait_until_login diaktifkan saat boot."
+  ui_print "- TempRoot detected; wait_until_login enabled on boot."
   touch "$MODPATH/.temproot"
 fi
 
@@ -742,9 +742,9 @@ fi
 apply_playstore_guard
 
 chmod 755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/uninstall.sh" 2>/dev/null || true
-ui_print "- Bind-mount aktif dan terverifikasi ($MOUNTED_COUNT aplikasi)!"
+ui_print "- Bind-mount active and verified ($MOUNTED_COUNT app(s))!"
 if [ "$AUTO_LAUNCH" = "1" ] && [ -n "$FIRST_PKG" ]; then
-  ui_print "- Membuka $FIRST_PKG dalam 2 detik..."
+  ui_print "- Opening $FIRST_PKG in 2 seconds..."
   sleep 2
   monkey -p "$FIRST_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
 fi
@@ -789,13 +789,13 @@ log_msg() {{
     sleep 3
   fi
 
-  [ -f "$MANIFEST" ] || {{ log_msg "[Error] app_manifest.tsv tidak ditemukan"; exit 1; }}
+  [ -f "$MANIFEST" ] || {{ log_msg "[Error] app_manifest.tsv not found"; exit 1; }}
 
   MOUNTED=0
   while IFS='|' read -r PKGNAME RVAPPVER RVREL STOCKREL; do
     [ -n "$PKGNAME" ] || continue
     RVAPK="$MODPATH/$RVREL"
-    [ -f "$RVAPK" ] || {{ log_msg "[Skip] $RVAPK tidak ada"; continue; }}
+    [ -f "$RVAPK" ] || {{ log_msg "[Skip] $RVAPK does not exist"; continue; }}
 
     STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
     PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
@@ -821,12 +821,12 @@ log_msg() {{
     fi
 
     if [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
-      log_msg "[Error] Versi $PKGNAME tidak cocok (terpasang=$STOCKAPPVER, modul=$RVAPPVER, split=$PKGCOUNT)"
+      log_msg "[Error] Version mismatch for $PKGNAME (installed=$STOCKAPPVER, module=$RVAPPVER, split=$PKGCOUNT)"
       continue
     fi
 
     STOCKAPK=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-    [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ log_msg "[Error] Path $PKGNAME tidak ditemukan"; continue; }}
+    [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ log_msg "[Error] APK path for $PKGNAME not found"; continue; }}
 
     if [ "$(stat -c '%d:%i' "$RVAPK" 2>/dev/null)" != "$(stat -c '%d:%i' "$STOCKAPK" 2>/dev/null)" ]; then
       while grep -Fq " $STOCKAPK " /proc/mounts 2>/dev/null; do
@@ -835,20 +835,20 @@ log_msg() {{
       chmod 644 "$RVAPK"
       chown system:system "$RVAPK" 2>/dev/null || true
       chcon u:object_r:apk_data_file:s0 "$RVAPK" 2>/dev/null || true
-      mount -o bind "$RVAPK" "$STOCKAPK" || {{ log_msg "[Error] mount gagal untuk $PKGNAME"; continue; }}
+      mount -o bind "$RVAPK" "$STOCKAPK" || {{ log_msg "[Error] mount failed for $PKGNAME"; continue; }}
     fi
 
     if [ "$(stat -c '%d:%i' "$RVAPK" 2>/dev/null)" = "$(stat -c '%d:%i' "$STOCKAPK" 2>/dev/null)" ]; then
       am force-stop "$PKGNAME" 2>/dev/null || true
       MOUNTED=$((MOUNTED + 1))
-      log_msg "[OK] $PKGNAME v$RVAPPVER ter-mount ($STOCKAPK)"
+      log_msg "[OK] $PKGNAME v$RVAPPVER mounted ($STOCKAPK)"
     fi
   done < "$MANIFEST"
 
   apply_playstore_guard
 
   if [ "$NOTIFY_BOOT" = "1" ] && [ "$MOUNTED" -gt 0 ]; then
-    su -lp 2000 -c "cmd notification post -S bigtext -t '$MODULE_TITLE' tag '✅ $MOUNTED aplikasi RVext aktif & siap digunakan'" >/dev/null 2>&1 || true
+    su -lp 2000 -c "cmd notification post -S bigtext -t '$MODULE_TITLE' tag '✅ $MOUNTED RVext app(s) active & ready'" >/dev/null 2>&1 || true
   fi
 ) 9>"$MODPATH/.rvx-mount.lock"
 "#,
@@ -871,20 +871,20 @@ log_msg() {{
 
 {ps_action}
 
-[ -f "$MANIFEST" ] || {{ echo "ERROR: app_manifest.tsv tidak ditemukan ($MANIFEST)"; exit 1; }}
+[ -f "$MANIFEST" ] || {{ echo "ERROR: app_manifest.tsv not found ($MANIFEST)"; exit 1; }}
 
 FIRST_PKG=""
 MOUNTED=0
 while IFS='|' read -r PKGNAME RVAPPVER RVREL STOCKREL; do
   [ -n "$PKGNAME" ] || continue
   RVAPK="$MODPATH/$RVREL"
-  [ -f "$RVAPK" ] || {{ echo "ERROR: APK modul tidak ditemukan ($RVAPK)"; continue; }}
+  [ -f "$RVAPK" ] || {{ echo "ERROR: Module APK not found ($RVAPK)"; continue; }}
 
   STOCKAPPVER=$(dumpsys package "$PKGNAME" 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1)
   PKGCOUNT=$(pm path "$PKGNAME" 2>/dev/null | grep -c '^package:' || true)
 
   echo "Package : $PKGNAME"
-  echo "Device  : ${{STOCKAPPVER:-Belum terpasang}} (split=$PKGCOUNT)"
+  echo "Device  : ${{STOCKAPPVER:-Not installed}} (split=$PKGCOUNT)"
   echo "Module  : $RVAPPVER"
 
   if [ "$STOCKAPPVER" != "$RVAPPVER" ] || [ "$PKGCOUNT" != "1" ]; then
@@ -897,20 +897,20 @@ while IFS='|' read -r PKGNAME RVAPPVER RVREL STOCKREL; do
       done
     fi
     if [ -n "$BASE_APK" ]; then
-      echo "Memasang ulang APK dasar $PKGNAME v$RVAPPVER..."
+      echo "Reinstalling base APK $PKGNAME v$RVAPPVER..."
       TMP_BASE="/data/local/tmp/rvx-action-$PKGNAME.apk"
       cp "$BASE_APK" "$TMP_BASE"
       chmod 644 "$TMP_BASE"
       pm install -r -d "$TMP_BASE" || {{ rm -f "$TMP_BASE"; continue; }}
       rm -f "$TMP_BASE"
     else
-      echo "ERROR: APK dasar tidak tersedia dan versi perangkat tidak cocok ($PKGNAME)."
+      echo "ERROR: Base APK unavailable and device version does not match ($PKGNAME)."
       continue
     fi
   fi
 
   STOCKAPK=$(pm path "$PKGNAME" 2>/dev/null | sed -n 's/^package://p' | head -n 1)
-  [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ echo "ERROR: Jalur APK target tidak ditemukan ($PKGNAME)"; continue; }}
+  [ -n "$STOCKAPK" ] && [ -f "$STOCKAPK" ] || {{ echo "ERROR: Target APK path not found ($PKGNAME)"; continue; }}
 
   while grep -Fq " $STOCKAPK " /proc/mounts 2>/dev/null; do
     umount "$STOCKAPK" 2>/dev/null || umount -l "$STOCKAPK" 2>/dev/null || break
@@ -918,8 +918,8 @@ while IFS='|' read -r PKGNAME RVAPPVER RVREL STOCKREL; do
   chmod 644 "$RVAPK"
   chown system:system "$RVAPK" 2>/dev/null || true
   chcon u:object_r:apk_data_file:s0 "$RVAPK" 2>/dev/null || true
-  mount -o bind "$RVAPK" "$STOCKAPK" || {{ echo "ERROR: Bind-mount gagal ($PKGNAME)"; continue; }}
-  [ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || {{ echo "ERROR: Inode mount tidak cocok ($PKGNAME)"; continue; }}
+  mount -o bind "$RVAPK" "$STOCKAPK" || {{ echo "ERROR: Bind-mount failed ($PKGNAME)"; continue; }}
+  [ "$(stat -c '%d:%i' "$RVAPK")" = "$(stat -c '%d:%i' "$STOCKAPK")" ] || {{ echo "ERROR: Mount inode mismatch ($PKGNAME)"; continue; }}
   am force-stop "$PKGNAME" 2>/dev/null || true
   MOUNTED=$((MOUNTED + 1))
   [ -n "$FIRST_PKG" ] || FIRST_PKG="$PKGNAME"
@@ -928,14 +928,14 @@ done < "$MANIFEST"
 apply_playstore_guard
 
 if [ "$MOUNTED" -gt 0 ]; then
-  echo "SUCCESS: $MOUNTED aplikasi berhasil di-mount!"
+  echo "SUCCESS: $MOUNTED app(s) mounted successfully!"
   if [ "${{RVX_NO_LAUNCH:-0}}" != "1" ]; then
-    echo "Membuka $FIRST_PKG..."
+    echo "Launching $FIRST_PKG..."
     sleep 1
     monkey -p "$FIRST_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
   fi
 else
-  echo "ERROR: Tidak ada aplikasi yang berhasil di-mount."
+  echo "ERROR: No apps were mounted successfully."
   exit 1
 fi
 "#,
@@ -1031,13 +1031,13 @@ pub async fn save_module_config(
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent)
             .await
-            .map_err(|e| format!("Gagal membuat folder profil modul: {}", e))?;
+            .map_err(|e| format!("Failed to create module profile folder: {}", e))?;
     }
     let bytes = serde_json::to_vec_pretty(cfg)
-        .map_err(|e| format!("Gagal serialisasi profil modul: {}", e))?;
+        .map_err(|e| format!("Failed to serialize module profile: {}", e))?;
     tokio::fs::write(&path, bytes)
         .await
-        .map_err(|e| format!("Gagal menyimpan profil modul: {}", e))
+        .map_err(|e| format!("Failed to save module profile: {}", e))
 }
 
 pub fn merge_module_config(

@@ -308,7 +308,7 @@ class ReseamHostServer(private val appContext: Context) {
             )
             val bundleProblem = inspectResponse.bundles.firstOrNull { it.problem != null }?.problem
             if (bundleProblem != null) {
-                throw IllegalStateException("Bundle .reseam rusak atau tanda tangan tidak valid: $bundleProblem")
+                throw IllegalStateException("Corrupted .reseam bundle or invalid signature: $bundleProblem")
             }
             val effectiveTrustKeys = if (trustKeys.isNotEmpty()) {
                 trustKeys
@@ -319,7 +319,7 @@ class ReseamHostServer(private val appContext: Context) {
                         JSONObject()
                             .put("type", "event")
                             .put("kind", "info")
-                            .put("message", "Menggunakan kunci penandatangan bundle (${keys.joinToString { it.take(12) + "…" }})")
+                            .put("message", "Using bundle signing key (${keys.joinToString { it.take(12) + "…" }})")
                     )
                 }
                 keys
@@ -358,7 +358,7 @@ class ReseamHostServer(private val appContext: Context) {
                 JSONObject()
                     .put("type", "event")
                     .put("kind", "info")
-                    .put("message", "Reseam Android Host: memproses ${bundlePaths.size} bundle pada ART VM")
+                    .put("message", "Reseam Android Host: processing ${bundlePaths.size} bundle(s) on ART VM")
             )
 
             val resignMaterial = postResignMaterial
@@ -509,14 +509,14 @@ class ReseamHostServer(private val appContext: Context) {
     }
 
     private fun phaseDisplayLabel(phase: PatchPhase): String = when (phase) {
-        PatchPhase.OPEN_APK -> "Membuka APK sumber"
-        PatchPhase.LOAD_BUNDLES -> "Memuat runtime & bundle patch"
-        PatchPhase.VALIDATE_PATCHES -> "Memvalidasi kompatibilitas & opsi patch"
-        PatchPhase.APPLY_PATCHES -> "Menerapkan patch bytecode & resource"
-        PatchPhase.WRITE_UNSIGNED_ARTIFACTS -> "Menulis artefak hasil patch"
-        PatchPhase.LOAD_SIGNING_KEY -> "Menyiapkan kunci penandatanganan"
-        PatchPhase.REWRITE_OUTPUT -> "Menyusun paket APK akhir"
-        PatchPhase.SIGN_ARTIFACTS -> "Menandatangani APK hasil patch"
+        PatchPhase.OPEN_APK -> "Opening source APK"
+        PatchPhase.LOAD_BUNDLES -> "Loading runtime & patch bundles"
+        PatchPhase.VALIDATE_PATCHES -> "Validating patch compatibility & options"
+        PatchPhase.APPLY_PATCHES -> "Applying bytecode & resource patches"
+        PatchPhase.WRITE_UNSIGNED_ARTIFACTS -> "Writing patched artifacts"
+        PatchPhase.LOAD_SIGNING_KEY -> "Preparing signing key"
+        PatchPhase.REWRITE_OUTPUT -> "Assembling final APK package"
+        PatchPhase.SIGN_ARTIFACTS -> "Signing patched APK"
     }
 
     private fun parsePatchOptions(
@@ -660,7 +660,7 @@ class ReseamHostServer(private val appContext: Context) {
         emit: (JSONObject) -> Unit,
     ) {
         if (!apkFile.isFile) {
-            throw IllegalStateException("APK hasil Reseam tidak ditemukan untuk penandatanganan: ${apkFile.absolutePath}")
+            throw IllegalStateException("Reseam output APK not found for signing: ${apkFile.absolutePath}")
         }
         val parent = apkFile.parentFile ?: appContext.cacheDir
         val signedTmp = File(parent, ".resign-${UUID.randomUUID()}.apk")
@@ -669,7 +669,7 @@ class ReseamHostServer(private val appContext: Context) {
                 JSONObject()
                     .put("type", "event")
                     .put("kind", "info")
-                    .put("message", "🔑 Menandatangani APK dengan ${material.sourceName} (${material.subjectName} · SHA-256 ${material.certSha256.take(12)}…)…")
+                    .put("message", "🔑 Signing APK with ${material.sourceName} (${material.subjectName} · SHA-256 ${material.certSha256.take(12)}…)…")
             )
             val signerConfig = ApkSigner.SignerConfig.Builder(
                 material.sourceName,
@@ -688,7 +688,7 @@ class ReseamHostServer(private val appContext: Context) {
                 .sign()
 
             if (!signedTmp.isFile || signedTmp.length() <= 0L) {
-                throw IllegalStateException("ApkSigner tidak menghasilkan APK bertanda tangan yang valid.")
+                throw IllegalStateException("ApkSigner did not produce a valid signed APK.")
             }
             if (apkFile.exists() && !apkFile.delete()) {
                 signedTmp.inputStream().use { input ->
@@ -722,7 +722,7 @@ class ReseamHostServer(private val appContext: Context) {
         if (keystorePath.isNotEmpty()) {
             val ksFile = File(keystorePath)
             if (!ksFile.isFile) {
-                throw IllegalStateException("Berkas keystore tidak ditemukan: $keystorePath")
+                throw IllegalStateException("Keystore file not found: $keystorePath")
             }
             val ksBytes = ksFile.readBytes()
             val ext = ksFile.extension.lowercase()
@@ -758,7 +758,7 @@ class ReseamHostServer(private val appContext: Context) {
             }
 
             val ks = openedStore
-                ?: throw IllegalStateException("Gagal membuka keystore (${ksFile.name}): periksa format berkas (.keystore/.p12/.jks) atau kata sandi.")
+                ?: throw IllegalStateException("Failed to open keystore (${ksFile.name}): check file format (.keystore/.p12/.jks) or password.")
 
             val alias = if (keystoreAlias.isNotEmpty()) {
                 keystoreAlias
@@ -766,7 +766,7 @@ class ReseamHostServer(private val appContext: Context) {
                 ks.aliases().toList().firstOrNull { ks.isKeyEntry(it) } ?: ""
             }
             if (alias.isEmpty() || !ks.containsAlias(alias)) {
-                throw IllegalStateException("Alias kunci tidak ditemukan di dalam keystore (${ksFile.name}).")
+                throw IllegalStateException("Key alias not found in keystore (${ksFile.name}).")
             }
 
             val entryPasses = if (keystoreEntryPassword.isNotEmpty()) {
@@ -786,20 +786,20 @@ class ReseamHostServer(private val appContext: Context) {
                 }
             }
             val unlockedKey = privateKey
-                ?: throw IllegalStateException("Gagal membuka kunci privat pada alias '$alias' di ${ksFile.name}.")
+                ?: throw IllegalStateException("Failed to unlock private key for alias '$alias' in ${ksFile.name}.")
             val chain = ks.getCertificateChain(alias)
                 ?.mapNotNull { it as? X509Certificate }
                 ?.takeIf { it.isNotEmpty() }
                 ?: listOfNotNull(ks.getCertificate(alias) as? X509Certificate)
             val cert = chain.firstOrNull()
-                ?: throw IllegalStateException("Sertifikat X.509 tidak ditemukan pada alias '$alias'.")
+                ?: throw IllegalStateException("X.509 certificate not found for alias '$alias'.")
             val certBytes = cert.encoded
             val certSha = sha256Hex(certBytes)
             val subjectName = cert.subjectX500Principal.name
 
             if (isEcP256Key(unlockedKey)) {
                 val privBytes = unlockedKey.encoded
-                    ?: throw IllegalStateException("Kunci privat ECDSA tidak mendukung ekspor PKCS#8.")
+                    ?: throw IllegalStateException("ECDSA private key does not support PKCS#8 export.")
                 val cacheDir = File(appContext.filesDir, "reseam-signing").apply { mkdirs() }
                 val prefix = "ks-${certSha.take(16)}"
                 val pk8File = File(cacheDir, "$prefix.pk8")
@@ -815,7 +815,7 @@ class ReseamHostServer(private val appContext: Context) {
                     JSONObject()
                         .put("type", "event")
                         .put("kind", "info")
-                        .put("message", "🔑 Tanda tangan APK: $subjectName (SHA-256 ${certSha.take(12)}…) dari ${ksFile.name}")
+                        .put("message", "🔑 APK Signature: $subjectName (SHA-256 ${certSha.take(12)}…) from ${ksFile.name}")
                 )
                 return SigningIdentity.Files(pk8File.absolutePath, derFile.absolutePath) to null
             }
@@ -826,7 +826,7 @@ class ReseamHostServer(private val appContext: Context) {
                 JSONObject()
                     .put("type", "event")
                     .put("kind", "info")
-                    .put("message", "🔑 Menyiapkan tanda tangan ${unlockedKey.algorithm} ($subjectName · SHA-256 ${certSha.take(12)}…) dari ${ksFile.name}")
+                    .put("message", "🔑 Preparing ${unlockedKey.algorithm} signature ($subjectName · SHA-256 ${certSha.take(12)}…) from ${ksFile.name}")
             )
             val material = ResolvedKeystoreMaterial(
                 privateKey = unlockedKey,

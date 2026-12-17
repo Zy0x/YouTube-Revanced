@@ -13,13 +13,13 @@ function renderAppCardsWithConfigStatus() {
   const query = STATE.homeAppQuery || '';
   const apps = (STATE.availableApps || []).filter(app => `${app.name} ${app.packageName}`.toLowerCase().includes(query));
   const count = document.getElementById('homeAppCount');
-  if (count) count.textContent = `${apps.length} aplikasi`;
+  if (count) count.textContent = `${apps.length} apps`;
   if (!apps.length) {
     const empty = document.createElement('p');
     empty.className = 'wizard-patch-empty home-app-empty';
     empty.textContent = query
-      ? 'Tidak ada aplikasi yang cocok. Coba kata lain.'
-      : 'Aplikasi belum tersedia. Periksa koneksi dan sumber patch, lalu coba lagi.';
+      ? 'No matching apps found. Try another keyword.'
+      : 'Apps unavailable yet. Check your connection and patch sources, then try again.';
     container.appendChild(empty);
   }
   const createCard = app => {
@@ -29,7 +29,7 @@ function renderAppCardsWithConfigStatus() {
     card.className = 'morphe-app-card';
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `Konfigurasi ${app.name}`);
+    card.setAttribute('aria-label', `Configure ${app.name}`);
 
     const statusBadge = isConfigured
       ? `<span class="badge-configured">Terkonfigurasi</span>`
@@ -50,7 +50,7 @@ function renderAppCardsWithConfigStatus() {
         <p class="yt-card-sub">${escapeHtml(subText)}</p>
       </div>
       ${isConfigured ? `
-        <button type="button" class="btn-card-edit" title="Edit konfigurasi aplikasi ini" aria-label="Ubah konfigurasi">⋮</button>
+        <button type="button" class="btn-card-edit" title="Edit this app configuration" aria-label="Edit configuration">⋮</button>
       ` : `
         <div class="app-card-arrow">›</div>
       `}
@@ -94,7 +94,7 @@ function renderAppCardsWithConfigStatus() {
     const loadMore = document.createElement('button');
     loadMore.type = 'button';
     loadMore.className = 'wizard-app-load-more';
-    loadMore.textContent = `Muat berikutnya · ${apps.length - end} tersisa`;
+    loadMore.textContent = `Load more · ${apps.length - end} remaining`;
     loadMore.addEventListener('click', appendBatch, { once: true });
     container.appendChild(loadMore);
 
@@ -120,14 +120,14 @@ async function openAppSetupWizard(pkgId) {
   try {
     const selected = await selectPatchSource(saved.source);
     if (STATE.currentApp?.packageName !== pkgId) return;
-    if (!selected) throw new Error('Sumber tidak tersedia');
+    if (!selected) throw new Error('Source unavailable');
     const ready = await selectPatchChannel(saved.patchTag);
-    if (!ready) throw new Error('Rilis tidak tersedia');
+    if (!ready) throw new Error('Release unavailable');
     if (STATE.currentApp?.packageName !== pkgId) return;
     applySavedAppConfig(saved);
     goToWizardStep(8);
   } catch (_) {
-    showRvxToast('Periksa kembali sumber dan rilis konfigurasi tersimpan.');
+    showRvxToast('Review the saved source and release configuration.');
     goToWizardStep(2);
   }
 }
@@ -213,25 +213,25 @@ function updatePreflightDoctor({ force = false } = {}) {
   const note = document.getElementById('doctorStatusNote');
   const retry = document.getElementById('btnRetryDiagnostics');
   if (!badge) return;
-  badge.textContent = 'Memeriksa…';
+  badge.textContent = 'Checking…';
   badge.className = 'doctor-badge doctor-badge-checking';
   if (retry) retry.disabled = true;
-  if (note) note.textContent = 'Memeriksa kemampuan lingkungan ini.';
+  if (note) note.textContent = 'Checking capabilities of this environment.';
   const ids = { jre: 'Jre', engine: 'Engine', root: 'Root', storage: 'Storage', microg: 'Microg' };
   const applyRow = (key, row) => {
     setText(`doc${ids[key]}Text`, row.text);
     const dot = document.getElementById(`doc${ids[key]}Dot`);
     if (dot) dot.className = `doc-dot ${{ ready: 'dot-green', attention: 'dot-yellow', neutral: 'dot-gray', unknown: 'dot-gray' }[row.state]}`;
   };
-  Object.keys(ids).forEach(key => applyRow(key, { text: 'Memeriksa…', state: 'unknown' }));
+  Object.keys(ids).forEach(key => applyRow(key, { text: 'Checking…', state: 'unknown' }));
   let data = null;
   let error = '';
   try {
     if (window.RVX_RUNTIME?.allowsNativeBridge) {
       const response = await fetch(`${STATE.daemonUrl}/api/v1/system/status`, { headers: daemonAuthHeaders(), signal: rvxTimeoutSignal(4000) });
-      if (!response.ok) throw new Error('Helper perangkat belum terhubung.');
+      if (!response.ok) throw new Error('Device helper is not connected.');
       data = await response.json();
-      if (data.web_runtime !== 'local-daemon') throw new Error('Helper perangkat tidak dapat diverifikasi.');
+      if (data.web_runtime !== 'local-daemon') throw new Error('Device helper could not be verified.');
       STATE.daemonStatus = data;
       STATE.daemonOnline = true;
     }
@@ -244,25 +244,25 @@ function updatePreflightDoctor({ force = false } = {}) {
     if (window.RVXNativeBridge?.isPackageInstalled) nativeMicrog = Boolean(window.RVXNativeBridge.isPackageInstalled('app.revanced.android.gms') || window.RVXNativeBridge.isPackageInstalled('com.mgoogle.android.gms'));
   } catch (_) { /* An unavailable bridge is unknown, never ready. */ }
   const engine = typeof getActivePatchEngine === 'function' ? getActivePatchEngine() : 'morphe';
-  setText('docEngineLabel', engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe');
+  setText('docEngineLabel', engine === 'reseam' ? 'Reseam Engine' : 'Morphe Engine');
   const report = RVX_UI.diagnostics(data, { mode: STATE.targetMode, packageName: STATE.currentApp?.packageName, nativeRoot, nativeMicrog, engine });
   Object.entries(report.rows).forEach(([key, row]) => applyRow(key, row));
   badge.textContent = report.label;
   badge.className = `doctor-badge doctor-badge-${report.state === 'ready' ? 'ready' : report.state === 'attention' ? 'warning' : 'neutral'}`;
-  badge.setAttribute('aria-label', `Status kesiapan: ${report.label}`);
+  badge.setAttribute('aria-label', `Readiness status: ${report.label}`);
   if (note) note.textContent = error
-    ? `${error} Periksa koneksi helper, lalu coba lagi.`
-    : data ? 'Status diambil langsung dari perangkat. Pemeriksaan ini tidak memulai build.'
-    : 'Pemeriksaan perangkat hanya tersedia melalui aplikasi atau WebUI modul.';
+    ? `${error} Check the helper connection and try again.`
+    : data ? 'Status fetched directly from the device. This check does not start a build.'
+    : 'Device checks are only available through the app or module WebUI.';
   if (!data && !window.RVX_RUNTIME?.isRootWebUI && !window.RVX_RUNTIME?.isAppEmbedded) {
     let engine = null;
     try { engine = await RVX_LOCAL_ENGINE.loadManifest(); } catch (_) {}
     if (request !== doctorRequest) return;
-    applyRow('jre', { text: 'Tidak diperlukan', state: 'neutral' });
-    applyRow('engine', { text: engine?.available === true ? 'Mesin browser tersedia' : 'Mesin browser belum tersedia', state: engine?.available === true ? 'ready' : 'attention' });
-    badge.textContent = engine?.available === true ? 'Periksa konfigurasi' : 'Build browser belum tersedia';
+    applyRow('jre', { text: 'Not required', state: 'neutral' });
+    applyRow('engine', { text: engine?.available === true ? 'Browser engine available' : 'Browser engine unavailable', state: engine?.available === true ? 'ready' : 'attention' });
+    badge.textContent = engine?.available === true ? 'Check configuration' : 'Browser build unavailable';
     badge.className = 'doctor-badge doctor-badge-warning';
-    if (note) note.textContent = 'Konfigurasi tetap dapat disiapkan dan disimpan. Untuk membuat APK, buka aplikasi atau WebUI modul pada perangkat yang didukung.';
+    if (note) note.textContent = 'Configuration can still be prepared and saved. To build an APK, open the app or module WebUI on a supported device.';
   }
   if (retry) retry.disabled = false;
   };

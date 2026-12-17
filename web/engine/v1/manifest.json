@@ -3,7 +3,7 @@
   "engineVersion": "0.1.0-contract",
   "apiVersion": "rvp-1",
   "available": false,
-  "statusMessage": "Mesin portable masih dalam tahap implementasi dan belum dapat menghasilkan APK. Gunakan Root WebUI untuk bundle MPP.",
+  "statusMessage": "Portable engine is still under development and cannot build APKs yet. Use the local WebUI for patch bundles.",
   "registryPublicKey": "",
   "variants": {
     "singleThread": null,

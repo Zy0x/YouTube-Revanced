@@ -50,12 +50,12 @@ function updateWizardNavigationState() {
     && !STATE.channelLoading
   );
   const states = [
-    ['btnWizStep1Next', Boolean(STATE.currentApp), 'Pilih aplikasi terlebih dahulu'],
-    ['btnWizStep2Next', sourceReady && Boolean(STATE.patchTag), STATE.channelLoading ? 'Sedang memverifikasi metadata sumber terpilih' : 'Pilih sumber dan saluran rilis terlebih dahulu'],
-    ['btnWizStep3Next', Boolean(STATE.currentVersion), 'Pilih versi APK terlebih dahulu'],
-    ['btnWizStep4Next', Boolean(STATE.targetMode), 'Pilih cara pemasangan terlebih dahulu'],
-    ['btnWizStep5Next', STATE.selectedPatches.size > 0, 'Pilih minimal satu fitur patch terlebih dahulu'],
-    ['btnWizStep7Next', Boolean(STATE.wizardStorageDraft?.workspace && STATE.wizardStorageDraft?.output), 'Pilih folder Workspace dan Output terlebih dahulu']
+    ['btnWizStep1Next', Boolean(STATE.currentApp), 'Select an app first'],
+    ['btnWizStep2Next', sourceReady && Boolean(STATE.patchTag), STATE.channelLoading ? 'Verifying selected source metadata' : 'Select a source and release channel first'],
+    ['btnWizStep3Next', Boolean(STATE.currentVersion), 'Select an APK version first'],
+    ['btnWizStep4Next', Boolean(STATE.targetMode), 'Select an installation method first'],
+    ['btnWizStep5Next', STATE.selectedPatches.size > 0, 'Select at least one patch feature first'],
+    ['btnWizStep7Next', Boolean(STATE.wizardStorageDraft?.workspace && STATE.wizardStorageDraft?.output), 'Select Workspace and Output folders first']
   ];
   states.forEach(([id, enabled, hint]) => {
     const button = document.getElementById(id);
@@ -165,10 +165,10 @@ function goToWizardStep(step) {
         : null
     })?.sync(false);
   }
-  const detailLabels = ['aplikasi', 'sumber patch', 'versi APK', 'cara pemasangan', 'fitur patch', 'pengaturan lanjutan', 'lokasi penyimpanan', 'tinjau pilihan'];
+  const detailLabels = ['app', 'patch source', 'APK version', 'install method', 'patch features', 'advanced settings', 'storage location', 'review choices'];
   if (refreshButton) {
-    refreshButton.setAttribute('aria-label', `Muat ulang ${detailLabels[step - 1]}`);
-    refreshButton.title = `Muat ulang ${detailLabels[step - 1]}`;
+    refreshButton.setAttribute('aria-label', `Refresh ${detailLabels[step - 1]}`);
+    refreshButton.title = `Refresh ${detailLabels[step - 1]}`;
   }
 
   // Switch Active Step Pane
@@ -230,8 +230,8 @@ function updateWizardRefreshStatus(message = '') {
   if (!status) return;
   if (message) {
     status.textContent = message;
-    status.dataset.short = (message.startsWith('Memperbarui') || message.startsWith('Memeriksa')) ? 'Memuat'
-      : message.startsWith('Gagal') ? 'Gagal' : message.startsWith('Sebagian') ? 'Limit' : '';
+    status.dataset.short = (message.startsWith('Updating') || message.startsWith('Checking')) ? 'Loading'
+      : message.startsWith('Failed') ? 'Failed' : message.startsWith('Partial') ? 'Limit' : '';
     status.title = message;
     status.classList.add('is-visible');
     return;
@@ -246,11 +246,11 @@ function updateWizardRefreshStatus(message = '') {
   }
   const updatedAt = new Date(entry.updatedAt);
   const time = `${String(updatedAt.getHours()).padStart(2, '0')}:${String(updatedAt.getMinutes()).padStart(2, '0')}`;
-  status.textContent = entry.ok === false ? 'Gagal' : entry.partial ? 'Sebagian' : `Diperbarui ${time}`;
-  status.dataset.short = entry.ok === false ? 'Gagal' : entry.partial ? 'Sebagian' : time;
+  status.textContent = entry.ok === false ? 'Failed' : entry.partial ? 'Partial' : `Updated ${time}`;
+  status.dataset.short = entry.ok === false ? 'Failed' : entry.partial ? 'Partial' : time;
   status.title = entry.ok === false
-    ? `Pembaruan gagal: ${entry.error || 'kesalahan tidak diketahui'}. Data sebelumnya tetap dipakai.`
-    : entry.partial ? `Sebagian metadata diperbarui pada ${time}.` : `Metadata terakhir diperbarui ${time}`;
+    ? `Update failed: ${entry.error || 'unknown error'}. Previous data is still used.`
+    : entry.partial ? `Partial metadata updated at ${time}.` : `Metadata last updated ${time}`;
   status.classList.add('is-visible');
 }
 
@@ -348,14 +348,14 @@ async function refreshWizardStep() {
         refreshPartial = Boolean(result.partial);
       } else {
         const source = STATE.sources.find(item => item.id === snapshot.source);
-        if (!source) throw new Error('Source terpilih sudah tidak tersedia');
+        if (!source) throw new Error('Selected source is no longer available');
         await loadSourceReleaseList(source, true);
         renderWizardSourceStep();
       }
     } else {
-      if (!snapshot.source || !snapshot.tag) throw new Error('Source atau rilis belum dipilih');
+      if (!snapshot.source || !snapshot.tag) throw new Error('Source or release not selected');
       ok = await fetchAndRenderPatches(snapshot.source, true);
-      if (!ok) throw new Error('Metadata source aktif tidak dapat diperbarui');
+      if (!ok) throw new Error('Active source metadata could not be updated');
 
       const sourceVersionStillValid = STATE.sourceVersions.some(item => item.version === snapshot.version);
       STATE.selectedExternalVersion = sourceVersionStillValid ? null : snapshot.external;
@@ -391,12 +391,12 @@ async function refreshWizardStep() {
         prepareWizardReview();
         const valid = Boolean(STATE.currentVersion && STATE.targetMode && STATE.selectedPatches.size);
         if (!valid) {
-          updateWizardBuildValidation('Ada pilihan yang sudah tidak tersedia setelah pembaruan.');
-          throw new Error('Ada pilihan yang sudah tidak tersedia. Kembali ke langkah terkait.');
+          updateWizardBuildValidation('Some selections are no longer available after the update.');
+          throw new Error('Some selections are no longer available. Go back to the relevant step.');
         }
       }
     }
-    if (!ok) throw new Error('Pembaruan gagal');
+    if (!ok) throw new Error('Update failed');
     STATE.stepRefreshState[step] = { updatedAt: Date.now(), ok: true, partial: refreshPartial };
     updateWizardRefreshStatus();
   } catch (error) {
@@ -547,21 +547,21 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     const extraCount = Number(STATE.otherVersionsTotal || STATE.otherVersions.length || 0);
     const allCount = versions.length + extraCount;
     inlineMeta.textContent = isAllTab && (activeQuery || allCount > versions.length)
-      ? `${allCount} versi ${activeQuery ? 'cocok' : 'diketahui'} · ${totalPatches} patch`
+      ? `${allCount} ${activeQuery ? 'matching' : 'known'} versions · ${totalPatches} patches`
       : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} patch`;
   }
 
   if (versions.length === 0 && !isAllTab) {
     const manifestState = STATE.sourceManifestStatus[STATE.currentSource] || {};
     if (STATE.channelLoading) {
-      container.innerHTML = '<div class="version-empty-state">Memuat metadata patch dan daftar versi APK yang didukung…</div>';
+      container.innerHTML = '<div class="version-empty-state">Loading patch metadata and supported APK versions…</div>';
     } else if (manifestState.status === 'error') {
-      container.innerHTML = `<div class="version-empty-state">${escapeHtml(manifestState.error || 'Metadata sumber gagal dimuat.')} Tekan muat ulang di pojok kanan atas untuk mencoba lagi.</div>`;
+      container.innerHTML = `<div class="version-empty-state">${escapeHtml(manifestState.error || 'Source metadata failed to load.')} Tap refresh in the top right to try again.</div>`;
     } else {
       const quickInstalledBtn = installedVer
-        ? `<button type="button" class="morphe-pill-btn morphe-pill-sky btn-sm" id="btnUseInstalledEmptyVer">Gunakan terpasang (v${escapeHtml(installedVer)})</button>`
+        ? `<button type="button" class="morphe-pill-btn morphe-pill-sky btn-sm" id="btnUseInstalledEmptyVer">Use installed (v${escapeHtml(installedVer)})</button>`
         : '';
-      container.innerHTML = `<div class="version-empty-state"><span>${escapeHtml(getSourceDisplayName(STATE.currentSource))} tidak mencantumkan daftar versi APK khusus untuk aplikasi ini.</span><div class="version-empty-actions">${quickInstalledBtn}<button type="button" class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnJumpToCatalogTab">Buka Katalog APK</button></div></div>`;
+      container.innerHTML = `<div class="version-empty-state"><span>${escapeHtml(getSourceDisplayName(STATE.currentSource))} does not list app-specific APK versions here.</span><div class="version-empty-actions">${quickInstalledBtn}<button type="button" class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnJumpToCatalogTab">Open APK Catalog</button></div></div>`;
       container.querySelector('#btnJumpToCatalogTab')?.addEventListener('click', () => selectWizardVersionTab('all'));
       container.querySelector('#btnUseInstalledEmptyVer')?.addEventListener('click', () => {
         if (typeof showExternalVersionWarning === 'function') showExternalVersionWarning(installedVer);
@@ -579,8 +579,8 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     const fullySupported = total > 0 && supported === total;
     const unsupported = supported === 0;
     const supportClass = fullySupported ? 'full' : unsupported ? 'none' : 'partial';
-    const supportLabel = fullySupported ? 'Didukung penuh' : unsupported ? 'Tidak didukung' : 'Didukung sebagian';
-    const releaseKind = item.isBeta ? 'Pra-rilis' : 'Stabil';
+    const supportLabel = fullySupported ? 'Full support' : unsupported ? 'Unsupported' : 'Partial support';
+    const releaseKind = item.isBeta ? 'Pre-release' : 'Stable';
 
     const row = document.createElement('div');
     row.className = `version-choice-row ${isSelected ? 'active' : ''} ${unsupported ? 'unsupported' : ''}`;
@@ -589,7 +589,7 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     row.setAttribute('aria-checked', isSelected ? 'true' : 'false');
     row.setAttribute('aria-disabled', unsupported ? 'true' : 'false');
     row.setAttribute('tabindex', unsupported ? '-1' : '0');
-    row.setAttribute('aria-label', `${displayVersion}, ${supportLabel}, ${supported} dari ${total} patch`);
+    row.setAttribute('aria-label', `${displayVersion}, ${supportLabel}, ${supported} of ${total} patches`);
 
     row.innerHTML = `
       <div class="version-choice-main">
@@ -597,10 +597,10 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
         <div class="version-choice-copy">
           <div class="version-choice-top">
             <span class="version-choice-number">${escapeHtml(displayVersion)}</span>
-            ${isInstalled ? '<span class="version-best-label" style="background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3)">Terpasang di HP</span>' : item.isRecommended ? '<span class="version-best-label">Direkomendasikan</span>' : ''}
+            ${isInstalled ? '<span class="version-best-label" style="background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3)">Installed on device</span>' : item.isRecommended ? '<span class="version-best-label">Recommended</span>' : ''}
             <span class="version-support-badge ${supportClass}">${supportLabel}</span>
           </div>
-          <span class="version-support-count">${supported} dari ${total} patch terverifikasi · ${releaseKind}</span>
+          <span class="version-support-count">${supported} of ${total} verified patches · ${releaseKind}</span>
         </div>
       </div>
     `;
@@ -635,8 +635,8 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
       const display = /^v/i.test(external.version) ? external.version : `v${external.version}`;
       externalCard.innerHTML = `
         <span class="external-version-mark" aria-hidden="true">!</span>
-        <span class="external-version-copy"><strong>${escapeHtml(display)}</strong><small>Kompatibilitas belum terverifikasi</small></span>
-        <span class="external-version-badge">Di luar rekomendasi source</span>
+        <span class="external-version-copy"><strong>${escapeHtml(display)}</strong><small>Compatibility unverified</small></span>
+        <span class="external-version-badge">Outside source recommendations</span>
       `;
     }
   }
@@ -644,8 +644,8 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
   const visibleCount = document.getElementById('wizardVersionVisibleCount');
   if (visibleCount) {
     visibleCount.textContent = isAllTab
-      ? `${versions.length + STATE.otherVersions.length} versi ditampilkan`
-      : `${totalVersions} versi direkomendasikan sumber`;
+      ? `${versions.length + STATE.otherVersions.length} versions shown`
+      : `${totalVersions} source-recommended versions`;
   }
   if (isAllTab) renderOtherVersionsList({ recommendedMatchesCount: versions.length });
   if (preserveScroll && scrollEl) scrollEl.scrollTop = preservedScrollTop;
@@ -782,17 +782,17 @@ function renderModeWorkspaceState() {
     ? (() => { try { return JSON.parse(window.RVXNativeBridge.getInstallCapabilities('') || '{}'); } catch (_) { return {}; } })()
     : {};
   const shizukuReadyNote = nativeCaps.shizukuRunning
-    ? (nativeCaps.shizukuPermissionGranted ? ' (Shizuku aktif untuk pasang instan)' : ' (Shizuku terdeteksi)')
+    ? (nativeCaps.shizukuPermissionGranted ? ' (Shizuku active for instant install)' : ' (Shizuku detected)')
     : '';
   setText('wizardModeHelpText', needsGms
-    ? `GmsCore diperlukan agar YouTube hasil patch dapat login ke Google. APK dipasang sebagai aplikasi terpisah tanpa akses root${shizukuReadyNote}.`
+    ? `GmsCore is required so patched YouTube can sign in to Google. The APK installs as a separate app without root access${shizukuReadyNote}.`
     : isRoot
       ? (STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
-          ? 'Akses root belum terdeteksi di perangkat ini. Anda tetap dapat mengekspor modul untuk Magisk, KernelSU, atau APatch.'
-          : 'Hasil dapat dipasang langsung atau diekspor sebagai modul untuk Magisk, KernelSU, atau APatch. Pemasangan langsung memerlukan akses root.')
+          ? 'Root access was not detected on this device. You can still export a module for Magisk, KernelSU, or APatch.'
+          : 'Output can be mounted directly or exported as a module for Magisk, KernelSU, or APatch. Direct install requires root access.')
       : isYoutube
-        ? `Tanpa patch GmsCore, login Google tidak tersedia. Aplikasi tetap dapat dipasang tanpa akses root${shizukuReadyNote}.`
-        : `APK dipasang sebagai aplikasi terpisah melalui pemasang Android tanpa modul tambahan${shizukuReadyNote}.`);
+        ? `Without the GmsCore patch, Google sign-in is unavailable. The app can still install without root access${shizukuReadyNote}.`
+        : `The APK installs as a standalone app via Android installer without extra modules${shizukuReadyNote}.`);
 }
 
 function updateModeSwitcherUI() {
@@ -804,13 +804,13 @@ function updateModeSwitcherUI() {
   const nonRootDescription = cardNonRoot?.querySelector('small');
   if (rootDescription) {
     rootDescription.textContent = STATE.daemonStatus?.is_android && STATE.daemonStatus.root_available !== true && STATE.daemonStatus.root_installer_available !== true
-      ? 'Akses root belum terdeteksi; tetap bisa ekspor modul ZIP.'
-      : 'Pasang lewat Magisk, KernelSU, atau APatch. Perlu akses root.';
+      ? 'Root access not detected; ZIP module export still works.'
+      : 'Mount via Magisk, KernelSU, or APatch. Root access required.';
   }
   if (nonRootDescription) {
     nonRootDescription.textContent = STATE.currentApp?.packageName === 'com.google.android.youtube'
-      ? 'APK terpisah. GmsCore diperlukan agar bisa login Google.'
-      : 'APK terpisah yang dipasang lewat Android. Tidak perlu akses root.';
+      ? 'Standalone APK. GmsCore required for Google sign-in.'
+      : 'Standalone APK installed via Android. No root access required.';
   }
 
   if (cardRoot && cardNonRoot) {
@@ -821,7 +821,7 @@ function updateModeSwitcherUI() {
 
     const status = document.getElementById('wizardModeStatus');
     if (status) {
-      status.textContent = isRoot ? 'Root dipilih' : isNonRoot ? 'Non-root dipilih' : 'Belum dipilih';
+      status.textContent = isRoot ? 'Root selected' : isNonRoot ? 'Non-root selected' : 'Not selected';
       status.classList.toggle('is-ready', isRoot || isNonRoot);
     }
   }
@@ -882,8 +882,8 @@ function updateWizardPatchStats(visibleCount = null) {
   updatePresetPresentation();
   if (next) {
     const destination = next.querySelector('.wizard-next-destination');
-    if (destination) destination.textContent = 'Pengaturan lanjutan';
-    else next.textContent = 'Lanjut: pengaturan lanjutan';
+    if (destination) destination.textContent = 'Advanced settings';
+    else next.textContent = 'Next: advanced settings';
   }
 }
 
@@ -895,14 +895,14 @@ function renderWizardBuildStep() {
   setText('summaryVersion', STATE.currentVersion ? `v${STATE.currentVersion}` : '—');
   setText('summarySource', getSourceDisplayName(STATE.currentSource));
   const release = getSelectedSourceRelease();
-  setText('summaryRelease', `${release?.tag_name || STATE.patchTag || '—'}${release ? release.prerelease ? ' · Pra-rilis' : ' · Stabil' : ''}`);
+  setText('summaryRelease', `${release?.tag_name || STATE.patchTag || '—'}${release ? release.prerelease ? ' · Pre-release' : ' · Stable' : ''}`);
   setText('summaryMode', STATE.targetMode === 'root'
     ? 'Root · Magisk / KernelSU / APatch'
     : STATE.targetMode === 'non-root' ? 'Non-root · APK mandiri' : '—');
   const customOptCount = typeof patchHasCustomizedOptions === 'function'
     ? (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name) && patchHasCustomizedOptions(p)).length
     : 0;
-  setText('summaryPatchesCount', `${STATE.selectedPatches.size} aktif${customOptCount ? ` · ${customOptCount} opsi diatur` : ''}`);
+  setText('summaryPatchesCount', `${STATE.selectedPatches.size} active${customOptCount ? ` · ${customOptCount} option(s) set` : ''}`);
   const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('summaryEngineLabel', isReseamEngine ? 'Mesin Reseam' : 'Mesin Morphe');
   if (typeof getMorpheEngineSummaryText === 'function') {
@@ -929,7 +929,7 @@ function updateWizardBuildValidation(message = '') {
   const valid = configValid && availability.ready && isWizardReviewReady() && STATE.buildSession.status !== 'running';
   if (buildButton) {
     buildButton.disabled = !valid;
-    buildButton.title = valid ? '' : !availability.ready ? availability.message : 'Periksa kembali pilihan konfigurasi.';
+    buildButton.title = valid ? '' : !availability.ready ? availability.message : 'Review configuration selections.';
     buildButton.setAttribute('aria-describedby', 'wizardValidationNotice');
     buildButton.classList.toggle('hidden', !availability.ready);
     const destEl = buildButton.querySelector('.wizard-next-destination');
@@ -937,12 +937,12 @@ function updateWizardBuildValidation(message = '') {
     document.getElementById('unknownSizeConsent')?.classList.toggle('is-needs-consent', Boolean(configValid && availability.ready && !STATE.wizardReviewLoading && needsConsent));
     if (destEl) {
       destEl.textContent = valid
-        ? 'Unduh resource & buat APK'
+        ? 'Download resources & build APK'
         : needsConsent
-          ? 'Setujui unduhan di atas dulu'
+          ? 'Agree to download notice above first'
           : STATE.wizardReviewLoading
-            ? 'Memeriksa resource…'
-            : 'Periksa catatan di atas dulu';
+            ? 'Checking resources…'
+            : 'Review notice above first';
     }
   }
   if (!notice) return valid;
@@ -952,7 +952,7 @@ function updateWizardBuildValidation(message = '') {
   const save = document.getElementById('btnWizardFinish');
   if (save) {
     save.disabled = !configValid;
-    save.textContent = availability.ready ? 'Simpan saja' : 'Simpan konfigurasi';
+    save.textContent = availability.ready ? 'Save only' : 'Save configuration';
     save.classList.toggle('morphe-pill-sky', !availability.ready);
     save.classList.toggle('btn-next', !availability.ready);
     save.classList.toggle('morphe-pill-outline', availability.ready);
@@ -962,11 +962,11 @@ function updateWizardBuildValidation(message = '') {
       notice.textContent = availability.message;
       return valid;
     }
-    if (STATE.buildSession.status === 'running') { notice.textContent = 'Proses patch masih berjalan. Tunggu hingga selesai.'; return false; }
+    if (STATE.buildSession.status === 'running') { notice.textContent = 'A patch process is still running. Wait for it to finish.'; return false; }
     if (configValid && availability.ready) { notice.textContent = message || getWizardReviewHint(); return valid; }
     const targetStep = missingVersion ? 3 : missingPatchSetup ? (!STATE.targetMode ? 4 : 5) : 2;
-    const label = targetStep === 3 ? 'Periksa versi APK' : targetStep === 4 ? 'Periksa cara pemasangan' : targetStep === 5 ? 'Periksa fitur patch' : 'Periksa sumber patch';
-    notice.innerHTML = `<span>${escapeHtml(message || 'Sebagian konfigurasi perlu diperiksa kembali.')}</span><button type="button">${label}</button>`;
+    const label = targetStep === 3 ? 'Check APK version' : targetStep === 4 ? 'Check install method' : targetStep === 5 ? 'Check patch features' : 'Check patch source';
+    notice.innerHTML = `<span>${escapeHtml(message || 'Some configuration items need review.')}</span><button type="button">${label}</button>`;
     notice.querySelector('button')?.addEventListener('click', () => goToWizardStep(targetStep));
   }
   return valid;

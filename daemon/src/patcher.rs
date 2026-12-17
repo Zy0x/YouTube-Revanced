@@ -176,14 +176,14 @@ async fn move_file_safe(src: &Path, dst: &Path) -> Result<(), String> {
     if let Some(parent) = dst.parent() {
         tokio::fs::create_dir_all(parent)
             .await
-            .map_err(|e| format!("Gagal membuat folder {}: {}", parent.display(), e))?;
+            .map_err(|e| format!("Failed to create folder {}: {}", parent.display(), e))?;
     }
     match tokio::fs::rename(src, dst).await {
         Ok(()) => Ok(()),
         Err(_) => {
             tokio::fs::copy(src, dst)
                 .await
-                .map_err(|e| format!("Gagal menyalin hasil ke {}: {}", dst.display(), e))?;
+                .map_err(|e| format!("Failed to copy output to {}: {}", dst.display(), e))?;
             let _ = tokio::fs::remove_file(src).await;
             Ok(())
         }
@@ -201,44 +201,44 @@ async fn write_patch_log_file(
 ) -> Result<PathBuf, String> {
     let log_path = apk_path.with_extension("log");
     let mut text = String::new();
-    text.push_str("=== RVext Patcher — Ringkasan & Log Patch ===\n");
+    text.push_str("=== RVext Patcher — Summary & Patch Log ===\n");
     text.push_str(&format!(
-        "Aplikasi        : {} -> {}\n",
+        "App             : {} -> {}\n",
         req.package_name, identity.package
     ));
-    text.push_str(&format!("Versi           : {}\n", req.target_version));
+    text.push_str(&format!("Version         : {}\n", req.target_version));
     text.push_str(&format!(
         "Mode            : {}\n",
         if req.is_root { "Root" } else { "Non-root" }
     ));
     text.push_str(&format!(
-        "Mesin           : {}\n",
+        "Engine          : {}\n",
         if is_reseam { "Reseam" } else { "Morphe" }
     ));
     text.push_str(&format!(
-        "Sumber Patch    : {} ({})\n",
+        "Patch Source    : {} ({})\n",
         req.patch_source, req.patch_tag
     ));
     text.push_str(&format!("SHA-256 Bundle  : {}\n", bundle_sha256));
     text.push_str(&format!("SHA-256 Output  : {}\n", output_sha256));
     text.push_str(&format!(
-        "Patch Aktif ({}) : {}\n",
+        "Enabled ({})    : {}\n",
         req.included_patches.len(),
         req.included_patches.join(", ")
     ));
     text.push_str(&format!(
-        "Patch Nonaktif ({}): {}\n",
+        "Disabled ({})   : {}\n",
         req.excluded_patches.len(),
         req.excluded_patches.join(", ")
     ));
-    text.push_str("\n=== Log Proses ===\n");
+    text.push_str("\n=== Process Log ===\n");
     for line in job_logs {
         text.push_str(line);
         text.push('\n');
     }
     tokio::fs::write(&log_path, text.as_bytes())
         .await
-        .map_err(|e| format!("Gagal menulis log patch {}: {}", log_path.display(), e))?;
+        .map_err(|e| format!("Failed to write patch log {}: {}", log_path.display(), e))?;
     Ok(log_path)
 }
 
@@ -282,7 +282,7 @@ pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
     }
     let mode_label = if req.is_root { "Root" } else { "Non-root" };
     state.log(format!(
-        "Memulai proses patch {} v{} ({}, sumber: {} {})",
+        "Starting patch for {} v{} ({}, source: {} {})",
         req.package_name, req.target_version, mode_label, req.patch_source, req.patch_tag
     ));
 
@@ -324,7 +324,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state,
         "apk",
         "checking",
-        "Memeriksa paket dan versi APK asli",
+        "Checking stock APK package name and version",
     );
     let stock_apk = crate::apk::locate_or_download_stock(
         state,
@@ -339,7 +339,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state,
         "apk",
         "ready",
-        "APK asli dengan paket dan versi yang dipilih sudah tervalidasi",
+        "Stock APK validated for selected package and version",
     );
 
     let bundle_url = req
@@ -369,7 +369,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
                 crate::dependencies::error(
                     "java",
                     "java_unavailable",
-                    "Runtime tidak ditemukan setelah persiapan",
+                    "Java runtime not found after preparation",
                 )
             })?;
         let cli_jar = build_dir.join("morphe-cli.jar");
@@ -438,7 +438,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
                 } else {
                     "retrying"
                 },
-                "Menyiapkan bundle rilis yang dipilih dan memeriksa integritasnya",
+                "Preparing selected patch bundle and verifying integrity",
             );
             let result = async {
                 download_file(
@@ -487,7 +487,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state,
         "bundle",
         "ready",
-        "Bundle diunduh dan strukturnya diperiksa",
+        "Bundle downloaded and structure verified",
     );
     let actual_bundle_sha256 = sha256_file(&patch_bundle_path).await?;
     state.log(format!(
@@ -495,11 +495,11 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         actual_bundle_sha256, bundle_hash_is_pinned
     ));
     state.log(format!(
-        "DEPENDENCIES_READY|APK, {}, dan struktur bundle telah diperiksa",
+        "DEPENDENCIES_READY|APK, {}, and bundle structure verified",
         if is_reseam {
-            "mesin native Reseam"
+            "native Reseam engine"
         } else {
-            "Java, mesin Morphe"
+            "Java, Morphe engine"
         }
     ));
 
@@ -510,7 +510,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     let app_out_dir = app_output_dir(&output_root, &req.package_name);
     tokio::fs::create_dir_all(&app_out_dir)
         .await
-        .map_err(|e| format!("Gagal membuat folder hasil aplikasi: {}", e))?;
+        .map_err(|e| format!("Failed to create app output folder: {}", e))?;
     let published_output = if req.is_root {
         state
             .modpath
@@ -554,7 +554,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         )
         .await
     } else {
-        Err("Tidak ada mesin patch yang siap dijalankan".to_string())
+        Err("No patch engine is ready to run".to_string())
     };
     if let Err(err) = engine_result {
         let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
@@ -564,15 +564,15 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     let candidate = output_apk.clone();
     let identity = tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&candidate))
         .await
-        .map_err(|e| format!("Validasi hasil tidak selesai: {}", e))?
-        .map_err(|e| format!("APK hasil patch tidak valid: {}", e))?;
+        .map_err(|e| format!("Output validation did not complete: {}", e))?
+        .map_err(|e| format!("Invalid patched APK: {}", e))?;
     if let Err(err) = validate_patched_identity(&identity, req) {
         let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
         return Err(err);
     }
     move_file_safe(&output_apk, &published_output)
         .await
-        .map_err(|e| format!("Hasil tervalidasi tidak dapat disimpan: {}", e))?;
+        .map_err(|e| format!("Validated output could not be saved: {}", e))?;
     let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
     let output_apk = published_output;
 
@@ -724,13 +724,13 @@ async fn execute_morphe_patch(
         let addon_path = build_dir.join("update-check.mpp");
         tokio::fs::write(&addon_path, EMBEDDED_UPDATE_CHECK_MPP)
             .await
-            .map_err(|e| format!("Gagal menyiapkan bundel Notifikasi Update GitHub: {}", e))?;
+            .map_err(|e| format!("Failed to prepare GitHub Update Notification bundle: {}", e))?;
         validate_downloaded_patch_bundle(&addon_path).await?;
         args.push("-p".to_string());
         args.push(addon_path.to_string_lossy().to_string());
         args.push("-e".to_string());
         args.push("j-hc Update Check".to_string());
-        state.log("🔔 Menyertakan add-on Notifikasi Update GitHub (j-hc Update Check)".to_string());
+        state.log("🔔 Including GitHub Update Notification add-on (j-hc Update Check)".to_string());
     }
 
     if let Some(sec_path) = &engine_opts.secondary_bundle_path {
@@ -760,7 +760,7 @@ async fn execute_morphe_patch(
                 let p = custom_path.trim();
                 if !p.is_empty() {
                     if !Path::new(p).exists() {
-                        return Err(format!("Berkas keystore kustom tidak ditemukan: {}", p));
+                        return Err(format!("Custom keystore file not found: {}", p));
                     }
                     args.push(format!("--keystore={}", p));
                     if let Some(pass) = &engine_opts.keystore_password {
@@ -854,7 +854,7 @@ async fn execute_morphe_patch(
     args.push(stock_apk.to_string_lossy().to_string());
 
     state
-        .log("PIPELINE_STAGE|patch|Menerapkan fitur patch dengan resource yang telah diverifikasi");
+        .log("PIPELINE_STAGE|patch|Applying selected patches using verified resources");
     state.log("⚡ Executing Morphe CLI patcher...");
     let mut child_cmd = crate::dependencies::java_command(java_bin);
     child_cmd
@@ -917,7 +917,7 @@ async fn execute_morphe_patch(
                 if tokio::fs::copy(&generated, &target_ks).await.is_ok() {
                     let _ = tokio::fs::remove_file(&generated).await;
                     state.log(format!(
-                        "🔑 Keystore baru disimpan secara persisten ke {}",
+                        "🔑 Saved new persistent keystore to {}",
                         target_ks.display()
                     ));
                     break;
@@ -965,7 +965,7 @@ pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
     let ws_keystore = workspace_root.join("keystore").join("morphe.keystore");
     if ws_keystore.exists() {
         state.log(format!(
-            "🔑 Menggunakan Keystore Workspace: {}",
+            "🔑 Using Workspace Keystore: {}",
             ws_keystore.display()
         ));
         return Some(ws_keystore);
@@ -988,14 +988,14 @@ pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
             }
             if tokio::fs::copy(&legacy_ks, &ws_keystore).await.is_ok() {
                 state.log(format!(
-                    "🔑 Berhasil Auto-Import Keystore dari {} -> {}",
+                    "🔑 Auto-imported Keystore from {} -> {}",
                     label,
                     ws_keystore.display()
                 ));
                 return Some(ws_keystore);
             }
             state.log(format!(
-                "🔑 Menggunakan Keystore {} langsung: {}",
+                "🔑 Using {} Keystore directly: {}",
                 label,
                 legacy_ks.display()
             ));

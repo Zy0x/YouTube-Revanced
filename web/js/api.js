@@ -67,7 +67,7 @@ async function loadSourcesAndPresets() {
 }
 
 function getSourceDisplayName(srcId) {
-  if (!srcId) return 'Belum dipilih';
+  if (!srcId) return 'Not selected';
   const found = STATE.sources.find(s => s.id === srcId);
   if (!found) return capitalize(srcId);
   return (found.name || found.id)
@@ -87,11 +87,11 @@ function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = 
   if (select) {
     const latestPre = bundleReleases.find(r => r.prerelease && !r.draft);
     const latestStable = bundleReleases.find(r => !r.prerelease && !r.draft);
-    select.innerHTML = '<option value="" selected disabled>Pilih saluran atau tag rilis</option>';
+    select.innerHTML = '<option value="" selected disabled>Select release channel or tag</option>';
     if (latestPre) {
       const optDev = document.createElement('option');
       optDev.value = 'dev';
-      optDev.textContent = `Prarilis / Pengembangan (${latestPre.tag_name})`;
+      optDev.textContent = `Pre-release / Dev (${latestPre.tag_name})`;
       select.appendChild(optDev);
     }
     if (latestStable) {
@@ -103,7 +103,7 @@ function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = 
     bundleReleases.slice(0, 10).forEach(rel => {
       const opt = document.createElement('option');
       opt.value = rel.tag_name;
-      opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Prarilis' : 'Stabil'})`;
+      opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Pre-release' : 'Stable'})`;
       select.appendChild(opt);
     });
     select.value = '';
@@ -115,8 +115,8 @@ function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = 
   }
   STATE.patchTag = '';
   STATE.preReleasePatches = false;
-  if (hint) hint.textContent = `${repo} • ${bundleReleases.length} rilis tersedia`;
-  if (versionEl) versionEl.textContent = 'Pilih rilis';
+  if (hint) hint.textContent = `${repo} • ${bundleReleases.length} releases available`;
+  if (versionEl) versionEl.textContent = 'Select release';
   refreshSourceBundleAvailability(sourceConfig);
   STATE.availableApps = getAllSupportedApps();
   if (refreshAppUi && typeof renderWizardAppStep === 'function') renderWizardAppStep();
@@ -283,13 +283,13 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
   STATE.patchReleases = [];
 
   if (select) {
-    select.innerHTML = '<option value="">Tidak ada rilis yang tersedia</option>';
+    select.innerHTML = '<option value="">No releases available</option>';
     const wizSelect = document.getElementById('wizardPatchReleaseSelect');
     if (wizSelect) {
       wizSelect.innerHTML = select.innerHTML;
     }
   }
-  if (hint) hint.textContent = 'Tidak ada data rilis dari sumber ini';
+  if (hint) hint.textContent = 'No release data from this source';
   if (versionEl) versionEl.textContent = '—';
   STATE.patchTag = '';
   sourceConfig.bundleUrl = null;
@@ -305,7 +305,7 @@ function classifyVersion(verStr) {
   const v = String(verStr).toLowerCase();
   if (v.includes('alpha')) return { label: 'Alpha', badgeClass: 'badge-alpha' };
   if (v.includes('beta') || v.includes('-b') || v.includes('.b')) return { label: 'Beta', badgeClass: 'badge-beta' };
-  if (v.includes('rc') || v.includes('pre') || v.includes('dev')) return { label: 'Pra-rilis', badgeClass: 'badge-pre' };
+  if (v.includes('rc') || v.includes('pre') || v.includes('dev')) return { label: 'Pre-release', badgeClass: 'badge-pre' };
   return { label: 'Stabil', badgeClass: 'badge-stable' };
 }
 
@@ -613,7 +613,7 @@ async function fetchAndRenderPatches(sourceId, force = false, requestContext = n
       || STATE.currentSource !== sourceId
       || STATE.patchTag !== requestContext.tag
     )) return false;
-    if (!rawList) throw new Error(STATE.sourceManifestStatus[sourceId]?.error || 'Manifest sumber tidak dapat diverifikasi');
+    if (!rawList) throw new Error(STATE.sourceManifestStatus[sourceId]?.error || 'Source manifest could not be verified');
     if (STATE.currentSource !== sourceId) return false;
     STATE.allManifestPatches = rawList;
 
@@ -623,7 +623,7 @@ async function fetchAndRenderPatches(sourceId, force = false, requestContext = n
     const curPkg = STATE.currentApp?.packageName || '';
     const exists = manifestApps.find(a => a.packageName === curPkg);
     const initialPkg = exists?.packageName;
-    if (!initialPkg) throw new Error('Sumber ini tidak kompatibel dengan aplikasi yang dipilih');
+    if (!initialPkg) throw new Error('This source is incompatible with the selected app');
 
     selectApp(initialPkg);
     return true;
@@ -812,18 +812,18 @@ async function loadDaemonSessionInfo() {
 
   if (!STATE.daemonOnline) {
     const standalone = Boolean(window.RVX_RUNTIME?.isStandalone);
-    codeEl.textContent = standalone ? 'HTML lokal' : 'Browser lokal';
+    codeEl.textContent = standalone ? 'Local HTML' : 'Local browser';
     if (hintEl) hintEl.textContent = standalone
-      ? 'Tidak ada pairing. Metadata, APK, cache, dan konfigurasi tetap berada di browser perangkat ini.'
-      : 'Tidak ada pairing atau akses localhost. Patching berjalan lokal untuk release portable yang terverifikasi.';
+      ? 'No pairing required. Metadata, APK, cache, and configuration stay on this device browser.'
+      : 'No pairing or localhost access. Patching runs locally for verified portable releases.';
     return;
   }
 
   const connected = Boolean(RVX_STORAGE.session.getItem('rvx_daemon_token'));
-  codeEl.textContent = connected ? 'Root WebUI lokal' : 'Helper lokal tidak siap';
+  codeEl.textContent = connected ? 'Local Root WebUI' : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
-    ? 'Sesi dibuat otomatis pada origin lokal ini; tidak ada kode pairing.'
-    : 'Muat ulang Root WebUI atau periksa service modul.';
+    ? 'Session created automatically on this local origin; no pairing code required.'
+    : 'Reload Root WebUI or check the module service.';
 
   const appVerEl = document.getElementById('infoAppVersion');
   if (appVerEl && STATE.daemonVersion) {
@@ -834,11 +834,11 @@ async function loadDaemonSessionInfo() {
 async function checkAppGitHubUpdates({ manual = false } = {}) {
   const statusEl = document.getElementById('infoAppUpdateStatus');
   const openBtn = document.getElementById('btnOpenAppUpdateRelease');
-  if (manual && statusEl) statusEl.textContent = 'Memeriksa rilis GitHub…';
+  if (manual && statusEl) statusEl.textContent = 'Checking GitHub releases…';
 
   try {
     if (!STATE.daemonOnline || !window.RVX_RUNTIME?.allowsNativeBridge) {
-      if (manual && statusEl) statusEl.textContent = 'Memerlukan runtime lokal untuk memeriksa pembaruan.';
+      if (manual && statusEl) statusEl.textContent = 'Requires local runtime to check for updates.';
       return null;
     }
     const now = Date.now();
@@ -861,11 +861,11 @@ async function checkAppGitHubUpdates({ manual = false } = {}) {
     const targetUrl = patcher.releaseUrl || nonRoot.releaseUrl || '';
     if (statusEl) {
       if (patcher.hasUpdate && patcher.latestVersion) {
-        statusEl.textContent = `Pembaruan tersedia: v${patcher.latestVersion}`;
+        statusEl.textContent = `Update available: v${patcher.latestVersion}`;
       } else if (nonRoot.version) {
         statusEl.textContent = `Terbaru · YT Non-root GitHub: ${nonRoot.tagName || nonRoot.version}`;
       } else {
-        statusEl.textContent = `Versi terbaru (v${patcher.currentVersion || STATE.daemonVersion || '2.2.3'})`;
+        statusEl.textContent = `Up to date (v${patcher.currentVersion || STATE.daemonVersion || '2.2.3'})`;
       }
     }
     if (openBtn) {
@@ -878,15 +878,15 @@ async function checkAppGitHubUpdates({ manual = false } = {}) {
       if (manual || notifiedVer !== patcher.latestVersion) {
         RVX_STORAGE.local.setItem('rvx_app_update_notified_ver', patcher.latestVersion);
         if (typeof showRvxToast === 'function') {
-          showRvxToast(`Pembaruan RVext Patcher v${patcher.latestVersion} tersedia di GitHub.`);
+          showRvxToast(`RVext Patcher v${patcher.latestVersion} update is available on GitHub.`);
         }
       }
     } else if (manual && typeof showRvxToast === 'function') {
-      showRvxToast('RVext Patcher sudah versi terbaru.');
+      showRvxToast('RVext Patcher is up to date.');
     }
     return data;
   } catch (err) {
-    if (manual && statusEl) statusEl.textContent = `Gagal memeriksa: ${err.message}`;
+    if (manual && statusEl) statusEl.textContent = `Check failed: ${err.message}`;
     return null;
   }
 }
@@ -945,7 +945,7 @@ async function fetchInstalledAppInfo() {
   }
 
   if (!STATE.daemonOnline) {
-    if (isCurrentRequest() && text) text.textContent = 'Pilih APK secara lokal';
+    if (isCurrentRequest() && text) text.textContent = 'Select local APK';
     return;
   }
   try {
@@ -981,10 +981,10 @@ function setEngineMode(mode) {
   const title = document.getElementById('runtimeSummaryTitle');
   const detail = document.getElementById('runtimeSummaryText');
   const isLocal = STATE.engineMode === 'local';
-  if (engineTag) engineTag.textContent = isLocal ? 'Root/native' : 'Browser lokal';
-  if (title) title.textContent = isLocal ? 'Morphe/JVM pada Root WebUI' : 'Rust/WASM di browser';
+  if (engineTag) engineTag.textContent = isLocal ? 'Root/native' : 'Local browser';
+  if (title) title.textContent = isLocal ? 'Morphe/JVM on Root WebUI' : 'Rust/WASM in browser';
   if (detail) detail.textContent = isLocal
-    ? 'Bundle MPP diproses pada perangkat melalui helper modul lokal.'
-    : 'Build hanya aktif untuk release yang memiliki artefak portable terverifikasi.';
+    ? 'MPP bundle is processed on-device via the local module helper.'
+    : 'Builds are only active for releases with verified portable artifacts.';
   syncAllSummaries();
 }

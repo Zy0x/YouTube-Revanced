@@ -769,7 +769,7 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-picker-card.is-resetting .wizard-source-header-actions { visibility: hidden; pointer-events: none; }
 #wizardStep1 .wizard-pane-header { max-width: none; margin: 0; }
 
-/* Stage 2 downstream steps: Versi APK (#3), Cara pemasangan (#4), and Fitur patch (#5). */
+/* Stage 2 downstream steps: APK Version (#3), Install method (#4), and Patch features (#5). */
 #wizardStep3 .wizard-version-compact-header, #wizardStep4 .wizard-mode-compact-header { max-width: none; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--m3-outline-variant); }
 #wizardStep3 .wizard-version-title-row, #wizardStep4 .wizard-version-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
 #wizardStep3 .wizard-version-compact-header .wizard-pane-title, #wizardStep4 .wizard-mode-compact-header .wizard-pane-title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 650; }

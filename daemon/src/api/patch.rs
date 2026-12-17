@@ -404,7 +404,7 @@ pub(crate) async fn start_patch(
         return (
             StatusCode::PRECONDITION_FAILED,
             Json(
-                json!({"error":"Rencana resource sudah kedaluwarsa atau folder/input berubah. Periksa resource kembali sebelum memulai.", "code":"plan_changed"}),
+                json!({"error":"The resource plan has expired or folders/inputs changed. Re-check resources before starting.", "code":"plan_changed"}),
             ),
         );
     }
@@ -429,7 +429,7 @@ pub(crate) async fn start_patch(
     {
         return (
             StatusCode::CONFLICT,
-            Json(json!({"error":"Proses lain masih berjalan", "code":"job_running"})),
+            Json(json!({"error":"Another process is already running", "code":"job_running"})),
         );
     }
 
@@ -467,7 +467,7 @@ pub(crate) async fn mount_apps(
     let Some(path) = payload.apk_path else {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error":"Pilih satu APK hasil build yang akan dipasang"})),
+            Json(json!({"error":"Select a built APK to install"})),
         );
     };
     match crate::root_install::install(
@@ -637,7 +637,7 @@ pub(crate) async fn export_zip(
         return (
             StatusCode::NOT_FOUND,
             Json(
-                json!({ "error": "APK hasil patch belum ditemukan. Jalankan patch terlebih dahulu atau pilih APK dari Output." }),
+                json!({ "error": "No patched APK found yet. Run patching first or select an APK from Output." }),
             ),
         );
     }
@@ -665,7 +665,7 @@ pub(crate) async fn export_zip(
                 Ok(Err(e)) => {
                     return (
                         StatusCode::BAD_REQUEST,
-                        Json(json!({ "error": format!("APK hasil patch tidak valid ({}): {}", apk_file.display(), e) })),
+                        Json(json!({ "error": format!("Invalid patched APK ({}): {}", apk_file.display(), e) })),
                     );
                 }
                 Err(e) => {
@@ -680,13 +680,13 @@ pub(crate) async fn export_zip(
         {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(json!({ "error": format!("Identitas paket atau versi APK tidak valid untuk modul ZIP ({})", identity.package) })),
+                Json(json!({ "error": format!("Invalid APK package name or version for ZIP module ({})", identity.package) })),
             );
         }
         if !seen_pkgs.insert(identity.package.clone()) {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(json!({ "error": format!("Paket duplikat dipilih untuk 1 modul: {}. Pilih maksimal 1 APK per aplikasi.", identity.package) })),
+                Json(json!({ "error": format!("Duplicate package selected in one module: {}. Pick at most 1 APK per app.", identity.package) })),
             );
         }
 
@@ -792,7 +792,7 @@ pub(crate) async fn export_zip(
             let _ = tokio::fs::remove_dir_all(&stage_root).await;
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "error": format!("Gagal menyalin APK ke paket ZIP: {}", e) })),
+                Json(json!({ "error": format!("Failed to copy APK into module ZIP: {}", e) })),
             );
         }
         if let Some(stock_src) = t.stock_apk_path.as_ref() {
@@ -841,7 +841,7 @@ pub(crate) async fn export_zip(
             }
             let stock_bundled = stock_bundled_count == targets.len();
             state.log(format!(
-                "Modul ZIP {} dibuat: {} ({} app, APK dasar {}/{})",
+                "ZIP module {} created: {} ({} app(s), base APK {}/{})",
                 module_id,
                 export_path.display(),
                 targets.len(),
@@ -865,7 +865,7 @@ pub(crate) async fn export_zip(
             )
         }
         Err(e) => {
-            state.log(format!("✗ Gagal membuat ZIP modul: {}", e));
+            state.log(format!("✗ Failed to create module ZIP: {}", e));
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("Pack failed: {}", e) })),

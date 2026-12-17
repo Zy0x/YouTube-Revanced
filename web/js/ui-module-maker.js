@@ -190,8 +190,8 @@
     const fullVer = rawVer.endsWith(suffix) || !suffix ? rawVer : `${rawVer}${suffix}`;
     const descTemplate = cfg.description || (
       selected.length > 1
-        ? 'RVext Multi-App Module: {apps} · Mount otomatis & Play Store Guard'
-        : '{app} v{version} · Sumber {source} ({tag}) · Mesin {engine} · Bind-mount & Play Store Guard oleh RVext Patcher'
+        ? 'RVext Multi-App Module: {apps} · Auto bind-mount & Play Store Guard'
+        : '{app} v{version} · Source {source} ({tag}) · Engine {engine} · Bind-mount & Play Store Guard by RVext Patcher'
     );
     const renderedDesc = renderDescriptionTokens(descTemplate, selected, fullVer);
     const lines = [
@@ -211,7 +211,7 @@
     if (!host) return;
     const list = MM_STATE.candidates;
     if (!list.length) {
-      host.innerHTML = '<div class="mm-empty-note">Belum ada APK hasil patch di folder Output. Gunakan hasil build sesi aktif atau lakukan patch terlebih dahulu.</div>';
+      host.innerHTML = '<div class="mm-empty-note">No patched APKs found in the Output folder yet. Use the active build output or patch an app first.</div>';
       return;
     }
     host.innerHTML = '';
@@ -221,7 +221,7 @@
       const checked = MM_STATE.selectedPaths.has(item.path);
       const mb = item.bytes ? `${(item.bytes / (1024 * 1024)).toFixed(1)} MB` : '';
       const modeTag = item.isRoot ? 'Root' : 'Non-Root';
-      const stockBadge = item.hasStockCache ? 'APK dasar siap' : 'Tanpa APK dasar';
+      const stockBadge = item.hasStockCache ? 'Stock APK ready' : 'No stock APK';
 
       const cb = document.createElement('input');
       cb.type = 'checkbox';
@@ -290,10 +290,10 @@
     if (typeof closeAllRvxFloatingMenus === 'function') closeAllRvxFloatingMenus();
     modal.classList.remove('hidden');
     if (typeof syncPwaHistory === 'function') syncPwaHistory();
-    setModuleMakerStatus('Memuat daftar APK dan profil modul…');
+    setModuleMakerStatus('Loading APK list and module profile…');
 
     if (!(await ensureModuleDaemonReady())) {
-      setModuleMakerStatus('Daemon lokal belum aktif. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      setModuleMakerStatus('Local daemon is not active yet. Wait for daemon connection and retry.', 'text-danger');
       renderCandidatesList();
       syncDefaultFieldsFromSelection();
       return;
@@ -316,7 +316,7 @@
       }
       setModuleMakerStatus('');
     } catch (err) {
-      setModuleMakerStatus(`Gagal memuat data modul: ${err.message}`, 'text-danger');
+      setModuleMakerStatus(`Failed to load module data: ${err.message}`, 'text-danger');
     }
 
     MM_STATE.selectedPaths.clear();
@@ -339,13 +339,13 @@
 
   async function saveProfileOnly() {
     if (!(await ensureModuleDaemonReady())) {
-      setModuleMakerStatus('Daemon lokal belum siap. Muat ulang halaman lalu coba simpan lagi.', 'text-danger');
+      setModuleMakerStatus('Local daemon is not ready yet. Reload the page and try saving again.', 'text-danger');
       return;
     }
     const cfg = readFormConfig();
     const btn = document.getElementById('btnMmSaveProfile');
     if (btn) btn.disabled = true;
-    setModuleMakerStatus('Menyimpan profil Module Maker…');
+    setModuleMakerStatus('Saving Module Maker profile…');
     try {
       const res = await fetch(`${daemonBase()}/api/v1/module/config`, {
         method: 'PUT',
@@ -355,10 +355,10 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       MM_STATE.savedConfig = cfg;
-      setModuleMakerStatus('✓ Profil Module Maker tersimpan dan otomatis dipakai untuk Root & ZIP berikutnya.', 'text-success');
+      setModuleMakerStatus('✓ Module Maker profile saved and automatically applied to future Root & ZIP builds.', 'text-success');
       if (typeof showRvxToast === 'function') showRvxToast('Profil Module Maker tersimpan!');
     } catch (err) {
-      setModuleMakerStatus(`Gagal menyimpan profil: ${err.message}`, 'text-danger');
+      setModuleMakerStatus(`Failed to save profile: ${err.message}`, 'text-danger');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -366,18 +366,18 @@
 
   async function buildModuleZipFromMaker() {
     if (!(await ensureModuleDaemonReady())) {
-      setModuleMakerStatus('Daemon lokal belum siap. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      setModuleMakerStatus('Local daemon is not ready yet. Wait for daemon connection and retry.', 'text-danger');
       return;
     }
     const selected = getSelectedCandidates();
     if (!selected.length) {
-      setModuleMakerStatus('Pilih minimal 1 APK hasil patch untuk dibuat menjadi modul ZIP.', 'text-danger');
+      setModuleMakerStatus('Select at least 1 patched APK to package as a ZIP module.', 'text-danger');
       return;
     }
     const cfg = readFormConfig();
     const btn = document.getElementById('btnMmBuildZip');
     if (btn) btn.disabled = true;
-    setModuleMakerStatus(`Mengemas modul ${cfg.moduleId || 'RVext'} (${selected.length} aplikasi)…`);
+    setModuleMakerStatus(`Packaging module ${cfg.moduleId || 'RVext'} (${selected.length} apps)…`);
     try {
       const res = await fetch(`${daemonBase()}/api/v1/patch/export-zip`, {
         method: 'POST',
@@ -390,7 +390,7 @@
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Gagal membuat modul ZIP');
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to build ZIP module');
       if (STATE.buildSession) STATE.buildSession.zipPath = data.path;
       const msg = data.updateJsonPath
         ? `Modul ZIP dibuat: ${data.path} (+ update.json)`
@@ -398,7 +398,7 @@
       setModuleMakerStatus(msg, 'text-success');
       if (typeof showRvxToast === 'function') showRvxToast(`ZIP ${data.moduleId || 'modul'} siap!`);
     } catch (err) {
-      setModuleMakerStatus(`Ekspor gagal: ${err.message}`, 'text-danger');
+      setModuleMakerStatus(`Export failed: ${err.message}`, 'text-danger');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -406,12 +406,12 @@
 
   async function installRootFromMaker() {
     if (!(await ensureModuleDaemonReady())) {
-      setModuleMakerStatus('Daemon lokal belum siap. Tunggu koneksi daemon lalu coba lagi.', 'text-danger');
+      setModuleMakerStatus('Local daemon is not ready yet. Wait for daemon connection and retry.', 'text-danger');
       return;
     }
     const selected = getSelectedCandidates();
     if (selected.length !== 1) {
-      setModuleMakerStatus('Pemasangan root langsung hanya mendukung 1 aplikasi per eksekusi.', 'text-danger');
+      setModuleMakerStatus('Direct root install only supports 1 app per run.', 'text-danger');
       return;
     }
     const cfg = readFormConfig();
@@ -430,11 +430,11 @@
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Pemasangan root gagal');
+      if (!res.ok || !data.success) throw new Error(data.error || 'Root installation failed');
       if (STATE.buildSession) STATE.buildSession.rootMounted = true;
-      setModuleMakerStatus(data.message || `Modul ${data.module_id || ''} aktif & Play Store Guard diterapkan!`, 'text-success');
+      setModuleMakerStatus(data.message || `Module ${data.module_id || ''} active & Play Store Guard applied!`, 'text-success');
     } catch (err) {
-      setModuleMakerStatus(`Pemasangan root gagal: ${err.message}`, 'text-danger');
+      setModuleMakerStatus(`Root installation failed: ${err.message}`, 'text-danger');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -463,11 +463,11 @@
         const descEl = document.getElementById('mmDescription');
         if (!descEl) return;
         if (preset === 'standard') {
-          descEl.value = '{app} v{version} · Sumber {source} ({tag}) · Mesin {engine} · Bind-mount & Play Store Guard oleh RVext Patcher';
+          descEl.value = '{app} v{version} · Source {source} ({tag}) · Engine {engine} · Bind-mount & Play Store Guard by RVext Patcher';
         } else if (preset === 'release') {
           descEl.value = '{app} ({tag}) magisk module v{version} built with RVext Patcher';
         } else if (preset === 'compact') {
-          descEl.value = 'RVext Module: {apps} · Mount otomatis & Anti-Update Play Store';
+          descEl.value = 'RVext Module: {apps} · Auto bind-mount & Play Store Update Guard';
         }
         updateModulePropPreview();
       });

@@ -85,7 +85,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun deviceDirectoryPath(uri: Uri): String {
         require(uri.authority == "com.android.externalstorage.documents") {
-            "Pilih folder pada penyimpanan perangkat. Folder cloud belum dapat digunakan oleh mesin build."
+            "Choose a folder on device storage. Cloud folders cannot be used by the build engine."
         }
         val documentId = DocumentsContract.getTreeDocumentId(uri)
         val volume = documentId.substringBefore(':')
@@ -93,12 +93,12 @@ class MainActivity : AppCompatActivity() {
         val root = if (volume.equals("primary", true)) {
             android.os.Environment.getExternalStorageDirectory()
         } else {
-            require(volume.matches(Regex("[A-Za-z0-9-]+"))) { "Volume penyimpanan tidak dikenali." }
+            require(volume.matches(Regex("[A-Za-z0-9-]+"))) { "Unrecognized storage volume." }
             File("/storage", volume)
         }.canonicalFile
         val directory = File(root, relative).canonicalFile
         require(directory == root || directory.path.startsWith(root.path + File.separator)) {
-            "Alamat folder berada di luar volume penyimpanan."
+            "Folder path is outside the storage volume."
         }
         return directory.path
     }
@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             getSharedPreferences("storage-picker", MODE_PRIVATE).edit().putString(pending.first, uri.toString()).apply()
             sendDirectoryResult(pending.second, JSONObject().put("path", path).put("uri", uri.toString()))
         } catch (error: Exception) {
-            sendDirectoryResult(pending.second, JSONObject().put("error", error.message ?: "Folder tidak dapat digunakan."))
+            sendDirectoryResult(pending.second, JSONObject().put("error", error.message ?: "Folder cannot be used."))
         }
     }
 
@@ -378,7 +378,7 @@ class MainActivity : AppCompatActivity() {
                                 finish()
                             } else {
                                 lastBackPressTime = currentTime
-                                Toast.makeText(this@MainActivity, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@MainActivity, "Press back again to exit", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -388,7 +388,7 @@ class MainActivity : AppCompatActivity() {
                         finish()
                     } else {
                         lastBackPressTime = currentTime
-                        Toast.makeText(this@MainActivity, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Press back again to exit", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -479,7 +479,7 @@ class MainActivity : AppCompatActivity() {
                     val err = JSONObject()
                         .put("ok", false)
                         .put("method", preferredMethod)
-                        .put("message", "Berkas APK atau nama paket tidak valid.")
+                        .put("message", "Invalid APK file or package name.")
                     withContext(Dispatchers.Main) {
                         if (::webView.isInitialized) {
                             webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $err }));", null)
@@ -511,7 +511,7 @@ class MainActivity : AppCompatActivity() {
                             startActivity(uninstallIntent)
                         } catch (e: Exception) {
                             pendingReinstallAfterUninstall = null
-                            Toast.makeText(this@MainActivity, "Gagal membuka penghapus paket: ${e.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Failed to open uninstaller: ${e.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                     return@launch
@@ -529,7 +529,7 @@ class MainActivity : AppCompatActivity() {
                         .put("method", chosen)
                         .put("package", pkg)
                         .put("signatureConflict", true)
-                        .put("message", "Gagal menghapus versi lama: $removeMsg")
+                        .put("message", "Failed to remove previous version: $removeMsg")
                         .put("capabilities", caps)
                     withContext(Dispatchers.Main) {
                         if (::webView.isInitialized) {
@@ -550,7 +550,7 @@ class MainActivity : AppCompatActivity() {
                     .put("method", chosen)
                     .put("package", pkg)
                     .put("signatureConflict", !ok && InstallCapabilities.isSignatureConflictOutput(msg))
-                    .put("message", if (ok) "Versi lama dihapus & APK baru berhasil dipasang." else msg)
+                    .put("message", if (ok) "Previous version removed & new APK installed successfully." else msg)
                     .put("capabilities", caps)
                 withContext(Dispatchers.Main) {
                     if (!ok) {
@@ -574,7 +574,7 @@ class MainActivity : AppCompatActivity() {
                         startActivity(shizukuIntent)
                     } else {
                         runOnUiThread {
-                            Toast.makeText(this@MainActivity, "Layanan Shizuku belum berjalan atau belum terpasang.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, "Shizuku service is not running or not installed.", Toast.LENGTH_SHORT).show()
                         }
                     }
                     false
@@ -609,7 +609,7 @@ class MainActivity : AppCompatActivity() {
                     val err = JSONObject()
                         .put("ok", false)
                         .put("method", preferredMethod)
-                        .put("message", "File APK tidak ditemukan atau berada di lokasi yang tidak diizinkan.")
+                        .put("message", "APK file not found or in a disallowed location.")
                     withContext(Dispatchers.Main) {
                         if (::webView.isInitialized) {
                             webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:smart_install_result', { detail: $err }));", null)
@@ -685,12 +685,12 @@ class MainActivity : AppCompatActivity() {
                     val file = File(filePath).canonicalFile
                     if (!file.isFile || !file.name.endsWith(".apk", ignoreCase = true) || !isAllowedUserPath(file)) {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, "APK tidak ditemukan atau berada di lokasi yang tidak diizinkan.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "APK not found or in a disallowed location.", Toast.LENGTH_LONG).show()
                         }
                         return@launch
                     }
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainActivity, "Memasang langsung dengan hak root...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Installing directly with root permissions...", Toast.LENGTH_SHORT).show()
                     }
                     val suCandidates = arrayOf("/system/bin/su", "/system/xbin/su", "/system_ext/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "su")
                     val suBin = suCandidates.firstOrNull { bin ->
@@ -711,7 +711,7 @@ class MainActivity : AppCompatActivity() {
 
                     withContext(Dispatchers.Main) {
                         if (exitCode == 0 && out.contains("Success")) {
-                            Toast.makeText(this@MainActivity, "Aplikasi berhasil dipasang dengan hak root!", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "App installed successfully with root permissions!", Toast.LENGTH_LONG).show()
                             webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:root_install_success'));", null)
                         } else {
                             val isSignatureConflict = out.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE", ignoreCase = true) ||
@@ -720,19 +720,19 @@ class MainActivity : AppCompatActivity() {
                             if (isSignatureConflict) {
                                 Toast.makeText(
                                     this@MainActivity,
-                                    "Perbedaan tanda tangan (Signature Mismatch) dengan YouTube Play Store!\nGunakan 'Metode A • Live Hot-Mount' atau aktifkan CorePatch.",
+                                    "Signature mismatch with Play Store app!\nUse 'Root Module (Bind-Mount)' or enable CorePatch.",
                                     Toast.LENGTH_LONG
                                 ).show()
                                 webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:signature_mismatch'));", null)
                             } else {
-                                Toast.makeText(this@MainActivity, "Root install gagal: $out\nMembuka installer sistem...", Toast.LENGTH_LONG).show()
+                                Toast.makeText(this@MainActivity, "Root install failed: $out\nOpening system installer...", Toast.LENGTH_LONG).show()
                                 installApk(filePath)
                             }
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainActivity, "Kesalahan root install: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "Root install error: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -745,18 +745,18 @@ class MainActivity : AppCompatActivity() {
                     val src = File(sourcePath).canonicalFile
                     if (!src.isFile || !isAllowedUserPath(src)) {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(this@MainActivity, "Berkas sumber tidak ditemukan atau berada di lokasi yang tidak diizinkan.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Source file not found or in a disallowed location.", Toast.LENGTH_LONG).show()
                         }
                         return@launch
                     }
                     val destDir = File(destDirPath)
-                    if (!destDir.exists() && !destDir.mkdirs()) throw IllegalStateException("Folder tujuan tidak dapat dibuat.")
+                    if (!destDir.exists() && !destDir.mkdirs()) throw IllegalStateException("Target folder could not be created.")
                     val canonicalDestDir = destDir.canonicalFile
                     if (!canonicalDestDir.isDirectory || !isAllowedUserPath(canonicalDestDir)) {
-                        throw SecurityException("Folder tujuan berada di lokasi yang tidak diizinkan.")
+                        throw SecurityException("Target folder is in a disallowed location.")
                     }
                     val destFile = File(canonicalDestDir, src.name).canonicalFile
-                    if (!isAllowedUserPath(destFile)) throw SecurityException("Berkas tujuan berada di lokasi yang tidak diizinkan.")
+                    if (!isAllowedUserPath(destFile)) throw SecurityException("Target file is in a disallowed location.")
 
                     val success = try {
                         if (isMove) {
@@ -764,7 +764,7 @@ class MainActivity : AppCompatActivity() {
                                 src.copyTo(destFile, overwrite = true)
                                 if (!src.delete()) {
                                     destFile.delete()
-                                    throw IllegalStateException("Berkas sumber tidak dapat dihapus setelah disalin.")
+                                    throw IllegalStateException("Source file could not be removed after copying.")
                                 }
                             }
                             true
@@ -782,15 +782,15 @@ class MainActivity : AppCompatActivity() {
 
                     withContext(Dispatchers.Main) {
                         if (success) {
-                            val actionName = if (isMove) "dipindahkan" else "disalin"
-                            Toast.makeText(this@MainActivity, "Berkas berhasil $actionName ke: ${destFile.absolutePath}", Toast.LENGTH_LONG).show()
+                            val actionName = if (isMove) "moved" else "copied"
+                            Toast.makeText(this@MainActivity, "File $actionName successfully to: ${destFile.absolutePath}", Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(this@MainActivity, "Gagal memproses berkas ke: ${destDir.absolutePath}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Failed to process file into: ${destDir.absolutePath}", Toast.LENGTH_LONG).show()
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(this@MainActivity, "Error berkas: ${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "File error: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -852,7 +852,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     startActivity(intent)
                 } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Gagal membuka tautan: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Failed to open link: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -876,7 +876,7 @@ class MainActivity : AppCompatActivity() {
                 try { directoryPickerLauncher.launch(intent) }
                 catch (error: Exception) {
                     pendingDirectoryRequest = null
-                    sendDirectoryResult(requestId, JSONObject().put("error", error.message ?: "Pemilih Files tidak tersedia."))
+                    sendDirectoryResult(requestId, JSONObject().put("error", error.message ?: "Files picker is unavailable."))
                 }
             }
         }
@@ -938,7 +938,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val file = File(filePath)
                 if (!file.exists()) {
-                    Toast.makeText(this, "File APK tidak ditemukan: $filePath", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "APK file not found: $filePath", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
 
@@ -954,7 +954,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 startActivity(intent)
             } catch (e: Exception) {
-                Toast.makeText(this, "Gagal membuka installer: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Failed to open installer: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
     }

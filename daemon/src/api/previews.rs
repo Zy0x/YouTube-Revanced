@@ -100,7 +100,7 @@ pub(crate) async fn get_option_previews(
         None => {
             return (
                 StatusCode::NOT_FOUND,
-                Json(json!({"error":"Repository source tidak tersedia", "choices":[]})),
+                Json(json!({"error":"Repository source is unavailable", "choices":[]})),
             )
                 .into_response()
         }
@@ -260,7 +260,7 @@ pub(crate) async fn upload_option_assets(
         None => {
             return (
                 StatusCode::PRECONDITION_REQUIRED,
-                Json(json!({ "error": "Pilih lokasi workspace sebelum mengunggah aset" })),
+                Json(json!({ "error": "Select a workspace location before uploading assets" })),
             )
         }
     };
@@ -291,7 +291,7 @@ pub(crate) async fn upload_option_assets(
                 if total_bytes > MAX_TOTAL {
                     return (
                         StatusCode::PAYLOAD_TOO_LARGE,
-                        Json(json!({ "error": "Total aset konfigurasi melebihi 64 MB" })),
+                        Json(json!({ "error": "Total config assets exceed 64 MB" })),
                     );
                 }
                 files.push((fallback, bytes.to_vec()));
@@ -299,7 +299,7 @@ pub(crate) async fn upload_option_assets(
             Err(error) => {
                 return (
                     StatusCode::BAD_REQUEST,
-                    Json(json!({ "error": format!("Gagal membaca aset: {}", error) })),
+                    Json(json!({ "error": format!("Failed to read asset: {}", error) })),
                 );
             }
         }
@@ -308,7 +308,7 @@ pub(crate) async fn upload_option_assets(
     if files.is_empty() {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Tidak ada berkas yang dipilih" })),
+            Json(json!({ "error": "No file selected" })),
         );
     }
     if let Err(error) = tokio::fs::create_dir_all(&upload_root).await {

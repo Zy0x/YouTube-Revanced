@@ -167,7 +167,7 @@ const DEFAULT_SOURCES = [
     avatarText: 'A',
     avatarColor: '#EF4444',
     avatarGradient: 'linear-gradient(135deg, #EF4444 0%, #991B1B 100%)',
-    description: 'Fitur kustomisasi terlengkap untuk YouTube RVX dengan update rutin paling aktif'
+    description: 'Comprehensive YouTube RVX customization features with the most active regular updates'
   },
   {
     id: 'morphe',
@@ -182,7 +182,7 @@ const DEFAULT_SOURCES = [
     avatarText: 'M',
     avatarColor: '#3B82F6',
     avatarGradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
-    description: 'Patches resmi terkurasi oleh tim ekosistem Morphe Manager'
+    description: 'Official patches curated by the Morphe Manager ecosystem team'
   },
   {
     id: 'piko',
@@ -197,7 +197,7 @@ const DEFAULT_SOURCES = [
     avatarText: 'P',
     avatarColor: '#6366F1',
     avatarGradient: 'linear-gradient(135deg, #6366F1 0%, #4338CA 100%)',
-    description: 'Patch komunitas untuk Twitter/X dan Instagram'
+    description: 'Community patches for Twitter/X and Instagram'
   }
 ];
 
@@ -656,7 +656,7 @@ function resetBrowserPatchState() {
   const panel = document.getElementById('browserApkInputPanel');
   panel?.classList.remove('is-ready');
   const status = document.getElementById('browserApkInputStatus');
-  if (status) status.textContent = 'Pilih APK yang versinya sesuai dengan konfigurasi.';
+  if (status) status.textContent = 'Select an APK whose version matches the configuration.';
 }
 
 // Initialize loaded app configs

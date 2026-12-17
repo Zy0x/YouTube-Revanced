@@ -136,7 +136,7 @@ fn safe_storage_path(state: &AppState, raw: &str, kind: &str) -> Result<PathBuf,
         .components()
         .any(|part| matches!(part, std::path::Component::ParentDir))
     {
-        return Err("Alamat folder tidak boleh memuat '..'".to_string());
+        return Err("Folder path cannot contain '..'".to_string());
     }
     let text = path.to_string_lossy().replace('\\', "/");
     if text == "/"
@@ -149,7 +149,7 @@ fn safe_storage_path(state: &AppState, raw: &str, kind: &str) -> Result<PathBuf,
     let web = state.modpath.join("web");
     let webroot = state.modpath.join("webroot");
     if path.starts_with(&web) || path.starts_with(&webroot) {
-        return Err("Folder kerja dan hasil tidak boleh berada di webroot publik".to_string());
+        return Err("Workspace and output folders cannot be placed inside the public webroot".to_string());
     }
     Ok(path)
 }
@@ -157,11 +157,11 @@ fn safe_storage_path(state: &AppState, raw: &str, kind: &str) -> Result<PathBuf,
 pub(crate) async fn ensure_writable_directory(path: &Path) -> Result<(), String> {
     tokio::fs::create_dir_all(path)
         .await
-        .map_err(|error| format!("Tidak dapat membuat folder {}: {}", path.display(), error))?;
+        .map_err(|error| format!("Failed to create folder {}: {}", path.display(), error))?;
     let marker = path.join(format!(".rvx-write-check-{}", std::process::id()));
     tokio::fs::write(&marker, b"ok").await.map_err(|error| {
         format!(
-            "Folder {} tidak dapat ditulis oleh mesin build: {}",
+            "Folder {} is not writable by the build engine: {}",
             path.display(),
             error
         )
@@ -195,7 +195,7 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
     let standalone = std::env::var("RVX_STANDALONE_APP").as_deref() == Ok("1");
     let selection = read_storage_selection(&state).await;
     let mut locations = vec![json!({
-        "id": "rvx-unified", "kind": "storage", "label": if standalone && default_workspace.starts_with(&state.modpath) { "Folder privat aplikasi (disarankan)" } else { "Folder Rvext (disarankan)" },
+        "id": "rvx-unified", "kind": "storage", "label": if standalone && default_workspace.starts_with(&state.modpath) { "App private folder (recommended)" } else { "RVext folder (recommended)" },
         "path": default_workspace.parent().unwrap_or(&default_workspace).to_string_lossy(), "recommended": true,
         "writable": storage_path_is_available(default_workspace.parent().unwrap_or(&default_workspace)),
         "availableBytes": path_available_bytes(&default_workspace)
@@ -203,7 +203,7 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
     if Path::new("/sdcard/Revancify-Xisr").exists() {
         let xisr = PathBuf::from("/sdcard/Revancify-Xisr");
         locations.push(json!({
-            "id": "xisr-unified", "kind": "storage", "label": "Folder Revancify-Xisr",
+            "id": "xisr-unified", "kind": "storage", "label": "Revancify-Xisr folder",
             "path": xisr.to_string_lossy(), "recommended": false,
             "writable": storage_path_is_available(&xisr),
             "availableBytes": path_available_bytes(&xisr)
@@ -211,7 +211,7 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
     }
     let mod_storage = state.modpath.join("storage");
     locations.push(json!({
-        "id": "module-storage", "kind": "storage", "label": if standalone { "Folder privat aplikasi" } else { "Penyimpanan modul" },
+        "id": "module-storage", "kind": "storage", "label": if standalone { "App private folder" } else { "Module storage" },
         "path": mod_storage.to_string_lossy(), "recommended": false,
         "writable": storage_path_is_available(&mod_storage),
         "availableBytes": path_available_bytes(&state.modpath)
@@ -219,19 +219,19 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
 
     // Backward compatible workspace and output entries
     locations.push(json!({
-        "id": "module-workspace", "kind": "workspace", "label": "Workspace modul",
+        "id": "module-workspace", "kind": "workspace", "label": "Module workspace",
         "path": default_workspace.to_string_lossy(), "recommended": true,
         "writable": storage_path_is_available(&default_workspace),
         "availableBytes": path_available_bytes(&default_workspace)
     }));
     locations.push(json!({
-        "id": "downloads", "kind": "output", "label": "Folder unduhan",
+        "id": "downloads", "kind": "output", "label": "Downloads folder",
         "path": default_output.to_string_lossy(), "recommended": true,
         "writable": storage_path_is_available(&default_output),
         "availableBytes": path_available_bytes(&default_output)
     }));
     locations.push(json!({
-        "id": "module-output", "kind": "output", "label": "Hasil di modul",
+        "id": "module-output", "kind": "output", "label": "Module output",
         "path": state.modpath.join("output").to_string_lossy(), "recommended": false,
         "writable": storage_path_is_available(&state.modpath.join("output")),
         "availableBytes": path_available_bytes(&state.modpath)
@@ -343,7 +343,7 @@ pub(crate) async fn browse_storage_directories(
     if query.kind != "workspace" && query.kind != "output" && query.kind != "storage" {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error": "Jenis lokasi tidak dikenal"})),
+            Json(json!({"error": "Unknown location type"})),
         )
             .into_response();
     }
@@ -353,14 +353,14 @@ pub(crate) async fn browse_storage_directories(
         .iter()
         .map(|path| {
             let name = if path == Path::new("/sdcard") {
-                "Penyimpanan perangkat"
+                "Device storage"
             } else if path == Path::new("/sdcard/Download") {
-                "Unduhan"
+                "Downloads"
             } else if path == &state.modpath {
                 if std::env::var("RVX_STANDALONE_APP").as_deref() == Ok("1") {
-                    "Data aplikasi"
+                    "App data"
                 } else {
-                    "Modul RVX"
+                    "RVext module"
                 }
             } else {
                 path.file_name()
@@ -400,7 +400,7 @@ pub(crate) async fn browse_storage_directories(
         _ => {
             return (
                 StatusCode::NOT_FOUND,
-                Json(json!({"error": "Folder tidak ditemukan"})),
+                Json(json!({"error": "Folder not found"})),
             )
                 .into_response()
         }
@@ -408,7 +408,7 @@ pub(crate) async fn browse_storage_directories(
     if !path_within_roots(&current, &roots) {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({"error": "Folder berada di luar lokasi yang diizinkan"})),
+            Json(json!({"error": "Folder is outside permitted locations"})),
         )
             .into_response();
     }
@@ -440,7 +440,7 @@ pub(crate) async fn browse_storage_directories(
         Err(error) => {
             return (
                 StatusCode::FORBIDDEN,
-                Json(json!({"error": format!("Folder tidak dapat dibaca: {}", error)})),
+                Json(json!({"error": format!("Folder is not readable: {}", error)})),
             )
                 .into_response()
         }
@@ -491,7 +491,7 @@ pub(crate) async fn save_storage_selection(
                 .and_then(|workspace| {
                     safe_storage_path(&state, output, "Output").map(|output| (workspace, output))
                 }),
-            _ => Err("Pilih folder Workspace dan Output terlebih dahulu".to_string()),
+            _ => Err("Select Workspace and Output folders first".to_string()),
         }
     } else {
         let unified = match input
@@ -502,7 +502,7 @@ pub(crate) async fn save_storage_selection(
             Some("custom-storage") => input
                 .storage_path
                 .as_deref()
-                .ok_or_else(|| "Pilih folder penyimpanan".to_string())
+                .ok_or_else(|| "Select a storage folder".to_string())
                 .and_then(|path| safe_storage_path(&state, path, "Storage")),
             Some("module-storage" | "module-workspace") => Ok(state.modpath.join("storage")),
             Some("xisr-unified") => Ok(PathBuf::from("/sdcard/Revancify-Xisr")),
@@ -510,7 +510,7 @@ pub(crate) async fn save_storage_selection(
                 Ok(PathBuf::from("/sdcard/Download/RVX-Patcher"))
             }
             Some("rvx-unified") | None => Ok(default_workspace.clone()),
-            Some(_) => Err("Pilihan penyimpanan tidak dikenal".to_string()),
+            Some(_) => Err("Unknown storage selection".to_string()),
         };
         unified.map(|path| {
             let is_default_ws = path == default_workspace;
@@ -594,7 +594,7 @@ pub(crate) async fn file_operation(
         Err(_) => {
             return (
                 StatusCode::NOT_FOUND,
-                Json(json!({"error": "Berkas sumber tidak ditemukan"})),
+                Json(json!({"error": "Source file not found"})),
             )
                 .into_response();
         }
@@ -602,7 +602,7 @@ pub(crate) async fn file_operation(
     if !src.is_file() || !is_user_storage_path(&state, &src).await {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({ "error": "Berkas sumber tidak berada di penyimpanan pengguna yang diizinkan" })),
+            Json(json!({ "error": "Source file is outside permitted user storage" })),
         )
             .into_response();
     }
@@ -611,7 +611,7 @@ pub(crate) async fn file_operation(
         None => {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Nama berkas tidak valid" })),
+                Json(json!({ "error": "Invalid file name" })),
             )
                 .into_response();
         }
@@ -625,7 +625,7 @@ pub(crate) async fn file_operation(
     if let Err(error) = tokio::fs::create_dir_all(&dest_unchecked).await {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({"error": format!("Folder tujuan tidak dapat dibuat: {error}")})),
+            Json(json!({"error": format!("Target folder could not be created: {error}")})),
         )
             .into_response();
     }
@@ -634,13 +634,13 @@ pub(crate) async fn file_operation(
         Err(_) => {
             return (
                 StatusCode::FORBIDDEN,
-                Json(json!({"error": "Folder tujuan tidak dapat dibuka"})),
+                Json(json!({"error": "Target folder could not be opened"})),
             )
                 .into_response()
         }
     };
     if !dest_dir.is_dir() || !is_user_storage_path(&state, &dest_dir).await {
-        return (StatusCode::FORBIDDEN, Json(json!({"error": "Folder tujuan tidak berada di penyimpanan pengguna yang diizinkan"}))).into_response();
+        return (StatusCode::FORBIDDEN, Json(json!({"error": "Target folder is outside permitted user storage"}))).into_response();
     }
 
     let dest_file = dest_dir.join(filename);
@@ -651,7 +651,7 @@ pub(crate) async fn file_operation(
     {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({"error": "Berkas tujuan berupa symlink dan tidak dapat ditimpa"})),
+            Json(json!({"error": "Destination file is a symlink and cannot be overwritten"})),
         )
             .into_response();
     }
@@ -659,14 +659,14 @@ pub(crate) async fn file_operation(
     if !is_move && !payload.action.trim().eq_ignore_ascii_case("copy") {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({"error": "Aksi file tidak dikenal"})),
+            Json(json!({"error": "Unknown file action"})),
         )
             .into_response();
     }
 
     let op_res = if is_move {
         state.log(format!(
-            "📦 Memindahkan {} ke {}",
+            "📦 Moving {} to {}",
             src.display(),
             dest_file.display()
         ));
@@ -682,7 +682,7 @@ pub(crate) async fn file_operation(
         }
     } else {
         state.log(format!(
-            "📋 Menyalin {} ke {}",
+            "📋 Copying {} to {}",
             src.display(),
             dest_file.display()
         ));
@@ -695,8 +695,8 @@ pub(crate) async fn file_operation(
     match op_res {
         Ok(_) => {
             state.log(format!(
-                "✅ Berkas berhasil di-{}: {}",
-                if is_move { "pindahkan" } else { "salin" },
+                "✅ File {} successfully: {}",
+                if is_move { "moved" } else { "copied" },
                 dest_file.display()
             ));
             (
@@ -710,11 +710,11 @@ pub(crate) async fn file_operation(
                 .into_response()
         }
         Err(e) => {
-            state.log(format!("❌ Gagal memproses berkas: {}", e));
+            state.log(format!("❌ Failed to process file: {}", e));
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({
-                    "error": format!("Gagal memproses berkas: {}", e)
+                    "error": format!("Failed to process file: {}", e)
                 })),
             )
                 .into_response()
@@ -815,7 +815,7 @@ pub(crate) async fn clean_storage_cache(
     };
 
     state.log(format!(
-        "🧹 Pembersihan berkas sampah selesai: {} dibebaskan",
+        "🧹 Cache cleanup finished: {} freed",
         formatted
     ));
 

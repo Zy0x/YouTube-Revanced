@@ -177,16 +177,16 @@ function openMicrogManagerModal() {
   const detected = detectInstalledMicrog();
   const canInspect = Boolean(window.RVXNativeBridge?.isPackageInstalled || (STATE.daemonOnline && STATE.daemonStatus?.is_android));
   if (detected) {
-    if (detectTitle) detectTitle.textContent = `Terpasang: ${detected.name}`;
-    if (detectSub) detectSub.textContent = `Paket ${detected.pkg} sudah aktif di perangkat Anda dan siap dipakai untuk login Google.`;
+    if (detectTitle) detectTitle.textContent = `Installed: ${detected.name}`;
+    if (detectSub) detectSub.textContent = `Package ${detected.pkg} is active on your device and ready for Google sign-in.`;
     if (detectIcon) detectIcon.textContent = '✓';
   } else if (!canInspect) {
-    if (detectTitle) detectTitle.textContent = 'GmsCore belum dapat diperiksa';
-    if (detectSub) detectSub.textContent = 'Buka melalui aplikasi atau WebUI modul untuk memeriksa paket yang terpasang. Anda juga dapat mengunduh GmsCore di bawah.';
+    if (detectTitle) detectTitle.textContent = 'Unable to check GmsCore yet';
+    if (detectSub) detectSub.textContent = 'Open via the app or module WebUI to inspect installed packages. You can also download GmsCore below.';
     if (detectIcon) detectIcon.textContent = 'i';
   } else {
-    if (detectTitle) detectTitle.textContent = 'GmsCore belum terpasang';
-    if (detectSub) detectSub.textContent = 'Mode Non-Root memerlukan GmsCore agar dapat login ke akun Google.';
+    if (detectTitle) detectTitle.textContent = 'GmsCore not installed';
+    if (detectSub) detectSub.textContent = 'Non-Root mode requires GmsCore to sign in to a Google account.';
     if (detectIcon) detectIcon.textContent = '!';
   }
 
@@ -264,14 +264,14 @@ function openMicrogManagerModal() {
 
 function formatMicrogBytes(bytes) {
   const n = Number(bytes || 0);
-  if (!Number.isFinite(n) || n <= 0) return 'Ukuran tidak diketahui';
+  if (!Number.isFinite(n) || n <= 0) return 'Unknown size';
   if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   if (n >= 1024) return `${(n / 1024).toFixed(0)} KB`;
   return `${n} B`;
 }
 
 function formatMicrogDate(iso) {
-  if (!iso) return 'Tanggal rilis belum tersedia';
+  if (!iso) return 'Release date unavailable';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -312,7 +312,7 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
   if (metaEl) {
     metaEl.replaceChildren();
     [
-      ['Versi', tag],
+      ['Version', tag],
       ['Tanggal Rilis', published],
       ['ID Paket', variant.pkg],
       ['Repositori', variant.repo]
@@ -332,7 +332,7 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
 
   if (notesEl) {
     const formatted = formatMicrogNotes(releaseData?.body);
-    notesEl.textContent = formatted || 'Catatan rilis belum tersedia di cache lokal. Buka halaman GitHub untuk melihat detail lengkap.';
+    notesEl.textContent = formatted || 'Release notes are not cached locally yet. Open the GitHub page to view full details.';
   }
 
   if (assetsEl) {
@@ -341,7 +341,7 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
     if (!apkAssets.length) {
       const empty = document.createElement('div');
       empty.className = 'microg-asset-size';
-      empty.textContent = 'Daftar aset APK belum termuat. Gunakan tombol Buka Rilis di GitHub di bawah.';
+      empty.textContent = 'APK asset list not loaded yet. Use the Open Release on GitHub button below.';
       assetsEl.appendChild(empty);
     } else {
       apkAssets.forEach(asset => {
@@ -361,7 +361,7 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
         const dlBtn = document.createElement('button');
         dlBtn.type = 'button';
         dlBtn.className = 'microg-asset-btn';
-        dlBtn.textContent = 'Unduh';
+        dlBtn.textContent = 'Download';
         dlBtn.onclick = () => openExternalMicrogUrl(asset.browser_download_url, `Membuka unduhan: ${asset.name}...`);
 
         row.append(info, dlBtn);
@@ -456,18 +456,18 @@ function requestRootGmsCoreConfirmation(patchName, onConfirmed) {
 
   const renderStep = () => {
     if (confirmStep === 1) {
-      if (stepEl) stepEl.textContent = 'Konfirmasi 1 dari 2 · Mode Root';
-      if (titleEl) titleEl.textContent = 'Aktifkan GmsCore di Mode Root?';
-      if (msgEl) msgEl.textContent = `Anda memilih mode pemasangan Root. Patch "${patchName}" biasanya tidak diperlukan pada mode Root dan dapat menyebabkan konflik mount atau gagal login Google.`;
-      btnCancel.textContent = 'Batal (Disarankan)';
-      btnProceed.textContent = 'Lanjut konfirmasi';
+      if (stepEl) stepEl.textContent = 'Confirmation 1 of 2 · Root Mode';
+      if (titleEl) titleEl.textContent = 'Enable GmsCore in Root Mode?';
+      if (msgEl) msgEl.textContent = `You selected Root installation mode. The "${patchName}" patch is usually unnecessary in Root mode and may cause mount conflicts or Google sign-in issues.`;
+      btnCancel.textContent = 'Cancel (Recommended)';
+      btnProceed.textContent = 'Continue confirmation';
       btnProceed.classList.remove('is-danger-confirm');
     } else {
-      if (stepEl) stepEl.textContent = 'Konfirmasi 2 dari 2 · Peringatan Akhir';
-      if (titleEl) titleEl.textContent = 'Yakin tetap mengaktifkan GmsCore?';
-      if (msgEl) msgEl.textContent = `Mengaktifkan "${patchName}" pada mode Root berisiko membuat aplikasi tidak bisa dipasang atau tidak stabil. Lanjutkan hanya jika Anda benar-benar memahami risikonya.`;
-      btnCancel.textContent = 'Batal';
-      btnProceed.textContent = 'Ya, aktifkan GmsCore';
+      if (stepEl) stepEl.textContent = 'Confirmation 2 of 2 · Final Warning';
+      if (titleEl) titleEl.textContent = 'Still enable GmsCore?';
+      if (msgEl) msgEl.textContent = `Enabling "${patchName}" in Root mode risks making the app fail to install or behave unstably. Continue only if you fully understand the risk.`;
+      btnCancel.textContent = 'Cancel';
+      btnProceed.textContent = 'Yes, enable GmsCore';
       btnProceed.classList.add('is-danger-confirm');
     }
   };

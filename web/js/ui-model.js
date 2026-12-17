@@ -64,16 +64,16 @@ const RVX_UI = (() => {
     const useReseam = engine === 'reseam';
     const rows = {
       jre: useReseam
-        ? item('Tidak diperlukan (Reseam Native)', 'neutral')
-        : data?.jre_ready === true ? item('Terverifikasi', 'ready') : data?.jre_ready === false ? item(data.jre_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi'),
+        ? item('Not required (Reseam Native)', 'neutral')
+        : data?.jre_ready === true ? item('Verified', 'ready') : data?.jre_ready === false ? item(data.jre_present ? 'Needs check' : 'Needs download', 'attention') : item('Not verified'),
       engine: useReseam
-        ? (data?.reseam_ready === true ? item('Reseam siap', 'ready') : data?.reseam_ready === false ? item(data.reseam_present ? 'Reseam perlu diperiksa' : 'Reseam tidak tersedia', 'attention') : item('Belum terverifikasi'))
-        : (data?.cli_ready === true ? item('Terverifikasi', 'ready') : data?.cli_ready === false ? item(data.cli_present ? 'Perlu diperiksa' : 'Perlu diunduh', 'attention') : item('Belum terverifikasi')),
-      root: root === true ? item('Root terverifikasi', 'ready') : root === false ? item('Tanpa akses root', mode === 'root' ? 'attention' : 'neutral') : item('Belum terverifikasi'),
+        ? (data?.reseam_ready === true ? item('Reseam ready', 'ready') : data?.reseam_ready === false ? item(data.reseam_present ? 'Reseam needs check' : 'Reseam unavailable', 'attention') : item('Not verified'))
+        : (data?.cli_ready === true ? item('Verified', 'ready') : data?.cli_ready === false ? item(data.cli_present ? 'Needs check' : 'Needs download', 'attention') : item('Not verified')),
+      root: root === true ? item('Root verified', 'ready') : root === false ? item('No root access', mode === 'root' ? 'attention' : 'neutral') : item('Not verified'),
       storage: typeof bytes === 'number' && bytes > 0
-        ? item(data.storage_available_formatted ? `${data.storage_available_formatted} tersedia` : `${(bytes / 1024 ** 3).toFixed(1)} GB tersedia`, bytes >= 1024 ** 3 ? 'ready' : 'attention')
-        : item('Belum terverifikasi'),
-      microg: !needsMicrog ? item('Tidak diperlukan', 'neutral') : microg === true ? item('Terpasang', 'ready') : microg === false ? item('Belum terpasang', 'attention') : item('Belum terverifikasi')
+        ? item(data.storage_available_formatted ? `${data.storage_available_formatted} available` : `${(bytes / 1024 ** 3).toFixed(1)} GB available`, bytes >= 1024 ** 3 ? 'ready' : 'attention')
+        : item('Not verified'),
+      microg: !needsMicrog ? item('Not required', 'neutral') : microg === true ? item('Installed', 'ready') : microg === false ? item('Not installed', 'attention') : item('Not verified')
     };
     const required = [
       ...(useReseam ? [] : [rows.jre]),
@@ -84,15 +84,15 @@ const RVX_UI = (() => {
     ];
     const attention = required.filter(row => row.state === 'attention').length;
     const unknown = required.some(row => row.state === 'unknown');
-    return { rows, state: attention ? 'attention' : unknown ? 'unknown' : 'ready', label: attention ? `${attention} hal perlu diperiksa` : unknown ? 'Belum terverifikasi' : 'Siap untuk patch' };
+    return { rows, state: attention ? 'attention' : unknown ? 'unknown' : 'ready', label: attention ? `${attention} item(s) need attention` : unknown ? 'Not verified yet' : 'Ready to patch' };
   }
 
   function patchGroup(name) {
     const n = normalize(name);
-    if (/\b(ads|sponsorblock|dislike|sharing links)\b/.test(n)) return 'Iklan & privasi';
-    if (/\b(playback|player|video streams|audio|seek|volume|swipe|fullscreen|miniplayer|potoken)\b/.test(n)) return 'Pemutaran';
-    if (/\b(shorts|feed|comments|navigation|toolbar|layout|theme|branding|icon|ambient|thumbnail|start page)\b/.test(n)) return 'Tampilan';
-    return 'Lainnya';
+    if (/\b(ads|sponsorblock|dislike|sharing links)\b/.test(n)) return 'Ads & privacy';
+    if (/\b(playback|player|video streams|audio|seek|volume|swipe|fullscreen|miniplayer|potoken)\b/.test(n)) return 'Playback';
+    if (/\b(shorts|feed|comments|navigation|toolbar|layout|theme|branding|icon|ambient|thumbnail|start page)\b/.test(n)) return 'Appearance';
+    return 'Other';
   }
 
   function canStartDownload(plan, { acceptedUnknown = false, editingStorage = false, browser = false, hasApk = false } = {}) {
@@ -106,18 +106,18 @@ const RVX_UI = (() => {
     let value = typeof error === 'object' && error ? error : { message: String(error || '') };
     const marker = String(value.message || '').indexOf('DEPENDENCY_ERROR|');
     if (marker >= 0) { try { value = JSON.parse(value.message.slice(marker + 17)); } catch (_) {} }
-    const message = String(value.message || 'Proses berakhir tanpa keterangan yang cukup.');
+    const message = String(value.message || 'Process ended without sufficient details.');
     const text = message.toLowerCase();
     let dependency = value.dependency || '';
-    if (!dependency && /stock apk|apk asli|apk.*(tidak ditemukan|belum.*siap)/.test(text)) dependency = 'apk';
-    if (!dependency && /java.*(not found|tidak|gagal|permission|versi)|unsupportedclassversionerror/.test(text)) dependency = 'java';
-    if (!dependency && /storage|penyimpanan|no space left|tidak dapat ditulis/.test(text)) dependency = 'storage';
-    const names = { apk: 'APK asli', java: 'Java Runtime', cli: 'Mesin Morphe', bundle: 'Bundle patch', storage: 'Penyimpanan' };
+    if (!dependency && /stock apk|apk asli|apk.*(tidak ditemukan|belum.*siap|not found|not ready)/.test(text)) dependency = 'apk';
+    if (!dependency && /java.*(not found|tidak|gagal|permission|versi|version)|unsupportedclassversionerror/.test(text)) dependency = 'java';
+    if (!dependency && /storage|penyimpanan|no space left|tidak dapat ditulis|not writable/.test(text)) dependency = 'storage';
+    const names = { apk: 'Stock APK', java: 'Java Runtime', cli: 'Morphe Engine', bundle: 'Patch bundle', storage: 'Storage' };
     const compatibility = !dependency && /fingerprint.*(not found|failed)|patch.*(incompatible|not compatible)|unsupported.*(app version|apk version)/.test(text);
     return { message, dependency, code: value.code || (dependency ? `${dependency}_unavailable` : compatibility ? 'patch_incompatible' : 'build_failed'),
       category: dependency ? 'dependency' : compatibility ? 'compatibility' : 'unknown',
-      title: dependency ? `${names[dependency] || 'Resource'} belum siap` : 'Proses belum selesai',
-      explanation: dependency ? 'Persiapan resource belum berhasil. Periksa penyebab di bawah sebelum melanjutkan ke patch.' : compatibility ? 'Patch melaporkan ketidakcocokan dengan APK yang dipilih.' : 'Penyebab perlu diperiksa dari pesan dan log proses.' };
+      title: dependency ? `${names[dependency] || 'Resource'} not ready` : 'Process incomplete',
+      explanation: dependency ? 'Resource preparation did not complete. Check the cause below before continuing to patch.' : compatibility ? 'The patch reported a compatibility mismatch with the selected APK.' : 'Check the error message and process logs to diagnose the issue.' };
   }
 
   return Object.freeze({ preset, buildKey, ownsResult, diagnostics, patchGroup, isGms, canStartDownload, failureDiagnosis });

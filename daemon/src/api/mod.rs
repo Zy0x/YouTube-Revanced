@@ -99,7 +99,7 @@ async fn require_daemon_token(
         return (
             StatusCode::UNAUTHORIZED,
             Json(
-                json!({"error":"Sesi perangkat lokal diperlukan", "code":"local_session_required"}),
+                json!({"error":"Local device session required", "code":"local_session_required"}),
             ),
         )
             .into_response();
@@ -136,7 +136,7 @@ async fn bootstrap_session(State(state): State<AppState>, headers: HeaderMap) ->
     if !request_is_same_origin(&headers) {
         return (
             StatusCode::FORBIDDEN,
-            Json(json!({"error":"Buka WebUI lokal untuk mengakses perangkat ini", "code":"local_ui_required"})),
+            Json(json!({"error":"Open the local WebUI to access this device", "code":"local_ui_required"})),
         )
             .into_response();
     }

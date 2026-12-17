@@ -155,25 +155,25 @@ internal object InstallCapabilities {
 
     fun uninstallViaShizuku(targetPackage: String): Pair<Boolean, String> {
         val pkg = targetPackage.trim()
-        if (!isValidPackageName(pkg)) return false to "Nama paket tidak valid."
-        if (!isShizukuGranted()) return false to "Izin Shizuku belum aktif."
+        if (!isValidPackageName(pkg)) return false to "Invalid package name."
+        if (!isShizukuGranted()) return false to "Shizuku permission is not granted yet."
         val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
-            ?: return false to "Layanan binder Shizuku tidak tersedia."
+            ?: return false to "Shizuku binder service is unavailable."
         var proc: IRemoteProcess? = null
         return try {
             proc = service.newProcess(arrayOf("cmd", "package", "uninstall", pkg), null, null)
-                ?: return false to "Shizuku gagal memulai proses hapus aplikasi."
+                ?: return false to "Shizuku failed to start the uninstall process."
             val stdout = ParcelFileDescriptor.AutoCloseInputStream(proc.inputStream).bufferedReader().readText()
             val stderr = ParcelFileDescriptor.AutoCloseInputStream(proc.errorStream).bufferedReader().readText()
             val code = proc.waitFor()
             val combined = "$stdout\n$stderr".trim()
             if (code == 0 && combined.contains("Success")) {
-                true to "Versi lama dihapus via Shizuku."
+                true to "Previous version uninstalled via Shizuku."
             } else {
-                false to (combined.ifBlank { "Gagal menghapus paket via Shizuku (kode $code)" })
+                false to (combined.ifBlank { "Failed to uninstall package via Shizuku (code $code)" })
             }
         } catch (t: Throwable) {
-            false to (t.message ?: "Shizuku tidak merespons.")
+            false to (t.message ?: "Shizuku did not respond.")
         } finally {
             try { proc?.destroy() } catch (_: Throwable) {}
         }
@@ -181,8 +181,8 @@ internal object InstallCapabilities {
 
     fun uninstallViaRootShell(targetPackage: String): Pair<Boolean, String> {
         val pkg = targetPackage.trim()
-        if (!isValidPackageName(pkg)) return false to "Nama paket tidak valid."
-        val suBin = findSuBinary() ?: return false to "Biner su tidak ditemukan."
+        if (!isValidPackageName(pkg)) return false to "Invalid package name."
+        val suBin = findSuBinary() ?: return false to "su binary not found."
         return try {
             val proc = ProcessBuilder(suBin, "-c", "pm uninstall ${shellQuote(pkg)}").start()
             val out = proc.inputStream.bufferedReader().readText() + "\n" +
@@ -190,12 +190,12 @@ internal object InstallCapabilities {
             val code = proc.waitFor()
             val trimmed = out.trim()
             if (code == 0 && trimmed.contains("Success")) {
-                true to "Versi lama dihapus via akses root."
+                true to "Previous version uninstalled via root access."
             } else {
-                false to (trimmed.ifBlank { "Gagal menghapus paket via root (kode $code)" })
+                false to (trimmed.ifBlank { "Failed to uninstall package via root (code $code)" })
             }
         } catch (t: Throwable) {
-            false to (t.message ?: "Gagal membuka sesi root.")
+            false to (t.message ?: "Failed to open root session.")
         }
     }
 
@@ -255,10 +255,10 @@ internal object InstallCapabilities {
 
     fun installViaShizuku(apkFile: File, targetPackage: String?): Pair<Boolean, String> {
         if (!isShizukuGranted()) {
-            return false to "Izin Shizuku belum aktif."
+            return false to "Shizuku permission is not granted yet."
         }
         val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())
-            ?: return false to "Layanan binder Shizuku tidak tersedia."
+            ?: return false to "Shizuku binder service is unavailable."
         var proc: IRemoteProcess? = null
         return try {
             val size = apkFile.length()
@@ -266,7 +266,7 @@ internal object InstallCapabilities {
                 arrayOf("cmd", "package", "install", "-r", "-d", "-S", size.toString()),
                 null,
                 null,
-            ) ?: return false to "Shizuku gagal memulai proses pemasang."
+            ) ?: return false to "Shizuku failed to start the installer process."
             ParcelFileDescriptor.AutoCloseOutputStream(proc.outputStream).use { out ->
                 apkFile.inputStream().use { input ->
                     input.copyTo(out, bufferSize = 64 * 1024)
@@ -279,12 +279,12 @@ internal object InstallCapabilities {
             val combined = "$stdout\n$stderr".trim()
             if (code == 0 && combined.contains("Success")) {
                 grantAccountsViaShizuku(service, targetPackage)
-                true to "APK berhasil dipasang instan via Shizuku."
+                true to "APK installed instantaneously via Shizuku."
             } else {
-                false to (combined.ifBlank { "Shizuku install gagal (kode $code)" })
+                false to (combined.ifBlank { "Shizuku install failed (code $code)" })
             }
         } catch (t: Throwable) {
-            false to (t.message ?: "Shizuku tidak merespons.")
+            false to (t.message ?: "Shizuku did not respond.")
         } finally {
             try { proc?.destroy() } catch (_: Throwable) {}
         }
@@ -308,7 +308,7 @@ internal object InstallCapabilities {
     }
 
     fun installViaRootShell(apkFile: File, targetPackage: String?): Pair<Boolean, String> {
-        val suBin = findSuBinary() ?: return false to "Biner su tidak ditemukan."
+        val suBin = findSuBinary() ?: return false to "su binary not found."
         return try {
             val tmpPath = "/data/local/tmp/rvx_nonroot_install.apk"
             val pkg = targetPackage?.trim().orEmpty()
@@ -327,12 +327,12 @@ internal object InstallCapabilities {
             val code = proc.waitFor()
             val trimmed = out.trim()
             if (code == 0 && trimmed.contains("Success")) {
-                true to "APK berhasil dipasang instan via akses root."
+                true to "APK installed instantaneously via root access."
             } else {
-                false to (trimmed.ifBlank { "Pemasangan root gagal (kode $code)" })
+                false to (trimmed.ifBlank { "Root installation failed (code $code)" })
             }
         } catch (t: Throwable) {
-            false to (t.message ?: "Gagal membuka sesi root.")
+            false to (t.message ?: "Failed to open root session.")
         }
     }
 

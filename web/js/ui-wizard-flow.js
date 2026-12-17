@@ -41,9 +41,9 @@ function renderWizardStorageChoices() {
     if (!isDefault) allDefault = false;
     const pathEl = document.getElementById(`wizard${cap}Path`);
     const stateEl = document.getElementById(`wizard${cap}State`);
-    setText(`wizard${cap}Path`, folder?.path || folder?.label || 'Belum ada folder');
+    setText(`wizard${cap}Path`, folder?.path || folder?.label || 'No folder selected');
     pathEl?.classList?.toggle('is-empty', !folder);
-    const stateText = !folder ? 'Belum dipilih' : STATE.wizardStorageValidated ? 'Terverifikasi' : 'Dipilih';
+    const stateText = !folder ? 'Not selected' : STATE.wizardStorageValidated ? 'Verified' : 'Selected';
     setText(`wizard${cap}State`, stateText);
     stateEl?.setAttribute?.('data-state', !folder ? 'empty' : STATE.wizardStorageValidated ? 'verified' : 'selected');
     const defBtn = typeof document.querySelector === 'function' ? document.querySelector(`[data-default-folder="${kind}"]`) : null;
@@ -53,7 +53,7 @@ function renderWizardStorageChoices() {
   }
   const shortcut = document.getElementById('btnWizardDefaultFolders');
   shortcut?.classList?.toggle('is-active', allDefault);
-  setText('wizardDefaultFoldersBadge', allDefault ? '✓ Aktif' : 'Rekomendasi');
+  setText('wizardDefaultFoldersBadge', allDefault ? '✓ Active' : 'Recommended');
   document.querySelectorAll('#wizardStep7 button').forEach(button => { button.disabled = STATE.wizardStorageBusy; });
   document.getElementById('wizardStorageManual')?.classList.toggle('hidden', Boolean(window.RVXNativeBridge?.pickStorageDirectory));
   updateWizardNavigationState();
@@ -66,7 +66,7 @@ async function renderWizardStorageStep() {
   }
   renderWizardStorageChoices();
   document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
-  setText('wizardStorageStatus', 'Pilih dua folder, atau gunakan pintasan folder bawaan. Akses diperiksa saat Anda melanjutkan.');
+  setText('wizardStorageStatus', 'Select two folders, or use the default folder shortcut. Access is checked when you continue.');
   if (!STATE.daemonOnline || STATE.wizardStorageDraft) return;
   const request = ++wizardStorageRequest;
   try {
@@ -102,14 +102,14 @@ async function pickWizardFolder(kind) {
       wizardFolderHandles.set(kind, handle);
       await RVX_ARTIFACT_STORE.settings.put(`directory-${kind}`, handle).catch(() => {});
       setWizardStorageFolder(kind, { type: 'browser', label: handle.name });
-      setText('wizardStorageStatus', 'Folder dipilih melalui pemilih perangkat. Browser menyimpan akses sebagai handle, bukan alamat berkas.');
+      setText('wizardStorageStatus', 'Folder selected via device picker. The browser stores access as a handle rather than a file path.');
     } catch (error) {
-      if (error.name !== 'AbortError') setText('wizardStorageStatus', `Folder belum dipilih: ${error.message}`);
+      if (error.name !== 'AbortError') setText('wizardStorageStatus', `Folder not selected: ${error.message}`);
     }
     return;
   }
   if (STATE.daemonOnline) { await openStorageBrowser(kind); return; }
-  setText('wizardStorageStatus', 'Pemilih folder tidak tersedia pada browser ini. Gunakan aplikasi Android atau simpan pilihan folder bawaan untuk konfigurasi.');
+  setText('wizardStorageStatus', 'Folder picker is unavailable in this browser. Use the Android app or keep default folders for your configuration.');
 }
 
 window.rvxStorageDirectoryResult = function rvxStorageDirectoryResult(result) {
@@ -118,19 +118,19 @@ window.rvxStorageDirectoryResult = function rvxStorageDirectoryResult(result) {
   nativeFolderRequest = null;
   if (result.cancelled) return;
   if (result.error || !result.path) {
-    setText('wizardStorageStatus', result.error || 'Pilih folder pada penyimpanan perangkat, bukan penyedia cloud.');
+    setText('wizardStorageStatus', result.error || 'Choose a folder on device storage, not a cloud provider.');
     return;
   }
   setWizardStorageFolder(kind, { type: 'path', path: result.path, label: result.path, uri: result.uri });
-  setText('wizardStorageStatus', 'Folder dipilih. Akses tulis mesin build akan diperiksa sebelum lanjut.');
+  setText('wizardStorageStatus', 'Folder selected. Build engine write access will be checked before continuing.');
 };
 
 window.rvxStoragePermissionUpdated = async function rvxStoragePermissionUpdated(granted) {
   if (!granted) return;
   document.getElementById('btnWizardStoragePermission')?.classList.add('hidden');
   document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
-  setText('wizardStorageStatus', 'Izin akses file aktif. Memeriksa lokasi penyimpanan…');
-  if (typeof showRvxToast === 'function') showRvxToast('Izin akses file aktif.');
+  setText('wizardStorageStatus', 'File access permission granted. Checking storage location…');
+  if (typeof showRvxToast === 'function') showRvxToast('File access permission granted.');
   if (window.RVX_RUNTIME?.allowsNativeBridge && typeof checkDaemonStatus === 'function') {
     await checkDaemonStatus();
   }
@@ -147,13 +147,13 @@ async function validateWizardStorageAndContinue() {
   renderWizardStorageChoices();
   document.getElementById('btnWizardStoragePermission')?.classList.add('hidden');
   document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
-  setText('wizardStorageStatus', 'Memeriksa lokasi penyimpanan…');
+  setText('wizardStorageStatus', 'Checking storage location…');
   try {
     if ((!STATE.daemonOnline || STATE.engineMode !== 'local') && window.RVX_RUNTIME?.allowsNativeBridge && typeof checkDaemonStatus === 'function') {
       await checkDaemonStatus();
     }
     if (STATE.daemonOnline && STATE.engineMode === 'local') {
-      if (!draft.workspace.path || !draft.output.path) throw new Error('Mesin native memerlukan folder pada perangkat yang menjalankan helper. Pilih kembali melalui aplikasi atau WebUI helper.');
+      if (!draft.workspace.path || !draft.output.path) throw new Error('The native engine requires folders on the device running the helper. Re-select via the app or helper WebUI.');
       const putSelection = () => fetch(`${STATE.daemonUrl}/api/v1/storage/selection`, {
         method: 'PUT', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ workspaceId: 'custom-workspace', outputId: 'custom-output', workspacePath: draft.workspace.path, outputPath: draft.output.path })
@@ -177,7 +177,7 @@ async function validateWizardStorageAndContinue() {
         if (draft[kind].type !== 'browser') continue;
         let handle = wizardFolderHandles.get(kind);
         if (!handle) handle = (await RVX_ARTIFACT_STORE.settings.get(`directory-${kind}`))?.value;
-        if (!handle || await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error(`Pilih kembali folder ${kind === 'workspace' ? 'Workspace' : 'Output'} untuk memberi akses.`);
+        if (!handle || await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error(`Re-select the ${kind === 'workspace' ? 'Workspace' : 'Output'} folder to grant access.`);
         wizardFolderHandles.set(kind, handle);
       }
     }
@@ -185,7 +185,7 @@ async function validateWizardStorageAndContinue() {
     goToWizardStep(8);
   } catch (error) {
     document.getElementById('wizardStorageBanner')?.classList.add('is-error');
-    setText('wizardStorageStatus', `Lokasi belum siap: ${error.message}`);
+    setText('wizardStorageStatus', `Location not ready: ${error.message}`);
     if (window.RVXNativeBridge?.requestStoragePermission) document.getElementById('btnWizardStoragePermission')?.classList.remove('hidden');
   } finally {
     STATE.wizardStorageBusy = false;
@@ -204,14 +204,14 @@ function isWizardReviewReady() {
 }
 
 function getWizardReviewHint() {
-  if (STATE.wizardReviewLoading) return 'Memeriksa resource dan cache. Belum ada unduhan yang dimulai.';
+  if (STATE.wizardReviewLoading) return 'Checking resources and cache. No downloads started yet.';
   if (STATE.wizardReviewError) return STATE.wizardReviewError;
-  if (!STATE.wizardStorageDraft?.workspace || !STATE.wizardStorageDraft?.output) return 'Pilih Workspace dan Output pada tahap lokasi penyimpanan.';
-  if (STATE.engineMode === 'local' && !STATE.wizardStorageValidated) return 'Periksa akses folder pada tahap lokasi penyimpanan.';
-  if (STATE.pendingDownloadPlan?.expiresAt * 1000 <= Date.now()) return 'Pemeriksaan resource sudah kedaluwarsa. Tekan “Periksa lagi”.';
-  if (Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked) return 'Periksa dan setujui pemberitahuan ukuran berkas yang belum diketahui.';
-  if (STATE.engineMode === 'browser' && !STATE.selectedApkFile) return 'Pilih APK asli yang sesuai dengan versi konfigurasi.';
-  return 'Periksa resource sebelum memulai proses.';
+  if (!STATE.wizardStorageDraft?.workspace || !STATE.wizardStorageDraft?.output) return 'Select Workspace and Output folders in the storage location step.';
+  if (STATE.engineMode === 'local' && !STATE.wizardStorageValidated) return 'Check folder access in the storage location step.';
+  if (STATE.pendingDownloadPlan?.expiresAt * 1000 <= Date.now()) return 'Resource check expired. Tap “Re-check”.';
+  if (Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked) return 'Review and agree to the unknown file size notice.';
+  if (STATE.engineMode === 'browser' && !STATE.selectedApkFile) return 'Select a stock APK matching the configured version.';
+  return 'Review resources before starting the process.';
 }
 
 function renderWizardReviewCompatAlert() {
@@ -225,17 +225,17 @@ function renderWizardReviewCompatAlert() {
     box.className = 'review-compat-alert is-danger';
     box.innerHTML = `
       <div class="review-compat-copy">
-        <strong>Konflik Mode Root · Patch GmsCore aktif</strong>
-        <p>Anda memilih pemasangan <b>Root</b>, tetapi patch <b>${escapeHtml(gmsPatch.name)}</b> ikut aktif. Ini dapat menyebabkan gagal mount atau crash.</p>
+        <strong>Root Mode Conflict · GmsCore Patch Enabled</strong>
+        <p>You selected <b>Root</b> installation, but the <b>${escapeHtml(gmsPatch.name)}</b> patch is also enabled. This may cause mount failures or crashes.</p>
       </div>
-      <button type="button" class="storage-card-btn is-primary" id="btnReviewFixRootGms">Matikan GmsCore otomatis</button>
+      <button type="button" class="storage-card-btn is-primary" id="btnReviewFixRootGms">Disable GmsCore automatically</button>
     `;
     box.querySelector('#btnReviewFixRootGms')?.addEventListener('click', () => {
       STATE.selectedPatches.delete(gmsPatch.name);
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       if (typeof renderWizardBuildStep === 'function') renderWizardBuildStep();
       prepareWizardReview();
-      if (typeof showRvxToast === 'function') showRvxToast('Patch GmsCore dimatikan untuk mode Root.');
+      if (typeof showRvxToast === 'function') showRvxToast('GmsCore patch disabled for Root mode.');
     });
     return;
   }
@@ -244,17 +244,17 @@ function renderWizardReviewCompatAlert() {
     box.className = 'review-compat-alert is-danger';
     box.innerHTML = `
       <div class="review-compat-copy">
-        <strong>Mode Non-root · Patch GmsCore belum aktif</strong>
-        <p>Tanpa <b>${escapeHtml(gmsPatch.name)}</b>, aplikasi Non-root tidak dapat login ke akun Google.</p>
+        <strong>Non-root Mode · GmsCore Patch Disabled</strong>
+        <p>Without <b>${escapeHtml(gmsPatch.name)}</b>, Non-root builds cannot sign in to a Google account.</p>
       </div>
-      <button type="button" class="storage-card-btn is-primary" id="btnReviewEnableNonRootGms">Aktifkan GmsCore</button>
+      <button type="button" class="storage-card-btn is-primary" id="btnReviewEnableNonRootGms">Enable GmsCore</button>
     `;
     box.querySelector('#btnReviewEnableNonRootGms')?.addEventListener('click', () => {
       STATE.selectedPatches.add(gmsPatch.name);
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       if (typeof renderWizardBuildStep === 'function') renderWizardBuildStep();
       prepareWizardReview();
-      if (typeof showRvxToast === 'function') showRvxToast('Patch GmsCore diaktifkan untuk mode Non-root.');
+      if (typeof showRvxToast === 'function') showRvxToast('GmsCore patch enabled for Non-root mode.');
     });
     return;
   }
@@ -263,10 +263,10 @@ function renderWizardReviewCompatAlert() {
     box.className = 'review-compat-alert is-info';
     box.innerHTML = `
       <div class="review-compat-copy">
-        <strong>GmsCore belum terpasang di perangkat</strong>
-        <p>Mode Non-root membutuhkan aplikasi GmsCore terpasang terpisah agar dapat login Google.</p>
+        <strong>GmsCore not installed on device</strong>
+        <p>Non-root mode requires GmsCore installed separately for Google sign-in.</p>
       </div>
-      <button type="button" class="storage-card-btn" id="btnReviewInstallGms">Pasang GmsCore</button>
+      <button type="button" class="storage-card-btn" id="btnReviewInstallGms">Install GmsCore</button>
     `;
     box.querySelector('#btnReviewInstallGms')?.addEventListener('click', () => {
       if (typeof openMicrogManagerModal === 'function') openMicrogManagerModal();
@@ -282,29 +282,29 @@ function reviewDeviceDependencies() {
   const unsigned = STATE.morpheEngineOptions?.keystoreMode === 'unsigned';
   const items = [];
   if (unsigned) {
-    items.push({ label: 'Penandatanganan APK', state: 'not-needed', detail: 'APK tanpa tanda tangan. Tandatangani hasil terlebih dahulu sebelum memasangnya.' });
+    items.push({ label: 'APK signing', state: 'not-needed', detail: 'Unsigned APK. Sign the output before installing manually.' });
   }
   if (STATE.targetMode === 'non-root' && STATE.patches.some(p => STATE.selectedPatches.has(p.name) && RVX_UI.isGms(p.name))) {
-    items.push({ label: 'GmsCore di perangkat', state: STATE.daemonStatus?.microg_installed === true ? 'ready' : 'device', detail: STATE.daemonStatus?.microg_installed === true ? 'Sudah terpasang di perangkat.' : 'Diperlukan saat menggunakan APK Non-root (pasang terpisah).' });
+    items.push({ label: 'GmsCore on device', state: STATE.daemonStatus?.microg_installed === true ? 'ready' : 'device', detail: STATE.daemonStatus?.microg_installed === true ? 'Already installed on device.' : 'Required when using Non-root APK (install separately).' });
   }
   if (STATE.targetMode === 'root') {
-    items.push({ label: 'Magisk / KernelSU / APatch', state: STATE.daemonStatus?.root_available === true ? 'ready' : 'device', detail: STATE.daemonStatus?.root_available === true ? 'Akses root siap untuk pemasangan langsung.' : 'Akses root belum terdeteksi; hasil tetap bisa diekspor sebagai modul ZIP.' });
+    items.push({ label: 'Magisk / KernelSU / APatch', state: STATE.daemonStatus?.root_available === true ? 'ready' : 'device', detail: STATE.daemonStatus?.root_available === true ? 'Root access ready for direct mounting.' : 'Root access not detected; output can still be exported as a ZIP module.' });
   }
   return items;
 }
 
 function formatReviewDownloadSummary(plan) {
-  if (!plan) return 'Ukuran dan cache diperiksa melalui mesin build pada perangkat.';
+  if (!plan) return 'Sizes and cache are inspected via the on-device build engine.';
   const known = Number(plan.knownDownloadBytes || 0);
   const unknown = Number(plan.unknownSizeCount || 0);
-  if (known === 0 && unknown === 0) return 'Semua berkas sudah tersedia di cache lokal.';
-  if (known === 0 && unknown > 0) return `${unknown} berkas perlu diunduh (ukuran menyesuaikan server asal).`;
-  if (known > 0 && unknown > 0) return `${formatDownloadBytes(known)} + ${unknown} berkas ukuran dinamis perlu diunduh.`;
-  return `Total unduhan: ${formatDownloadBytes(known)}.`;
+  if (known === 0 && unknown === 0) return 'All files are already available in local cache.';
+  if (known === 0 && unknown > 0) return `${unknown} file(s) to download (size depends on origin server).`;
+  if (known > 0 && unknown > 0) return `${formatDownloadBytes(known)} + ${unknown} file(s) with dynamic size to download.`;
+  return `Total download: ${formatDownloadBytes(known)}.`;
 }
 
 function renderWizardResourcePlan(plan) {
-  const labels = { ready: 'Tersedia', cached: 'Cache lokal', download: 'Perlu diunduh', required: 'Perlu diunduh', generated: 'Dibuat saat proses', 'not-needed': 'Tidak diperlukan', unavailable: 'Belum tersedia', unverified: 'Tanpa hash sumber', 'native-only': 'Mesin native', device: 'Periksa perangkat', planned: 'Belum diperiksa' };
+  const labels = { ready: 'Available', cached: 'Local cache', download: 'Needs download', required: 'Needs download', generated: 'Created during build', 'not-needed': 'Not required', unavailable: 'Unavailable', unverified: 'No source hash', 'native-only': 'Native engine', device: 'Device check', planned: 'Not checked yet' };
   const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
   const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
@@ -313,13 +313,13 @@ function renderWizardResourcePlan(plan) {
     const detail = item.detail || (
       ['cached', 'ready'].includes(item.state)
         ? (storedBytes > 0
-            ? `${formatDownloadBytes(storedBytes)} · ${item.id === 'metadata' ? 'Tersedia di memori & cache.' : 'Tersedia di perangkat.'}`
-            : 'Menggunakan berkas yang sudah tersedia.')
+            ? `${formatDownloadBytes(storedBytes)} · ${item.id === 'metadata' ? 'Available in memory & cache.' : 'Available on device.'}`
+            : 'Using existing cached file.')
         : ['download', 'required'].includes(item.state)
           ? (downloadBytes != null && downloadBytes > 0
-              ? `${formatDownloadBytes(downloadBytes)} untuk diunduh.`
-              : 'Ukuran belum dicantumkan server asal.')
-          : 'Disiapkan pada tahap proses.'
+              ? `${formatDownloadBytes(downloadBytes)} to download.`
+              : 'Size not reported by origin server.')
+          : 'Prepared during build.'
     );
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
@@ -334,13 +334,13 @@ function renderWizardResourcePlan(plan) {
         .map(item => item.label)
         .filter(Boolean);
       consentCopy.textContent = unknownLabels.length
-        ? `Saya setuju mengunduh ${unknownLabels.join(', ')} yang ukurannya belum dicantumkan oleh server asal.`
-        : 'Saya setuju mengunduh berkas yang ukurannya belum dicantumkan oleh server asal.';
+        ? `I agree to download ${unknownLabels.join(', ')} whose file size is not reported by the origin server.`
+        : 'I agree to download files whose sizes are not reported by the origin server.';
     }
   }
   setText('downloadPlanTotal', formatReviewDownloadSummary(plan));
   const warning = document.getElementById('downloadPlanWarning');
-  warning.textContent = plan?.enoughStorage === false ? 'Ruang penyimpanan tidak cukup. Pilih folder lain atau kosongkan ruang.' : '';
+  warning.textContent = plan?.enoughStorage === false ? 'Insufficient storage space. Choose another folder or free up space.' : '';
   warning.classList.toggle('hidden', !warning.textContent);
 }
 
@@ -354,14 +354,14 @@ async function prepareWizardReview() {
   STATE.wizardReviewKey = '';
   document.getElementById('checkUnknownSizeConsent').checked = false;
   document.getElementById('unknownSizeConsent').classList.add('hidden');
-  for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Belum dipilih');
+  for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Not selected');
   setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
   if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
   renderWizardReviewCompatAlert();
   document.getElementById('browserApkInputPanel').classList.toggle('hidden', STATE.engineMode !== 'browser' || !getBuildAvailability().ready);
   document.getElementById('btnRefreshReviewResources').classList.toggle('hidden', !getBuildAvailability().ready);
-  setText('downloadPlanTotal', 'Memeriksa resource dan cache…');
+  setText('downloadPlanTotal', 'Checking resources and cache…');
   document.getElementById('downloadPlanList').innerHTML = '';
   updateWizardBuildValidation();
   try {
@@ -375,15 +375,15 @@ async function prepareWizardReview() {
     if (!getBuildAvailability().ready) {
       const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
       const items = [
-        { label: 'APK asli', detail: `${STATE.currentApp?.name || 'Aplikasi'} versi ${STATE.currentVersion || 'terpilih'}.` },
-        { label: 'Bundle patch', detail: `${getSourceDisplayName(STATE.currentSource)} · ${STATE.patchTag || 'rilis terpilih'}.` },
-        { label: isReseam ? 'Mesin Reseam' : 'Mesin Morphe', detail: isReseam ? 'Mesin native Reseam untuk menerapkan patch dan membangun APK.' : 'Mesin untuk menerapkan patch dan membangun APK.' }
+        { label: 'Stock APK', detail: `${STATE.currentApp?.name || 'App'} version ${STATE.currentVersion || 'selected'}.` },
+        { label: 'Patch bundle', detail: `${getSourceDisplayName(STATE.currentSource)} · ${STATE.patchTag || 'selected release'}.` },
+        { label: isReseam ? 'Reseam Engine' : 'Morphe Engine', detail: isReseam ? 'Reseam native engine to apply patches and build the APK.' : 'Engine to apply patches and build the APK.' }
       ];
       if (!isReseam) {
-        items.push({ label: 'Java Runtime', detail: 'Lingkungan Java untuk menjalankan mesin native.' });
+        items.push({ label: 'Java Runtime', detail: 'Java environment for running the native engine.' });
       }
       renderWizardResourcePlan({ items: items.map(item => ({ ...item, state: 'planned' })), knownDownloadBytes: 0 });
-      setText('downloadPlanTotal', 'Daftar kebutuhan · belum ada unduhan');
+      setText('downloadPlanTotal', 'Requirement list · no downloads started yet');
       return;
     }
     let plan;
@@ -405,7 +405,7 @@ async function prepareWizardReview() {
           STATE.wizardStorageValidated = true;
         }
       }
-      if (!STATE.wizardStorageValidated) throw new Error('Pilih dan periksa Workspace serta Output pada tahap 7 terlebih dahulu.');
+      if (!STATE.wizardStorageValidated) throw new Error('Select and check Workspace and Output folders in Step 7 first.');
       const response = await fetch(`${STATE.daemonUrl}/api/v1/downloads/plan`, {
         method: 'POST', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(createLocalPatchPayload())
       });
@@ -421,11 +421,11 @@ async function prepareWizardReview() {
     STATE.wizardReviewKey = key;
     STATE.pendingLocalPatchPayload = createLocalPatchPayload();
     renderWizardResourcePlan(plan);
-    if (plan.ready === false) STATE.wizardReviewError = plan.reason || 'Runtime belum siap.';
+    if (plan.ready === false) STATE.wizardReviewError = plan.reason || 'Runtime is not ready.';
   } catch (error) {
     if (request !== wizardReviewRequest) return;
-    STATE.wizardReviewError = `Resource belum siap: ${error.message}`;
-    setText('downloadPlanTotal', 'Pemeriksaan belum berhasil');
+    STATE.wizardReviewError = `Resources not ready: ${error.message}`;
+    setText('downloadPlanTotal', 'Check failed');
     renderWizardResourcePlan(null);
   } finally {
     if (request === wizardReviewRequest) {
@@ -459,7 +459,7 @@ function initWizardFlowUI() {
   document.getElementById('btnWizStep8Back')?.addEventListener('click', () => goToWizardStep(7));
   document.getElementById('btnWizardFinish')?.addEventListener('click', () => {
     if (persistWizardConfiguration()) {
-      showRvxToast('Konfigurasi berhasil disimpan.');
+      showRvxToast('Configuration saved.');
       switchScreen('home');
     }
   });
@@ -467,8 +467,8 @@ function initWizardFlowUI() {
   document.getElementById('btnWizardDefaultFolders').addEventListener('click', () => {
     for (const kind of ['workspace', 'output']) setWizardStorageFolder(kind, defaultWizardFolder(kind));
     document.getElementById('wizardStorageBanner')?.classList.remove('is-error');
-    setText('wizardStorageStatus', 'Folder bawaan dipilih. Folder akan dibuat otomatis saat Anda melanjutkan.');
-    if (typeof showRvxToast === 'function') showRvxToast('Folder bawaan diterapkan.');
+    setText('wizardStorageStatus', 'Default folders selected. Folders will be created automatically when you continue.');
+    if (typeof showRvxToast === 'function') showRvxToast('Default folders applied.');
   });
   document.querySelectorAll('[data-default-folder]').forEach(button => button.addEventListener('click', () => setWizardStorageFolder(button.dataset.defaultFolder, defaultWizardFolder(button.dataset.defaultFolder))));
   for (const kind of ['workspace', 'output']) document.getElementById(`btnPickWizard${kind === 'workspace' ? 'Workspace' : 'Output'}`).addEventListener('click', () => pickWizardFolder(kind));
@@ -483,7 +483,7 @@ function initWizardFlowUI() {
   document.getElementById('btnRefreshReviewResources').addEventListener('click', prepareWizardReview);
   document.getElementById('inputBrowserApk').addEventListener('change', event => {
     STATE.selectedApkFile = event.target.files?.[0] || null;
-    setText('browserApkInputStatus', STATE.selectedApkFile ? `${STATE.selectedApkFile.name} · ${formatDownloadBytes(STATE.selectedApkFile.size)}` : 'Pilih APK yang versinya sesuai dengan konfigurasi.');
+    setText('browserApkInputStatus', STATE.selectedApkFile ? `${STATE.selectedApkFile.name} · ${formatDownloadBytes(STATE.selectedApkFile.size)}` : 'Select an APK whose version matches the configuration.');
     prepareWizardReview();
   });
   document.getElementById('storageFolderSearch').addEventListener('input', filterStorageFolders);

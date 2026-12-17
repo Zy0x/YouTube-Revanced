@@ -1,7 +1,7 @@
 {
   "name": "RVext Patcher",
   "short_name": "RVext",
-  "description": "Patcher lokal dengan source terverifikasi. APK dan hasil tetap berada di perangkat.",
+  "description": "Local app patcher with verified sources. Stock APKs and outputs stay on your device.",
   "start_url": "./index.html",
   "display": "standalone",
   "scope": "./",
