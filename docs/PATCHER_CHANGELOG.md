@@ -2,6 +2,9 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.13 (2026-12-22)
+- **Multi-Source Stock APK Resolver (Appteka, APKPure, F-Droid, Aptoide, & Resilient APKMirror):** Added **Appteka** (`appteka.store/api/1/app/info`), **APKPure** (`tapi.pureapk.com/v3/get_app_his_version` standalone `APK` filter), and **F-Droid** (`f-droid.org/api/v1/packages`) resolvers alongside **Aptoide** (`getMeta`/`getVersions`/`listAppVersions` with malware rank filtering) and **APKMirror**; switched APKMirror requests from `APKUpdater` to a standard mobile browser User-Agent to prevent HTTP 403 rejections; added alternate slug + release-list fallback discovery (e.g., `x-corp/twitter` → `x-corp/x`) for apps such as `com.twitter.android`; enforced explicit connect/metadata timeouts to eliminate stalls; and parallelized stock APK size probing across repositories for Step 8 review.
+
 ## v2.2.12 (2026-12-17)
 - **Full English Localization & Universal Documentation Overhaul:** Translated the entire WebUI, setup wizard, Module Maker, smart recovery, TUI, Rust daemon messages, Android Kotlin wrapper, Python helper tools, root module scripts, and documentation guides (`README.md`, `docs/RVEXT_PATCHER_GUIDE.md`, `docs/FAQ.md`) into clean, universal English; separated `YouTube RVext` build changelogs (`changelog.md`) from `RVext Patcher` app changelogs (`docs/PATCHER_CHANGELOG.md`); and removed hardcoded patch-source references in shared documentation and templates.
 

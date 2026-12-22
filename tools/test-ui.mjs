@@ -2713,3 +2713,14 @@ test('Module Maker connects on same-origin Android WebView (daemonOnline=true wi
   assert.equal(calls.some(c => c.url === '/api/v1/module/config' && c.method === 'PUT'), true);
   assert.match(elements.get('mmStatusAlert').textContent, /saved/i);
 });
+
+test('Multi-source stock APK downloader resolves Appteka, APKPure, F-Droid, Aptoide, and bounded-timeout APKMirror', () => {
+  const apkMirrorSrc = read('daemon/src/apkmirror.rs');
+  assert.match(apkMirrorSrc, /appteka\.store\/api\/1\/app\/info/);
+  assert.match(apkMirrorSrc, /tapi\.pureapk\.com\/v3\/get_app_his_version/);
+  assert.match(apkMirrorSrc, /f-droid\.org\/api\/v1\/packages/);
+  assert.match(apkMirrorSrc, /listAppVersions/);
+  assert.doesNotMatch(apkMirrorSrc, /USER_AGENT:\s*&str\s*=\s*"APKUpdater"/);
+  assert.match(apkMirrorSrc, /METADATA_TIMEOUT/);
+  assert.match(apkMirrorSrc, /find_apkmirror_release_url/);
+});

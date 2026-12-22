@@ -25,6 +25,7 @@ impl AppState {
         let (log_tx, _) = broadcast::channel(8192);
         let client = reqwest::Client::builder()
             .user_agent(concat!("RVX-Daemon/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(25))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
