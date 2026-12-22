@@ -2723,4 +2723,12 @@ test('Multi-source stock APK downloader resolves Appteka, APKPure, F-Droid, Apto
   assert.doesNotMatch(apkMirrorSrc, /USER_AGENT:\s*&str\s*=\s*"APKUpdater"/);
   assert.match(apkMirrorSrc, /METADATA_TIMEOUT/);
   assert.match(apkMirrorSrc, /find_apkmirror_release_url/);
+
+  const wizardFlowCss = read('web/css/wizard-flow.css');
+  assert.match(wizardFlowCss, /#screenProgress\.active\s*\{[\s\S]*overflow-y:\s*auto/);
+  const depsSrc = read('web/js/ui-dependencies.js');
+  assert.doesNotMatch(depsSrc, /'Terhenti'/);
+  const apkSrc = read('daemon/src/apk.rs');
+  assert.match(apkSrc, /prepare_reseam_split_inputs/);
+  assert.match(apkSrc, /STOCK_ARCHIVE_EXTENSIONS/);
 });

@@ -2,6 +2,9 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.14 (2026-12-22)
+- **Progress Screen Scrolling Fix, Split APK Bundle (`.xapk`/`.apkm`/`.apks`) Support & Android W^X Java Launcher:** Fixed `#screenProgress.active` viewport overflow so failure notices, dependency cards, result actions, and logs scroll smoothly above the bottom dock on mobile screens; enabled APKPure `.xapk` resolution when no standalone `.apk` exists (e.g., Twitter/X `12.53.0-prod.01`); added split container inspection, local cache detection, and `Pick APK / Bundle from device` support across **Morphe** and **Reseam** (`splitPaths`); replaced `/system/bin/linker64` Java launch with an in-process `JLI_Launch` shim via `librvx_daemon.so` to prevent Android 14 `linker64` re-exec failures (`error: expected absolute path`); and standardized the dependency failure badge text to `Stopped`.
+
 ## v2.2.13 (2026-12-22)
 - **Multi-Source Stock APK Resolver (Appteka, APKPure, F-Droid, Aptoide, & Resilient APKMirror):** Added **Appteka** (`appteka.store/api/1/app/info`), **APKPure** (`tapi.pureapk.com/v3/get_app_his_version` standalone `APK` filter), and **F-Droid** (`f-droid.org/api/v1/packages`) resolvers alongside **Aptoide** (`getMeta`/`getVersions`/`listAppVersions` with malware rank filtering) and **APKMirror**; switched APKMirror requests from `APKUpdater` to a standard mobile browser User-Agent to prevent HTTP 403 rejections; added alternate slug + release-list fallback discovery (e.g., `x-corp/twitter` → `x-corp/x`) for apps such as `com.twitter.android`; enforced explicit connect/metadata timeouts to eliminate stalls; and parallelized stock APK size probing across repositories for Step 8 review.
 

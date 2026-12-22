@@ -8846,11 +8846,25 @@ button:focus-visible,
 
 /* Redesigned Screen 4 (Patch Process) */
 #screenProgress.active {
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 0%;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding-top: 12px;
-  padding-bottom: 92px;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rvx-line) transparent;
+}
+#screenProgress.active > .morphe-progress-top,
+#screenProgress.active > section,
+#screenProgress.active > .morphe-complete-banner {
+  flex-shrink: 0;
 }
 #screenProgress .morphe-progress-top {
   padding: 18px;
@@ -9203,7 +9217,7 @@ button:focus-visible,
   background: var(--rvx-canvas-raised, var(--morphe-card));
   display: flex;
   flex-direction: column;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 240px;
 }
 #screenProgress .logs-card-tabs {
@@ -11193,7 +11207,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      </div>
      <p id="buildFailureDetail"></p>
      <div class="build-failure-actions">
-      <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pick APK from device</span><input accept=".apk,application/vnd.android.package-archive,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
+      <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pick APK / Bundle from device</span><input accept=".apk,.xapk,.apkm,.apks,application/vnd.android.package-archive,application/zip,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnFailureToggleLogs" type="button">View error logs</button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Change configuration</button>
      </div>
@@ -11299,7 +11313,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.13</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.14</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -24865,7 +24879,7 @@ function initWorkflowUI() {
     } catch (error) {
       if (typeof showRvxToast === 'function') showRvxToast(`Failed to load APK: ${error.message}`);
     } finally {
-      if (label) label.textContent = 'Select APK from device';
+      if (label) label.textContent = 'Pick APK / Bundle from device';
     }
   });
   document.getElementById('homeAppSearch')?.addEventListener('input', event => {
@@ -24987,7 +25001,7 @@ function renderBuildDependencies() {
     const values = rows.map(([k]) => STATE.buildSession?.resources?.[k] || 'waiting');
     badge.classList.remove('is-ready', 'is-error');
     if (values.some(v => v === 'failed' || v === 'invalid')) {
-      badge.textContent = 'Terhenti';
+      badge.textContent = 'Stopped';
       badge.classList.add('is-error');
     } else if (values.every(v => v === 'ready')) {
       badge.textContent = 'All ready';

@@ -273,7 +273,7 @@ pub(crate) async fn get_app_info(
                         if (name.contains(app_alias)
                             || name.starts_with("21.")
                             || name.starts_with("stock"))
-                            && name.ends_with(".apk")
+                            && crate::apk::is_supported_stock_extension(&entry.path())
                             && !name.contains("test-")
                             && !name.contains("-Anddea")
                             && !name.contains("-Patched")
@@ -282,7 +282,11 @@ pub(crate) async fn get_app_info(
                             if let Ok(true) = crate::apkmirror::validate_apk_file(&p) {
                                 stock_apk = p.to_string_lossy().to_string();
                                 if installed_version == "Unknown" {
-                                    let mut clean = name.replace(".apk", "");
+                                    let mut clean = p
+                                        .file_stem()
+                                        .unwrap_or_default()
+                                        .to_string_lossy()
+                                        .to_string();
                                     if let Some(pos) = clean.rfind('-') {
                                         clean = clean[pos + 1..].to_string();
                                     }

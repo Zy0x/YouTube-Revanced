@@ -247,7 +247,7 @@ async fn stream_response_to_apk_file(
     }
     let total_size = res.content_length().unwrap_or(0);
     let mut stream = res.bytes_stream();
-    let part = target_file.with_extension("apk.source.part");
+    let part = target_file.with_extension("source.part");
     let mut file = tokio::fs::File::create(&part)
         .await
         .map_err(|e| format!("Failed to create target file: {}", e))?;
@@ -461,6 +461,7 @@ pub struct RemoteApkMatch {
     pub version: String,
     pub source_name: &'static str,
     pub referer: Option<&'static str>,
+    pub archive_ext: &'static str,
 }
 
 fn normalize_ver(version: &str) -> String {
@@ -537,6 +538,7 @@ pub async fn resolve_aptoide_apk(
                             version: ver,
                             source_name: "Aptoide",
                             referer: None,
+                            archive_ext: "apk",
                         });
                     }
                 }
@@ -598,6 +600,7 @@ pub async fn resolve_aptoide_apk(
                     version: ver,
                     source_name: "Aptoide",
                     referer: None,
+                    archive_ext: "apk",
                 });
             }
             if let Some(matched_id) = opt_id {
@@ -621,6 +624,7 @@ pub async fn resolve_aptoide_apk(
                                     version: v,
                                     source_name: "Aptoide",
                                     referer: None,
+                                    archive_ext: "apk",
                                 });
                             }
                         }
@@ -692,6 +696,7 @@ pub(crate) fn select_appteka_match(
                     version: info_ver.to_string(),
                     source_name: "Appteka",
                     referer: Some("https://appteka.store/"),
+                    archive_ext: "apk",
                 }),
             ));
         }
@@ -724,6 +729,7 @@ pub(crate) fn select_appteka_match(
             version: best.2,
             source_name: "Appteka",
             referer: Some("https://appteka.store/"),
+            archive_ext: "apk",
         }),
     ))
 }
@@ -825,6 +831,7 @@ async fn resolve_appteka_apk(
         version: ver,
         source_name: "Appteka",
         referer: Some("https://appteka.store/"),
+        archive_ext: "apk",
     })
 }
 
@@ -833,6 +840,7 @@ pub(crate) fn parse_apkpure_versions(
     target_version: &str,
 ) -> Option<RemoteApkMatch> {
     let list = root.get("version_list")?.as_array()?;
+    let mut best_split: Option<RemoteApkMatch> = None;
     for item in list {
         let ver = item.get("version_name")?.as_str()?.trim();
         if !same_version(ver, target_version) {
@@ -844,23 +852,37 @@ pub(crate) fn parse_apkpure_versions(
             .and_then(|v| v.as_str())
             .unwrap_or("APK")
             .to_ascii_uppercase();
-        if asset_type != "APK" {
-            continue;
-        }
         let url = asset.get("url")?.as_str()?.trim();
         if !url.starts_with("https://") {
             continue;
         }
         let size = asset.get("size").and_then(|v| v.as_u64()).filter(|&n| n > 0);
-        return Some(RemoteApkMatch {
-            url: url.to_string(),
-            size,
-            version: ver.to_string(),
-            source_name: "APKPure",
-            referer: Some("https://apkpure.com/"),
-        });
+        if asset_type == "APK" {
+            return Some(RemoteApkMatch {
+                url: url.to_string(),
+                size,
+                version: ver.to_string(),
+                source_name: "APKPure",
+                referer: Some("https://apkpure.com/"),
+                archive_ext: "apk",
+            });
+        }
+        if asset_type == "XAPK"
+            && best_split
+                .as_ref()
+                .is_none_or(|cur| size.unwrap_or(0) > cur.size.unwrap_or(0))
+        {
+            best_split = Some(RemoteApkMatch {
+                url: url.to_string(),
+                size,
+                version: ver.to_string(),
+                source_name: "APKPure",
+                referer: Some("https://apkpure.com/"),
+                archive_ext: "xapk",
+            });
+        }
     }
-    None
+    best_split
 }
 
 async fn resolve_apkpure_apk(
@@ -912,6 +934,7 @@ pub(crate) fn parse_fdroid_package(
             version: ver.to_string(),
             source_name: "F-Droid",
             referer: None,
+            archive_ext: "apk",
         });
     }
     None
@@ -950,9 +973,17 @@ async fn download_direct_apk_url(
     version: &str,
     target_file: &Path,
 ) -> Result<PathBuf, String> {
+    let effective_target = if matched.archive_ext == "apk" {
+        target_file.to_path_buf()
+    } else {
+        target_file.with_extension(matched.archive_ext)
+    };
     state.log(format!(
-        "⬇️ Downloading Stock APK {} v{} from {}...",
-        package_name, version, matched.source_name
+        "⬇️ Downloading Stock {} {} v{} from {}...",
+        matched.archive_ext.to_ascii_uppercase(),
+        package_name,
+        version,
+        matched.source_name
     ));
     let mut req = state
         .client
@@ -972,7 +1003,7 @@ async fn download_direct_apk_url(
         matched.source_name,
         package_name,
         version,
-        target_file,
+        &effective_target,
     )
     .await
 }
@@ -1021,7 +1052,7 @@ pub async fn download_stock_apk_multi_source(
             Err(err) => errors.push(format!("APKPure: {}", err)),
         }
     } else {
-        errors.push(format!("APKPure has no standalone APK for {}", version));
+        errors.push(format!("APKPure does not have version {}", version));
     }
 
     if let Some(matched) = resolve_fdroid_apk(&state.client, package_name, version).await {
@@ -1275,15 +1306,31 @@ mod tests {
     }
 
     #[test]
-    fn parses_apkpure_standalone_apk_and_skips_xapk() {
+    fn parses_apkpure_standalone_apk_and_xapk_fallback() {
         let sample = serde_json::json!({
             "version_list": [
                 {
-                    "version_name": "12.19.1-release.0",
+                    "version_name": "12.53.0-prod.01",
                     "asset": {
                         "type": "XAPK",
-                        "url": "https://data.winudf.com/xapk/twitter.xapk",
+                        "url": "https://data.winudf.com/xapk/twitter-small.xapk",
                         "size": 180000000_u64
+                    }
+                },
+                {
+                    "version_name": "12.53.0-prod.01",
+                    "asset": {
+                        "type": "XAPK",
+                        "url": "https://data.winudf.com/xapk/twitter-full.xapk",
+                        "size": 227899663_u64
+                    }
+                },
+                {
+                    "version_name": "20.21.37",
+                    "asset": {
+                        "type": "XAPK",
+                        "url": "https://data.winudf.com/xapk/youtube.xapk",
+                        "size": 160000000_u64
                     }
                 },
                 {
@@ -1296,12 +1343,14 @@ mod tests {
                 }
             ]
         });
-        assert_eq!(
-            parse_apkpure_versions(&sample, "12.19.1-release.0"),
-            None
-        );
+        let tw = parse_apkpure_versions(&sample, "12.53.0-prod.01").unwrap();
+        assert_eq!(tw.source_name, "APKPure");
+        assert_eq!(tw.archive_ext, "xapk");
+        assert_eq!(tw.url, "https://data.winudf.com/xapk/twitter-full.xapk");
+
         let yt = parse_apkpure_versions(&sample, "20.21.37").unwrap();
         assert_eq!(yt.source_name, "APKPure");
+        assert_eq!(yt.archive_ext, "apk");
         assert_eq!(yt.url, "https://data.winudf.com/apk/youtube.apk");
     }
 

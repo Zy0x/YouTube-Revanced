@@ -491,7 +491,7 @@ function initWorkflowUI() {
     } catch (error) {
       if (typeof showRvxToast === 'function') showRvxToast(`Failed to load APK: ${error.message}`);
     } finally {
-      if (label) label.textContent = 'Select APK from device';
+      if (label) label.textContent = 'Pick APK / Bundle from device';
     }
   });
   document.getElementById('homeAppSearch')?.addEventListener('input', event => {

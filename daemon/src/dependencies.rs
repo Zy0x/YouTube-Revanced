@@ -64,26 +64,121 @@ pub fn status(state: &AppState, dependency: &str, phase: &str, message: &str) {
     ));
 }
 
+#[cfg(target_os = "android")]
+fn resolve_android_bind_alias(path: &Path) -> std::path::PathBuf {
+    use std::os::unix::fs::MetadataExt;
+    path.strip_prefix("/data/user/0")
+        .ok()
+        .map(|suffix| Path::new("/data/data").join(suffix))
+        .filter(|alias| {
+            std::fs::metadata(path)
+                .ok()
+                .zip(std::fs::metadata(alias).ok())
+                .is_some_and(|(left, right)| {
+                    left.dev() == right.dev() && left.ino() == right.ino()
+                })
+        })
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+#[cfg(target_os = "android")]
+pub fn try_run_android_java_from_env() -> Option<i32> {
+    use std::ffi::{c_char, c_int, c_void, CString};
+    use std::os::unix::ffi::OsStrExt;
+
+    let java_bin_os = std::env::var_os("RVX_JAVA_EXEC")?;
+    let java_bin = Path::new(&java_bin_os);
+    let home = java_bin.parent().and_then(Path::parent)?;
+    let libjli = home.join("lib/libjli.so");
+    let libjli_c = CString::new(libjli.as_os_str().as_bytes()).ok()?;
+
+    extern "C" {
+        fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+        fn dlerror() -> *const c_char;
+    }
+
+    type JliLaunchFn = unsafe extern "C" fn(
+        argc: c_int,
+        argv: *mut *mut c_char,
+        jargc: c_int,
+        jargv: *const *const c_char,
+        appclassc: c_int,
+        appclassv: *const *const c_char,
+        fullversion: *const c_char,
+        dotversion: *const c_char,
+        pname: *const c_char,
+        lname: *const c_char,
+        javaargs: u8,
+        cpwildcard: u8,
+        javaw: u8,
+        ergo_class: c_int,
+    ) -> c_int;
+
+    const RTLD_NOW: c_int = 2;
+    const RTLD_GLOBAL: c_int = 0x100;
+
+    unsafe {
+        let handle = dlopen(libjli_c.as_ptr(), RTLD_NOW | RTLD_GLOBAL);
+        if handle.is_null() {
+            let err = dlerror();
+            let msg = if err.is_null() {
+                "unknown dlopen error".to_string()
+            } else {
+                std::ffi::CStr::from_ptr(err).to_string_lossy().into_owned()
+            };
+            eprintln!("Failed to load {}: {}", libjli.display(), msg);
+            return Some(1);
+        }
+        let sym = dlsym(handle, c"JLI_Launch".as_ptr());
+        if sym.is_null() {
+            eprintln!("JLI_Launch symbol missing in {}", libjli.display());
+            return Some(1);
+        }
+        let jli_launch: JliLaunchFn = std::mem::transmute(sym);
+
+        let mut c_args: Vec<CString> = Vec::new();
+        let argv0 = CString::new(java_bin.as_os_str().as_bytes()).unwrap_or_default();
+        c_args.push(argv0);
+        for arg in std::env::args_os().skip(1) {
+            if let Ok(c) = CString::new(arg.as_bytes()) {
+                c_args.push(c);
+            }
+        }
+        let mut ptrs: Vec<*mut c_char> = c_args.iter().map(|s| s.as_ptr() as *mut c_char).collect();
+        ptrs.push(std::ptr::null_mut());
+        let argc = c_args.len() as c_int;
+
+        let rc = jli_launch(
+            argc,
+            ptrs.as_mut_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+            c"21".as_ptr(),
+            c"21".as_ptr(),
+            c"java".as_ptr(),
+            c"openjdk".as_ptr(),
+            0,
+            1,
+            0,
+            0,
+        );
+        Some(rc)
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn try_run_android_java_from_env() -> Option<i32> {
+    None
+}
+
 /// Build an executable `Command` that resolves `/data/data` bind aliases and
 /// invokes `/system/bin/linker64` on non-root Android when running under `/data`.
 pub fn android_exec_command(binary: &Path) -> Command {
     #[cfg(target_os = "android")]
-    let alias_path = {
-        use std::os::unix::fs::MetadataExt;
-        binary
-            .strip_prefix("/data/user/0")
-            .ok()
-            .map(|suffix| Path::new("/data/data").join(suffix))
-            .filter(|alias| {
-                std::fs::metadata(binary)
-                    .ok()
-                    .zip(std::fs::metadata(alias).ok())
-                    .is_some_and(|(left, right)| {
-                        left.dev() == right.dev() && left.ino() == right.ino()
-                    })
-            })
-            .unwrap_or_else(|| binary.to_path_buf())
-    };
+    let alias_path = resolve_android_bind_alias(binary);
     #[cfg(target_os = "android")]
     let binary = alias_path.as_path();
     #[cfg(target_os = "android")]
@@ -106,18 +201,46 @@ pub fn android_exec_command(binary: &Path) -> Command {
 
 /// Use the same environment and launcher for probes and the actual patch process.
 pub fn java_command(java: &Path) -> Command {
+    #[cfg(target_os = "android")]
+    let mut command = {
+        let resolved_java = resolve_android_bind_alias(java);
+        if !crate::utils::is_root_available() && resolved_java.starts_with("/data") {
+            if let Ok(self_exe) = std::env::current_exe() {
+                if self_exe.is_file() {
+                    let mut cmd = Command::new(self_exe);
+                    cmd.env("RVX_JAVA_EXEC", &resolved_java);
+                    cmd.kill_on_drop(true);
+                    cmd
+                } else {
+                    android_exec_command(java)
+                }
+            } else {
+                android_exec_command(java)
+            }
+        } else {
+            android_exec_command(java)
+        }
+    };
+    #[cfg(not(target_os = "android"))]
     let mut command = android_exec_command(java);
+
     if let Some(home) = java.parent().and_then(Path::parent) {
-        command.env("JAVA_HOME", home);
+        #[cfg(target_os = "android")]
+        let alias_home = resolve_android_bind_alias(home);
+        #[cfg(not(target_os = "android"))]
+        let alias_home = home.to_path_buf();
+
+        command.env("JAVA_HOME", &alias_home);
         #[cfg(unix)]
         {
             let mut libraries = vec![
-                // OpenJDK re-execs /proc/self/exe when libjvm is not first.
-                // With Android's linker launcher that would execute linker64
-                // with Java flags instead of an absolute program path.
-                home.join("lib/server"),
-                home.join("lib"),
+                alias_home.join("lib/server"),
+                alias_home.join("lib"),
             ];
+            if alias_home != home {
+                libraries.push(home.join("lib/server"));
+                libraries.push(home.join("lib"));
+            }
             if let Some(native) = std::env::var_os("RVX_NATIVE_LIBDIR") {
                 libraries.push(native.into());
             }

@@ -474,22 +474,25 @@ pub(crate) async fn download_stock_apk(
     };
 
     let target_file = cache.join(format!("{}-{}.apk", app_alias, req.target_version));
-    if target_file.is_file() {
-        if let Ok(true) = crate::apkmirror::validate_apk_file(&target_file) {
-            state.log(format!(
-                "✅ Stock APK already cached: {}",
-                target_file.display()
-            ));
-            return (
-                StatusCode::OK,
-                Json(json!({
-                    "success": true,
-                    "cached": true,
-                    "path": target_file.to_string_lossy(),
-                    "message": "APK is already cached"
-                })),
-            )
-                .into_response();
+    for ext in crate::apk::STOCK_ARCHIVE_EXTENSIONS {
+        let candidate = cache.join(format!("{}-{}.{}", app_alias, req.target_version, ext));
+        if candidate.is_file() {
+            if let Ok(true) = crate::apkmirror::validate_apk_file(&candidate) {
+                state.log(format!(
+                    "✅ Stock APK already cached: {}",
+                    candidate.display()
+                ));
+                return (
+                    StatusCode::OK,
+                    Json(json!({
+                        "success": true,
+                        "cached": true,
+                        "path": candidate.to_string_lossy(),
+                        "message": "APK is already cached"
+                    })),
+                )
+                    .into_response();
+            }
         }
     }
 
@@ -641,7 +644,9 @@ pub(crate) async fn import_local_apk(
             .into_response();
     }
 
-    let final_path = crate::apk::cache_path(&cache, &identity.package, &identity.version);
+    let ext = crate::apk::detect_stock_extension(&part_path);
+    let final_path =
+        crate::apk::cache_path_with_ext(&cache, &identity.package, &identity.version, ext);
     #[cfg(windows)]
     if final_path.exists() {
         let _ = tokio::fs::remove_file(&final_path).await;

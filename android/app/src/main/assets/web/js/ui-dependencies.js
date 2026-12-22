@@ -68,7 +68,7 @@ function renderBuildDependencies() {
     const values = rows.map(([k]) => STATE.buildSession?.resources?.[k] || 'waiting');
     badge.classList.remove('is-ready', 'is-error');
     if (values.some(v => v === 'failed' || v === 'invalid')) {
-      badge.textContent = 'Terhenti';
+      badge.textContent = 'Stopped';
       badge.classList.add('is-error');
     } else if (values.every(v => v === 'ready')) {
       badge.textContent = 'All ready';

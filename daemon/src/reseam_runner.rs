@@ -368,6 +368,7 @@ pub(crate) fn build_android_host_payload(
     req: &PatchRequest,
     bundle_path: &Path,
     stock_apk: &Path,
+    split_paths: &[String],
     output_apk: &Path,
     persistent_identity: Option<(&Path, &Path)>,
     persistent_keystore: Option<&Path>,
@@ -469,7 +470,7 @@ pub(crate) fn build_android_host_payload(
 
     serde_json::json!({
         "apkPath": stock_apk.to_string_lossy().to_string(),
-        "splitPaths": [],
+        "splitPaths": split_paths,
         "bundlePaths": bundle_paths,
         "trustKeys": trust_keys,
         "preset": preset,
@@ -526,6 +527,7 @@ async fn execute_reseam_via_android_host(
     req: &PatchRequest,
     bundle_path: &Path,
     stock_apk: &Path,
+    split_paths: &[String],
     output_apk: &Path,
     persistent_identity: Option<(&Path, &Path)>,
     persistent_keystore: Option<&Path>,
@@ -534,6 +536,9 @@ async fn execute_reseam_via_android_host(
 
     ensure_world_readable_file(bundle_path);
     ensure_world_readable_file(stock_apk);
+    for sp in split_paths {
+        ensure_world_readable_file(Path::new(sp));
+    }
     if let Some(ks) = persistent_keystore {
         ensure_world_readable_file(ks);
     }
@@ -546,6 +551,7 @@ async fn execute_reseam_via_android_host(
         req,
         bundle_path,
         stock_apk,
+        split_paths,
         output_apk,
         persistent_identity,
         persistent_keystore,
@@ -776,6 +782,15 @@ pub(crate) async fn execute_reseam_patch(
         .as_ref()
         .map(|(pk8, der)| (pk8.as_path(), der.as_path()));
 
+    let (effective_stock, split_paths) =
+        crate::apk::prepare_reseam_split_inputs(stock_apk, &tmp_dir.join("split_stock"))?;
+    if !split_paths.is_empty() {
+        state.log(format!(
+            "📦 Unpacked split APK bundle ({} split modules) for Reseam",
+            split_paths.len()
+        ));
+    }
+
     if let (Ok(host_url), Ok(host_token)) = (
         std::env::var("RVX_RESEAM_ANDROID_HOST_URL"),
         std::env::var("RVX_RESEAM_ANDROID_HOST_TOKEN"),
@@ -791,7 +806,8 @@ pub(crate) async fn execute_reseam_patch(
                 trimmed_token,
                 req,
                 bundle_path,
-                stock_apk,
+                &effective_stock,
+                &split_paths,
                 output_apk,
                 identity_refs,
                 shared_morphe_ks.as_deref(),
@@ -920,6 +936,7 @@ mod tests {
             &req,
             Path::new("/tmp/patches.reseam"),
             Path::new("/tmp/stock.apk"),
+            &[],
             Path::new("/tmp/out.apk"),
             Some((Path::new("/tmp/reseam.pk8"), Path::new("/tmp/reseam.der"))),
             None,
@@ -936,6 +953,7 @@ mod tests {
             &req,
             Path::new("/tmp/patches.reseam"),
             Path::new("/tmp/stock.apk"),
+            &[],
             Path::new("/tmp/out.apk"),
             None,
             Some(Path::new("/sdcard/RVX-Patcher/keystore/morphe.keystore")),

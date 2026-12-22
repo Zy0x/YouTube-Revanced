@@ -174,18 +174,190 @@ fn read_manifest_from_zip<R: std::io::Read + std::io::Seek>(
     manifest_identity(&manifest)
 }
 
+fn find_base_entry_name<R: std::io::Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+) -> Result<String, String> {
+    let manifest_text = {
+        if let Ok(mut manifest_json) = zip.by_name("manifest.json") {
+            if manifest_json.size() <= 2 * 1024 * 1024 {
+                let mut text = String::new();
+                if manifest_json.read_to_string(&mut text).is_ok() {
+                    Some(text)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    };
+    if let Some(text) = manifest_text {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+            if let Some(splits) = val.get("split_apks").and_then(|v| v.as_array()) {
+                for item in splits {
+                    let is_base = item.get("id").and_then(|v| v.as_str()) == Some("base");
+                    let file = item.get("file").and_then(|v| v.as_str()).unwrap_or("");
+                    if is_base && !file.is_empty() {
+                        return Ok(file.to_string());
+                    }
+                }
+            }
+            if let Some(pkg) = val.get("package_name").and_then(|v| v.as_str()) {
+                let expected = format!("{}.apk", pkg);
+                if zip.by_name(&expected).is_ok() {
+                    return Ok(expected);
+                }
+            }
+        }
+    }
+
+    let mut apk_names = Vec::new();
+    for i in 0..zip.len() {
+        if let Ok(entry) = zip.by_index(i) {
+            if !entry.is_dir() && entry.name().to_ascii_lowercase().ends_with(".apk") {
+                apk_names.push(entry.name().to_string());
+            }
+        }
+    }
+    if apk_names.is_empty() {
+        return Err("File is not a valid APK or split APK bundle.".into());
+    }
+    apk_names.sort_by_key(|name| {
+        let lower = name.to_ascii_lowercase();
+        let file = lower.rsplit('/').next().unwrap_or(&lower);
+        if file == "base.apk" || file == "base-master.apk" {
+            0
+        } else if !file.starts_with("config.") && !file.starts_with("split_") {
+            1
+        } else {
+            2
+        }
+    });
+    Ok(apk_names[0].clone())
+}
+
+struct TempFileGuard(PathBuf);
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn read_manifest_from_container<R: std::io::Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+) -> Result<(ApkIdentity, bool), String> {
+    if zip.by_name("AndroidManifest.xml").is_ok() {
+        return read_manifest_from_zip(zip).map(|id| (id, false));
+    }
+
+    let base_name = find_base_entry_name(zip)?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp_base = std::env::temp_dir().join(format!("rvx-base-{}-{}.apk", std::process::id(), nanos));
+    let _guard = TempFileGuard(temp_base.clone());
+
+    {
+        let mut entry = zip
+            .by_name(&base_name)
+            .map_err(|_| "Split bundle is missing its base APK.".to_string())?;
+        let mut out = std::fs::File::create(&temp_base)
+            .map_err(|e| format!("Failed to inspect base APK: {}", e))?;
+        std::io::copy(&mut entry, &mut out)
+            .map_err(|e| format!("Corrupted split bundle base APK: {}", e))?;
+    }
+
+    let base_file =
+        std::fs::File::open(&temp_base).map_err(|e| format!("APK cannot be read: {}", e))?;
+    let mut base_zip = zip::ZipArchive::new(base_file)
+        .map_err(|e| format!("Base APK inside bundle is corrupted: {}", e))?;
+    read_manifest_from_zip(&mut base_zip).map(|id| (id, true))
+}
+
+pub fn detect_stock_extension(path: &Path) -> &'static str {
+    let Ok(file) = std::fs::File::open(path) else {
+        return "apk";
+    };
+    let Ok(mut zip) = zip::ZipArchive::new(file) else {
+        return "apk";
+    };
+    if zip.by_name("AndroidManifest.xml").is_ok() {
+        return "apk";
+    }
+    if zip.by_name("manifest.json").is_ok() {
+        return "xapk";
+    }
+    if zip.by_name("info.json").is_ok() {
+        return "apkm";
+    }
+    "apks"
+}
+
+pub fn prepare_reseam_split_inputs(
+    stock_path: &Path,
+    extract_dir: &Path,
+) -> Result<(PathBuf, Vec<String>), String> {
+    let file = std::fs::File::open(stock_path)
+        .map_err(|e| format!("Stock APK cannot be read: {}", e))?;
+    let mut zip = zip::ZipArchive::new(file)
+        .map_err(|e| format!("Stock APK archive is invalid: {}", e))?;
+    if zip.by_name("AndroidManifest.xml").is_ok() {
+        return Ok((stock_path.to_path_buf(), Vec::new()));
+    }
+
+    let base_entry = find_base_entry_name(&mut zip)?;
+    std::fs::create_dir_all(extract_dir)
+        .map_err(|e| format!("Failed to prepare split APK workspace: {}", e))?;
+
+    let mut base_path: Option<PathBuf> = None;
+    let mut split_paths = Vec::new();
+    for i in 0..zip.len() {
+        let mut entry = zip
+            .by_index(i)
+            .map_err(|e| format!("Corrupted split APK bundle: {}", e))?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().to_string();
+        if !name.to_ascii_lowercase().ends_with(".apk") {
+            continue;
+        }
+        let file_name = Path::new(&name)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .filter(|s| !s.is_empty() && !s.contains(".."))
+            .unwrap_or("split.apk");
+        let dest = extract_dir.join(format!("{:02}_{}", i, file_name));
+        let mut out = std::fs::File::create(&dest)
+            .map_err(|e| format!("Failed to extract split APK {}: {}", file_name, e))?;
+        std::io::copy(&mut entry, &mut out)
+            .map_err(|e| format!("Failed to unpack split APK {}: {}", file_name, e))?;
+        if name == base_entry {
+            base_path = Some(dest);
+        } else {
+            split_paths.push(dest.to_string_lossy().to_string());
+        }
+    }
+
+    let base = base_path.ok_or_else(|| "Base APK not found inside split bundle".to_string())?;
+    Ok((base, split_paths))
+}
+
 pub fn inspect_apk_identity_fast(path: &Path) -> Result<ApkIdentity, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("APK cannot be read: {}", e))?;
     let mut zip = zip::ZipArchive::new(file)
         .map_err(|e| format!("APK is corrupted or download incomplete: {}", e))?;
-    read_manifest_from_zip(&mut zip)
+    read_manifest_from_container(&mut zip).map(|(id, _)| id)
 }
 
 pub fn inspect_apk(path: &Path) -> Result<ApkIdentity, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("APK cannot be read: {}", e))?;
     let mut zip = zip::ZipArchive::new(file)
         .map_err(|e| format!("APK is corrupted or download incomplete: {}", e))?;
-    let identity = read_manifest_from_zip(&mut zip)?;
+    let (identity, _) = read_manifest_from_container(&mut zip)?;
     for i in 0..zip.len() {
         let mut entry = zip
             .by_index(i)
@@ -209,8 +381,26 @@ pub fn validate_target(path: &Path, package: &str, version: &str) -> Result<(), 
     Ok(())
 }
 
+pub const STOCK_ARCHIVE_EXTENSIONS: &[&str] = &["apk", "xapk", "apkm", "apks"];
+
 pub fn cache_path(cache: &Path, package: &str, version: &str) -> std::path::PathBuf {
     cache.join(format!("{}-{}.apk", package, version))
+}
+
+pub fn cache_path_with_ext(
+    cache: &Path,
+    package: &str,
+    version: &str,
+    ext: &str,
+) -> std::path::PathBuf {
+    cache.join(format!("{}-{}.{}", package, version, ext.trim_start_matches('.')))
+}
+
+pub fn is_supported_stock_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .is_some_and(|ext| STOCK_ARCHIVE_EXTENSIONS.contains(&ext.as_str()))
 }
 
 pub async fn find_local_stock(
@@ -225,12 +415,15 @@ pub async fn find_local_stock(
         "com.google.android.apps.youtube.music" => "ytmusic",
         _ => package_name,
     };
-    let mut candidates = vec![
-        cache_path(build_dir, package_name, version),
-        build_dir.join(format!("{}-{}.apk", alias, version)),
-        PathBuf::from("/sdcard/Rvext/Workspace/cache")
-            .join(format!("{}-{}.apk", package_name, version)),
-    ];
+    let mut candidates = Vec::new();
+    for ext in STOCK_ARCHIVE_EXTENSIONS {
+        candidates.push(cache_path_with_ext(build_dir, package_name, version, ext));
+        candidates.push(build_dir.join(format!("{}-{}.{}", alias, version, ext)));
+        candidates.push(
+            PathBuf::from("/sdcard/Rvext/Workspace/cache")
+                .join(format!("{}-{}.{}", package_name, version, ext)),
+        );
+    }
     if let Some(path) = input.filter(|path| !path.is_empty()) {
         candidates.push(PathBuf::from(path));
     }
@@ -238,16 +431,18 @@ pub async fn find_local_stock(
 
     // Fallback directories on Android shared storage
     let dl_dir = Path::new("/sdcard/Download");
-    candidates.push(dl_dir.join(format!("{}-{}.apk", alias, version)));
-    candidates.push(dl_dir.join(format!("{}-{}.apk", package_name, version)));
     let xisr_cache = Path::new("/sdcard/Revancify-Xisr/cache");
-    candidates.push(xisr_cache.join(format!("{}-{}.apk", alias, version)));
-    candidates.push(xisr_cache.join(format!("{}-{}.apk", package_name, version)));
+    for ext in STOCK_ARCHIVE_EXTENSIONS {
+        candidates.push(dl_dir.join(format!("{}-{}.{}", alias, version, ext)));
+        candidates.push(dl_dir.join(format!("{}-{}.{}", package_name, version, ext)));
+        candidates.push(xisr_cache.join(format!("{}-{}.{}", alias, version, ext)));
+        candidates.push(xisr_cache.join(format!("{}-{}.{}", package_name, version, ext)));
+    }
 
     if let Ok(mut entries) = tokio::fs::read_dir(dl_dir).await {
         while let Ok(Some(entry)) = entries.next_entry().await {
             let p = entry.path();
-            if p.extension().is_some_and(|ext| ext == "apk") && !candidates.contains(&p) {
+            if is_supported_stock_extension(&p) && !candidates.contains(&p) {
                 let name = p
                     .file_name()
                     .unwrap_or_default()
@@ -296,11 +491,13 @@ pub async fn locate_or_download_stock(
     {
         return Err("Invalid APK package or version".into());
     }
-    let target = cache_path(build_dir, package_name, version);
+    let default_target = cache_path(build_dir, package_name, version);
     if let Some(source) = find_local_stock(state, package_name, version, build_dir, input).await {
+        let ext = detect_stock_extension(&source);
+        let target = cache_path_with_ext(build_dir, package_name, version, ext);
         if source != target {
             state.log("DEPENDENCY_STATUS|apk|preparing|Copying matching installed/local APK");
-            let part = target.with_extension("apk.import.part");
+            let part = target.with_extension("import.part");
             tokio::fs::copy(&source, &part)
                 .await
                 .map_err(|e| format!("Installed APK could not be copied: {}", e))?;
@@ -311,8 +508,13 @@ pub async fn locate_or_download_stock(
         return Ok(target);
     }
     state.log("DEPENDENCY_STATUS|apk|downloading|No matching local APK found; searching download for selected version");
-    match crate::apkmirror::download_stock_apk_multi_source(state, package_name, version, &target)
-        .await
+    match crate::apkmirror::download_stock_apk_multi_source(
+        state,
+        package_name,
+        version,
+        &default_target,
+    )
+    .await
     {
         Ok(path) => match validate_target(&path, package_name, version) {
             Ok(()) => return Ok(path),
@@ -444,6 +646,49 @@ mod tests {
         let bytes = manifest("com.example.app", "1.2.3");
         assert!(manifest_identity(&bytes[..bytes.len() - 5]).is_err());
     }
+    #[test]
+    fn validates_and_extracts_split_xapk_container() {
+        let base_path = fixture();
+        let mut base_zip = zip::ZipWriter::new(std::fs::File::create(&base_path).unwrap());
+        base_zip
+            .start_file("AndroidManifest.xml", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        base_zip
+            .write_all(&manifest("com.twitter.android", "12.53.0-prod.01"))
+            .unwrap();
+        base_zip.finish().unwrap();
+        let base_bytes = std::fs::read(&base_path).unwrap();
+        std::fs::remove_file(&base_path).unwrap();
+
+        let xapk_path = fixture().with_extension("xapk");
+        let mut container = zip::ZipWriter::new(std::fs::File::create(&xapk_path).unwrap());
+        container
+            .start_file("manifest.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        container
+            .write_all(br#"{"package_name":"com.twitter.android","split_apks":[{"file":"com.twitter.android.apk","id":"base"},{"file":"config.arm64_v8a.apk","id":"config.arm64_v8a"}]}"#)
+            .unwrap();
+        container
+            .start_file("com.twitter.android.apk", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        container.write_all(&base_bytes).unwrap();
+        container
+            .start_file("config.arm64_v8a.apk", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        container.write_all(&base_bytes).unwrap();
+        container.finish().unwrap();
+
+        assert!(validate_target(&xapk_path, "com.twitter.android", "12.53.0-prod.01").is_ok());
+        assert_eq!(detect_stock_extension(&xapk_path), "xapk");
+
+        let extract_dir = std::env::temp_dir().join(format!("rvx-split-test-{}", std::process::id()));
+        let (base, splits) = prepare_reseam_split_inputs(&xapk_path, &extract_dir).unwrap();
+        assert!(base.is_file());
+        assert_eq!(splits.len(), 1);
+        let _ = std::fs::remove_dir_all(&extract_dir);
+        let _ = std::fs::remove_file(&xapk_path);
+    }
+
     #[test]
     #[ignore = "requires RVX_VALIDATION_APK and optional package/version overrides"]
     fn verifies_real_apk_target() {
