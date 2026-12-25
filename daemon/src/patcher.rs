@@ -703,17 +703,9 @@ async fn execute_morphe_patch(
     if engine_opts.disable_purge.unwrap_or(false) {
         args.push("--disable-purge".to_string());
     }
-    if !engine_opts.strip_libs.is_empty() {
-        let archs = engine_opts
-            .strip_libs
-            .iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(",");
-        if !archs.is_empty() {
-            args.push(format!("--striplibs={}", archs));
-        }
+    let normalized_abis = crate::reseam_runner::normalize_target_abis(&engine_opts.strip_libs);
+    if !normalized_abis.is_empty() {
+        args.push(format!("--striplibs={}", normalized_abis.join(",")));
     }
 
     args.push("-p".to_string());

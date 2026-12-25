@@ -251,8 +251,18 @@ class ReseamHostServer(private val appContext: Context) {
 
             val trustKeys = jsonArrayToStrings(json.optJSONArray("trustKeys"))
             val requestedAbis = jsonArrayToStrings(json.optJSONArray("abis"))
-            val deviceAbis = (if (requestedAbis.isNotEmpty()) requestedAbis else Build.SUPPORTED_ABIS.toList())
-                .mapNotNull { abiNamed(it) }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            val allStandardAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            // Empty deviceAbis tells Reseam SDK to preserve every ABI in the APK.
+            // Never fall back to Build.SUPPORTED_ABIS, otherwise builds on arm64-v8a devices
+            // silently drop armeabi-v7a / x86 / x86_64 and break 32-bit devices.
+            val effectiveAbis = if (requestedAbis.isEmpty() || requestedAbis.containsAll(allStandardAbis)) {
+                emptyList()
+            } else {
+                requestedAbis
+            }
+            val deviceAbis = effectiveAbis.mapNotNull { abiNamed(it) }
 
             val presetName = json.optString("preset", "none").lowercase()
             val preset = when (presetName) {
@@ -332,7 +342,14 @@ class ReseamHostServer(private val appContext: Context) {
             }
 
             val optionsMap = parsePatchOptions(json.opt("options"), specByName)
-            Log.i(TAG, "Executing patch apk=$apkPath preset=$presetName ignoreVersions=$ignoreVersions leaveOutFailed=$leaveOutFailed mount=$isMount enable=${enablePatches.size} disable=${disablePatches.size} options=${optionsMap.size}")
+            val abiLabel = if (deviceAbis.isEmpty()) "ALL (universal)" else deviceAbis.joinToString(",")
+            Log.i(TAG, "Executing patch apk=$apkPath preset=$presetName ignoreVersions=$ignoreVersions leaveOutFailed=$leaveOutFailed mount=$isMount abis=$abiLabel enable=${enablePatches.size} disable=${disablePatches.size} options=${optionsMap.size}")
+            emit(
+                JSONObject()
+                    .put("type", "event")
+                    .put("kind", "info")
+                    .put("message", "CPU ABI preservation: $abiLabel")
+            )
             val request = PatchRequest(
                 apkPath = apkPath,
                 splitPaths = splitPaths,

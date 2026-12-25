@@ -256,6 +256,24 @@ fn push_reseam_option(args: &mut Vec<String>, patch: &str, key: &str, value: &se
     }
 }
 
+pub(crate) fn normalize_target_abis(raw: &[String]) -> Vec<String> {
+    const ALL_STANDARD_ABIS: [&str; 4] = ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"];
+    let cleaned: Vec<String> = raw
+        .iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if cleaned.is_empty()
+        || ALL_STANDARD_ABIS
+            .iter()
+            .all(|std_abi| cleaned.iter().any(|c| c == std_abi))
+    {
+        Vec::new()
+    } else {
+        cleaned
+    }
+}
+
 pub(crate) fn build_reseam_patch_args(
     req: &PatchRequest,
     bundle_path: &Path,
@@ -351,12 +369,9 @@ pub(crate) fn build_reseam_patch_args(
     if req.is_root {
         args.push("--mount".to_string());
     }
-    for abi in &engine_opts.strip_libs {
-        let trimmed = abi.trim();
-        if !trimmed.is_empty() {
-            args.push("--abi".to_string());
-            args.push(trimmed.to_string());
-        }
+    for abi in normalize_target_abis(&engine_opts.strip_libs) {
+        args.push("--abi".to_string());
+        args.push(abi);
     }
 
     args.push("--output".to_string());
@@ -461,12 +476,7 @@ pub(crate) fn build_android_host_payload(
             .collect()
     };
 
-    let abis: Vec<String> = engine_opts
-        .strip_libs
-        .iter()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
+    let abis = normalize_target_abis(&engine_opts.strip_libs);
 
     serde_json::json!({
         "apkPath": stock_apk.to_string_lossy().to_string(),
@@ -963,5 +973,52 @@ mod tests {
             "/sdcard/RVX-Patcher/keystore/morphe.keystore"
         );
         assert_eq!(shared_payload["signingKeyPath"], "");
+
+        // Checking all 4 standard ABIs must normalize to [] so Reseam keeps every ABI (universal).
+        let mut req_all_abis = req.clone();
+        req_all_abis
+            .morphe_engine_options
+            .get_or_insert_with(Default::default)
+            .strip_libs = vec![
+            "arm64-v8a".to_string(),
+            "armeabi-v7a".to_string(),
+            "x86_64".to_string(),
+            "x86".to_string(),
+        ];
+        let (all_args, _) = build_reseam_patch_args(
+            &req_all_abis,
+            Path::new("/tmp/patches.reseam"),
+            Path::new("/tmp/stock.apk"),
+            Path::new("/tmp/out.apk"),
+            None,
+        );
+        assert!(!all_args.contains(&"--abi".to_string()));
+        let all_payload = build_android_host_payload(
+            &req_all_abis,
+            Path::new("/tmp/patches.reseam"),
+            Path::new("/tmp/stock.apk"),
+            &[],
+            Path::new("/tmp/out.apk"),
+            None,
+            None,
+        );
+        assert_eq!(all_payload["abis"], serde_json::json!([]));
+
+        // Empty strip_libs must stay empty so Reseam preserves all ABIs.
+        let mut req_empty_abis = req.clone();
+        req_empty_abis
+            .morphe_engine_options
+            .get_or_insert_with(Default::default)
+            .strip_libs = Vec::new();
+        let empty_payload = build_android_host_payload(
+            &req_empty_abis,
+            Path::new("/tmp/patches.reseam"),
+            Path::new("/tmp/stock.apk"),
+            &[],
+            Path::new("/tmp/out.apk"),
+            None,
+            None,
+        );
+        assert_eq!(empty_payload["abis"], serde_json::json!([]));
     }
 }

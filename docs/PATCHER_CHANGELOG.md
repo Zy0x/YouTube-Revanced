@@ -2,6 +2,9 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.15 (2026-12-25)
+- **Universal CPU ABI Preservation Fix (ARMv7 / 32-bit Support):** Fixed a bug where Reseam builds silently stripped `armeabi-v7a`, `x86`, and `x86_64` native libraries down to `arm64-v8a` only—even when architecture trimming was disabled or all 4 ABIs were checked. Removed the `Build.SUPPORTED_ABIS` fallback in `ReseamHostServer`, normalized all-4-ABI selections to empty (`[]` = keep all ABIs) across WebUI, daemon (`reseam_runner.rs` & `patcher.rs`), and Android host bridge, fixed `state.js` so `stripLibs` defaults to `false` on fresh installs, logged `CPU ABI preservation` explicitly during patching, and clarified the Reseam ABI note in Advanced Settings.
+
 ## v2.2.14 (2026-12-22)
 - **Progress Screen Scrolling Fix, Split APK Bundle (`.xapk`/`.apkm`/`.apks`) Support & Android W^X Java Launcher:** Fixed `#screenProgress.active` viewport overflow so failure notices, dependency cards, result actions, and logs scroll smoothly above the bottom dock on mobile screens; enabled APKPure `.xapk` resolution when no standalone `.apk` exists (e.g., Twitter/X `12.53.0-prod.01`); added split container inspection, local cache detection, and `Pick APK / Bundle from device` support across **Morphe** and **Reseam** (`splitPaths`); replaced `/system/bin/linker64` Java launch with an in-process `JLI_Launch` shim via `librvx_daemon.so` to prevent Android 14 `linker64` re-exec failures (`error: expected absolute path`); and standardized the dependency failure badge text to `Stopped`.
 

@@ -2732,3 +2732,25 @@ test('Multi-source stock APK downloader resolves Appteka, APKPure, F-Droid, Apto
   assert.match(apkSrc, /prepare_reseam_split_inputs/);
   assert.match(apkSrc, /STOCK_ARCHIVE_EXTENSIONS/);
 });
+
+test('Universal CPU ABI preservation keeps all ABIs when trimming is off or all 4 ABIs are selected', () => {
+  const stateSrc = read('web/js/state.js');
+  assert.match(stateSrc, /stripLibs:\s*saved\.stripLibs\s*===\s*true/);
+  assert.doesNotMatch(stateSrc, /stripLibs:\s*saved\.stripLibs\s*!==\s*false/);
+  assert.match(stateSrc, /stripLibs:\s*false,/);
+
+  const engineSrc = read('web/js/ui-morphe-engine.js');
+  assert.match(engineSrc, /hasAllCpuArchs/);
+  assert.match(engineSrc, /Trim unused CPU architectures/);
+
+  const morpheSrc = read('web/js/ui-morphe.js');
+  assert.match(morpheSrc, /allStandard\.every\(a => archs\.includes\(a\)\)\s*\?\s*\[\]\s*:\s*archs/);
+
+  const reseamKt = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  assert.doesNotMatch(reseamKt, /else Build\.SUPPORTED_ABIS\.toList\(\)/);
+  assert.match(reseamKt, /requestedAbis\.isEmpty\(\) \|\| requestedAbis\.containsAll\(allStandardAbis\)/);
+  assert.match(reseamKt, /CPU ABI preservation:/);
+
+  const reseamRs = read('daemon/src/reseam_runner.rs');
+  assert.match(reseamRs, /pub\(crate\) fn normalize_target_abis/);
+});

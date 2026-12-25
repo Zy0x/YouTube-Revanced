@@ -65,6 +65,13 @@ function getPersistentKeystorePath() {
   return `${ws}/keystore/morphe.keystore`;
 }
 
+const ALL_CPU_ARCHS = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
+
+function hasAllCpuArchs(archs) {
+  if (!Array.isArray(archs) || archs.length === 0) return false;
+  return ALL_CPU_ARCHS.every(a => archs.includes(a));
+}
+
 function getMorpheEngineSummaryText() {
   const opts = STATE.morpheEngineOptions || {};
   const parts = [];
@@ -77,7 +84,7 @@ function getMorpheEngineSummaryText() {
     parts.push('Persistent Keystore');
   }
 
-  if (opts.stripLibs && Array.isArray(opts.selectedArchs) && opts.selectedArchs.length > 0) {
+  if (opts.stripLibs && Array.isArray(opts.selectedArchs) && opts.selectedArchs.length > 0 && !hasAllCpuArchs(opts.selectedArchs)) {
     parts.push(opts.selectedArchs.join(', '));
   } else {
     parts.push('All architectures');
@@ -206,24 +213,24 @@ function renderMorpheEnginePanel(container) {
       <section class="engine-section" aria-labelledby="headingEngineArch">
         <div class="engine-section-head">
           <h4 id="headingEngineArch">APK Size &amp; Architecture</h4>
-          <p class="engine-subtext">Save storage space by keeping only native libraries for your device processor.</p>
+          <p class="engine-subtext">Keep all architectures for universal compatibility (including 32-bit ARMv7), or trim unused CPU libraries to shrink the APK.</p>
         </div>
         <div class="engine-group-card">
           <div class="engine-list-row engine-toggle-row">
             <label class="engine-row-copy engine-toggle-label" for="toggleEngineStripLibs">
-              <strong>Pangkas arsitektur CPU lain</strong>
-              <small>Reduces APK size by up to ~50 MB by targeting selected CPU ABIs.</small>
+              <strong>Trim unused CPU architectures</strong>
+              <small>Reduces APK size by up to ~50 MB when targeting specific CPU ABIs. Leave off to keep all ABIs (universal).</small>
             </label>
             <input type="checkbox" id="toggleEngineStripLibs" class="engine-switch" ${opts.stripLibs ? 'checked' : ''}>
           </div>
           <div id="engineArchChipsContainer" class="engine-arch-panel ${opts.stripLibs ? '' : 'hidden'}">
-            <span class="engine-arch-caption">Select architectures to keep:</span>
+            <span class="engine-arch-caption">Select architectures to keep${isReseam ? ' (Reseam keeps the single preferred matching ABI unless all 4 are selected)' : ''}:</span>
             <div class="engine-chips-wrapper">
               ${archs.map(arch => `
                 <button type="button" class="engine-chip-btn ${selectedArchs.has(arch) ? 'active' : ''}" data-arch="${arch}" aria-pressed="${selectedArchs.has(arch) ? 'true' : 'false'}">
                   <span class="chip-check" aria-hidden="true">${selectedArchs.has(arch) ? '✓' : '+'}</span>
                   <span>${arch}</span>
-                  ${arch === 'arm64-v8a' ? '<span class="chip-badge">Umum</span>' : ''}
+                  ${arch === 'arm64-v8a' ? '<span class="chip-badge">Common</span>' : ''}
                 </button>
               `).join('')}
             </div>

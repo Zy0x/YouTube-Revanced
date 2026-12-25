@@ -632,7 +632,16 @@ function createLocalPatchPayload() {
       keystore_entry_password: STATE.morpheEngineOptions?.keystoreEntryPassword || null,
       signer_name: STATE.morpheEngineOptions?.signerName || 'Morphe',
       unsigned: STATE.morpheEngineOptions?.keystoreMode === 'unsigned',
-      strip_libs: STATE.morpheEngineOptions?.stripLibs ? (STATE.morpheEngineOptions.selectedArchs || ['arm64-v8a']) : [],
+      strip_libs: (() => {
+        const opts = STATE.morpheEngineOptions;
+        if (!opts?.stripLibs) return [];
+        const archs = Array.isArray(opts.selectedArchs)
+          ? opts.selectedArchs.map(a => String(a || '').trim()).filter(Boolean)
+          : [];
+        if (!archs.length) return [];
+        const allStandard = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
+        return allStandard.every(a => archs.includes(a)) ? [] : archs;
+      })(),
       bytecode_mode: STATE.morpheEngineOptions?.bytecodeMode || 'STRIP_FAST',
       continue_on_error: STATE.morpheEngineOptions?.continueOnError === true,
       force: STATE.morpheEngineOptions?.force === true || selectedNeedsVersionBypass,
