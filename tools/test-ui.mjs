@@ -2813,3 +2813,34 @@ test('Strict stock vs patched APK isolation, direct custom picker, and automatic
     RVX_UI.buildKey({ ...baseState, stockApkMode: 'custom' })
   );
 });
+
+test('Security hardening: private keys, TOFU pinning, curated source order, ABI badge, and English logs', () => {
+  const reseamKt = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  assert.match(reseamKt, /fun resolveTofuTrustKeys/);
+  assert.match(reseamKt, /reseam-trusted-keys\.json/);
+  assert.match(reseamKt, /throw SecurityException\(/);
+
+  const reseamRs = read('daemon/src/reseam_runner.rs');
+  assert.match(reseamRs, /ensure_private_file_for_app/);
+  assert.doesNotMatch(reseamRs, /ensure_world_readable_file\(pk8\)/);
+  assert.doesNotMatch(reseamRs, /ensure_world_readable_file\(ks\)/);
+  assert.doesNotMatch(reseamRs, /Menggunakan identitas/);
+
+  const apkMirrorRs = read('daemon/src/apkmirror.rs');
+  const apkMirrorIdx = apkMirrorRs.indexOf('scrape_and_download_apkmirror(state, package_name, version, target_file)');
+  const apkpureIdx = apkMirrorRs.indexOf('resolve_apkpure_apk(&state.client, package_name, version)');
+  const aptoideIdx = apkMirrorRs.indexOf('resolve_aptoide_apk(&state.client, package_name, version)');
+  const apptekaIdx = apkMirrorRs.indexOf('resolve_appteka_apk(&state.client, package_name, version, true)');
+  assert.ok(apkMirrorIdx > 0 && apkMirrorIdx < apkpureIdx && apkpureIdx < aptoideIdx && aptoideIdx < apptekaIdx);
+
+  const depsJs = read('web/js/ui-dependencies.js');
+  assert.match(depsJs, /FAILED_LOG_PATH\|/);
+  assert.doesNotMatch(depsJs, /Rekam jejak build disimpan|'Berjalan'|Seluruh resource lolos pemeriksaan/);
+
+  const wizardFlowJs = read('web/js/ui-wizard-flow.js');
+  assert.match(wizardFlowJs, /Universal \(4 ABIs\)/);
+  assert.match(wizardFlowJs, /plan\?\.apkAbis/);
+
+  const storageRs = read('daemon/src/api/storage.rs');
+  assert.match(storageRs, /if name == "stock" && !payload\.all\.unwrap_or\(false\)/);
+});

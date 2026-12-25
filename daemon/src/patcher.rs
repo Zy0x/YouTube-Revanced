@@ -296,6 +296,18 @@ pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
         if e.starts_with("DEPENDENCY_ERROR|") {
             state.log(&e);
         }
+        state.log(format!("✗ Patching failed with error: {}", e));
+        if let Ok((ws_dir, _)) = resolve_request_locations(&state, &req).await {
+            let logs_dir = ws_dir.join("logs");
+            if tokio::fs::create_dir_all(&logs_dir).await.is_ok() {
+                let alias = app_alias_for_package(&req.package_name);
+                let fail_log = logs_dir.join(format!("last-failed-{}.log", alias));
+                let body = state.snapshot_job_logs().join("\n");
+                if tokio::fs::write(&fail_log, body.as_bytes()).await.is_ok() {
+                    state.log(format!("FAILED_LOG_PATH|{}", fail_log.display()));
+                }
+            }
+        }
         {
             *state.last_build.write().await = Some(serde_json::json!({
                 "status": "failed",
@@ -306,7 +318,6 @@ pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
                 "error": e
             }));
         }
-        state.log(format!("✗ Patching failed with error: {}", e));
     } else {
         state.log("✓ Patching process completed successfully!");
     }
@@ -602,6 +613,12 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
 
     let output_sha256 = sha256_file(&output_apk).await?;
     let input_sha256 = sha256_file(&stock_apk).await?;
+    if !req.stock_mode.as_deref().is_some_and(|m| m == "custom") {
+        let pruned = crate::apk::prune_old_stock_apks(&build_dir, &req.package_name, &req.target_version).await;
+        if pruned > 0 {
+            state.log(format!("🧹 Pruned {} old cached stock APK file(s) for {}", pruned, req.package_name));
+        }
+    }
     let final_output = if req.is_root {
         let exported = app_out_dir.join(&final_name);
         tokio::fs::copy(&output_apk, &exported).await.map_err(|e| {
@@ -978,16 +995,26 @@ pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
     state: &AppState,
     workspace_root: &Path,
 ) -> Option<PathBuf> {
-    let ws_keystore = workspace_root.join("keystore").join("morphe.keystore");
-    if ws_keystore.exists() {
+    let private_dir = state.modpath.join("keystore");
+    let private_ks = private_dir.join("morphe.keystore");
+    if private_ks.exists() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&private_ks, std::fs::Permissions::from_mode(0o600));
+        }
         state.log(format!(
-            "🔑 Using Workspace Keystore: {}",
-            ws_keystore.display()
+            "🔑 Using private app Keystore: {}",
+            private_ks.display()
         ));
-        return Some(ws_keystore);
+        return Some(private_ks);
     }
 
     let legacy_sources = [
+        (
+            workspace_root.join("keystore").join("morphe.keystore"),
+            "Workspace",
+        ),
         (
             PathBuf::from("/sdcard/RVX-Patcher/keystore/morphe.keystore"),
             "RVX-Patcher",
@@ -999,16 +1026,21 @@ pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
     ];
     for (legacy_ks, label) in legacy_sources {
         if legacy_ks.exists() {
-            if let Some(parent) = ws_keystore.parent() {
-                let _ = tokio::fs::create_dir_all(parent).await;
-            }
-            if tokio::fs::copy(&legacy_ks, &ws_keystore).await.is_ok() {
+            if tokio::fs::create_dir_all(&private_dir).await.is_ok()
+                && tokio::fs::copy(&legacy_ks, &private_ks).await.is_ok()
+            {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(&private_dir, std::fs::Permissions::from_mode(0o700));
+                    let _ = std::fs::set_permissions(&private_ks, std::fs::Permissions::from_mode(0o600));
+                }
                 state.log(format!(
-                    "🔑 Auto-imported Keystore from {} -> {}",
+                    "🔑 Migrated Keystore from {} into private app storage: {}",
                     label,
-                    ws_keystore.display()
+                    private_ks.display()
                 ));
-                return Some(ws_keystore);
+                return Some(private_ks);
             }
             state.log(format!(
                 "🔑 Using {} Keystore directly: {}",
@@ -1027,19 +1059,24 @@ async fn resolve_persistent_keystore(state: &AppState, workspace_root: &Path) ->
         return shared;
     }
 
-    let ws_keystore_dir = workspace_root.join("keystore");
-    if tokio::fs::create_dir_all(&ws_keystore_dir).await.is_ok() {
-        let ws_ks = ws_keystore_dir.join("morphe.keystore");
+    let private_dir = state.modpath.join("keystore");
+    if tokio::fs::create_dir_all(&private_dir).await.is_ok() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&private_dir, std::fs::Permissions::from_mode(0o700));
+        }
+        let ks = private_dir.join("morphe.keystore");
         state.log(format!(
-            "🔑 Target Keystore Persisten Workspace: {}",
-            ws_ks.display()
+            "🔑 Target persistent private Keystore: {}",
+            ks.display()
         ));
-        return ws_ks;
+        return ks;
     }
 
     let local_ks = workspace_root.join("cache").join("morphe.keystore");
     state.log(format!(
-        "🔑 Menggunakan Keystore Persisten Lokal: {}",
+        "🔑 Using local persistent Keystore: {}",
         local_ks.display()
     ));
     local_ks

@@ -323,16 +323,7 @@ class ReseamHostServer(private val appContext: Context) {
             val effectiveTrustKeys = if (trustKeys.isNotEmpty()) {
                 trustKeys
             } else {
-                val keys = inspectResponse.bundles.mapNotNull { it.publicKey.trim().takeIf(String::isNotEmpty) }.distinct()
-                if (keys.isNotEmpty()) {
-                    emit(
-                        JSONObject()
-                            .put("type", "event")
-                            .put("kind", "info")
-                            .put("message", "Using bundle signing key (${keys.joinToString { it.take(12) + "…" }})")
-                    )
-                }
-                keys
+                resolveTofuTrustKeys(inspectResponse.bundles, ::emit)
             }
             for (meta in inspectResponse.patches) {
                 val spec = meta.spec
@@ -881,6 +872,62 @@ class ReseamHostServer(private val appContext: Context) {
             return identity to null
         }
         return null to null
+    }
+
+    private fun resolveTofuTrustKeys(
+        bundles: List<app.reseam.sdk.BundleMetadata>,
+        emit: (JSONObject) -> Unit,
+    ): List<String> {
+        val pinFile = File(appContext.filesDir, "reseam-trusted-keys.json")
+        val pins = synchronized(this) {
+            try {
+                if (pinFile.isFile) JSONObject(pinFile.readText(Charsets.UTF_8)) else JSONObject()
+            } catch (_: Throwable) {
+                JSONObject()
+            }
+        }
+        val approved = linkedSetOf<String>()
+        var dirty = false
+        for (bundle in bundles) {
+            val pubKey = bundle.publicKey.trim().lowercase()
+            if (pubKey.isEmpty()) continue
+            val pinId = bundle.name.trim().ifEmpty { bundle.fileName.trim() }.lowercase()
+            val pinned = pins.optString(pinId, "").trim().lowercase()
+            if (pinned.isEmpty()) {
+                pins.put(pinId, pubKey)
+                dirty = true
+                emit(
+                    JSONObject()
+                        .put("type", "event")
+                        .put("kind", "info")
+                        .put("message", "TOFU: pinned signing key for ${bundle.name.ifEmpty { bundle.fileName }} (${pubKey.take(12)}…)")
+                )
+            } else if (pinned != pubKey) {
+                throw SecurityException(
+                    "Reseam bundle signing key changed for '${bundle.name.ifEmpty { bundle.fileName }}'! " +
+                        "Expected pinned key ${pinned.take(12)}…, got ${pubKey.take(12)}…. " +
+                        "Patching blocked to protect against tampered bundles."
+                )
+            } else {
+                emit(
+                    JSONObject()
+                        .put("type", "event")
+                        .put("kind", "info")
+                        .put("message", "Verified pinned bundle signing key for ${bundle.name.ifEmpty { bundle.fileName }} (${pubKey.take(12)}…)")
+                )
+            }
+            approved.add(pubKey)
+        }
+        if (dirty) {
+            synchronized(this) {
+                pinFile.writeText(pins.toString(2), Charsets.UTF_8)
+                pinFile.setReadable(false, false)
+                pinFile.setReadable(true, true)
+                pinFile.setWritable(false, false)
+                pinFile.setWritable(true, true)
+            }
+        }
+        return approved.toList()
     }
 
     private fun sha256Hex(bytes: ByteArray): String =

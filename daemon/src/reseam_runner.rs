@@ -190,22 +190,34 @@ pub(crate) async fn resolve_persistent_reseam_identity(
     state: &AppState,
     workspace_root: &Path,
 ) -> (PathBuf, PathBuf) {
-    let ws_keystore_dir = workspace_root.join("keystore");
-    if tokio::fs::create_dir_all(&ws_keystore_dir).await.is_ok() {
-        let pk8 = ws_keystore_dir.join("reseam.pk8");
-        let der = ws_keystore_dir.join("reseam.der");
+    let private_dir = state.modpath.join("keystore");
+    if tokio::fs::create_dir_all(&private_dir).await.is_ok() {
+        ensure_private_file_for_app(&private_dir, &state.modpath);
+        let pk8 = private_dir.join("reseam.pk8");
+        let der = private_dir.join("reseam.der");
         if !pk8.is_file() || !der.is_file() {
-            let legacy_dir = Path::new("/sdcard/RVX-Patcher/keystore");
-            let legacy_pk8 = legacy_dir.join("reseam.pk8");
-            let legacy_der = legacy_dir.join("reseam.der");
-            if legacy_pk8.is_file() && legacy_der.is_file() {
-                let _ = tokio::fs::copy(&legacy_pk8, &pk8).await;
-                let _ = tokio::fs::copy(&legacy_der, &der).await;
+            for legacy_dir in [
+                workspace_root.join("keystore"),
+                PathBuf::from("/sdcard/RVX-Patcher/keystore"),
+            ] {
+                let legacy_pk8 = legacy_dir.join("reseam.pk8");
+                let legacy_der = legacy_dir.join("reseam.der");
+                if legacy_pk8.is_file() && legacy_der.is_file() {
+                    let _ = tokio::fs::copy(&legacy_pk8, &pk8).await;
+                    let _ = tokio::fs::copy(&legacy_der, &der).await;
+                    break;
+                }
             }
         }
+        if pk8.is_file() {
+            ensure_private_file_for_app(&pk8, &state.modpath);
+        }
+        if der.is_file() {
+            ensure_private_file_for_app(&der, &state.modpath);
+        }
         state.log(format!(
-            "🔑 Menggunakan identitas penandatangan Reseam Workspace: {}",
-            ws_keystore_dir.display()
+            "🔑 Using private Reseam signing identity: {}",
+            private_dir.display()
         ));
         return (pk8, der);
     }
@@ -213,7 +225,7 @@ pub(crate) async fn resolve_persistent_reseam_identity(
     let pk8 = cache_dir.join("reseam.pk8");
     let der = cache_dir.join("reseam.der");
     state.log(format!(
-        "🔑 Menggunakan identitas penandatangan Reseam lokal: {}",
+        "🔑 Using local Reseam signing identity: {}",
         cache_dir.display()
     ));
     (pk8, der)
@@ -530,6 +542,42 @@ fn ensure_world_readable_file(path: &Path) {
 #[cfg(not(unix))]
 fn ensure_world_readable_file(_path: &Path) {}
 
+#[cfg(unix)]
+fn ensure_private_file_for_app(path: &Path, owner_ref: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let is_dir = path.is_dir();
+    let mode = if is_dir { 0o700 } else { 0o600 };
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    #[cfg(target_os = "android")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let is_root = std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .and_then(|s| {
+                s.lines().find_map(|line| {
+                    let mut vals = line.strip_prefix("Uid:")?.split_whitespace();
+                    vals.nth(1)?.parse::<u32>().ok()
+                })
+            })
+            == Some(0);
+        if is_root {
+            if let Ok(meta) = std::fs::metadata(owner_ref) {
+                let uid = meta.uid();
+                let gid = meta.gid();
+                let _ = std::process::Command::new("chown")
+                    .arg(format!("{}:{}", uid, gid))
+                    .arg(path)
+                    .status();
+            }
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = owner_ref;
+}
+
+#[cfg(not(unix))]
+fn ensure_private_file_for_app(_path: &Path, _owner_ref: &Path) {}
+
 async fn execute_reseam_via_android_host(
     state: &AppState,
     host_url: &str,
@@ -549,12 +597,13 @@ async fn execute_reseam_via_android_host(
     for sp in split_paths {
         ensure_world_readable_file(Path::new(sp));
     }
+    // Never chmod 0444 on signing keys/keystores; restrict to owner (0600) matching the app UID.
     if let Some(ks) = persistent_keystore {
-        ensure_world_readable_file(ks);
+        ensure_private_file_for_app(ks, &state.modpath);
     }
     if let Some((pk8, der)) = persistent_identity {
-        ensure_world_readable_file(pk8);
-        ensure_world_readable_file(der);
+        ensure_private_file_for_app(pk8, &state.modpath);
+        ensure_private_file_for_app(der, &state.modpath);
     }
 
     let payload = build_android_host_payload(

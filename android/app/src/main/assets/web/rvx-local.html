@@ -11409,7 +11409,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.17</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.18</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -25254,7 +25254,15 @@ function processDependencyEvent(line) {
   if (line.startsWith('BUILD_PROVENANCE|')) {
     const provPath = line.slice('BUILD_PROVENANCE|'.length).trim();
     STATE.buildSession.provenancePath = provPath;
-    if (provPath) appendTerminalLog(`Rekam jejak build disimpan: ${provPath}`, 'I');
+    if (provPath) appendTerminalLog(`Build provenance saved: ${provPath}`, 'I');
+    return true;
+  }
+  if (line.startsWith('FAILED_LOG_PATH|')) {
+    const failLogPath = line.slice('FAILED_LOG_PATH|'.length).trim();
+    if (failLogPath) {
+      STATE.buildSession.failedLogPath = failLogPath;
+      appendTerminalLog(`Failure log saved: ${failLogPath}`, 'E');
+    }
     return true;
   }
   if (line.startsWith('DEPENDENCIES_READY|')) {
@@ -25262,7 +25270,7 @@ function processDependencyEvent(line) {
     showProgressTerminalAfterResourcesReady();
     setLocalBuildProgress(35, 'All resources verified');
     setText('progressProcessTitle', 'Preparing patch engine');
-    setText('buildDependencyDetail', 'Seluruh resource lolos pemeriksaan. Mesin build siap dijalankan.');
+    setText('buildDependencyDetail', 'All resources verified. Patch engine is ready to run.');
     setBuildPhaseStepper('patch');
     return true;
   }
@@ -25270,7 +25278,7 @@ function processDependencyEvent(line) {
     STATE.buildSession.phase = 'patching';
     showProgressTerminalAfterResourcesReady();
     setText('progressProcessTitle', 'Applying patches');
-    setText('progressStateBadgeText', 'Berjalan');
+    setText('progressStateBadgeText', 'Running');
     setBuildPhaseStepper('patch');
     setLocalBuildProgress(40, 'Applying patch features');
     return true;
@@ -25629,6 +25637,13 @@ function renderStockApkControl(plan) {
   const btnCancelRedownload = document.getElementById('btnCancelRedownloadStock');
   const btnPickCustom = document.getElementById('btnPickCustomStockApk');
 
+  const abiList = Array.isArray(plan?.apkAbis) ? plan.apkAbis : [];
+  const abiSummary = abiList.length === 0
+    ? ''
+    : plan?.apkIsUniversal
+      ? ' · Universal (4 ABIs)'
+      : ` · ⚠ ${abiList.join(', ')} only`;
+
   if (isCustom) {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');
@@ -25636,7 +25651,7 @@ function renderStockApkControl(plan) {
     if (STATE.customStockApk?.path) {
       const sz = Number(STATE.customStockApk.size || 0);
       const sizeText = sz > 0 ? ` · ${formatDownloadBytes(sz)}` : '';
-      if (note) note.textContent = `Custom: ${STATE.customStockApk.name || STATE.customStockApk.path.split('/').pop()}${sizeText}`;
+      if (note) note.textContent = `Custom: ${STATE.customStockApk.name || STATE.customStockApk.path.split('/').pop()}${sizeText}${abiSummary}`;
       if (btnPickCustom) btnPickCustom.textContent = 'Change file';
     } else {
       if (note) note.textContent = 'Pick a clean, unmodified stock APK or bundle from your device.';
@@ -25655,11 +25670,11 @@ function renderStockApkControl(plan) {
   } else if (plan?.apkSource === 'module-ori') {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
-    if (note) note.textContent = 'Clean original backup found in root module (ori/).';
+    if (note) note.textContent = `Clean original backup found in root module (ori/)${abiSummary}.`;
   } else if (plan?.apkSource === 'cached' || canRedownload) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
-    if (note) note.textContent = 'Verified clean stock APK found in cache.';
+    if (note) note.textContent = `Verified clean stock APK found in cache${abiSummary}.`;
   } else {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');

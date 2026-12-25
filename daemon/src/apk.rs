@@ -9,25 +9,32 @@ pub struct ApkIdentity {
     pub version: String,
 }
 
+struct TempFileGuard(PathBuf);
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 fn u16_at(bytes: &[u8], at: usize) -> Result<usize, String> {
     bytes
         .get(at..at + 2)
         .map(|v| u16::from_le_bytes([v[0], v[1]]) as usize)
-        .ok_or_else(|| "Manifest APK terpotong".into())
+        .ok_or_else(|| "Truncated APK manifest".into())
 }
 fn u32_at(bytes: &[u8], at: usize) -> Result<usize, String> {
     bytes
         .get(at..at + 4)
         .map(|v| u32::from_le_bytes(v.try_into().unwrap()) as usize)
-        .ok_or_else(|| "Manifest APK terpotong".into())
+        .ok_or_else(|| "Truncated APK manifest".into())
 }
 fn length8(bytes: &[u8], at: &mut usize) -> Result<usize, String> {
-    let first = *bytes.get(*at).ok_or("String manifest terpotong")? as usize;
+    let first = *bytes.get(*at).ok_or("Truncated manifest string")? as usize;
     *at += 1;
     if first & 0x80 == 0 {
         return Ok(first);
     }
-    let second = *bytes.get(*at).ok_or("String manifest terpotong")? as usize;
+    let second = *bytes.get(*at).ok_or("Truncated manifest string")? as usize;
     *at += 1;
     Ok(((first & 0x7f) << 8) | second)
 }
@@ -238,13 +245,6 @@ fn find_base_entry_name<R: std::io::Read + std::io::Seek>(
     Ok(apk_names[0].clone())
 }
 
-struct TempFileGuard(PathBuf);
-impl Drop for TempFileGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 fn read_manifest_from_container<R: std::io::Read + std::io::Seek>(
     zip: &mut zip::ZipArchive<R>,
 ) -> Result<(ApkIdentity, bool), String> {
@@ -396,13 +396,189 @@ pub fn detect_patched_apk_marker_in_zip<R: Read + std::io::Seek>(
     None
 }
 
+/// Known official signing certificate SHA-256 digests for popular stock apps.
+pub fn known_official_signer_sha256(package: &str) -> Option<&'static str> {
+    match package {
+        "com.google.android.youtube" => {
+            Some("3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a")
+        }
+        "com.google.android.apps.youtube.music" => {
+            Some("a2a1ad7ba7f41dfca4514e2afeb90691719af6d0fdbed4b09bbf0ed897701ceb")
+        }
+        _ => None,
+    }
+}
+
+/// Known third-party patcher signing certificate SHA-256 digests that must never be
+/// accepted as unmodified stock APKs.
+const KNOWN_PATCHED_SIGNER_SHA256: &[&str] = &[
+    "40b7780a6d7d36ec32228603f5cefee106bb52c710c2436455e6011fa10c2e5a", // CN=Morphe
+];
+
+/// Extract the first signer X.509 certificate SHA-256 digest from the APK Signing Block (v2/v3)
+/// using streaming reads (zero full-APK buffering in RAM).
+pub fn extract_apk_signer_sha256(path: &Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::{Seek, SeekFrom};
+
+    let mut file = std::fs::File::open(path).ok()?;
+    let file_len = file.metadata().ok()?.len();
+    if file_len < 64 {
+        return None;
+    }
+    // Locate ZIP EOCD within the trailing 65,557 bytes.
+    let tail_len = file_len.min(65_557) as usize;
+    let tail_start = file_len - tail_len as u64;
+    file.seek(SeekFrom::Start(tail_start)).ok()?;
+    let mut tail = vec![0u8; tail_len];
+    file.read_exact(&mut tail).ok()?;
+    let eocd_rel = tail
+        .windows(4)
+        .rposition(|w| w == [0x50, 0x4b, 0x05, 0x06])?;
+    if eocd_rel + 20 > tail.len() {
+        return None;
+    }
+    let cd_offset = u32::from_le_bytes(tail[eocd_rel + 16..eocd_rel + 20].try_into().ok()?) as u64;
+    if cd_offset < 32 || cd_offset > file_len {
+        return None;
+    }
+
+    // Check APK Signing Block magic immediately before Central Directory.
+    file.seek(SeekFrom::Start(cd_offset - 24)).ok()?;
+    let mut footer = [0u8; 24];
+    file.read_exact(&mut footer).ok()?;
+    if &footer[8..24] != b"APK Sig Block 42" {
+        return None;
+    }
+    let block_size = u64::from_le_bytes(footer[0..8].try_into().ok()?);
+    if block_size < 24 || block_size + 8 > cd_offset || block_size > 16 * 1024 * 1024 {
+        return None;
+    }
+    let block_start = cd_offset - block_size - 8;
+    file.seek(SeekFrom::Start(block_start)).ok()?;
+    let mut block = vec![0u8; (block_size + 8) as usize];
+    file.read_exact(&mut block).ok()?;
+
+    // Walk length-prefixed ID-value pairs: prefer v3 (0xf05368c0), fallback v2 (0x7109871a).
+    let pairs_end = block.len().checked_sub(24)?;
+    let mut pos = 8usize;
+    let mut v2_val: Option<&[u8]> = None;
+    let mut v3_val: Option<&[u8]> = None;
+    while pos + 12 <= pairs_end {
+        let pair_len = u64::from_le_bytes(block[pos..pos + 8].try_into().ok()?) as usize;
+        pos += 8;
+        if pair_len < 4 || pos + pair_len > pairs_end {
+            break;
+        }
+        let id = u32::from_le_bytes(block[pos..pos + 4].try_into().ok()?);
+        let value = &block[pos + 4..pos + pair_len];
+        if id == 0x7109_871a {
+            v2_val = Some(value);
+        } else if id == 0xf053_68c0 {
+            v3_val = Some(value);
+        }
+        pos += pair_len;
+    }
+
+    let scheme_val = v3_val.or(v2_val)?;
+    fn read_slice<'a>(buf: &'a [u8], off: &mut usize) -> Option<&'a [u8]> {
+        let len = u32::from_le_bytes(buf.get(*off..*off + 4)?.try_into().ok()?) as usize;
+        *off += 4;
+        let end = off.checked_add(len)?;
+        let out = buf.get(*off..end)?;
+        *off = end;
+        Some(out)
+    }
+    let mut off = 0usize;
+    let signers = read_slice(scheme_val, &mut off)?;
+    let mut s_off = 0usize;
+    let signer = read_slice(signers, &mut s_off)?;
+    let mut d_off = 0usize;
+    let signed_data = read_slice(signer, &mut d_off)?;
+    let mut sd_off = 0usize;
+    let _digests = read_slice(signed_data, &mut sd_off)?;
+    let certs = read_slice(signed_data, &mut sd_off)?;
+    let mut c_off = 0usize;
+    let first_cert = read_slice(certs, &mut c_off)?;
+    let digest = Sha256::digest(first_cert);
+    Some(digest.iter().map(|b| format!("{:02x}", b)).collect())
+}
+
+pub fn verify_stock_signer(path: &Path, package: &str) -> Result<(), String> {
+    let Some(actual) = extract_apk_signer_sha256(path) else {
+        return Ok(());
+    };
+    if KNOWN_PATCHED_SIGNER_SHA256.contains(&actual.as_str()) {
+        return Err(format!(
+            "APK is signed by a known patcher key ({}…) rather than the original developer",
+            &actual[..12]
+        ));
+    }
+    if let Some(expected) = known_official_signer_sha256(package) {
+        if actual != expected {
+            return Err(format!(
+                "APK signing certificate mismatch for {} (expected {}…, got {}…). Refusing unofficial or tampered APK.",
+                package,
+                &expected[..12],
+                &actual[..12]
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Inspect actual CPU ABIs present in an APK or split bundle container.
+pub fn inspect_apk_abis(path: &Path) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let Ok(file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(mut zip) = zip::ZipArchive::new(file) else {
+        return Vec::new();
+    };
+    let mut abis = BTreeSet::new();
+    for i in 0..zip.len() {
+        let Ok(entry) = zip.by_index_raw(i) else {
+            continue;
+        };
+        let name = entry.name();
+        if let Some(rest) = name.strip_prefix("lib/") {
+            if let Some((abi, file_name)) = rest.split_once('/') {
+                if !abi.is_empty() && file_name.ends_with(".so") {
+                    abis.insert(abi.to_string());
+                }
+            }
+        }
+        // Also recognize ABI split APKs inside .xapk / .apkm / .apks containers
+        let lower = name.to_ascii_lowercase();
+        if lower.ends_with(".apk") {
+            if lower.contains("arm64_v8a") || lower.contains("arm64-v8a") {
+                abis.insert("arm64-v8a".to_string());
+            }
+            if lower.contains("armeabi_v7a") || lower.contains("armeabi-v7a") {
+                abis.insert("armeabi-v7a".to_string());
+            }
+            if lower.contains("x86_64") {
+                abis.insert("x86_64".to_string());
+            } else if lower.contains("config.x86") || lower.contains("split_config.x86") {
+                abis.insert("x86".to_string());
+            }
+        }
+    }
+    abis.into_iter().collect()
+}
+
 pub fn detect_patched_apk_marker(path: &Path) -> Option<String> {
     let file = std::fs::File::open(path).ok()?;
     let mut zip = zip::ZipArchive::new(file).ok()?;
     if let Some(marker) = detect_patched_apk_marker_in_zip(&mut zip) {
         return Some(marker);
     }
-    // Check base/split APKs inside container bundles (.xapk / .apkm / .apks)
+    // Stream nested base/split APKs to a temporary disk file instead of buffering hundreds of MB in RAM.
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
     for i in 0..zip.len() {
         let name = {
             let Ok(entry) = zip.by_index_raw(i) else {
@@ -410,17 +586,24 @@ pub fn detect_patched_apk_marker(path: &Path) -> Option<String> {
             };
             entry.name().to_ascii_lowercase()
         };
-        if !name.ends_with(".apk") || name.contains('/') && !name.starts_with("base") {
+        if !name.ends_with(".apk") || (name.contains('/') && !name.starts_with("base")) {
             continue;
         }
         let Ok(mut entry) = zip.by_index(i) else {
             continue;
         };
-        let mut buf = Vec::new();
-        if entry.read_to_end(&mut buf).is_ok() {
-            if let Ok(mut inner) = zip::ZipArchive::new(std::io::Cursor::new(buf)) {
-                if let Some(marker) = detect_patched_apk_marker_in_zip(&mut inner) {
-                    return Some(marker);
+        let tmp_path = std::env::temp_dir().join(format!("rvx-scan-{}-{}-{}.apk", std::process::id(), stamp, i));
+        let _guard = TempFileGuard(tmp_path.clone());
+        let Ok(mut tmp_file) = std::fs::File::create(&tmp_path) else {
+            continue;
+        };
+        if std::io::copy(&mut entry, &mut tmp_file).is_ok() {
+            drop(tmp_file);
+            if let Ok(read_back) = std::fs::File::open(&tmp_path) {
+                if let Ok(mut inner) = zip::ZipArchive::new(read_back) {
+                    if let Some(marker) = detect_patched_apk_marker_in_zip(&mut inner) {
+                        return Some(marker);
+                    }
                 }
             }
         }
@@ -442,6 +625,7 @@ pub fn validate_target(path: &Path, package: &str, version: &str) -> Result<(), 
             marker
         ));
     }
+    verify_stock_signer(path, package)?;
     Ok(())
 }
 
@@ -459,6 +643,7 @@ pub fn validate_clean_stock_fast(path: &Path, package: &str, version: &str) -> R
             marker
         ));
     }
+    verify_stock_signer(path, package)?;
     Ok(())
 }
 
@@ -494,6 +679,7 @@ pub fn custom_cache_path_with_ext(
     custom_stock_cache_dir(cache).join(format!("{}-{}.{}", package, version, ext.trim_start_matches('.')))
 }
 
+#[allow(dead_code)]
 pub fn is_supported_stock_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -653,6 +839,29 @@ pub async fn find_local_stock_with_kind(
     None
 }
 
+pub async fn prune_old_stock_apks(cache: &Path, package_name: &str, keep_version: &str) -> usize {
+    let stock_dir = stock_cache_dir(cache);
+    let prefix = format!("{}-", package_name);
+    let keep_prefix = format!("{}-{}.", package_name, keep_version);
+    let mut removed = 0usize;
+    if let Ok(mut entries) = tokio::fs::read_dir(&stock_dir).await {
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with(&prefix) && !name.starts_with(&keep_prefix) {
+                if tokio::fs::remove_file(&path).await.is_ok() {
+                    removed += 1;
+                }
+            }
+        }
+    }
+    removed
+}
+
+#[allow(dead_code)]
 pub async fn find_local_stock(
     state: &AppState,
     package_name: &str,
@@ -963,6 +1172,110 @@ mod tests {
             custom_cache_path_with_ext(cache, "com.google.android.youtube", "21.45.90", "apk"),
             PathBuf::from("/tmp/ws/cache/stock/custom/com.google.android.youtube-21.45.90.apk")
         );
+    }
+
+    #[test]
+    fn inspects_apk_and_container_abis_cleanly() {
+        let apk_path = fixture();
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&apk_path).unwrap());
+        z.start_file("lib/arm64-v8a/libfoo.so", zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(b"elf").unwrap();
+        z.start_file("lib/armeabi-v7a/libfoo.so", zip::write::SimpleFileOptions::default()).unwrap();
+        z.write_all(b"elf").unwrap();
+        z.finish().unwrap();
+        assert_eq!(inspect_apk_abis(&apk_path), vec!["arm64-v8a", "armeabi-v7a"]);
+        std::fs::remove_file(apk_path).unwrap();
+
+        let xapk_path = fixture().with_extension("xapk");
+        let mut c = zip::ZipWriter::new(std::fs::File::create(&xapk_path).unwrap());
+        c.start_file("config.arm64_v8a.apk", zip::write::SimpleFileOptions::default()).unwrap();
+        c.write_all(b"x").unwrap();
+        c.start_file("config.x86.apk", zip::write::SimpleFileOptions::default()).unwrap();
+        c.write_all(b"x").unwrap();
+        c.start_file("config.x86_64.apk", zip::write::SimpleFileOptions::default()).unwrap();
+        c.write_all(b"x").unwrap();
+        c.finish().unwrap();
+        assert_eq!(inspect_apk_abis(&xapk_path), vec!["arm64-v8a", "x86", "x86_64"]);
+        std::fs::remove_file(xapk_path).unwrap();
+    }
+
+    #[test]
+    fn extracts_v2_signer_sha256_and_checks_official_pins() {
+        use sha2::{Digest, Sha256};
+        // Build a minimal length-prefixed APK Signing Block v2 holding a fake cert.
+        let fake_cert = b"fake-der-certificate-bytes";
+        let expected_sha: String = Sha256::digest(fake_cert)
+            .iter()
+            .map(|b| format!("{:02x}", b))
+            .collect();
+        let lp = |data: &[u8]| -> Vec<u8> {
+            let mut out = (data.len() as u32).to_le_bytes().to_vec();
+            out.extend_from_slice(data);
+            out
+        };
+        let certs = lp(&lp(fake_cert));
+        let digests = lp(&[]);
+        let mut signed_data_inner = Vec::new();
+        signed_data_inner.extend_from_slice(&digests);
+        signed_data_inner.extend_from_slice(&certs);
+        let signers = lp(&lp(&lp(&signed_data_inner)));
+        let mut pair_val = 0x7109_871au32.to_le_bytes().to_vec();
+        pair_val.extend_from_slice(&signers);
+        let mut pairs = (pair_val.len() as u64).to_le_bytes().to_vec();
+        pairs.extend_from_slice(&pair_val);
+        let block_size = (pairs.len() + 24) as u64;
+        let mut block = block_size.to_le_bytes().to_vec();
+        block.extend_from_slice(&pairs);
+        block.extend_from_slice(&block_size.to_le_bytes());
+        block.extend_from_slice(b"APK Sig Block 42");
+
+        // Create minimal ZIP and inject signing block right before Central Directory.
+        let path = fixture();
+        let mut buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut z = zip::ZipWriter::new(&mut buf);
+            z.start_file("classes.dex", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"dex").unwrap();
+            z.finish().unwrap();
+        }
+        let zip_bytes = buf.into_inner();
+        let eocd_pos = zip_bytes.windows(4).rposition(|w| w == [0x50, 0x4b, 0x05, 0x06]).unwrap();
+        let cd_offset = u32::from_le_bytes(zip_bytes[eocd_pos + 16..eocd_pos + 20].try_into().unwrap()) as usize;
+        let new_cd_offset = (cd_offset + block.len()) as u32;
+        let mut out = Vec::new();
+        out.extend_from_slice(&zip_bytes[..cd_offset]);
+        out.extend_from_slice(&block);
+        out.extend_from_slice(&zip_bytes[cd_offset..eocd_pos + 16]);
+        out.extend_from_slice(&new_cd_offset.to_le_bytes());
+        out.extend_from_slice(&zip_bytes[eocd_pos + 20..]);
+        std::fs::write(&path, out).unwrap();
+
+        assert_eq!(extract_apk_signer_sha256(&path).as_deref(), Some(expected_sha.as_str()));
+        let err = verify_stock_signer(&path, "com.google.android.youtube").unwrap_err();
+        assert!(err.contains("mismatch"));
+        assert!(verify_stock_signer(&path, "com.example.unknown").is_ok());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[tokio::test]
+    async fn prunes_older_stock_versions_without_touching_custom() {
+        let root = std::env::temp_dir().join(format!("rvx-prune-{}", std::process::id()));
+        let cache = root.join("cache");
+        let stock = stock_cache_dir(&cache);
+        let custom = custom_stock_cache_dir(&cache);
+        std::fs::create_dir_all(&custom).unwrap();
+        std::fs::write(stock.join("com.google.android.youtube-21.39.0.apk"), b"old").unwrap();
+        std::fs::write(stock.join("com.google.android.youtube-21.45.90.apk"), b"cur").unwrap();
+        std::fs::write(stock.join("com.twitter.android-12.0.apk"), b"other").unwrap();
+        std::fs::write(custom.join("com.google.android.youtube-21.39.0.apk"), b"custom").unwrap();
+
+        let removed = prune_old_stock_apks(&cache, "com.google.android.youtube", "21.45.90").await;
+        assert_eq!(removed, 1);
+        assert!(!stock.join("com.google.android.youtube-21.39.0.apk").exists());
+        assert!(stock.join("com.google.android.youtube-21.45.90.apk").exists());
+        assert!(stock.join("com.twitter.android-12.0.apk").exists());
+        assert!(custom.join("com.google.android.youtube-21.39.0.apk").exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

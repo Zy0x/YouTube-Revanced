@@ -2,6 +2,14 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.18 (2026-12-25)
+- **Security Hardening, Official Stock Verification, ABI Visibility & Reliability Polish:**
+  - **Private Signing Keys:** Moved persistent `morphe.keystore` and Reseam `reseam.pk8`/`reseam.der` into private app storage (`filesDir/keystore/`, `0600`) with one-time migration from legacy shared paths, and eliminated `chmod 0444` world-readable permissions on signing keys (`chown` to app UID when running as root).
+  - **TOFU Bundle Key Pinning:** Added Trust-On-First-Use Ed25519 public-key pinning (`reseam-trusted-keys.json`, `0600`) in `ReseamHostServer`, blocking tampered or unexpectedly re-signed `.reseam` bundles.
+  - **Curated Stock Sources & Signer Verification:** Reordered automatic stock APK downloads to prioritize **APKMirror → APKPure → F-Droid → Aptoide → Appteka**; added pure-Rust APK Signing Block v2/v3 SHA-256 verification rejecting known patcher keys (`CN=Morphe`) and mismatched official signatures (e.g., YouTube & YT Music).
+  - **Disk-Streamed Container Scan & Stock ABI Badges:** Replaced in-memory `.xapk`/`.apkm`/`.apks` scanning with disk-streamed temporary files to avoid OOM on low-RAM devices, and exposed detected stock ABIs (`Universal · 4 ABIs` vs partial/single-ABI warning) in Step 8 Review.
+  - **Failure Logs, Cache Auto-Prune & Cleanup:** Saved failure logs automatically to `Workspace/logs/last-failed-<App>.log` (`FAILED_LOG_PATH|`), auto-pruned old cached stock APK versions after successful builds, preserved `cache/stock/` during routine cache cleanup, localized remaining Indonesian log messages to English, and resolved all daemon `dead_code` warnings.
+
 ## v2.2.17 (2026-12-25)
 - **Strict Stock vs. Patched APK Isolation, Direct Custom Picker & Re-download Option:** Prevented already-patched APKs (e.g., bind-mounted `*-RVext` `base.apk` containing `assets/reseam/` or `assets/morphe/`) from ever being copied or reused as clean stock APKs; isolated automatic stock caches into `Workspace/cache/stock/` and user-picked custom APKs into `Workspace/cache/stock/custom/` with automatic cleanup of poisoned legacy cache entries; allowed automatic Root mode to recover untouched backups from `/data/adb/modules/*-RVext/ori/` instead of mounted `base.apk`; replaced blind folder scanning in custom mode with a direct **Automatic / Custom file** picker on Step 8 Review; and added a one-tap **Re-download** control (with **Use cached** cancel) when a valid cached stock APK exists in Automatic mode.
 

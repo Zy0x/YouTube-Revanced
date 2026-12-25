@@ -183,7 +183,15 @@ function processDependencyEvent(line) {
   if (line.startsWith('BUILD_PROVENANCE|')) {
     const provPath = line.slice('BUILD_PROVENANCE|'.length).trim();
     STATE.buildSession.provenancePath = provPath;
-    if (provPath) appendTerminalLog(`Rekam jejak build disimpan: ${provPath}`, 'I');
+    if (provPath) appendTerminalLog(`Build provenance saved: ${provPath}`, 'I');
+    return true;
+  }
+  if (line.startsWith('FAILED_LOG_PATH|')) {
+    const failLogPath = line.slice('FAILED_LOG_PATH|'.length).trim();
+    if (failLogPath) {
+      STATE.buildSession.failedLogPath = failLogPath;
+      appendTerminalLog(`Failure log saved: ${failLogPath}`, 'E');
+    }
     return true;
   }
   if (line.startsWith('DEPENDENCIES_READY|')) {
@@ -191,7 +199,7 @@ function processDependencyEvent(line) {
     showProgressTerminalAfterResourcesReady();
     setLocalBuildProgress(35, 'All resources verified');
     setText('progressProcessTitle', 'Preparing patch engine');
-    setText('buildDependencyDetail', 'Seluruh resource lolos pemeriksaan. Mesin build siap dijalankan.');
+    setText('buildDependencyDetail', 'All resources verified. Patch engine is ready to run.');
     setBuildPhaseStepper('patch');
     return true;
   }
@@ -199,7 +207,7 @@ function processDependencyEvent(line) {
     STATE.buildSession.phase = 'patching';
     showProgressTerminalAfterResourcesReady();
     setText('progressProcessTitle', 'Applying patches');
-    setText('progressStateBadgeText', 'Berjalan');
+    setText('progressStateBadgeText', 'Running');
     setBuildPhaseStepper('patch');
     setLocalBuildProgress(40, 'Applying patch features');
     return true;

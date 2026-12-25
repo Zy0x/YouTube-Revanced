@@ -329,6 +329,13 @@ function renderStockApkControl(plan) {
   const btnCancelRedownload = document.getElementById('btnCancelRedownloadStock');
   const btnPickCustom = document.getElementById('btnPickCustomStockApk');
 
+  const abiList = Array.isArray(plan?.apkAbis) ? plan.apkAbis : [];
+  const abiSummary = abiList.length === 0
+    ? ''
+    : plan?.apkIsUniversal
+      ? ' · Universal (4 ABIs)'
+      : ` · ⚠ ${abiList.join(', ')} only`;
+
   if (isCustom) {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');
@@ -336,7 +343,7 @@ function renderStockApkControl(plan) {
     if (STATE.customStockApk?.path) {
       const sz = Number(STATE.customStockApk.size || 0);
       const sizeText = sz > 0 ? ` · ${formatDownloadBytes(sz)}` : '';
-      if (note) note.textContent = `Custom: ${STATE.customStockApk.name || STATE.customStockApk.path.split('/').pop()}${sizeText}`;
+      if (note) note.textContent = `Custom: ${STATE.customStockApk.name || STATE.customStockApk.path.split('/').pop()}${sizeText}${abiSummary}`;
       if (btnPickCustom) btnPickCustom.textContent = 'Change file';
     } else {
       if (note) note.textContent = 'Pick a clean, unmodified stock APK or bundle from your device.';
@@ -355,11 +362,11 @@ function renderStockApkControl(plan) {
   } else if (plan?.apkSource === 'module-ori') {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
-    if (note) note.textContent = 'Clean original backup found in root module (ori/).';
+    if (note) note.textContent = `Clean original backup found in root module (ori/)${abiSummary}.`;
   } else if (plan?.apkSource === 'cached' || canRedownload) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
-    if (note) note.textContent = 'Verified clean stock APK found in cache.';
+    if (note) note.textContent = `Verified clean stock APK found in cache${abiSummary}.`;
   } else {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');

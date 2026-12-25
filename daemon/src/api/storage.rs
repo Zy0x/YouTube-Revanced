@@ -784,6 +784,10 @@ pub(crate) async fn clean_storage_cache(
             if let Ok(meta) = entry.metadata().await {
                 let len = meta.len();
                 if meta.is_dir() {
+                    // Never remove isolated stock/ or custom/ stock caches unless payload.all == true
+                    if name == "stock" && !payload.all.unwrap_or(false) {
+                        continue;
+                    }
                     let dir_size = directory_size(&path).await.unwrap_or(0);
                     if tokio::fs::remove_dir_all(&path).await.is_ok() {
                         freed_bytes = freed_bytes.saturating_add(dir_size);

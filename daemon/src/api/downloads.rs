@@ -306,6 +306,27 @@ pub(crate) async fn create_download_plan(
         Some(path) => tokio::fs::metadata(path).await.ok().map(|m| m.len()),
         None => None,
     };
+    let apk_abis = match apk_local.as_ref() {
+        Some(path) => {
+            let p = path.clone();
+            tokio::task::spawn_blocking(move || crate::apk::inspect_apk_abis(&p))
+                .await
+                .unwrap_or_default()
+        }
+        None => Vec::new(),
+    };
+    let apk_is_universal = apk_abis.iter().any(|a| a == "arm64-v8a")
+        && apk_abis.iter().any(|a| a == "armeabi-v7a")
+        && apk_abis.iter().any(|a| a == "x86")
+        && apk_abis.iter().any(|a| a == "x86_64");
+    let apk_abi_warning = if !apk_abis.is_empty() && !apk_is_universal {
+        Some(format!(
+            "Single/partial ABI stock APK ({}). Devices outside these ABIs will not install the output.",
+            apk_abis.join(", ")
+        ))
+    } else {
+        None
+    };
     let metadata_size = request.manifest_bytes.filter(|&n| n > 0).unwrap_or(0);
     let jre_home = java
         .as_ref()
@@ -492,6 +513,9 @@ pub(crate) async fn create_download_plan(
         "apkCachedName": apk_cached_name,
         "apkCanRedownload": apk_can_redownload,
         "forceRedownloadStock": force_redownload,
+        "apkAbis": apk_abis,
+        "apkIsUniversal": apk_is_universal,
+        "apkAbiWarning": apk_abi_warning,
         "workspace": {"id": workspace_id, "path": workspace.to_string_lossy(), "availableBytes": workspace_available},
         "output": {"id": output_id, "path": output.to_string_lossy(), "availableBytes": path_available_bytes(&output)},
         "storage": {"id": sel_storage_id.unwrap_or(workspace_id), "path": workspace.to_string_lossy(), "availableBytes": workspace_available}
@@ -707,21 +731,20 @@ pub(crate) async fn import_local_apk(
     }
 
     let check_patched_path = part_path.clone();
-    if let Ok(Some(marker)) =
-        tokio::task::spawn_blocking(move || crate::apk::detect_patched_apk_marker(&check_patched_path))
-            .await
-    {
+    let check_pkg = identity.package.clone();
+    let check_res = tokio::task::spawn_blocking(move || {
+        if let Some(marker) = crate::apk::detect_patched_apk_marker(&check_patched_path) {
+            return Err(format!(
+                "This APK is already patched (found {}). Select a clean, unmodified stock APK instead.",
+                marker
+            ));
+        }
+        crate::apk::verify_stock_signer(&check_patched_path, &check_pkg)
+    })
+    .await;
+    if let Ok(Err(reason)) = check_res {
         let _ = tokio::fs::remove_file(&part_path).await;
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({
-                "error": format!(
-                    "This APK is already patched (found {}). Select a clean, unmodified stock APK instead.",
-                    marker
-                )
-            })),
-        )
-            .into_response();
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": reason }))).into_response();
     }
 
     let ext = crate::apk::detect_stock_extension(&part_path);

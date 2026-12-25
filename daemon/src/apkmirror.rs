@@ -10,6 +10,7 @@ const APKPURE_USER_AGENT: &str = "APKPure/3.20.0 (Android 14)";
 const APKPURE_PROJECTA_HEADER: &str = r#"{"device_info":{"os_ver":"34"}}"#;
 const METADATA_TIMEOUT: Duration = Duration::from_secs(10);
 
+#[allow(dead_code)]
 pub fn validate_apk_file(path: &Path) -> Result<bool, String> {
     if !path.exists() {
         return Ok(false);
@@ -1016,6 +1017,32 @@ pub async fn download_stock_apk_multi_source(
 ) -> Result<PathBuf, String> {
     let mut errors = Vec::new();
 
+    // Prioritize curated / official-signature repositories before community-upload stores.
+    match scrape_and_download_apkmirror(state, package_name, version, target_file).await {
+        Ok(path) => return Ok(path),
+        Err(err) => errors.push(format!("APKMirror: {}", err)),
+    }
+
+    state.log(format!(
+        "🔍 Checking APKPure repository for {} v{}...",
+        package_name, version
+    ));
+    if let Some(matched) = resolve_apkpure_apk(&state.client, package_name, version).await {
+        match download_direct_apk_url(state, &matched, package_name, version, target_file).await {
+            Ok(path) => return Ok(path),
+            Err(err) => errors.push(format!("APKPure: {}", err)),
+        }
+    } else {
+        errors.push(format!("APKPure does not have version {}", version));
+    }
+
+    if let Some(matched) = resolve_fdroid_apk(&state.client, package_name, version).await {
+        match download_direct_apk_url(state, &matched, package_name, version, target_file).await {
+            Ok(path) => return Ok(path),
+            Err(err) => errors.push(format!("F-Droid: {}", err)),
+        }
+    }
+
     state.log(format!(
         "🔍 Checking Aptoide repository for {} v{}...",
         package_name, version
@@ -1042,33 +1069,7 @@ pub async fn download_stock_apk_multi_source(
         errors.push(format!("Appteka does not have version {}", version));
     }
 
-    state.log(format!(
-        "🔍 Checking APKPure repository for {} v{}...",
-        package_name, version
-    ));
-    if let Some(matched) = resolve_apkpure_apk(&state.client, package_name, version).await {
-        match download_direct_apk_url(state, &matched, package_name, version, target_file).await {
-            Ok(path) => return Ok(path),
-            Err(err) => errors.push(format!("APKPure: {}", err)),
-        }
-    } else {
-        errors.push(format!("APKPure does not have version {}", version));
-    }
-
-    if let Some(matched) = resolve_fdroid_apk(&state.client, package_name, version).await {
-        match download_direct_apk_url(state, &matched, package_name, version, target_file).await {
-            Ok(path) => return Ok(path),
-            Err(err) => errors.push(format!("F-Droid: {}", err)),
-        }
-    }
-
-    match scrape_and_download_apkmirror(state, package_name, version, target_file).await {
-        Ok(path) => Ok(path),
-        Err(err) => {
-            errors.push(format!("APKMirror: {}", err));
-            Err(errors.join("; "))
-        }
-    }
+    Err(errors.join("; "))
 }
 
 pub async fn probe_remote_apk_size(
@@ -1076,19 +1077,18 @@ pub async fn probe_remote_apk_size(
     package_name: &str,
     version: &str,
 ) -> Option<u64> {
-    let (aptoide, appteka, apkpure) = tokio::join!(
-        resolve_aptoide_apk(client, package_name, version),
-        resolve_appteka_apk(client, package_name, version, false),
-        resolve_apkpure_apk(client, package_name, version),
-    );
-    if let Some(size) = aptoide
-        .and_then(|m| m.size)
-        .or_else(|| appteka.and_then(|m| m.size))
-        .or_else(|| apkpure.and_then(|m| m.size))
-    {
+    if let Some(size) = probe_apkmirror_apk_size(client, package_name, version).await {
         return Some(size);
     }
-    probe_apkmirror_apk_size(client, package_name, version).await
+    let (apkpure, aptoide, appteka) = tokio::join!(
+        resolve_apkpure_apk(client, package_name, version),
+        resolve_aptoide_apk(client, package_name, version),
+        resolve_appteka_apk(client, package_name, version, false),
+    );
+    apkpure
+        .and_then(|m| m.size)
+        .or_else(|| aptoide.and_then(|m| m.size))
+        .or_else(|| appteka.and_then(|m| m.size))
 }
 
 pub(crate) fn parse_apkmirror_size_from_html(html: &str) -> Option<u64> {
