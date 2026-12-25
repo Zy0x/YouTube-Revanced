@@ -439,6 +439,7 @@ class ReseamHostServer(private val appContext: Context) {
                     .put("failed", failedCount)
                     .put("skipped", skippedCount)
                     .put("unmountable", unmountableCount)
+                    .put("nativeAbi", outcome.nativeAbi?.name ?: "ALL")
                     .put("totalDurationMs", outcome.metrics.totalDurationMs.toLong())
                     .put("results", resultsArray)
             )
@@ -865,7 +866,7 @@ class ReseamHostServer(private val appContext: Context) {
                     JSONObject()
                         .put("type", "event")
                         .put("kind", "info")
-                        .put("message", "🔑 Tanda tangan APK: sertifikat lokal (SHA-256 ${certSha.take(12)}…)")
+                        .put("message", "🔑 APK Signature: local certificate (SHA-256 ${certSha.take(12)}…)")
                 )
             }
             val identity = if (keyParent != null && (!keyParent.exists() || !keyParent.canWrite())) {

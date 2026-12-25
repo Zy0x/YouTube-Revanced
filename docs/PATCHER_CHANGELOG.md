@@ -2,6 +2,9 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.16 (2026-12-25)
+- **Reseam Engine & Android SDK Upgrade (`v1.4.0` → `v1.7.0`):** Upgraded the embedded Reseam Kotlin SDK (`patch-api`, `sdk-kotlin`, generated `ReseamSdk.kt` / `ReseamPatcher.kt`), runtime string tables, and native Android binaries (`libreseam-sdk-native.so` and `libreseam.so` for `arm64-v8a` and `x86_64`) to **`v1.7.0`**, adding full support for newer `.reseam` patch bundles (including `SettingCodeKt.onOptionImage` required by `anddea/revanced-patches v5.0.0+`). Preserved the `v2.2.15` universal CPU ABI preservation fix and logged `nativeAbi` in patch completion events.
+
 ## v2.2.15 (2026-12-25)
 - **Universal CPU ABI Preservation Fix (ARMv7 / 32-bit Support):** Fixed a bug where Reseam builds silently stripped `armeabi-v7a`, `x86`, and `x86_64` native libraries down to `arm64-v8a` only—even when architecture trimming was disabled or all 4 ABIs were checked. Removed the `Build.SUPPORTED_ABIS` fallback in `ReseamHostServer`, normalized all-4-ABI selections to empty (`[]` = keep all ABIs) across WebUI, daemon (`reseam_runner.rs` & `patcher.rs`), and Android host bridge, fixed `state.js` so `stripLibs` defaults to `false` on fresh installs, logged `CPU ABI preservation` explicitly during patching, and clarified the Reseam ABI note in Advanced Settings.
 

@@ -802,6 +802,8 @@ private object Native {
     @JvmStatic external fun boltffi_function_reseam_sdk_native_inspection_patch(request: java.nio.ByteBuffer, __boltffi_request_len: Int, on_event: Long): ByteArray?
     @JvmStatic external fun boltffi_function_reseam_sdk_native_selection_plan(request: java.nio.ByteBuffer, __boltffi_request_len: Int): ByteArray?
     @JvmStatic external fun boltffi_function_reseam_sdk_native_selection_changes(request: java.nio.ByteBuffer, __boltffi_request_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_reseam_sdk_native_selection_versions(request: java.nio.ByteBuffer, __boltffi_request_len: Int): ByteArray?
+    @JvmStatic external fun boltffi_function_reseam_sdk_native_selection_compare_app_versions(a: java.nio.ByteBuffer, __boltffi_a_len: Int, b: java.nio.ByteBuffer, __boltffi_b_len: Int): Int
     @JvmStatic external fun boltffi_function_reseam_sdk_native_selection_parse_option(option: java.nio.ByteBuffer, __boltffi_option_len: Int, text: java.nio.ByteBuffer, __boltffi_text_len: Int): ByteArray?
     @JvmStatic external fun boltffi_function_reseam_sdk_native_selection_option_text(value: java.nio.ByteBuffer, __boltffi_value_len: Int): ByteArray?
     @JvmStatic external fun boltffi_function_reseam_sdk_native_signing_import_pkcs12(keystore: java.nio.ByteBuffer, __boltffi_keystore_len: Int, password: java.nio.ByteBuffer, __boltffi_password_len: Int): ByteArray?
@@ -3266,6 +3268,144 @@ data class OptionText(
 }
 
 
+data class AppVersion(
+    val name: String? = null,
+    val code: Int? = null
+) {
+    internal fun wireSize(): Int {
+        return 1 + (this.name?.let { __boltffi_value_0 -> 4 + Utf8Codec.maxBytes(__boltffi_value_0) } ?: 0) + 1 + (this.code?.let { __boltffi_value_0 -> 4 } ?: 0)
+    }
+
+    internal fun writeTo(writer: WireWriter) {
+        writer.writeOptionalValue(this.name, { writer, __boltffi_value_0 -> writer.writeString(__boltffi_value_0) })
+        writer.writeOptionalValue(this.code, { writer, __boltffi_value_0 -> writer.writeI32(__boltffi_value_0) })
+    }
+
+    internal fun toByteArray(): ByteArray {
+        val buffer = WireWriterPool.acquire(wireSize())
+        val writer = buffer.writer
+        try {
+            writeTo(writer)
+            return buffer.bytes()
+        } finally {
+            buffer.close()
+        }
+    }
+
+    companion object {
+        internal fun fromReader(reader: WireReader): AppVersion {
+            return AppVersion(
+                reader.readOptionalValue({ reader -> reader.readString() }),
+                reader.readOptionalValue({ reader -> reader.readI32() })
+            )
+        }
+
+        internal fun fromByteArray(bytes: ByteArray): AppVersion {
+            val reader = WireReader(bytes)
+            return fromReader(reader)
+        }
+    }
+}
+
+
+data class VersionsRequest(
+    val patches: List<PatchMetadata>,
+    val `package`: String,
+    /**
+     * Versions more of their patches take rank first.
+     */
+    val preferredBundles: List<String>
+) {
+    internal fun wireSize(): Int {
+        return 4 + this.patches.sumOf { __boltffi_value_0 -> val __boltffi_size: kotlin.Int = __boltffi_value_0.wireSize(); __boltffi_size } + 4 + Utf8Codec.maxBytes(this.`package`) + 4 + this.preferredBundles.sumOf { __boltffi_value_0 -> val __boltffi_size: kotlin.Int = 4 + Utf8Codec.maxBytes(__boltffi_value_0); __boltffi_size }
+    }
+
+    internal fun writeTo(writer: WireWriter) {
+        writer.writeSequence(this.patches, this.patches.size, { writer, __boltffi_value_0 -> __boltffi_value_0.writeTo(writer) })
+        writer.writeString(this.`package`)
+        writer.writeSequence(this.preferredBundles, this.preferredBundles.size, { writer, __boltffi_value_0 -> writer.writeString(__boltffi_value_0) })
+    }
+
+    internal fun toByteArray(): ByteArray {
+        val buffer = WireWriterPool.acquire(wireSize())
+        val writer = buffer.writer
+        try {
+            writeTo(writer)
+            return buffer.bytes()
+        } finally {
+            buffer.close()
+        }
+    }
+
+    companion object {
+        internal fun fromReader(reader: WireReader): VersionsRequest {
+            return VersionsRequest(
+                reader.readSequence({ reader -> PatchMetadata.fromReader(reader) }),
+                reader.readString(),
+                reader.readSequence({ reader -> reader.readString() })
+            )
+        }
+
+        internal fun fromByteArray(bytes: ByteArray): VersionsRequest {
+            val reader = WireReader(bytes)
+            return fromReader(reader)
+        }
+    }
+}
+
+
+data class VersionChoice(
+    /**
+     * None stands for any version.
+     */
+    val version: AppVersion? = null,
+    /**
+     * Patches for any version included.
+     */
+    val patches: UInt,
+    /**
+     * Preferred bundles first.
+     */
+    val bundles: List<String>
+) {
+    internal fun wireSize(): Int {
+        return 1 + (this.version?.let { __boltffi_value_0 -> __boltffi_value_0.wireSize() } ?: 0) + 4 + 4 + this.bundles.sumOf { __boltffi_value_0 -> val __boltffi_size: kotlin.Int = 4 + Utf8Codec.maxBytes(__boltffi_value_0); __boltffi_size }
+    }
+
+    internal fun writeTo(writer: WireWriter) {
+        writer.writeOptionalValue(this.version, { writer, __boltffi_value_0 -> __boltffi_value_0.writeTo(writer) })
+        writer.writeU32(this.patches)
+        writer.writeSequence(this.bundles, this.bundles.size, { writer, __boltffi_value_0 -> writer.writeString(__boltffi_value_0) })
+    }
+
+    internal fun toByteArray(): ByteArray {
+        val buffer = WireWriterPool.acquire(wireSize())
+        val writer = buffer.writer
+        try {
+            writeTo(writer)
+            return buffer.bytes()
+        } finally {
+            buffer.close()
+        }
+    }
+
+    companion object {
+        internal fun fromReader(reader: WireReader): VersionChoice {
+            return VersionChoice(
+                reader.readOptionalValue({ reader -> AppVersion.fromReader(reader) }),
+                reader.readU32(),
+                reader.readSequence({ reader -> reader.readString() })
+            )
+        }
+
+        internal fun fromByteArray(bytes: ByteArray): VersionChoice {
+            val reader = WireReader(bytes)
+            return fromReader(reader)
+        }
+    }
+}
+
+
 /**
  * An Android ABI, named as a device's `Build.SUPPORTED_ABIS` lists it and as
  * an APK's `lib/<abi>/` folder holds its native libraries.
@@ -5070,7 +5210,8 @@ fun isMounted(output: String): Boolean {
 }
 
 /**
- * A root script that takes a mounted build off the installed app.
+ * A root script that removes the patched build from the device, taking it
+ * off the installed app when it is mounted.
  */
 fun unmountScript(packageName: String): RootScript {
     val __boltffi_packageName_wire = WireWriterPool.acquire(4 + Utf8Codec.maxBytes(packageName))
@@ -5230,6 +5371,42 @@ fun changes(request: ChangesRequest): List<PatchChange> {
         return __boltffi_reader.readSequence({ __boltffi_reader -> PatchChange.fromReader(__boltffi_reader) })
     } finally {
         __boltffi_request_wire.close()
+    }
+}
+
+/**
+ * Recommended first: most patches of the preferred bundles, then most
+ * patches, then newest. Any version last.
+ */
+fun versions(request: VersionsRequest): List<VersionChoice> {
+    val __boltffi_request_wire = WireWriterPool.acquire(request.wireSize())
+    val __boltffi_request_writer = __boltffi_request_wire.writer
+    request.writeTo(__boltffi_request_writer)
+    try {
+        val __boltffi_result = Native.boltffi_function_reseam_sdk_native_selection_versions(__boltffi_request_wire.directBuffer(), __boltffi_request_wire.size()) ?: throw IllegalStateException("null buffer returned")
+        val __boltffi_reader = WireReader(__boltffi_result)
+        return __boltffi_reader.readSequence({ __boltffi_reader -> VersionChoice.fromReader(__boltffi_reader) })
+    } finally {
+        __boltffi_request_wire.close()
+    }
+}
+
+/**
+ * Positive when `a` is newer, negative when older, zero when the same or
+ * unknown. Codes decide when both have one.
+ */
+fun compareAppVersions(a: AppVersion, b: AppVersion): Int {
+    val __boltffi_a_wire = WireWriterPool.acquire(a.wireSize())
+    val __boltffi_a_writer = __boltffi_a_wire.writer
+    a.writeTo(__boltffi_a_writer)
+    val __boltffi_b_wire = WireWriterPool.acquire(b.wireSize())
+    val __boltffi_b_writer = __boltffi_b_wire.writer
+    b.writeTo(__boltffi_b_writer)
+    try {
+        return Native.boltffi_function_reseam_sdk_native_selection_compare_app_versions(__boltffi_a_wire.directBuffer(), __boltffi_a_wire.size(), __boltffi_b_wire.directBuffer(), __boltffi_b_wire.size())
+    } finally {
+        __boltffi_a_wire.close()
+        __boltffi_b_wire.close()
     }
 }
 

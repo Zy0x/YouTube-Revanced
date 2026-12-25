@@ -3,7 +3,7 @@ param(
     [string]$AndroidSdk = $env:ANDROID_SDK_ROOT,
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$SourceDir = $(Join-Path $env:TEMP 'reseam-src'),
-    [string]$ReseamTag = 'v1.4.0',
+    [string]$ReseamTag = 'v1.7.0',
     [string[]]$Abis = @('arm64-v8a'),
     [switch]$KeepTarget
 )
@@ -28,7 +28,7 @@ $cargoTools = Join-Path $toolchains 'cargo-tools/bin'
 if (Test-Path -LiteralPath $cargoTools) { $env:PATH = "$cargoTools;$env:PATH" }
 
 if (-not (Test-Path -LiteralPath (Join-Path $SourceDir 'Cargo.toml'))) {
-    git clone --depth 1 --branch $ReseamTag https://github.com/Reseam/reseam.git $SourceDir
+    git clone --depth 1 --branch $ReseamTag https://git.reseam.app/reseam/reseam.git $SourceDir
     if ($LASTEXITCODE -ne 0) { throw 'Failed to clone Reseam/reseam' }
 }
 
