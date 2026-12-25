@@ -1,11 +1,14 @@
 plugins {
     id 'com.android.library'
-    id 'org.jetbrains.kotlin.android'
 }
 
 android {
     namespace 'app.reseam.sdk'
-    compileSdk 34
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         minSdk 26
@@ -16,13 +19,15 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
 
-    kotlinOptions {
-        jvmTarget = '17'
-        freeCompilerArgs += [
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        freeCompilerArgs.addAll(
             '-opt-in=kotlin.ExperimentalUnsignedTypes',
-            '-jvm-default=no-compatibility'
-        ]
+            '-jvm-default=disable'
+        )
     }
 }
 

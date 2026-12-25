@@ -1,6 +1,5 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
 }
 
 def centralSigningFile = new File('E:/Data/GitHub/_Signing/rvx-patcher/signing.properties')
@@ -15,7 +14,11 @@ if (releaseSigningFile.exists()) {
 
 android {
     namespace 'com.rvext.patcher'
-    compileSdk 34
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId providers.gradleProperty('rvxApplicationId').getOrElse('com.rvext.patcher')
@@ -62,10 +65,6 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = '17'
     }
 
     packaging {
