@@ -9305,6 +9305,84 @@ button:focus-visible,
   justify-content: center;
 }
 
+/* Stock APK Source Control (Automatic / Custom file / Re-download) */
+.stock-source-control {
+  margin: 12px 0 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--rvx-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--rvx-panel) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stock-source-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stock-source-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rvx-ink);
+}
+.stock-mode-segment {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--rvx-line);
+  background: var(--rvx-canvas, var(--rvx-bg));
+  gap: 2px;
+}
+.stock-mode-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rvx-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.stock-mode-btn.active {
+  background: var(--rvx-accent);
+  color: var(--rvx-on-accent, #1a1210);
+}
+.stock-source-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stock-source-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--rvx-ink-2);
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.stock-source-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.stock-source-actions .storage-card-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
 
 /* Returning dashboard, four-stage map, light-theme overrides, and Material 3 base tokens. */
 .wizard-journey { justify-content: space-between; gap: 12px; }
@@ -11019,6 +11097,24 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </details>
       <section aria-labelledby="reviewResourcesTitle" class="review-resources review-resources-card">
        <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Required resources</h3> <button class="storage-card-btn" id="btnRefreshReviewResources" type="button">Re-check</button></div>
+       <div class="stock-source-control hidden" id="stockApkSourceControl">
+        <div class="stock-source-head">
+         <span class="stock-source-label">Stock APK source</span>
+         <div aria-label="Stock APK source mode" class="stock-mode-segment" role="radiogroup">
+          <button aria-checked="true" class="stock-mode-btn active" id="btnStockModeAuto" role="radio" type="button">Automatic</button>
+          <button aria-checked="false" class="stock-mode-btn" id="btnStockModeCustom" role="radio" type="button">Custom file</button>
+         </div>
+        </div>
+        <div class="stock-source-meta" id="stockApkSourceMeta">
+         <span class="stock-source-note" id="stockApkSourceNote">Uses verified clean cache or downloads automatically.</span>
+         <div class="stock-source-actions">
+          <button class="storage-card-btn hidden" id="btnRedownloadStockApk" type="button">Re-download</button>
+          <button class="storage-card-btn hidden" id="btnCancelRedownloadStock" type="button">Use cached</button>
+          <button class="storage-card-btn is-primary hidden" id="btnPickCustomStockApk" type="button">Choose file</button>
+         </div>
+        </div>
+        <input accept=".apk,.xapk,.apkm,.apks,application/vnd.android.package-archive" hidden="" id="inputCustomStockApk" type="file"/>
+       </div>
        <div aria-live="polite" class="download-plan-list" id="downloadPlanList"> </div>
        <div class="review-total-footer">
         <span class="review-total-label">Estimated total size</span>
@@ -11313,7 +11409,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.16</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.17</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -12028,6 +12124,9 @@ const STATE = {
   portableEngineStatus: null,
   selectedRelease: null,
   selectedApkFile: null,
+  stockApkMode: 'auto', // 'auto' | 'custom'
+  customStockApk: null, // { path, name, packageName, version, size }
+  forceRedownloadStock: false,
   browserDownloadPlan: null,
   browserPatchAbortController: null,
   registrySchemaVersion: 0,
@@ -12619,7 +12718,10 @@ const RVX_UI = (() => {
         const folder = state.wizardStorageDraft[kind];
         return folder ? [folder.type, folder.path || folder.label, folder.uri || ''] : null;
       }) : null,
-      apk: state.selectedApkFile ? [state.selectedApkFile.name, state.selectedApkFile.size, state.selectedApkFile.lastModified] : null
+      apk: state.selectedApkFile ? [state.selectedApkFile.name, state.selectedApkFile.size, state.selectedApkFile.lastModified] : null,
+      stockMode: state.stockApkMode === 'custom' ? 'custom' : 'auto',
+      customStock: state.stockApkMode === 'custom' && state.customStockApk ? [state.customStockApk.path, state.customStockApk.packageName, state.customStockApk.version, state.customStockApk.size] : null,
+      forceRedownloadStock: state.stockApkMode !== 'custom' && Boolean(state.forceRedownloadStock)
     }));
   }
 
@@ -12668,9 +12770,10 @@ const RVX_UI = (() => {
   }
 
   function canStartDownload(plan, { acceptedUnknown = false, editingStorage = false, browser = false, hasApk = false } = {}) {
+    const missingCustom = plan?.stockMode === 'custom' && plan?.apkSource !== 'custom';
     return Boolean(plan) && Array.isArray(plan.items) && plan.items.length > 0
       && plan.ready !== false && plan.enoughStorage !== false
-      && !editingStorage && (!browser || hasApk)
+      && !editingStorage && !missingCustom && (!browser || hasApk)
       && (!(Number(plan.unknownSizeCount) > 0) || acceptedUnknown);
   }
 
@@ -17295,11 +17398,18 @@ function createLocalPatchPayload() {
     || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
     || null;
   const packageName = STATE.currentApp?.packageName;
-  let installedInput = null;
-  try {
-    const info = JSON.parse(window.RVXNativeBridge?.getInstalledApkInfo?.(packageName) || 'null');
-    if (info?.available && info.packageName === packageName && info.versionName === STATE.currentVersion && !info.split) installedInput = info.path;
-  } catch (_) {}
+  const stockMode = STATE.stockApkMode === 'custom' ? 'custom' : 'auto';
+  const customMatch = stockMode === 'custom'
+    && STATE.customStockApk?.path
+    && STATE.customStockApk.packageName === packageName
+    && STATE.customStockApk.version === STATE.currentVersion
+    ? STATE.customStockApk.path
+    : null;
+  // Never auto-inject mounted installed base.apk paths from PackageManager;
+  // automatic mode strictly uses verified clean stock cache / module ori/ / downloads,
+  // and custom mode strictly uses the file picked by the user.
+  const inputApkPath = customMatch;
+  const forceRedownloadStock = stockMode === 'auto' && Boolean(STATE.forceRedownloadStock);
   const allPatchNames = STATE.patches.map(p => p.name);
   const knownSupportedVersions = (Array.isArray(STATE.sourceVersions) && STATE.sourceVersions.length
     ? STATE.sourceVersions
@@ -17335,7 +17445,9 @@ function createLocalPatchPayload() {
   }
   return {
     package_name: packageName,
-    input_apk_path: installedInput,
+    input_apk_path: inputApkPath,
+    stock_mode: stockMode,
+    force_redownload_stock: forceRedownloadStock,
     target_version: STATE.currentVersion,
     patch_source: activeSourceObj?.repository || STATE.currentSource,
     patch_tag: STATE.patchTag,
@@ -24878,6 +24990,7 @@ function initWorkflowUI() {
     if (label) label.textContent = 'Saving APK to cache…';
     try {
       const form = new FormData();
+      form.append('kind', 'custom');
       form.append('packageName', STATE.currentApp?.packageName || '');
       form.append('targetVersion', STATE.currentVersion || '');
       form.append('file', file, file.name);
@@ -24888,7 +25001,16 @@ function initWorkflowUI() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      if (typeof showRvxToast === 'function') showRvxToast(`APK v${data.version} saved to cache! Ready to patch.`);
+      STATE.stockApkMode = 'custom';
+      STATE.forceRedownloadStock = false;
+      STATE.customStockApk = {
+        path: data.path,
+        name: file.name,
+        packageName: data.packageName || STATE.currentApp?.packageName || '',
+        version: data.version || STATE.currentVersion || '',
+        size: Number(data.size || file.size || 0)
+      };
+      if (typeof showRvxToast === 'function') showRvxToast(`Clean APK v${data.version} saved! Ready to patch.`);
       if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
       switchScreen('wizard');
       goToWizardStep(8);
@@ -25388,6 +25510,7 @@ function getWizardReviewHint() {
   if (STATE.engineMode === 'local' && !STATE.wizardStorageValidated) return 'Check folder access in the storage location step.';
   if (STATE.pendingDownloadPlan?.expiresAt * 1000 <= Date.now()) return 'Resource check expired. Tap “Re-check”.';
   if (Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked) return 'Review and agree to the unknown file size notice.';
+  if (STATE.stockApkMode === 'custom' && STATE.pendingDownloadPlan?.apkSource !== 'custom') return 'Choose a clean custom stock APK file to continue.';
   if (STATE.engineMode === 'browser' && !STATE.selectedApkFile) return 'Select a stock APK matching the configured version.';
   return 'Review resources before starting the process.';
 }
@@ -25481,8 +25604,114 @@ function formatReviewDownloadSummary(plan) {
   return `Total download: ${formatDownloadBytes(known)}.`;
 }
 
+function renderStockApkControl(plan) {
+  const control = document.getElementById('stockApkSourceControl');
+  if (!control) return;
+  const visible = STATE.engineMode === 'local' && getBuildAvailability().ready;
+  control.classList.toggle('hidden', !visible);
+  if (!visible) return;
+
+  const pkg = STATE.currentApp?.packageName || '';
+  const ver = STATE.currentVersion || '';
+  if (STATE.customStockApk && (STATE.customStockApk.packageName !== pkg || STATE.customStockApk.version !== ver)) {
+    STATE.customStockApk = null;
+  }
+  const isCustom = STATE.stockApkMode === 'custom';
+  const btnAuto = document.getElementById('btnStockModeAuto');
+  const btnCustom = document.getElementById('btnStockModeCustom');
+  btnAuto?.classList?.toggle?.('active', !isCustom);
+  btnAuto?.setAttribute?.('aria-checked', String(!isCustom));
+  btnCustom?.classList?.toggle?.('active', isCustom);
+  btnCustom?.setAttribute?.('aria-checked', String(isCustom));
+
+  const note = document.getElementById('stockApkSourceNote');
+  const btnRedownload = document.getElementById('btnRedownloadStockApk');
+  const btnCancelRedownload = document.getElementById('btnCancelRedownloadStock');
+  const btnPickCustom = document.getElementById('btnPickCustomStockApk');
+
+  if (isCustom) {
+    btnRedownload?.classList.add('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    btnPickCustom?.classList.remove('hidden');
+    if (STATE.customStockApk?.path) {
+      const sz = Number(STATE.customStockApk.size || 0);
+      const sizeText = sz > 0 ? ` · ${formatDownloadBytes(sz)}` : '';
+      if (note) note.textContent = `Custom: ${STATE.customStockApk.name || STATE.customStockApk.path.split('/').pop()}${sizeText}`;
+      if (btnPickCustom) btnPickCustom.textContent = 'Change file';
+    } else {
+      if (note) note.textContent = 'Pick a clean, unmodified stock APK or bundle from your device.';
+      if (btnPickCustom) btnPickCustom.textContent = 'Choose file';
+    }
+    return;
+  }
+
+  btnPickCustom?.classList.add('hidden');
+  const forceRedownload = Boolean(STATE.forceRedownloadStock);
+  const canRedownload = Boolean(plan?.apkCanRedownload);
+  if (forceRedownload) {
+    btnRedownload?.classList.add('hidden');
+    btnCancelRedownload?.classList.remove('hidden');
+    if (note) note.textContent = 'Fresh clean stock APK will be re-downloaded when patching starts.';
+  } else if (plan?.apkSource === 'module-ori') {
+    btnRedownload?.classList.remove('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = 'Clean original backup found in root module (ori/).';
+  } else if (plan?.apkSource === 'cached' || canRedownload) {
+    btnRedownload?.classList.remove('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = 'Verified clean stock APK found in cache.';
+  } else {
+    btnRedownload?.classList.add('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = 'Clean stock APK will be downloaded automatically.';
+  }
+}
+
+async function handleCustomStockApkPicked(file, triggerBtn) {
+  if (!file || !STATE.daemonOnline) return;
+  const origLabel = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = 'Checking…';
+  }
+  try {
+    const form = new FormData();
+    form.append('kind', 'custom');
+    form.append('packageName', STATE.currentApp?.packageName || '');
+    form.append('targetVersion', STATE.currentVersion || '');
+    form.append('file', file, file.name);
+    const res = await fetch(`${STATE.daemonUrl}/api/v1/downloads/import-apk`, {
+      method: 'POST',
+      headers: daemonAuthHeaders(),
+      body: form
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    STATE.stockApkMode = 'custom';
+    STATE.forceRedownloadStock = false;
+    STATE.customStockApk = {
+      path: data.path,
+      name: file.name,
+      packageName: data.packageName || STATE.currentApp?.packageName || '',
+      version: data.version || STATE.currentVersion || '',
+      size: Number(data.size || file.size || 0)
+    };
+    if (typeof showRvxToast === 'function') showRvxToast(`Clean custom stock APK verified: ${file.name}`);
+    renderStockApkControl(null);
+    await prepareWizardReview();
+  } catch (error) {
+    if (typeof showRvxToast === 'function') showRvxToast(`Custom stock rejected: ${error.message}`);
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origLabel || 'Choose file';
+    }
+  }
+}
+
 function renderWizardResourcePlan(plan) {
-  const labels = { ready: 'Available', cached: 'Local cache', download: 'Needs download', required: 'Needs download', generated: 'Created during build', 'not-needed': 'Not required', unavailable: 'Unavailable', unverified: 'No source hash', 'native-only': 'Native engine', device: 'Device check', planned: 'Not checked yet' };
+  renderStockApkControl(plan);
+  const labels = { ready: 'Available', cached: 'Local cache', download: 'Needs download', required: 'Needs download', 'custom-required': 'Pick file', generated: 'Created during build', 'not-needed': 'Not required', unavailable: 'Unavailable', unverified: 'No source hash', 'native-only': 'Native engine', device: 'Device check', planned: 'Not checked yet' };
   const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
   const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
@@ -25642,6 +25871,44 @@ function initWizardFlowUI() {
     }
   });
   document.getElementById('btnWizardStartBuild')?.addEventListener('click', startReviewedBuild);
+  document.getElementById('btnStockModeAuto')?.addEventListener('click', () => {
+    STATE.stockApkMode = 'auto';
+    renderStockApkControl(STATE.pendingDownloadPlan);
+    prepareWizardReview();
+  });
+  document.getElementById('btnStockModeCustom')?.addEventListener('click', () => {
+    STATE.stockApkMode = 'custom';
+    STATE.forceRedownloadStock = false;
+    renderStockApkControl(STATE.pendingDownloadPlan);
+    updateWizardBuildValidation();
+    const input = document.getElementById('inputCustomStockApk');
+    if (input) input.click();
+  });
+  document.getElementById('btnPickCustomStockApk')?.addEventListener('click', () => {
+    document.getElementById('inputCustomStockApk')?.click();
+  });
+  document.getElementById('inputCustomStockApk')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      renderStockApkControl(STATE.pendingDownloadPlan);
+      updateWizardBuildValidation();
+      return;
+    }
+    await handleCustomStockApkPicked(file, document.getElementById('btnPickCustomStockApk'));
+  });
+  document.getElementById('btnRedownloadStockApk')?.addEventListener('click', () => {
+    STATE.stockApkMode = 'auto';
+    STATE.forceRedownloadStock = true;
+    renderStockApkControl(STATE.pendingDownloadPlan);
+    prepareWizardReview();
+    if (typeof showRvxToast === 'function') showRvxToast('Fresh clean stock APK download queued.');
+  });
+  document.getElementById('btnCancelRedownloadStock')?.addEventListener('click', () => {
+    STATE.forceRedownloadStock = false;
+    renderStockApkControl(STATE.pendingDownloadPlan);
+    prepareWizardReview();
+  });
   document.getElementById('btnWizardDefaultFolders').addEventListener('click', () => {
     for (const kind of ['workspace', 'output']) setWizardStorageFolder(kind, defaultWizardFolder(kind));
     document.getElementById('wizardStorageBanner')?.classList.remove('is-error');

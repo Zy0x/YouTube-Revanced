@@ -370,6 +370,64 @@ pub fn inspect_apk(path: &Path) -> Result<ApkIdentity, String> {
     Ok(identity)
 }
 
+pub fn detect_patched_apk_marker_in_zip<R: Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+) -> Option<String> {
+    const MARKERS: &[&str] = &[
+        "assets/reseam/",
+        "assets/morphe/",
+        "assets/revanced/",
+        "assets/rvx/",
+    ];
+    for i in 0..zip.len() {
+        let Ok(entry) = zip.by_index_raw(i) else {
+            continue;
+        };
+        let lower = entry.name().to_ascii_lowercase();
+        for marker in MARKERS {
+            if lower.starts_with(marker) {
+                return Some((*marker).trim_end_matches('/').to_string());
+            }
+        }
+        if lower.contains("revanced-integrations") || lower.contains("morphe-extensions") {
+            return Some(entry.name().to_string());
+        }
+    }
+    None
+}
+
+pub fn detect_patched_apk_marker(path: &Path) -> Option<String> {
+    let file = std::fs::File::open(path).ok()?;
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    if let Some(marker) = detect_patched_apk_marker_in_zip(&mut zip) {
+        return Some(marker);
+    }
+    // Check base/split APKs inside container bundles (.xapk / .apkm / .apks)
+    for i in 0..zip.len() {
+        let name = {
+            let Ok(entry) = zip.by_index_raw(i) else {
+                continue;
+            };
+            entry.name().to_ascii_lowercase()
+        };
+        if !name.ends_with(".apk") || name.contains('/') && !name.starts_with("base") {
+            continue;
+        }
+        let Ok(mut entry) = zip.by_index(i) else {
+            continue;
+        };
+        let mut buf = Vec::new();
+        if entry.read_to_end(&mut buf).is_ok() {
+            if let Ok(mut inner) = zip::ZipArchive::new(std::io::Cursor::new(buf)) {
+                if let Some(marker) = detect_patched_apk_marker_in_zip(&mut inner) {
+                    return Some(marker);
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn validate_target(path: &Path, package: &str, version: &str) -> Result<(), String> {
     let identity = inspect_apk(path)?;
     if identity.package != package || identity.version != version {
@@ -378,13 +436,44 @@ pub fn validate_target(path: &Path, package: &str, version: &str) -> Result<(), 
             identity.package, identity.version, package, version
         ));
     }
+    if let Some(marker) = detect_patched_apk_marker(path) {
+        return Err(format!(
+            "APK is already patched (found {}) and cannot be used as a clean stock APK",
+            marker
+        ));
+    }
+    Ok(())
+}
+
+pub fn validate_clean_stock_fast(path: &Path, package: &str, version: &str) -> Result<(), String> {
+    let identity = inspect_apk_identity_fast(path)?;
+    if identity.package != package || identity.version != version {
+        return Err(format!(
+            "APK contains {} v{}, while you selected {} v{}",
+            identity.package, identity.version, package, version
+        ));
+    }
+    if let Some(marker) = detect_patched_apk_marker(path) {
+        return Err(format!(
+            "APK is already patched (found {}) and cannot be used as a clean stock APK",
+            marker
+        ));
+    }
     Ok(())
 }
 
 pub const STOCK_ARCHIVE_EXTENSIONS: &[&str] = &["apk", "xapk", "apkm", "apks"];
 
+pub fn stock_cache_dir(cache: &Path) -> std::path::PathBuf {
+    cache.join("stock")
+}
+
+pub fn custom_stock_cache_dir(cache: &Path) -> std::path::PathBuf {
+    cache.join("stock").join("custom")
+}
+
 pub fn cache_path(cache: &Path, package: &str, version: &str) -> std::path::PathBuf {
-    cache.join(format!("{}-{}.apk", package, version))
+    stock_cache_dir(cache).join(format!("{}-{}.apk", package, version))
 }
 
 pub fn cache_path_with_ext(
@@ -393,7 +482,16 @@ pub fn cache_path_with_ext(
     version: &str,
     ext: &str,
 ) -> std::path::PathBuf {
-    cache.join(format!("{}-{}.{}", package, version, ext.trim_start_matches('.')))
+    stock_cache_dir(cache).join(format!("{}-{}.{}", package, version, ext.trim_start_matches('.')))
+}
+
+pub fn custom_cache_path_with_ext(
+    cache: &Path,
+    package: &str,
+    version: &str,
+    ext: &str,
+) -> std::path::PathBuf {
+    custom_stock_cache_dir(cache).join(format!("{}-{}.{}", package, version, ext.trim_start_matches('.')))
 }
 
 pub fn is_supported_stock_extension(path: &Path) -> bool {
@@ -403,59 +501,128 @@ pub fn is_supported_stock_extension(path: &Path) -> bool {
         .is_some_and(|ext| STOCK_ARCHIVE_EXTENSIONS.contains(&ext.as_str()))
 }
 
-pub async fn find_local_stock(
-    state: &AppState,
-    package_name: &str,
-    version: &str,
-    build_dir: &Path,
-    input: Option<&str>,
-) -> Option<PathBuf> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StockSourceKind {
+    Custom,
+    Cached,
+    ModuleOri,
+}
+
+impl StockSourceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Custom => "custom",
+            Self::Cached => "cached",
+            Self::ModuleOri => "module-ori",
+        }
+    }
+}
+
+pub async fn remove_cached_stock_files(cache: &Path, package_name: &str, version: &str) {
     let alias = match package_name {
         "com.google.android.youtube" => "youtube",
         "com.google.android.apps.youtube.music" => "ytmusic",
         _ => package_name,
     };
-    let mut candidates = Vec::new();
     for ext in STOCK_ARCHIVE_EXTENSIONS {
-        candidates.push(cache_path_with_ext(build_dir, package_name, version, ext));
-        candidates.push(build_dir.join(format!("{}-{}.{}", alias, version, ext)));
-        candidates.push(
-            PathBuf::from("/sdcard/Rvext/Workspace/cache")
-                .join(format!("{}-{}.{}", package_name, version, ext)),
-        );
+        for p in [
+            cache_path_with_ext(cache, package_name, version, ext),
+            stock_cache_dir(cache).join(format!("{}-{}.{}", alias, version, ext)),
+            cache.join(format!("{}-{}.{}", package_name, version, ext)),
+            cache.join(format!("{}-{}.{}", alias, version, ext)),
+        ] {
+            if p.is_file() {
+                let _ = tokio::fs::remove_file(&p).await;
+            }
+        }
     }
-    if let Some(path) = input.filter(|path| !path.is_empty()) {
-        candidates.push(PathBuf::from(path));
-    }
-    candidates.push(state.modpath.join(format!("stock-{}.apk", alias)));
+}
 
-    // Fallback directories on Android shared storage
-    let dl_dir = Path::new("/sdcard/Download");
-    let xisr_cache = Path::new("/sdcard/Revancify-Xisr/cache");
+fn is_under_cache_dir(path: &Path, cache: &Path) -> bool {
+    path.starts_with(cache)
+}
+
+pub async fn find_local_stock_with_kind(
+    state: &AppState,
+    package_name: &str,
+    version: &str,
+    build_dir: &Path,
+    custom_input: Option<&str>,
+    force_redownload: bool,
+) -> Option<(PathBuf, StockSourceKind)> {
+    // Explicit custom stock file mode: only inspect the exact user-picked file.
+    if let Some(raw) = custom_input.map(str::trim).filter(|s| !s.is_empty()) {
+        let candidate = PathBuf::from(raw);
+        if candidate.is_file() {
+            let check = candidate.clone();
+            let package = package_name.to_string();
+            let target = version.to_string();
+            match tokio::task::spawn_blocking(move || validate_target(&check, &package, &target))
+                .await
+            {
+                Ok(Ok(())) => return Some((candidate, StockSourceKind::Custom)),
+                Ok(Err(error)) => state.log(format!(
+                    "DEPENDENCY_STATUS|apk|invalid|{}",
+                    error.replace('|', " ")
+                )),
+                Err(error) => state.log(format!("DEPENDENCY_STATUS|apk|invalid|{}", error)),
+            }
+        }
+        return None;
+    }
+
+    if force_redownload {
+        return None;
+    }
+
+    let alias = match package_name {
+        "com.google.android.youtube" => "youtube",
+        "com.google.android.apps.youtube.music" => "ytmusic",
+        _ => package_name,
+    };
+
+    let mut candidates: Vec<(PathBuf, StockSourceKind)> = Vec::new();
+    // 1. Dedicated clean auto-stock cache (Workspace/cache/stock/)
     for ext in STOCK_ARCHIVE_EXTENSIONS {
-        candidates.push(dl_dir.join(format!("{}-{}.{}", alias, version, ext)));
-        candidates.push(dl_dir.join(format!("{}-{}.{}", package_name, version, ext)));
-        candidates.push(xisr_cache.join(format!("{}-{}.{}", alias, version, ext)));
-        candidates.push(xisr_cache.join(format!("{}-{}.{}", package_name, version, ext)));
+        candidates.push((
+            cache_path_with_ext(build_dir, package_name, version, ext),
+            StockSourceKind::Cached,
+        ));
+        candidates.push((
+            stock_cache_dir(build_dir).join(format!("{}-{}.{}", alias, version, ext)),
+            StockSourceKind::Cached,
+        ));
     }
-
-    if let Ok(mut entries) = tokio::fs::read_dir(dl_dir).await {
-        while let Ok(Some(entry)) = entries.next_entry().await {
-            let p = entry.path();
-            if is_supported_stock_extension(&p) && !candidates.contains(&p) {
-                let name = p
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_lowercase();
-                if name.contains(alias) || name.contains(package_name) {
-                    candidates.push(p);
-                }
+    // 2. Legacy flat cache (accepted only if verified clean; poisoned entries are auto-deleted)
+    for ext in STOCK_ARCHIVE_EXTENSIONS {
+        candidates.push((
+            build_dir.join(format!("{}-{}.{}", package_name, version, ext)),
+            StockSourceKind::Cached,
+        ));
+        candidates.push((
+            build_dir.join(format!("{}-{}.{}", alias, version, ext)),
+            StockSourceKind::Cached,
+        ));
+    }
+    // 3. Verified untouched root module ori/ backups (never mounted base.apk!)
+    let modules_dir = Path::new("/data/adb/modules");
+    if let Ok(mut mods) = tokio::fs::read_dir(modules_dir).await {
+        while let Ok(Some(entry)) = mods.next_entry().await {
+            let mod_name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if !(mod_name.ends_with("-rvext") || mod_name.ends_with("-rvx")) {
+                continue;
+            }
+            let ori_file = entry
+                .path()
+                .join("ori")
+                .join(format!("{}-{}.apk", package_name, version));
+            if ori_file.is_file() {
+                candidates.push((ori_file, StockSourceKind::ModuleOri));
             }
         }
     }
 
-    for candidate in candidates {
+    for (candidate, kind) in candidates {
         if !candidate.is_file() {
             continue;
         }
@@ -463,15 +630,39 @@ pub async fn find_local_stock(
         let package = package_name.to_string();
         let target = version.to_string();
         match tokio::task::spawn_blocking(move || validate_target(&path, &package, &target)).await {
-            Ok(Ok(())) => return Some(candidate),
-            Ok(Err(error)) => state.log(format!(
-                "DEPENDENCY_STATUS|apk|invalid|{}",
-                error.replace('|', " ")
-            )),
+            Ok(Ok(())) => return Some((candidate, kind)),
+            Ok(Err(error)) => {
+                // Auto-purge stale/poisoned (e.g. already-patched) stock cache files
+                // so they can never be reused again.
+                if kind == StockSourceKind::Cached && is_under_cache_dir(&candidate, build_dir) {
+                    let _ = tokio::fs::remove_file(&candidate).await;
+                    state.log(format!(
+                        "DEPENDENCY_STATUS|apk|invalid|Removed invalid cached stock APK: {}",
+                        error.replace('|', " ")
+                    ));
+                } else {
+                    state.log(format!(
+                        "DEPENDENCY_STATUS|apk|invalid|{}",
+                        error.replace('|', " ")
+                    ));
+                }
+            }
             Err(error) => state.log(format!("DEPENDENCY_STATUS|apk|invalid|{}", error)),
         }
     }
     None
+}
+
+pub async fn find_local_stock(
+    state: &AppState,
+    package_name: &str,
+    version: &str,
+    build_dir: &Path,
+    input: Option<&str>,
+) -> Option<PathBuf> {
+    find_local_stock_with_kind(state, package_name, version, build_dir, input, false)
+        .await
+        .map(|(path, _)| path)
 }
 
 pub async fn locate_or_download_stock(
@@ -479,7 +670,8 @@ pub async fn locate_or_download_stock(
     package_name: &str,
     version: &str,
     build_dir: &Path,
-    input: Option<&str>,
+    custom_input: Option<&str>,
+    force_redownload: bool,
 ) -> Result<PathBuf, String> {
     if !package_name
         .split('.')
@@ -491,23 +683,62 @@ pub async fn locate_or_download_stock(
     {
         return Err("Invalid APK package or version".into());
     }
+
+    let stock_dir = stock_cache_dir(build_dir);
+    tokio::fs::create_dir_all(&stock_dir)
+        .await
+        .map_err(|e| format!("Failed to create stock cache folder: {}", e))?;
+
+    // Strict custom stock file mode: validate and return error loudly instead of falling back.
+    if let Some(raw) = custom_input.map(str::trim).filter(|s| !s.is_empty()) {
+        let candidate = PathBuf::from(raw);
+        if !candidate.is_file() {
+            return Err(format!(
+                "Selected custom stock APK was not found: {}. Pick the file again.",
+                candidate.display()
+            ));
+        }
+        let check = candidate.clone();
+        let pkg = package_name.to_string();
+        let ver = version.to_string();
+        tokio::task::spawn_blocking(move || validate_target(&check, &pkg, &ver))
+            .await
+            .map_err(|e| e.to_string())??;
+        return Ok(candidate);
+    }
+
     let default_target = cache_path(build_dir, package_name, version);
-    if let Some(source) = find_local_stock(state, package_name, version, build_dir, input).await {
+    if force_redownload {
+        state.log("DEPENDENCY_STATUS|apk|downloading|Re-downloading a fresh clean stock APK");
+        remove_cached_stock_files(build_dir, package_name, version).await;
+    } else if let Some((source, kind)) =
+        find_local_stock_with_kind(state, package_name, version, build_dir, None, false).await
+    {
         let ext = detect_stock_extension(&source);
         let target = cache_path_with_ext(build_dir, package_name, version, ext);
         if source != target {
-            state.log("DEPENDENCY_STATUS|apk|preparing|Copying matching installed/local APK");
+            let msg = if kind == StockSourceKind::ModuleOri {
+                "DEPENDENCY_STATUS|apk|preparing|Restoring clean original stock APK from module backup"
+            } else {
+                "DEPENDENCY_STATUS|apk|preparing|Moving verified clean stock APK into isolated stock cache"
+            };
+            state.log(msg);
             let part = target.with_extension("import.part");
             tokio::fs::copy(&source, &part)
                 .await
-                .map_err(|e| format!("Installed APK could not be copied: {}", e))?;
+                .map_err(|e| format!("Clean stock APK could not be copied: {}", e))?;
             tokio::fs::rename(&part, &target)
                 .await
-                .map_err(|e| format!("Failed to cache APK: {}", e))?;
+                .map_err(|e| format!("Failed to cache stock APK: {}", e))?;
+            // Clean up legacy flat cache copy once moved into cache/stock/
+            if kind == StockSourceKind::Cached && is_under_cache_dir(&source, build_dir) {
+                let _ = tokio::fs::remove_file(&source).await;
+            }
         }
         return Ok(target);
     }
-    state.log("DEPENDENCY_STATUS|apk|downloading|No matching local APK found; searching download for selected version");
+
+    state.log("DEPENDENCY_STATUS|apk|downloading|No clean cached stock APK found; downloading selected version");
     match crate::apkmirror::download_stock_apk_multi_source(
         state,
         package_name,
@@ -519,14 +750,15 @@ pub async fn locate_or_download_stock(
         Ok(path) => match validate_target(&path, package_name, version) {
             Ok(()) => return Ok(path),
             Err(error) => {
+                let _ = tokio::fs::remove_file(&path).await;
                 return Err(format!(
-                    "Stock APK {} v{} failed verification: {}. Select a universal APK file from your device or try another version.",
+                    "Downloaded stock APK {} v{} failed verification: {}. Try picking a clean custom stock APK or another version.",
                     package_name, version, error
                 ));
             }
         },
         Err(error) => Err(format!(
-            "Stock APK {} v{} could not be downloaded automatically ({}). You can pick an APK file from your device or select another version available in the repository.",
+            "Stock APK {} v{} could not be downloaded automatically ({}). You can pick a clean custom stock APK or select another version.",
             package_name, version, error
         )),
     }
@@ -687,6 +919,50 @@ mod tests {
         assert_eq!(splits.len(), 1);
         let _ = std::fs::remove_dir_all(&extract_dir);
         let _ = std::fs::remove_file(&xapk_path);
+    }
+
+    #[test]
+    fn rejects_already_patched_apk_as_stock_source() {
+        let path = fixture();
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        zip.start_file(
+            "AndroidManifest.xml",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(&manifest("com.google.android.youtube", "21.45.90"))
+            .unwrap();
+        zip.start_file(
+            "assets/reseam/rvx-patches/settings.json",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(b"{}").unwrap();
+        zip.finish().unwrap();
+
+        assert_eq!(
+            detect_patched_apk_marker(&path).as_deref(),
+            Some("assets/reseam")
+        );
+        let err = validate_target(&path, "com.google.android.youtube", "21.45.90").unwrap_err();
+        assert!(err.contains("already patched"));
+        let fast_err =
+            validate_clean_stock_fast(&path, "com.google.android.youtube", "21.45.90").unwrap_err();
+        assert!(fast_err.contains("already patched"));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn isolates_auto_and_custom_stock_cache_paths() {
+        let cache = Path::new("/tmp/ws/cache");
+        assert_eq!(
+            cache_path(cache, "com.google.android.youtube", "21.45.90"),
+            PathBuf::from("/tmp/ws/cache/stock/com.google.android.youtube-21.45.90.apk")
+        );
+        assert_eq!(
+            custom_cache_path_with_ext(cache, "com.google.android.youtube", "21.45.90", "apk"),
+            PathBuf::from("/tmp/ws/cache/stock/custom/com.google.android.youtube-21.45.90.apk")
+        );
     }
 
     #[test]

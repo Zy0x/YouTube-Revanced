@@ -559,11 +559,18 @@ function createLocalPatchPayload() {
     || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
     || null;
   const packageName = STATE.currentApp?.packageName;
-  let installedInput = null;
-  try {
-    const info = JSON.parse(window.RVXNativeBridge?.getInstalledApkInfo?.(packageName) || 'null');
-    if (info?.available && info.packageName === packageName && info.versionName === STATE.currentVersion && !info.split) installedInput = info.path;
-  } catch (_) {}
+  const stockMode = STATE.stockApkMode === 'custom' ? 'custom' : 'auto';
+  const customMatch = stockMode === 'custom'
+    && STATE.customStockApk?.path
+    && STATE.customStockApk.packageName === packageName
+    && STATE.customStockApk.version === STATE.currentVersion
+    ? STATE.customStockApk.path
+    : null;
+  // Never auto-inject mounted installed base.apk paths from PackageManager;
+  // automatic mode strictly uses verified clean stock cache / module ori/ / downloads,
+  // and custom mode strictly uses the file picked by the user.
+  const inputApkPath = customMatch;
+  const forceRedownloadStock = stockMode === 'auto' && Boolean(STATE.forceRedownloadStock);
   const allPatchNames = STATE.patches.map(p => p.name);
   const knownSupportedVersions = (Array.isArray(STATE.sourceVersions) && STATE.sourceVersions.length
     ? STATE.sourceVersions
@@ -599,7 +606,9 @@ function createLocalPatchPayload() {
   }
   return {
     package_name: packageName,
-    input_apk_path: installedInput,
+    input_apk_path: inputApkPath,
+    stock_mode: stockMode,
+    force_redownload_stock: forceRedownloadStock,
     target_version: STATE.currentVersion,
     patch_source: activeSourceObj?.repository || STATE.currentSource,
     patch_tag: STATE.patchTag,

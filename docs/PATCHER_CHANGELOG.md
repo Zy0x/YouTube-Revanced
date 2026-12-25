@@ -2,6 +2,9 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.17 (2026-12-25)
+- **Strict Stock vs. Patched APK Isolation, Direct Custom Picker & Re-download Option:** Prevented already-patched APKs (e.g., bind-mounted `*-RVext` `base.apk` containing `assets/reseam/` or `assets/morphe/`) from ever being copied or reused as clean stock APKs; isolated automatic stock caches into `Workspace/cache/stock/` and user-picked custom APKs into `Workspace/cache/stock/custom/` with automatic cleanup of poisoned legacy cache entries; allowed automatic Root mode to recover untouched backups from `/data/adb/modules/*-RVext/ori/` instead of mounted `base.apk`; replaced blind folder scanning in custom mode with a direct **Automatic / Custom file** picker on Step 8 Review; and added a one-tap **Re-download** control (with **Use cached** cancel) when a valid cached stock APK exists in Automatic mode.
+
 ## v2.2.16 (2026-12-25)
 - **Reseam Engine & Android SDK Upgrade (`v1.4.0` → `v1.7.0`):** Upgraded the embedded Reseam Kotlin SDK (`patch-api`, `sdk-kotlin`, generated `ReseamSdk.kt` / `ReseamPatcher.kt`), runtime string tables, and native Android binaries (`libreseam-sdk-native.so` and `libreseam.so` for `arm64-v8a` and `x86_64`) to **`v1.7.0`**, adding full support for newer `.reseam` patch bundles (including `SettingCodeKt.onOptionImage` required by `anddea/revanced-patches v5.0.0+`). Preserved the `v2.2.15` universal CPU ABI preservation fix and logged `nativeAbi` in patch completion events.
 

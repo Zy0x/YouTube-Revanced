@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.2.16" rel="stylesheet"/>
+  <link href="style.css?v=2.2.17" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -324,6 +324,24 @@
       </details>
       <section aria-labelledby="reviewResourcesTitle" class="review-resources review-resources-card">
        <div class="review-resources-heading"><h3 id="reviewResourcesTitle">Required resources</h3> <button class="storage-card-btn" id="btnRefreshReviewResources" type="button">Re-check</button></div>
+       <div class="stock-source-control hidden" id="stockApkSourceControl">
+        <div class="stock-source-head">
+         <span class="stock-source-label">Stock APK source</span>
+         <div aria-label="Stock APK source mode" class="stock-mode-segment" role="radiogroup">
+          <button aria-checked="true" class="stock-mode-btn active" id="btnStockModeAuto" role="radio" type="button">Automatic</button>
+          <button aria-checked="false" class="stock-mode-btn" id="btnStockModeCustom" role="radio" type="button">Custom file</button>
+         </div>
+        </div>
+        <div class="stock-source-meta" id="stockApkSourceMeta">
+         <span class="stock-source-note" id="stockApkSourceNote">Uses verified clean cache or downloads automatically.</span>
+         <div class="stock-source-actions">
+          <button class="storage-card-btn hidden" id="btnRedownloadStockApk" type="button">Re-download</button>
+          <button class="storage-card-btn hidden" id="btnCancelRedownloadStock" type="button">Use cached</button>
+          <button class="storage-card-btn is-primary hidden" id="btnPickCustomStockApk" type="button">Choose file</button>
+         </div>
+        </div>
+        <input accept=".apk,.xapk,.apkm,.apks,application/vnd.android.package-archive" hidden="" id="inputCustomStockApk" type="file"/>
+       </div>
        <div aria-live="polite" class="download-plan-list" id="downloadPlanList"> </div>
        <div class="review-total-footer">
         <span class="review-total-label">Estimated total size</span>
@@ -618,7 +636,7 @@
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.16</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.17</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -1051,61 +1069,61 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.2.16">
+  <script src="js/runtime.js?v=2.2.17">
   </script>
-  <script src="js/state.js?v=2.2.16">
+  <script src="js/state.js?v=2.2.17">
   </script>
-  <script src="js/ui-model.js?v=2.2.16">
+  <script src="js/ui-model.js?v=2.2.17">
   </script>
-  <script src="js/artifact-store.js?v=2.2.16">
+  <script src="js/artifact-store.js?v=2.2.17">
   </script>
-  <script src="js/local-engine.js?v=2.2.16">
+  <script src="js/local-engine.js?v=2.2.17">
   </script>
-  <script src="js/api-registry.js?v=2.2.16">
+  <script src="js/api-registry.js?v=2.2.17">
   </script>
-  <script src="js/api-releases.js?v=2.2.16">
+  <script src="js/api-releases.js?v=2.2.17">
   </script>
-  <script src="js/api.js?v=2.2.16">
+  <script src="js/api.js?v=2.2.17">
   </script>
-  <script src="js/ui-patch-options.js?v=2.2.16">
+  <script src="js/ui-patch-options.js?v=2.2.17">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.2.16">
+  <script src="js/ui-storage-consent.js?v=2.2.17">
   </script>
-  <script src="js/ui-morphe.js?v=2.2.16">
+  <script src="js/ui-morphe.js?v=2.2.17">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.2.16">
+  <script src="js/ui-wizard-apps.js?v=2.2.17">
   </script>
-  <script src="js/ui-source-details.js?v=2.2.16">
+  <script src="js/ui-source-details.js?v=2.2.17">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.2.16">
+  <script src="js/ui-wizard-sources.js?v=2.2.17">
   </script>
-  <script src="js/ui-wizard.js?v=2.2.16">
+  <script src="js/ui-wizard.js?v=2.2.17">
   </script>
-  <script src="js/ui-microg.js?v=2.2.16">
+  <script src="js/ui-microg.js?v=2.2.17">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.2.16">
+  <script src="js/ui-morphe-engine.js?v=2.2.17">
   </script>
-  <script src="js/ui-module-maker.js?v=2.2.16">
+  <script src="js/ui-module-maker.js?v=2.2.17">
   </script>
-  <script src="js/ui-preset.js?v=2.2.16">
+  <script src="js/ui-preset.js?v=2.2.17">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.2.16">
+  <script src="js/ui-smart-recovery.js?v=2.2.17">
   </script>
-  <script src="js/ui-dashboard.js?v=2.2.16">
+  <script src="js/ui-dashboard.js?v=2.2.17">
   </script>
-  <script src="js/ui-tui.js?v=2.2.16">
+  <script src="js/ui-tui.js?v=2.2.17">
   </script>
-  <script src="js/ui-navigation.js?v=2.2.16">
+  <script src="js/ui-navigation.js?v=2.2.17">
   </script>
-  <script src="js/ui-workflow.js?v=2.2.16">
+  <script src="js/ui-workflow.js?v=2.2.17">
   </script>
-  <script src="js/ui-dependencies.js?v=2.2.16">
+  <script src="js/ui-dependencies.js?v=2.2.17">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.2.16">
+  <script src="js/ui-wizard-flow.js?v=2.2.17">
   </script>
-  <script src="js/ui-theme.js?v=2.2.16">
+  <script src="js/ui-theme.js?v=2.2.17">
   </script>
-  <script src="app.js?v=2.2.16">
+  <script src="app.js?v=2.2.17">
   </script>
  </body>
 </html>

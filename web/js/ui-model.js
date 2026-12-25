@@ -47,7 +47,10 @@ const RVX_UI = (() => {
         const folder = state.wizardStorageDraft[kind];
         return folder ? [folder.type, folder.path || folder.label, folder.uri || ''] : null;
       }) : null,
-      apk: state.selectedApkFile ? [state.selectedApkFile.name, state.selectedApkFile.size, state.selectedApkFile.lastModified] : null
+      apk: state.selectedApkFile ? [state.selectedApkFile.name, state.selectedApkFile.size, state.selectedApkFile.lastModified] : null,
+      stockMode: state.stockApkMode === 'custom' ? 'custom' : 'auto',
+      customStock: state.stockApkMode === 'custom' && state.customStockApk ? [state.customStockApk.path, state.customStockApk.packageName, state.customStockApk.version, state.customStockApk.size] : null,
+      forceRedownloadStock: state.stockApkMode !== 'custom' && Boolean(state.forceRedownloadStock)
     }));
   }
 
@@ -96,9 +99,10 @@ const RVX_UI = (() => {
   }
 
   function canStartDownload(plan, { acceptedUnknown = false, editingStorage = false, browser = false, hasApk = false } = {}) {
+    const missingCustom = plan?.stockMode === 'custom' && plan?.apkSource !== 'custom';
     return Boolean(plan) && Array.isArray(plan.items) && plan.items.length > 0
       && plan.ready !== false && plan.enoughStorage !== false
-      && !editingStorage && (!browser || hasApk)
+      && !editingStorage && !missingCustom && (!browser || hasApk)
       && (!(Number(plan.unknownSizeCount) > 0) || acceptedUnknown);
   }
 

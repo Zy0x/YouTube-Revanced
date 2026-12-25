@@ -124,6 +124,9 @@ const STATE = {
   portableEngineStatus: null,
   selectedRelease: null,
   selectedApkFile: null,
+  stockApkMode: 'auto', // 'auto' | 'custom'
+  customStockApk: null, // { path, name, packageName, version, size }
+  forceRedownloadStock: false,
   browserDownloadPlan: null,
   browserPatchAbortController: null,
   registrySchemaVersion: 0,

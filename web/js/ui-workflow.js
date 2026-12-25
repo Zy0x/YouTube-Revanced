@@ -474,6 +474,7 @@ function initWorkflowUI() {
     if (label) label.textContent = 'Saving APK to cache…';
     try {
       const form = new FormData();
+      form.append('kind', 'custom');
       form.append('packageName', STATE.currentApp?.packageName || '');
       form.append('targetVersion', STATE.currentVersion || '');
       form.append('file', file, file.name);
@@ -484,7 +485,16 @@ function initWorkflowUI() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      if (typeof showRvxToast === 'function') showRvxToast(`APK v${data.version} saved to cache! Ready to patch.`);
+      STATE.stockApkMode = 'custom';
+      STATE.forceRedownloadStock = false;
+      STATE.customStockApk = {
+        path: data.path,
+        name: file.name,
+        packageName: data.packageName || STATE.currentApp?.packageName || '',
+        version: data.version || STATE.currentVersion || '',
+        size: Number(data.size || file.size || 0)
+      };
+      if (typeof showRvxToast === 'function') showRvxToast(`Clean APK v${data.version} saved! Ready to patch.`);
       if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
       switchScreen('wizard');
       goToWizardStep(8);

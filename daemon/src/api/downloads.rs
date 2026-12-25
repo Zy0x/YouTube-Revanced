@@ -213,14 +213,51 @@ pub(crate) async fn create_download_plan(
         }
     };
     let app_alias = request.package_name.as_str();
-    let apk_local = crate::patcher::find_local_stock(
-        &state,
-        &request.package_name,
-        &request.target_version,
-        &cache,
-        request.input_apk_path.as_deref(),
-    )
-    .await;
+    let stock_mode = if request.stock_mode.as_deref() == Some("custom") {
+        "custom"
+    } else {
+        "auto"
+    };
+    let custom_input = if stock_mode == "custom" {
+        request
+            .input_apk_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    } else {
+        None
+    };
+    let force_redownload = stock_mode == "auto" && request.force_redownload_stock;
+    let apk_found = if stock_mode == "custom" && custom_input.is_none() {
+        None
+    } else {
+        crate::apk::find_local_stock_with_kind(
+            &state,
+            &request.package_name,
+            &request.target_version,
+            &cache,
+            custom_input,
+            force_redownload,
+        )
+        .await
+    };
+    let apk_local = apk_found.as_ref().map(|(path, _)| path.clone());
+    let apk_source = match (&apk_found, stock_mode, force_redownload) {
+        (Some((_, kind)), _, _) => kind.as_str(),
+        (None, "custom", _) => "custom-missing",
+        (None, _, true) => "redownload",
+        (None, _, false) => "download",
+    };
+    let apk_cached_name = apk_local
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_string());
+    let apk_can_redownload = stock_mode == "auto"
+        && (force_redownload
+            || matches!(
+                apk_found.as_ref().map(|(_, k)| *k),
+                Some(crate::apk::StockSourceKind::Cached | crate::apk::StockSourceKind::ModuleOri)
+            ));
 
     let (bundle_size, cli_size, jre_size, remote_apk_size) = tokio::join!(
         async {
@@ -253,7 +290,7 @@ pub(crate) async fn create_download_plan(
             }
         },
         async {
-            if apk_local.is_some() {
+            if stock_mode == "custom" || apk_local.is_some() {
                 None
             } else {
                 crate::apkmirror::probe_remote_apk_size(
@@ -300,6 +337,7 @@ pub(crate) async fn create_download_plan(
             "sizeSource": if stored_size.is_some() { "local-file" } else if download_size.is_some() { "remote-head" } else { "unavailable" }
         })
     };
+    let stock_cache_path = crate::apk::stock_cache_dir(&cache);
     let mut items = vec![
         json!({"id":"metadata", "label":"Metadata kompatibilitas", "state":"ready", "downloadBytes":0, "storedBytes": metadata_size, "destination":"Memori sesi", "sizeSource":"manifest"}),
         item(
@@ -381,17 +419,21 @@ pub(crate) async fn create_download_plan(
             &format!("APK {}", app_alias),
             if apk_local.is_some() {
                 "cached"
+            } else if stock_mode == "custom" {
+                "custom-required"
             } else {
                 "required"
             },
-            if apk_local.is_some() {
+            if apk_local.is_some() || stock_mode == "custom" {
                 Some(0)
             } else {
                 remote_apk_size
             },
             apk_size,
-            apk_local.as_deref().unwrap_or(&cache),
-            apk_local.is_none(),
+            apk_local
+                .as_deref()
+                .unwrap_or(stock_cache_path.as_path()),
+            stock_mode == "auto" && apk_local.is_none(),
         ),
         json!({"id":"module-copy", "label":"Salinan aktif modul", "state": if request.is_root {"generated"} else {"not-needed"}, "downloadBytes":0, "storedBytes":null, "destination":state.modpath.join("app").to_string_lossy(), "sizeSource":"generated-after-patch"}),
         json!({"id":"output", "label":"Hasil akhir", "state":"generated", "downloadBytes":0, "storedBytes":null, "destination":output.to_string_lossy(), "sizeSource":"generated-after-patch"}),
@@ -444,6 +486,12 @@ pub(crate) async fn create_download_plan(
     (StatusCode::OK, Json(json!({
         "planId": plan_id, "expiresAt": expires_at, "items": items,
         "knownDownloadBytes": known_download_bytes, "unknownSizeCount": unknown_size_count,
+        "stockMode": stock_mode,
+        "apkSource": apk_source,
+        "apkCachedPath": apk_local.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "apkCachedName": apk_cached_name,
+        "apkCanRedownload": apk_can_redownload,
+        "forceRedownloadStock": force_redownload,
         "workspace": {"id": workspace_id, "path": workspace.to_string_lossy(), "availableBytes": workspace_available},
         "output": {"id": output_id, "path": output.to_string_lossy(), "availableBytes": path_available_bytes(&output)},
         "storage": {"id": sel_storage_id.unwrap_or(workspace_id), "path": workspace.to_string_lossy(), "availableBytes": workspace_available}
@@ -455,6 +503,8 @@ pub(crate) async fn create_download_plan(
 pub(crate) struct StockDownloadRequest {
     pub package_name: String,
     pub target_version: String,
+    #[serde(default)]
+    pub force_redownload: bool,
 }
 
 pub(crate) async fn download_stock_apk(
@@ -463,7 +513,8 @@ pub(crate) async fn download_stock_apk(
 ) -> impl IntoResponse {
     let (workspace, _) = storage_defaults(&state);
     let cache = workspace.join("cache");
-    let _ = tokio::fs::create_dir_all(&cache).await;
+    let stock_dir = crate::apk::stock_cache_dir(&cache);
+    let _ = tokio::fs::create_dir_all(&stock_dir).await;
 
     let app_alias = match req.package_name.as_str() {
         "com.google.android.youtube" => "YouTube",
@@ -473,27 +524,33 @@ pub(crate) async fn download_stock_apk(
         _ => req.package_name.split('.').last().unwrap_or("App"),
     };
 
-    let target_file = cache.join(format!("{}-{}.apk", app_alias, req.target_version));
-    for ext in crate::apk::STOCK_ARCHIVE_EXTENSIONS {
-        let candidate = cache.join(format!("{}-{}.{}", app_alias, req.target_version, ext));
-        if candidate.is_file() {
-            if let Ok(true) = crate::apkmirror::validate_apk_file(&candidate) {
-                state.log(format!(
-                    "✅ Stock APK already cached: {}",
-                    candidate.display()
-                ));
-                return (
-                    StatusCode::OK,
-                    Json(json!({
-                        "success": true,
-                        "cached": true,
-                        "path": candidate.to_string_lossy(),
-                        "message": "APK is already cached"
-                    })),
-                )
-                    .into_response();
-            }
-        }
+    let target_file = crate::apk::cache_path(&cache, &req.package_name, &req.target_version);
+    if req.force_redownload {
+        crate::apk::remove_cached_stock_files(&cache, &req.package_name, &req.target_version).await;
+    } else if let Some((existing, _)) = crate::apk::find_local_stock_with_kind(
+        &state,
+        &req.package_name,
+        &req.target_version,
+        &cache,
+        None,
+        false,
+    )
+    .await
+    {
+        state.log(format!(
+            "✅ Clean stock APK already cached: {}",
+            existing.display()
+        ));
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "success": true,
+                "cached": true,
+                "path": existing.to_string_lossy(),
+                "message": "Clean stock APK is already cached"
+            })),
+        )
+            .into_response();
     }
 
     state.log(format!(
@@ -550,6 +607,7 @@ pub(crate) async fn import_local_apk(
     }
     let mut expected_pkg = String::new();
     let mut expected_ver = String::new();
+    let mut import_kind = String::from("custom");
     let mut saved_part: Option<PathBuf> = None;
 
     while let Ok(Some(mut field)) = multipart.next_field().await {
@@ -558,12 +616,16 @@ pub(crate) async fn import_local_apk(
             expected_pkg = field.text().await.unwrap_or_default().trim().to_string();
         } else if name == "targetVersion" {
             expected_ver = field.text().await.unwrap_or_default().trim().to_string();
+        } else if name == "kind" {
+            import_kind = field.text().await.unwrap_or_default().trim().to_ascii_lowercase();
         } else if name == "file" {
+            let custom_dir = crate::apk::custom_stock_cache_dir(&cache);
+            let _ = tokio::fs::create_dir_all(&custom_dir).await;
             let stamp = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_nanos();
-            let part = cache.join(format!("import-{}.apk.part", stamp));
+            let part = custom_dir.join(format!("import-{}.apk.part", stamp));
             let mut out = match tokio::fs::File::create(&part).await {
                 Ok(f) => f,
                 Err(err) => {
@@ -644,9 +706,33 @@ pub(crate) async fn import_local_apk(
             .into_response();
     }
 
+    let check_patched_path = part_path.clone();
+    if let Ok(Some(marker)) =
+        tokio::task::spawn_blocking(move || crate::apk::detect_patched_apk_marker(&check_patched_path))
+            .await
+    {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "error": format!(
+                    "This APK is already patched (found {}). Select a clean, unmodified stock APK instead.",
+                    marker
+                )
+            })),
+        )
+            .into_response();
+    }
+
     let ext = crate::apk::detect_stock_extension(&part_path);
-    let final_path =
-        crate::apk::cache_path_with_ext(&cache, &identity.package, &identity.version, ext);
+    let final_path = if import_kind == "auto" {
+        crate::apk::cache_path_with_ext(&cache, &identity.package, &identity.version, ext)
+    } else {
+        crate::apk::custom_cache_path_with_ext(&cache, &identity.package, &identity.version, ext)
+    };
+    if let Some(parent) = final_path.parent() {
+        let _ = tokio::fs::create_dir_all(parent).await;
+    }
     #[cfg(windows)]
     if final_path.exists() {
         let _ = tokio::fs::remove_file(&final_path).await;
@@ -667,6 +753,7 @@ pub(crate) async fn import_local_apk(
         StatusCode::OK,
         Json(json!({
             "status": "cached",
+            "stockMode": if import_kind == "auto" { "auto" } else { "custom" },
             "packageName": identity.package,
             "version": identity.version,
             "path": final_path.to_string_lossy(),

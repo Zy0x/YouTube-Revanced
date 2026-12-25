@@ -1083,8 +1083,12 @@ pub async fn find_matching_stock_apk(
     pkg: &str,
     ver: &str,
 ) -> Option<PathBuf> {
-    let cached_stock = crate::apk::cache_path(&workspace_dir.join("cache"), pkg, ver);
-    let mut stock_candidates = vec![cached_stock];
+    let cache = workspace_dir.join("cache");
+    let mut stock_candidates = vec![
+        crate::apk::cache_path(&cache, pkg, ver),
+        crate::apk::custom_cache_path_with_ext(&cache, pkg, ver, "apk"),
+        cache.join(format!("{}-{}.apk", pkg, ver)),
+    ];
     for legacy_dir in [state.modpath.join("ori"), state.modpath.join("youtube")] {
         if let Ok(mut entries) = tokio::fs::read_dir(&legacy_dir).await {
             while let Ok(Some(entry)) = entries.next_entry().await {
@@ -1103,8 +1107,7 @@ pub async fn find_matching_stock_apk(
         let expected_pkg = pkg.to_string();
         let expected_ver = ver.to_string();
         let valid = tokio::task::spawn_blocking(move || {
-            crate::apk::inspect_apk_identity_fast(&check_path)
-                .is_ok_and(|id| id.package == expected_pkg && id.version == expected_ver)
+            crate::apk::validate_clean_stock_fast(&check_path, &expected_pkg, &expected_ver).is_ok()
         })
         .await
         .ok()

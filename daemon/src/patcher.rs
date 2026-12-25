@@ -96,6 +96,10 @@ pub struct PatchRequest {
     pub morphe_engine_options: Option<MorpheEngineOptions>,
     #[serde(default)]
     pub input_apk_path: Option<String>,
+    #[serde(default)]
+    pub stock_mode: Option<String>,
+    #[serde(default)]
+    pub force_redownload_stock: bool,
     #[serde(skip)]
     pub prepared_workspace: Option<PathBuf>,
     #[serde(skip)]
@@ -130,6 +134,8 @@ impl PatchRequest {
             "reseamOptions": self.reseam_options,
             "morpheEngineOptions": self.morphe_engine_options,
             "inputApkPath": self.input_apk_path,
+            "stockMode": self.stock_mode,
+            "forceRedownloadStock": self.force_redownload_stock,
         });
         let bytes = serde_json::to_vec(&canonical).map_err(|e| e.to_string())?;
         let mut hasher = Sha256::new();
@@ -326,12 +332,30 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "checking",
         "Checking stock APK package name and version",
     );
+    let custom_input = if req.stock_mode.as_deref() == Some("custom") {
+        let path = req
+            .input_apk_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        if path.is_none() {
+            return Err(crate::dependencies::error(
+                "apk",
+                "apk_unavailable",
+                "Custom stock APK mode is selected, but no file has been chosen yet. Pick a clean stock APK file.",
+            ));
+        }
+        path
+    } else {
+        None
+    };
     let stock_apk = crate::apk::locate_or_download_stock(
         state,
         &req.package_name,
         &req.target_version,
         &build_dir,
-        req.input_apk_path.as_deref(),
+        custom_input,
+        req.force_redownload_stock && custom_input.is_none(),
     )
     .await
     .map_err(|e| crate::dependencies::error("apk", "apk_unavailable", e))?;
@@ -947,7 +971,7 @@ async fn resolve_request_locations(
     Ok((default_w, default_o))
 }
 
-pub use crate::apk::find_local_stock;
+
 pub(crate) use crate::patcher_io::*;
 
 pub(crate) async fn resolve_existing_or_imported_morphe_keystore(

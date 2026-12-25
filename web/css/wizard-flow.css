@@ -891,3 +891,81 @@
   width: 100%;
   justify-content: center;
 }
+
+/* Stock APK Source Control (Automatic / Custom file / Re-download) */
+.stock-source-control {
+  margin: 12px 0 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--rvx-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--rvx-panel) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stock-source-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stock-source-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rvx-ink);
+}
+.stock-mode-segment {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--rvx-line);
+  background: var(--rvx-canvas, var(--rvx-bg));
+  gap: 2px;
+}
+.stock-mode-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rvx-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.stock-mode-btn.active {
+  background: var(--rvx-accent);
+  color: var(--rvx-on-accent, #1a1210);
+}
+.stock-source-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.stock-source-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--rvx-ink-2);
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.stock-source-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.stock-source-actions .storage-card-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}

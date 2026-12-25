@@ -2754,3 +2754,62 @@ test('Universal CPU ABI preservation keeps all ABIs when trimming is off or all 
   const reseamRs = read('daemon/src/reseam_runner.rs');
   assert.match(reseamRs, /pub\(crate\) fn normalize_target_abis/);
 });
+
+test('Strict stock vs patched APK isolation, direct custom picker, and automatic redownload controls', () => {
+  const apkRs = read('daemon/src/apk.rs');
+  assert.match(apkRs, /pub fn detect_patched_apk_marker/);
+  assert.match(apkRs, /assets\/reseam\//);
+  assert.match(apkRs, /assets\/morphe\//);
+  assert.match(apkRs, /cache\.join\("stock"\)/);
+  assert.match(apkRs, /cache\.join\("stock"\)\.join\("custom"\)/);
+  assert.match(apkRs, /Removed invalid cached stock APK/);
+  assert.match(apkRs, /Restoring clean original stock APK from module backup/);
+  assert.doesNotMatch(apkRs, /\/sdcard\/Revancify-Xisr\/cache/);
+
+  const downloadsRs = read('daemon/src/api/downloads.rs');
+  assert.match(downloadsRs, /force_redownload/);
+  assert.match(downloadsRs, /detect_patched_apk_marker/);
+  assert.match(downloadsRs, /apkCanRedownload/);
+
+  const morpheJs = read('web/js/ui-morphe.js');
+  assert.doesNotMatch(morpheJs, /getInstalledApkInfo/);
+  assert.match(morpheJs, /stock_mode:\s*stockMode/);
+  assert.match(morpheJs, /force_redownload_stock:\s*forceRedownloadStock/);
+
+  const indexHtml = read('web/index.html');
+  assert.match(indexHtml, /id="btnStockModeAuto"/);
+  assert.match(indexHtml, /id="btnStockModeCustom"/);
+  assert.match(indexHtml, /id="btnRedownloadStockApk"/);
+  assert.match(indexHtml, /id="btnCancelRedownloadStock"/);
+  assert.match(indexHtml, /id="inputCustomStockApk"/);
+
+  const modelSandbox = {};
+  vm.createContext(modelSandbox);
+  vm.runInContext(`${read('web/js/ui-model.js')}\nthis.RVX_UI = RVX_UI;`, modelSandbox);
+  const { RVX_UI } = modelSandbox;
+  assert.equal(RVX_UI.canStartDownload({ items: [{ id: 'apk' }], stockMode: 'custom', apkSource: 'custom-missing' }), false);
+  assert.equal(RVX_UI.canStartDownload({ items: [{ id: 'apk' }], stockMode: 'custom', apkSource: 'custom' }), true);
+  assert.equal(RVX_UI.canStartDownload({ items: [{ id: 'apk' }], stockMode: 'auto', apkSource: 'redownload' }), true);
+
+  const baseState = {
+    currentApp: { packageName: 'com.google.android.youtube' },
+    currentSource: 'src',
+    patchTag: 'v1.0',
+    currentVersion: '21.45.90',
+    targetMode: 'root',
+    selectedPatches: new Set(['Patch A']),
+    selectedOptions: {},
+    morpheEngineOptions: {},
+    stockApkMode: 'auto',
+    customStockApk: null,
+    forceRedownloadStock: false
+  };
+  assert.notEqual(
+    RVX_UI.buildKey(baseState),
+    RVX_UI.buildKey({ ...baseState, forceRedownloadStock: true })
+  );
+  assert.notEqual(
+    RVX_UI.buildKey(baseState),
+    RVX_UI.buildKey({ ...baseState, stockApkMode: 'custom' })
+  );
+});
