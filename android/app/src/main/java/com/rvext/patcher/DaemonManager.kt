@@ -159,18 +159,24 @@ class DaemonManager(private val context: Context) {
             val prevStoragePerm = storagePermPrefs().getBoolean("storage_perm_granted", false)
             val workingSu = findWorkingSu()
             if (isDaemonAlive()) {
-                val needsFreshNamespace = forceRestart || (hasStoragePerm && !prevStoragePerm)
+                val accessModeMismatch = (workingSu == null && hasVerifiedRootAccess) || (workingSu != null && !hasVerifiedRootAccess)
+                val needsFreshNamespace = forceRestart || accessModeMismatch || (hasStoragePerm && !prevStoragePerm)
                 if (!needsFreshNamespace) {
                     Log.i(TAG, "Daemon is already running on port $activePort")
                     return@withContext true
                 }
-                Log.i(TAG, "Storage permission changed ($prevStoragePerm -> $hasStoragePerm); restarting daemon for fresh mount namespace")
+                if (accessModeMismatch) {
+                    Log.i(TAG, "Root access changed (su=${workingSu != null}, daemonRoot=$hasVerifiedRootAccess); restarting daemon cleanly")
+                } else {
+                    Log.i(TAG, "Storage permission changed ($prevStoragePerm -> $hasStoragePerm); restarting daemon for fresh mount namespace")
+                }
                 stopDaemon()
                 requestRemoteDaemonShutdown(activePort)
                 if (!waitForDaemonExit(activePort, 3000L)) {
                     killStaleDaemonProcesses(workingSu, context.filesDir.absolutePath)
                     waitForDaemonExit(activePort, 1500L)
                 }
+                hasVerifiedRootAccess = false
             } else {
                 // Reap any orphaned daemon from a previous app version holding our default port.
                 killStaleDaemonProcesses(workingSu, context.filesDir.absolutePath)

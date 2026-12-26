@@ -506,19 +506,23 @@ function syncAllSummaries() {
   }
 
   setText('infoAppPackage', STATE.currentApp?.packageName || 'Not selected');
+  if (!STATE.currentApp?.packageName) setText('installedVerText', 'Not selected');
   setText('infoTargetVersion', STATE.currentVersion ? `v${ver}` : 'Not selected');
   setText('infoActiveSource', STATE.currentSource ? `${srcName}${STATE.patchTag ? ` · ${STATE.patchTag}` : ''}` : 'Not selected');
   setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
+  const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
+  const isRootMode = STATE.deviceAccessMode === 'root-integrated';
   setText(
     'infoEngineStatus',
     STATE.engineMode === 'local'
-      ? `Root/native · Morphe ${STATE.daemonVersion}`
+      ? `${isRootMode ? 'Root/native' : 'Non-root/native'} · ${activeEngineLabel} ${STATE.daemonVersion}`
       : STATE.engineMode === 'browser'
         ? `Local browser · ${window.RVX_RUNTIME?.supportsThreads ? 'multithread' : 'single thread'}`
         : 'Unavailable'
   );
   const accessModeLabels = {
     'root-integrated': 'Integrated root',
+    'nonroot-app': 'Non-root app sandbox',
     'local-companion': 'Non-root companion',
     'desktop-local': 'Local desktop',
     'browser-local': 'Local HTML',

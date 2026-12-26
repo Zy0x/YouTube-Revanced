@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.24
+   Version: 2.2.25
    ========================================================================== */
 
 /* ==========================================================================
@@ -218,7 +218,7 @@ select option {
    ========================================================================== */
 .rvx-floating-toast {
   position: fixed;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(24px);
   background: rgba(29, 28, 25, 0.94);
@@ -11703,7 +11703,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.24</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.25</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -16238,10 +16238,13 @@ async function loadDaemonSessionInfo() {
   }
 
   const connected = Boolean(RVX_STORAGE.session.getItem('rvx_daemon_token'));
-  codeEl.textContent = connected ? 'Local Root WebUI' : 'Local helper not ready';
+  const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  codeEl.textContent = connected
+    ? (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI')
+    : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
     ? 'Session created automatically on this local origin; no pairing code required.'
-    : 'Reload Root WebUI or check the module service.';
+    : 'Reload WebUI or check the local helper service.';
 
   const appVerEl = document.getElementById('infoAppVersion');
   if (appVerEl && STATE.daemonVersion) {
@@ -16409,10 +16412,11 @@ function setEngineMode(mode) {
   const title = document.getElementById('runtimeSummaryTitle');
   const detail = document.getElementById('runtimeSummaryText');
   const isLocal = STATE.engineMode === 'local';
-  if (engineTag) engineTag.textContent = isLocal ? 'Root/native' : 'Local browser';
-  if (title) title.textContent = isLocal ? 'Morphe/JVM on Root WebUI' : 'Rust/WASM in browser';
+  const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  if (engineTag) engineTag.textContent = isLocal ? (isRootMode ? 'Root/native' : 'Non-root/native') : 'Local browser';
+  if (title) title.textContent = isLocal ? (isRootMode ? 'Native engine on Root WebUI' : 'Native engine on App sandbox') : 'Rust/WASM in browser';
   if (detail) detail.textContent = isLocal
-    ? 'MPP bundle is processed on-device via the local module helper.'
+    ? 'Patch bundles are processed on-device via the local helper daemon.'
     : 'Builds are only active for releases with verified portable artifacts.';
   syncAllSummaries();
 }
@@ -17743,19 +17747,23 @@ function syncAllSummaries() {
   }
 
   setText('infoAppPackage', STATE.currentApp?.packageName || 'Not selected');
+  if (!STATE.currentApp?.packageName) setText('installedVerText', 'Not selected');
   setText('infoTargetVersion', STATE.currentVersion ? `v${ver}` : 'Not selected');
   setText('infoActiveSource', STATE.currentSource ? `${srcName}${STATE.patchTag ? ` · ${STATE.patchTag}` : ''}` : 'Not selected');
   setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
+  const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
+  const isRootMode = STATE.deviceAccessMode === 'root-integrated';
   setText(
     'infoEngineStatus',
     STATE.engineMode === 'local'
-      ? `Root/native · Morphe ${STATE.daemonVersion}`
+      ? `${isRootMode ? 'Root/native' : 'Non-root/native'} · ${activeEngineLabel} ${STATE.daemonVersion}`
       : STATE.engineMode === 'browser'
         ? `Local browser · ${window.RVX_RUNTIME?.supportsThreads ? 'multithread' : 'single thread'}`
         : 'Unavailable'
   );
   const accessModeLabels = {
     'root-integrated': 'Integrated root',
+    'nonroot-app': 'Non-root app sandbox',
     'local-companion': 'Non-root companion',
     'desktop-local': 'Local desktop',
     'browser-local': 'Local HTML',
@@ -23609,9 +23617,15 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     const fallbackKey = patchSelectionAppFallbackKey(pkgName);
     const raw = (primaryKey && RVX_STORAGE.local.getItem(primaryKey))
       || (fallbackKey && RVX_STORAGE.local.getItem(fallbackKey));
-    if (!raw) return false;
+    if (!raw) {
+      if (typeof setText === 'function') setText('presetSelectionStatus', '');
+      return false;
+    }
     const draft = JSON.parse(raw);
-    if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) return false;
+    if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) {
+      if (typeof setText === 'function') setText('presetSelectionStatus', '');
+      return false;
+    }
     const availableNames = new Set((STATE.patches || []).map(p => p.name));
     if (!availableNames.size) return false;
     STATE.selectedPatches.clear();

@@ -114,9 +114,15 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     const fallbackKey = patchSelectionAppFallbackKey(pkgName);
     const raw = (primaryKey && RVX_STORAGE.local.getItem(primaryKey))
       || (fallbackKey && RVX_STORAGE.local.getItem(fallbackKey));
-    if (!raw) return false;
+    if (!raw) {
+      if (typeof setText === 'function') setText('presetSelectionStatus', '');
+      return false;
+    }
     const draft = JSON.parse(raw);
-    if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) return false;
+    if (!draft || !Array.isArray(draft.patches) || draft.patches.length === 0) {
+      if (typeof setText === 'function') setText('presetSelectionStatus', '');
+      return false;
+    }
     const availableNames = new Set((STATE.patches || []).map(p => p.name));
     if (!availableNames.size) return false;
     STATE.selectedPatches.clear();

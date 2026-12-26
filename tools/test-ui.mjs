@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.24</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.25</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.24'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.25'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.24/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.24/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.25/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.25/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3030,4 +3030,24 @@ test('v2.2.24 non-root stock resilience: manual browser handoff, clean installed
     'DEPENDENCY_ERROR|{"dependency":"apk","code":"apk_unavailable","message":"Bad","manualDownloadUrl":"javascript:alert(1)"}'
   );
   assert.equal(unsafeDiag.manualDownloadUrl, '');
+});
+
+test('v2.2.25 live non-root fixes: daemon root/non-root hot-switch, accurate labels, and stale draft reset', () => {
+  const dmKt = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  assert.match(dmKt, /accessModeMismatch/);
+  assert.match(dmKt, /hasVerifiedRootAccess = false/);
+
+  const apiJs = read('web/js/api.js');
+  assert.match(apiJs, /Local Non-root WebUI/);
+  assert.match(apiJs, /Non-root\/native/);
+
+  const morpheJs = read('web/js/ui-morphe.js');
+  assert.match(morpheJs, /'nonroot-app':\s*'Non-root app sandbox'/);
+  assert.match(morpheJs, /setText\('installedVerText',\s*'Not selected'\)/);
+
+  const presetJs = read('web/js/ui-preset.js');
+  assert.match(presetJs, /setText\('presetSelectionStatus',\s*''\)/);
+
+  const baseCss = read('web/css/base.css');
+  assert.match(baseCss, /bottom:\s*calc\(96px \+ env\(safe-area-inset-bottom/);
 });

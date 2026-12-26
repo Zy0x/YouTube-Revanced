@@ -2,6 +2,12 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.25 (2026-12-26)
+- **Live Non-Root Switch Fix & UI Polish:**
+  - **Automatic Root ↔ Non-Root Daemon Switch:** `DaemonManager` now detects when root access is revoked or granted while a daemon instance is still alive, gracefully shuts down the stale daemon via the local session token (no root required to stop it), and respawns in the matching access mode.
+  - **Accurate Non-Root App Info Labels:** Added `'nonroot-app'` (`Non-root app sandbox`), switched `Local Root WebUI` / `Root/native` labels to `Local Non-root WebUI` / `Non-root/native` when running without root, displayed the active engine (`Reseam` vs `Morphe`), and showed `Not selected` instead of `Checking...` when no app is chosen.
+  - **Patch Count & Overlay Clearance Fixes:** Cleared stale auto-loaded patch count subtitles when switching to an app without a saved draft, and lifted floating toast notifications above the bottom navigation dock.
+
 ## v2.2.24 (2026-12-26)
 - **Non-Root Stock APK Resilience, Browser Verification Handoff & Clean Installed-App Reuse:**
   - **Clean Installed Stock Reuse (No Root Required):** Added optional read-only `installed_apk_path` detection for clean, non-split installed APKs matching the selected package and version (copied into isolated `cache/stock/` after full manifest/signature/clean-stock validation). Bind-mounted or already-patched `base.apk` files are safely skipped without deletion.

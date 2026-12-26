@@ -825,10 +825,13 @@ async function loadDaemonSessionInfo() {
   }
 
   const connected = Boolean(RVX_STORAGE.session.getItem('rvx_daemon_token'));
-  codeEl.textContent = connected ? 'Local Root WebUI' : 'Local helper not ready';
+  const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  codeEl.textContent = connected
+    ? (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI')
+    : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
     ? 'Session created automatically on this local origin; no pairing code required.'
-    : 'Reload Root WebUI or check the module service.';
+    : 'Reload WebUI or check the local helper service.';
 
   const appVerEl = document.getElementById('infoAppVersion');
   if (appVerEl && STATE.daemonVersion) {
@@ -996,10 +999,11 @@ function setEngineMode(mode) {
   const title = document.getElementById('runtimeSummaryTitle');
   const detail = document.getElementById('runtimeSummaryText');
   const isLocal = STATE.engineMode === 'local';
-  if (engineTag) engineTag.textContent = isLocal ? 'Root/native' : 'Local browser';
-  if (title) title.textContent = isLocal ? 'Morphe/JVM on Root WebUI' : 'Rust/WASM in browser';
+  const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  if (engineTag) engineTag.textContent = isLocal ? (isRootMode ? 'Root/native' : 'Non-root/native') : 'Local browser';
+  if (title) title.textContent = isLocal ? (isRootMode ? 'Native engine on Root WebUI' : 'Native engine on App sandbox') : 'Rust/WASM in browser';
   if (detail) detail.textContent = isLocal
-    ? 'MPP bundle is processed on-device via the local module helper.'
+    ? 'Patch bundles are processed on-device via the local helper daemon.'
     : 'Builds are only active for releases with verified portable artifacts.';
   syncAllSummaries();
 }
