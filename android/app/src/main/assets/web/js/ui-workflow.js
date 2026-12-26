@@ -481,6 +481,13 @@ function initWorkflowUI() {
     else document.getElementById('btnHeroHotMount')?.click();
   });
   document.getElementById('btnRetryBuild')?.addEventListener('click', () => { goToWizardStep(8); switchScreen('wizard'); });
+  document.getElementById('btnOpenManualStockUrl')?.addEventListener('click', event => {
+    const url = event.currentTarget?.dataset?.url || '';
+    if (!/^https:\/\//i.test(url)) return;
+    if (typeof openExternalStockUrl === 'function') openExternalStockUrl(url);
+    else if (window.RVXNativeBridge?.openBrowser) window.RVXNativeBridge.openBrowser(url);
+    else window.open(url, '_blank', 'noopener,noreferrer');
+  });
   document.getElementById('inputImportLocalStockApk')?.addEventListener('change', async event => {
     const file = event.target.files?.[0];
     event.target.value = '';

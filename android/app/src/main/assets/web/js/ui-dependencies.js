@@ -152,6 +152,12 @@ function resetBuildDependencies() {
   setText('telemetryFailedCount', '0');
   setBuildPhaseStepper('resources');
   renderBuildDependencies();
+  document.getElementById('btnImportLocalStockApk')?.classList.add('hidden');
+  const manualBtn = document.getElementById('btnOpenManualStockUrl');
+  if (manualBtn) {
+    manualBtn.classList.add('hidden');
+    if (manualBtn.dataset) manualBtn.dataset.url = '';
+  }
   setProgressFocusStage('resources');
 }
 
@@ -226,6 +232,14 @@ function processDependencyEvent(line) {
     setText('buildDependencyDetail', 'Preparation stopped on the item highlighted above.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Process stopped. Check the cause.' : 'Resource preparation stopped. Patching has not started.');
     document.getElementById('btnImportLocalStockApk')?.classList.toggle('hidden', !(diagnosis.dependency === 'apk' && STATE.daemonOnline && STATE.engineMode === 'local'));
+    const manualBtn = document.getElementById('btnOpenManualStockUrl');
+    if (manualBtn) {
+      const safeUrl = diagnosis.dependency === 'apk' && diagnosis.manualDownloadUrl && /^https:\/\//i.test(diagnosis.manualDownloadUrl)
+        ? diagnosis.manualDownloadUrl
+        : '';
+      manualBtn.classList.toggle('hidden', !safeUrl);
+      if (manualBtn.dataset) manualBtn.dataset.url = safeUrl;
+    }
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     STATE.eventSource?.close();
     return true;

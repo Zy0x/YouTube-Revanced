@@ -97,6 +97,8 @@ pub struct PatchRequest {
     #[serde(default)]
     pub input_apk_path: Option<String>,
     #[serde(default)]
+    pub installed_apk_path: Option<String>,
+    #[serde(default)]
     pub stock_mode: Option<String>,
     #[serde(default)]
     pub force_redownload_stock: bool,
@@ -134,6 +136,7 @@ impl PatchRequest {
             "reseamOptions": self.reseam_options,
             "morpheEngineOptions": self.morphe_engine_options,
             "inputApkPath": self.input_apk_path,
+            "installedApkPath": self.installed_apk_path,
             "stockMode": self.stock_mode,
             "forceRedownloadStock": self.force_redownload_stock,
         });
@@ -370,16 +373,29 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     } else {
         None
     };
+    let installed_input = if custom_input.is_none() {
+        req.installed_apk_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    } else {
+        None
+    };
     let stock_apk = crate::apk::locate_or_download_stock(
         state,
         &req.package_name,
         &req.target_version,
         &build_dir,
         custom_input,
+        installed_input,
         req.force_redownload_stock && custom_input.is_none(),
     )
     .await
-    .map_err(|e| crate::dependencies::error("apk", "apk_unavailable", e))?;
+    .map_err(|e| {
+        let manual_url =
+            crate::apkmirror::apkmirror_release_url(&req.package_name, &req.target_version);
+        crate::dependencies::apk_unavailable_error(e, &manual_url)
+    })?;
     crate::dependencies::status(
         state,
         "apk",

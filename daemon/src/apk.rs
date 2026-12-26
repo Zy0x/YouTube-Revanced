@@ -742,6 +742,7 @@ pub enum StockSourceKind {
     Custom,
     Cached,
     ModuleOri,
+    InstalledStock,
 }
 
 impl StockSourceKind {
@@ -750,8 +751,61 @@ impl StockSourceKind {
             Self::Custom => "custom",
             Self::Cached => "cached",
             Self::ModuleOri => "module-ori",
+            Self::InstalledStock => "installed",
         }
     }
+}
+
+fn is_allowed_installed_apk_path(path: &Path) -> bool {
+    if !path.is_absolute() {
+        return false;
+    }
+    #[cfg(target_os = "android")]
+    {
+        const PREFIXES: &[&str] = &[
+            "/data/app/",
+            "/system/",
+            "/product/",
+            "/system_ext/",
+            "/vendor/",
+            "/apex/",
+            "/mnt/expand/",
+        ];
+        let s = path.to_string_lossy();
+        PREFIXES.iter().any(|prefix| s.starts_with(prefix))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        true
+    }
+}
+
+fn collect_module_ori_candidates(
+    modules_dir: &Path,
+    package_name: &str,
+    version: &str,
+) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let Ok(mods) = std::fs::read_dir(modules_dir) else {
+        return found;
+    };
+    for entry in mods.flatten() {
+        let mod_name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if !(mod_name.ends_with("-rvext") || mod_name.ends_with("-rvx")) {
+            continue;
+        }
+        let ori_dir = entry.path().join("ori");
+        for name in [
+            format!("{}-{}.apk", package_name, version),
+            format!("{}.apk", version),
+        ] {
+            let ori_file = ori_dir.join(name);
+            if ori_file.is_file() {
+                found.push(ori_file);
+            }
+        }
+    }
+    found
 }
 
 pub async fn remove_cached_stock_files(cache: &Path, package_name: &str, version: &str) {
@@ -784,6 +838,7 @@ pub async fn find_local_stock_with_kind(
     version: &str,
     build_dir: &Path,
     custom_input: Option<&str>,
+    installed_apk_path: Option<&str>,
     force_redownload: bool,
 ) -> Option<(PathBuf, StockSourceKind)> {
     // Explicit custom stock file mode: only inspect the exact user-picked file.
@@ -841,20 +896,26 @@ pub async fn find_local_stock_with_kind(
         ));
     }
     // 3. Verified untouched root module ori/ backups (never mounted base.apk!)
-    let modules_dir = Path::new("/data/adb/modules");
-    if let Ok(mut mods) = tokio::fs::read_dir(modules_dir).await {
-        while let Ok(Some(entry)) = mods.next_entry().await {
-            let mod_name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if !(mod_name.ends_with("-rvext") || mod_name.ends_with("-rvx")) {
-                continue;
-            }
-            let ori_file = entry
-                .path()
-                .join("ori")
-                .join(format!("{}-{}.apk", package_name, version));
-            if ori_file.is_file() {
-                candidates.push((ori_file, StockSourceKind::ModuleOri));
-            }
+    let pkg_owned = package_name.to_string();
+    let ver_owned = version.to_string();
+    if let Ok(ori_paths) = tokio::task::spawn_blocking(move || {
+        collect_module_ori_candidates(Path::new("/data/adb/modules"), &pkg_owned, &ver_owned)
+    })
+    .await
+    {
+        for ori_file in ori_paths {
+            candidates.push((ori_file, StockSourceKind::ModuleOri));
+        }
+    }
+    // 4. Optional clean non-split installed app APK (strictly verified read-only;
+    //    bind-mounted or already-patched base.apk files are rejected and never deleted).
+    if let Some(raw_installed) = installed_apk_path
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let installed_path = PathBuf::from(raw_installed);
+        if is_allowed_installed_apk_path(&installed_path) && installed_path.is_file() {
+            candidates.push((installed_path, StockSourceKind::InstalledStock));
         }
     }
 
@@ -874,6 +935,11 @@ pub async fn find_local_stock_with_kind(
                     let _ = tokio::fs::remove_file(&candidate).await;
                     state.log(format!(
                         "DEPENDENCY_STATUS|apk|invalid|Removed invalid cached stock APK: {}",
+                        error.replace('|', " ")
+                    ));
+                } else if kind == StockSourceKind::InstalledStock {
+                    state.log(format!(
+                        "Skipping installed app APK (not clean stock): {}",
                         error.replace('|', " ")
                     ));
                 } else {
@@ -919,7 +985,7 @@ pub async fn find_local_stock(
     build_dir: &Path,
     input: Option<&str>,
 ) -> Option<PathBuf> {
-    find_local_stock_with_kind(state, package_name, version, build_dir, input, false)
+    find_local_stock_with_kind(state, package_name, version, build_dir, input, None, false)
         .await
         .map(|(path, _)| path)
 }
@@ -930,6 +996,7 @@ pub async fn locate_or_download_stock(
     version: &str,
     build_dir: &Path,
     custom_input: Option<&str>,
+    installed_apk_path: Option<&str>,
     force_redownload: bool,
 ) -> Result<PathBuf, String> {
     if !package_name
@@ -971,15 +1038,30 @@ pub async fn locate_or_download_stock(
         state.log("DEPENDENCY_STATUS|apk|downloading|Re-downloading a fresh clean stock APK");
         remove_cached_stock_files(build_dir, package_name, version).await;
     } else if let Some((source, kind)) =
-        find_local_stock_with_kind(state, package_name, version, build_dir, None, false).await
+        find_local_stock_with_kind(
+            state,
+            package_name,
+            version,
+            build_dir,
+            None,
+            installed_apk_path,
+            false,
+        )
+        .await
     {
         let ext = detect_stock_extension(&source);
         let target = cache_path_with_ext(build_dir, package_name, version, ext);
         if source != target {
-            let msg = if kind == StockSourceKind::ModuleOri {
-                "DEPENDENCY_STATUS|apk|preparing|Restoring clean original stock APK from module backup"
-            } else {
-                "DEPENDENCY_STATUS|apk|preparing|Moving verified clean stock APK into isolated stock cache"
+            let msg = match kind {
+                StockSourceKind::ModuleOri => {
+                    "DEPENDENCY_STATUS|apk|preparing|Restoring clean original stock APK from module backup"
+                }
+                StockSourceKind::InstalledStock => {
+                    "DEPENDENCY_STATUS|apk|preparing|Copying clean installed app APK into isolated stock cache"
+                }
+                _ => {
+                    "DEPENDENCY_STATUS|apk|preparing|Moving verified clean stock APK into isolated stock cache"
+                }
             };
             state.log(msg);
             let part = target.with_extension("import.part");
@@ -1409,6 +1491,92 @@ mod tests {
         let id = manifest_identity_inner(&axml, true).unwrap();
         assert_eq!(id.package, "com.example.split");
         assert_eq!(id.version, "1.0.0");
+    }
+
+    #[test]
+    fn collects_both_named_and_legacy_module_ori_backups() {
+        let root = std::env::temp_dir().join(format!(
+            "rvx-ori-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let ori_rvx = root.join("YouTube-RVX").join("ori");
+        let ori_other = root.join("RandomModule").join("ori");
+        std::fs::create_dir_all(&ori_rvx).unwrap();
+        std::fs::create_dir_all(&ori_other).unwrap();
+        let legacy = ori_rvx.join("21.13.164.apk");
+        let named = ori_rvx.join("com.google.android.youtube-21.13.164.apk");
+        std::fs::write(&legacy, b"legacy").unwrap();
+        std::fs::write(&named, b"named").unwrap();
+        std::fs::write(ori_other.join("21.13.164.apk"), b"ignored").unwrap();
+
+        let found = collect_module_ori_candidates(&root, "com.google.android.youtube", "21.13.164");
+        assert_eq!(found, vec![named, legacy]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn installed_stock_reuses_clean_apk_and_skips_patched_without_deleting() {
+        let root = std::env::temp_dir().join(format!(
+            "rvx-installed-stock-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cache = root.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+
+        let clean_apk = root.join("clean-base.apk");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&clean_apk).unwrap());
+            z.start_file("AndroidManifest.xml", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(&manifest("com.example.app", "1.2.3")).unwrap();
+            z.start_file("classes.dex", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"dex\n035\0clean").unwrap();
+            z.finish().unwrap();
+        }
+        let patched_apk = root.join("patched-base.apk");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&patched_apk).unwrap());
+            z.start_file("AndroidManifest.xml", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(&manifest("com.example.app", "1.2.3")).unwrap();
+            z.start_file("assets/reseam/settings.json", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"{}").unwrap();
+            z.finish().unwrap();
+        }
+
+        let state = AppState::new(root.clone(), String::new());
+        let found = find_local_stock_with_kind(
+            &state,
+            "com.example.app",
+            "1.2.3",
+            &cache,
+            None,
+            clean_apk.to_str(),
+            false,
+        )
+        .await;
+        assert_eq!(found, Some((clean_apk.clone(), StockSourceKind::InstalledStock)));
+
+        let skipped = find_local_stock_with_kind(
+            &state,
+            "com.example.app",
+            "1.2.3",
+            &cache,
+            None,
+            patched_apk.to_str(),
+            false,
+        )
+        .await;
+        assert_eq!(skipped, None);
+        assert!(patched_apk.is_file(), "already-patched installed base.apk must never be deleted");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

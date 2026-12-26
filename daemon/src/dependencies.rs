@@ -55,6 +55,19 @@ pub fn error(dependency: &str, code: &str, message: impl AsRef<str>) -> String {
     )
 }
 
+pub fn apk_unavailable_error(message: impl AsRef<str>, manual_download_url: &str) -> String {
+    format!(
+        "DEPENDENCY_ERROR|{}",
+        serde_json::json!({
+            "dependency": "apk",
+            "code": "apk_unavailable",
+            "message": message.as_ref(),
+            "manualDownloadUrl": manual_download_url,
+            "retryable": true
+        })
+    )
+}
+
 pub fn status(state: &AppState, dependency: &str, phase: &str, message: &str) {
     state.log(format!(
         "DEPENDENCY_STATUS|{}|{}|{}",

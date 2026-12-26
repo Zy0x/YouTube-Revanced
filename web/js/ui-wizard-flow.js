@@ -308,6 +308,33 @@ function formatReviewDownloadSummary(plan) {
   return `Total download: ${formatDownloadBytes(known)}.`;
 }
 
+function getCleanInstalledStockPath(packageName, targetVersion) {
+  if (!packageName || !targetVersion || !window.RVXNativeBridge?.getInstalledApkInfo) return null;
+  try {
+    const raw = window.RVXNativeBridge.getInstalledApkInfo(packageName);
+    const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (
+      info?.available === true
+      && !info.split
+      && info.versionName === targetVersion
+      && typeof info.path === 'string'
+      && info.path.startsWith('/')
+    ) {
+      return info.path;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function openExternalStockUrl(url) {
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return;
+  if (window.RVXNativeBridge?.openBrowser) {
+    window.RVXNativeBridge.openBrowser(url);
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
 function renderStockApkControl(plan) {
   const control = document.getElementById('stockApkSourceControl');
   if (!control) return;
@@ -329,6 +356,7 @@ function renderStockApkControl(plan) {
   btnCustom?.setAttribute?.('aria-checked', String(isCustom));
 
   const note = document.getElementById('stockApkSourceNote');
+  const btnOpenManual = document.getElementById('btnReviewOpenManualStock');
   const btnRedownload = document.getElementById('btnRedownloadStockApk');
   const btnCancelRedownload = document.getElementById('btnCancelRedownloadStock');
   const btnPickCustom = document.getElementById('btnPickCustomStockApk');
@@ -339,6 +367,11 @@ function renderStockApkControl(plan) {
     : plan?.apkIsUniversal
       ? ' · Universal (4 ABIs)'
       : ` · ⚠ ${abiList.join(', ')} only`;
+
+  if (btnOpenManual) {
+    btnOpenManual.classList.add('hidden');
+    if (btnOpenManual.dataset) btnOpenManual.dataset.url = '';
+  }
 
   if (isCustom) {
     btnRedownload?.classList.add('hidden');
@@ -367,10 +400,22 @@ function renderStockApkControl(plan) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
     if (note) note.textContent = `Clean original backup found in root module (ori/)${abiSummary}.`;
+  } else if (plan?.apkSource === 'installed') {
+    btnRedownload?.classList.remove('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = `Clean installed app APK detected (no root or download needed)${abiSummary}.`;
   } else if (plan?.apkSource === 'cached' || canRedownload) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
     if (note) note.textContent = `Verified clean stock APK found in cache${abiSummary}.`;
+  } else if (plan && !plan.apkCachedPath && plan.directDownloadAvailable === false && plan.manualDownloadUrl && /^https:\/\//i.test(plan.manualDownloadUrl)) {
+    btnRedownload?.classList.add('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (btnOpenManual) {
+      btnOpenManual.classList.remove('hidden');
+      if (btnOpenManual.dataset) btnOpenManual.dataset.url = plan.manualDownloadUrl;
+    }
+    if (note) note.textContent = 'No direct mirror matched this version (older releases or browser-verified mirrors). Download in browser and switch to Custom file, or choose a newer version.';
   } else {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');
@@ -612,6 +657,10 @@ function initWizardFlowUI() {
       return;
     }
     await handleCustomStockApkPicked(file, document.getElementById('btnPickCustomStockApk'));
+  });
+  document.getElementById('btnReviewOpenManualStock')?.addEventListener('click', event => {
+    const url = event.currentTarget?.dataset?.url || STATE.pendingDownloadPlan?.manualDownloadUrl || '';
+    openExternalStockUrl(url);
   });
   document.getElementById('btnRedownloadStockApk')?.addEventListener('click', () => {
     STATE.stockApkMode = 'auto';

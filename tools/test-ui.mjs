@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.23</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.24</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.23'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.24'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.23/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.23/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.24/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.24/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -2985,4 +2985,49 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   const navJs = read('web/js/ui-navigation.js');
   assert.ok(navJs.indexOf('modalWizardSourceDetails') < navJs.indexOf('modalPatchTagPicker'));
   assert.match(navJs, /resetWizardSourcePickerView/);
+});
+
+test('v2.2.24 non-root stock resilience: manual browser handoff, clean installed reuse, and legacy ori backup', () => {
+  const apkMirrorRs = read('daemon/src/apkmirror.rs');
+  assert.match(apkMirrorRs, /pub fn apkmirror_release_url/);
+  assert.match(apkMirrorRs, /fn is_cloudflare_challenge/);
+  assert.match(apkMirrorRs, /requires browser verification \(Cloudflare challenge\)/);
+
+  const apkRs = read('daemon/src/apk.rs');
+  assert.match(apkRs, /InstalledStock/);
+  assert.match(apkRs, /collect_module_ori_candidates/);
+  assert.match(apkRs, /format!\("\{\}\.apk", version\)/);
+
+  const downloadsRs = read('daemon/src/api/downloads.rs');
+  assert.match(downloadsRs, /directDownloadAvailable/);
+  assert.match(downloadsRs, /manualDownloadUrl/);
+
+  const indexHtml = read('web/index.html');
+  assert.match(indexHtml, /id="btnOpenManualStockUrl"/);
+  assert.match(indexHtml, /id="btnReviewOpenManualStock"/);
+
+  const depsJs = read('web/js/ui-dependencies.js');
+  assert.match(depsJs, /btnOpenManualStockUrl/);
+
+  const workflowJs = read('web/js/ui-workflow.js');
+  assert.match(workflowJs, /btnOpenManualStockUrl/);
+
+  const wizardFlowJs = read('web/js/ui-wizard-flow.js');
+  assert.match(wizardFlowJs, /function getCleanInstalledStockPath/);
+  assert.match(wizardFlowJs, /btnReviewOpenManualStock/);
+  assert.match(wizardFlowJs, /plan\?\.apkSource === 'installed'/);
+
+  const modelSandbox = {};
+  vm.createContext(modelSandbox);
+  vm.runInContext(`${read('web/js/ui-model.js')}\nthis.RVX_UI = RVX_UI;`, modelSandbox);
+  const { RVX_UI } = modelSandbox;
+  const diag = RVX_UI.failureDiagnosis(
+    'DEPENDENCY_ERROR|{"dependency":"apk","code":"apk_unavailable","message":"Unavailable","manualDownloadUrl":"https://www.apkmirror.com/apk/google-inc/youtube/youtube-21-13-164-release/"}'
+  );
+  assert.equal(diag.dependency, 'apk');
+  assert.equal(diag.manualDownloadUrl, 'https://www.apkmirror.com/apk/google-inc/youtube/youtube-21-13-164-release/');
+  const unsafeDiag = RVX_UI.failureDiagnosis(
+    'DEPENDENCY_ERROR|{"dependency":"apk","code":"apk_unavailable","message":"Bad","manualDownloadUrl":"javascript:alert(1)"}'
+  );
+  assert.equal(unsafeDiag.manualDownloadUrl, '');
 });

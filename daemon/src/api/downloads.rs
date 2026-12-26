@@ -228,6 +228,15 @@ pub(crate) async fn create_download_plan(
         None
     };
     let force_redownload = stock_mode == "auto" && request.force_redownload_stock;
+    let installed_input = if stock_mode == "auto" && !force_redownload {
+        request
+            .installed_apk_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    } else {
+        None
+    };
     let apk_found = if stock_mode == "custom" && custom_input.is_none() {
         None
     } else {
@@ -237,6 +246,7 @@ pub(crate) async fn create_download_plan(
             &request.target_version,
             &cache,
             custom_input,
+            installed_input,
             force_redownload,
         )
         .await
@@ -256,7 +266,11 @@ pub(crate) async fn create_download_plan(
         && (force_redownload
             || matches!(
                 apk_found.as_ref().map(|(_, k)| *k),
-                Some(crate::apk::StockSourceKind::Cached | crate::apk::StockSourceKind::ModuleOri)
+                Some(
+                    crate::apk::StockSourceKind::Cached
+                        | crate::apk::StockSourceKind::ModuleOri
+                        | crate::apk::StockSourceKind::InstalledStock
+                )
             ));
 
     let (bundle_size, cli_size, jre_size, remote_apk_size) = tokio::join!(
@@ -504,6 +518,10 @@ pub(crate) async fn create_download_plan(
     });
     plans.insert(plan_id.clone(), record);
     drop(plans);
+    let manual_download_url =
+        crate::apkmirror::apkmirror_release_url(&request.package_name, &request.target_version);
+    let direct_download_available =
+        apk_local.is_some() || stock_mode == "custom" || remote_apk_size.is_some();
     (StatusCode::OK, Json(json!({
         "planId": plan_id, "expiresAt": expires_at, "items": items,
         "knownDownloadBytes": known_download_bytes, "unknownSizeCount": unknown_size_count,
@@ -512,6 +530,8 @@ pub(crate) async fn create_download_plan(
         "apkCachedPath": apk_local.as_ref().map(|p| p.to_string_lossy().to_string()),
         "apkCachedName": apk_cached_name,
         "apkCanRedownload": apk_can_redownload,
+        "directDownloadAvailable": direct_download_available,
+        "manualDownloadUrl": manual_download_url,
         "forceRedownloadStock": force_redownload,
         "apkAbis": apk_abis,
         "apkIsUniversal": apk_is_universal,
@@ -562,6 +582,7 @@ pub(crate) async fn download_stock_apk(
         &req.package_name,
         &req.target_version,
         &cache,
+        None,
         None,
         false,
     )

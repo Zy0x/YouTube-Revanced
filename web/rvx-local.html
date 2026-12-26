@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.23
+   Version: 2.2.24
    ========================================================================== */
 
 /* ==========================================================================
@@ -11398,6 +11398,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
         <div class="stock-source-meta" id="stockApkSourceMeta">
          <span class="stock-source-note" id="stockApkSourceNote">Uses verified clean cache or downloads automatically.</span>
          <div class="stock-source-actions">
+          <button class="storage-card-btn hidden" id="btnReviewOpenManualStock" type="button">Open APKMirror</button>
           <button class="storage-card-btn hidden" id="btnRedownloadStockApk" type="button">Re-download</button>
           <button class="storage-card-btn hidden" id="btnCancelRedownloadStock" type="button">Use cached</button>
           <button class="storage-card-btn is-primary hidden" id="btnPickCustomStockApk" type="button">Choose file</button>
@@ -11596,6 +11597,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      <p id="buildFailureDetail"></p>
      <div class="build-failure-actions">
       <label class="morphe-pill-btn morphe-pill-sky hidden" id="btnImportLocalStockApk"><span>Pick APK / Bundle from device</span><input accept=".apk,.xapk,.apkm,.apks,application/vnd.android.package-archive,application/zip,*/*" hidden="" id="inputImportLocalStockApk" type="file"/></label>
+      <button class="morphe-pill-btn morphe-pill-outline hidden" id="btnOpenManualStockUrl" type="button">Open APKMirror in browser</button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnFailureToggleLogs" type="button">View error logs</button>
       <button class="morphe-pill-btn morphe-pill-outline" id="btnRetryBuild" type="button">Change configuration</button>
      </div>
@@ -11701,7 +11703,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.23</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.24</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -13087,7 +13089,10 @@ const RVX_UI = (() => {
     if (!dependency && /storage|penyimpanan|no space left|tidak dapat ditulis|not writable/.test(text)) dependency = 'storage';
     const names = { apk: 'Stock APK', java: 'Java Runtime', cli: 'Morphe Engine', bundle: 'Patch bundle', storage: 'Storage' };
     const compatibility = !dependency && /fingerprint.*(not found|failed)|patch.*(incompatible|not compatible)|unsupported.*(app version|apk version)/.test(text);
-    return { message, dependency, code: value.code || (dependency ? `${dependency}_unavailable` : compatibility ? 'patch_incompatible' : 'build_failed'),
+    const manualDownloadUrl = typeof value.manualDownloadUrl === 'string' && /^https:\/\//i.test(value.manualDownloadUrl)
+      ? value.manualDownloadUrl
+      : '';
+    return { message, dependency, manualDownloadUrl, code: value.code || (dependency ? `${dependency}_unavailable` : compatibility ? 'patch_incompatible' : 'build_failed'),
       category: dependency ? 'dependency' : compatibility ? 'compatibility' : 'unknown',
       title: dependency ? `${names[dependency] || 'Resource'} not ready` : 'Process incomplete',
       explanation: dependency ? 'Resource preparation did not complete. Check the cause below before continuing to patch.' : compatibility ? 'The patch reported a compatibility mismatch with the selected APK.' : 'Check the error message and process logs to diagnose the issue.' };
@@ -17801,11 +17806,13 @@ function createLocalPatchPayload() {
     && STATE.customStockApk.version === STATE.currentVersion
     ? STATE.customStockApk.path
     : null;
-  // Never auto-inject mounted installed base.apk paths from PackageManager;
-  // automatic mode strictly uses verified clean stock cache / module ori/ / downloads,
-  // and custom mode strictly uses the file picked by the user.
+  // Keep user-picked custom stock separate from read-only installed APK hints.
+  // The daemon strictly validates installed_apk_path read-only and skips mounted/patched APKs.
   const inputApkPath = customMatch;
   const forceRedownloadStock = stockMode === 'auto' && Boolean(STATE.forceRedownloadStock);
+  const installedApkPath = stockMode === 'auto' && !forceRedownloadStock && typeof getCleanInstalledStockPath === 'function'
+    ? getCleanInstalledStockPath(packageName, STATE.currentVersion)
+    : null;
   const allPatchNames = STATE.patches.map(p => p.name);
   const knownSupportedVersions = (Array.isArray(STATE.sourceVersions) && STATE.sourceVersions.length
     ? STATE.sourceVersions
@@ -17870,6 +17877,7 @@ function createLocalPatchPayload() {
   return {
     package_name: packageName,
     input_apk_path: inputApkPath,
+    installed_apk_path: installedApkPath,
     stock_mode: stockMode,
     force_redownload_stock: forceRedownloadStock,
     target_version: STATE.currentVersion,
@@ -25621,6 +25629,13 @@ function initWorkflowUI() {
     else document.getElementById('btnHeroHotMount')?.click();
   });
   document.getElementById('btnRetryBuild')?.addEventListener('click', () => { goToWizardStep(8); switchScreen('wizard'); });
+  document.getElementById('btnOpenManualStockUrl')?.addEventListener('click', event => {
+    const url = event.currentTarget?.dataset?.url || '';
+    if (!/^https:\/\//i.test(url)) return;
+    if (typeof openExternalStockUrl === 'function') openExternalStockUrl(url);
+    else if (window.RVXNativeBridge?.openBrowser) window.RVXNativeBridge.openBrowser(url);
+    else window.open(url, '_blank', 'noopener,noreferrer');
+  });
   document.getElementById('inputImportLocalStockApk')?.addEventListener('change', async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -25874,6 +25889,12 @@ function resetBuildDependencies() {
   setText('telemetryFailedCount', '0');
   setBuildPhaseStepper('resources');
   renderBuildDependencies();
+  document.getElementById('btnImportLocalStockApk')?.classList.add('hidden');
+  const manualBtn = document.getElementById('btnOpenManualStockUrl');
+  if (manualBtn) {
+    manualBtn.classList.add('hidden');
+    if (manualBtn.dataset) manualBtn.dataset.url = '';
+  }
   setProgressFocusStage('resources');
 }
 
@@ -25948,6 +25969,14 @@ function processDependencyEvent(line) {
     setText('buildDependencyDetail', 'Preparation stopped on the item highlighted above.');
     setText('progressStatusSub', STATE.buildSession.phase === 'patching' ? 'Process stopped. Check the cause.' : 'Resource preparation stopped. Patching has not started.');
     document.getElementById('btnImportLocalStockApk')?.classList.toggle('hidden', !(diagnosis.dependency === 'apk' && STATE.daemonOnline && STATE.engineMode === 'local'));
+    const manualBtn = document.getElementById('btnOpenManualStockUrl');
+    if (manualBtn) {
+      const safeUrl = diagnosis.dependency === 'apk' && diagnosis.manualDownloadUrl && /^https:\/\//i.test(diagnosis.manualDownloadUrl)
+        ? diagnosis.manualDownloadUrl
+        : '';
+      manualBtn.classList.toggle('hidden', !safeUrl);
+      if (manualBtn.dataset) manualBtn.dataset.url = safeUrl;
+    }
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     STATE.eventSource?.close();
     return true;
@@ -26267,6 +26296,33 @@ function formatReviewDownloadSummary(plan) {
   return `Total download: ${formatDownloadBytes(known)}.`;
 }
 
+function getCleanInstalledStockPath(packageName, targetVersion) {
+  if (!packageName || !targetVersion || !window.RVXNativeBridge?.getInstalledApkInfo) return null;
+  try {
+    const raw = window.RVXNativeBridge.getInstalledApkInfo(packageName);
+    const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (
+      info?.available === true
+      && !info.split
+      && info.versionName === targetVersion
+      && typeof info.path === 'string'
+      && info.path.startsWith('/')
+    ) {
+      return info.path;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function openExternalStockUrl(url) {
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return;
+  if (window.RVXNativeBridge?.openBrowser) {
+    window.RVXNativeBridge.openBrowser(url);
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
 function renderStockApkControl(plan) {
   const control = document.getElementById('stockApkSourceControl');
   if (!control) return;
@@ -26288,6 +26344,7 @@ function renderStockApkControl(plan) {
   btnCustom?.setAttribute?.('aria-checked', String(isCustom));
 
   const note = document.getElementById('stockApkSourceNote');
+  const btnOpenManual = document.getElementById('btnReviewOpenManualStock');
   const btnRedownload = document.getElementById('btnRedownloadStockApk');
   const btnCancelRedownload = document.getElementById('btnCancelRedownloadStock');
   const btnPickCustom = document.getElementById('btnPickCustomStockApk');
@@ -26298,6 +26355,11 @@ function renderStockApkControl(plan) {
     : plan?.apkIsUniversal
       ? ' · Universal (4 ABIs)'
       : ` · ⚠ ${abiList.join(', ')} only`;
+
+  if (btnOpenManual) {
+    btnOpenManual.classList.add('hidden');
+    if (btnOpenManual.dataset) btnOpenManual.dataset.url = '';
+  }
 
   if (isCustom) {
     btnRedownload?.classList.add('hidden');
@@ -26326,10 +26388,22 @@ function renderStockApkControl(plan) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
     if (note) note.textContent = `Clean original backup found in root module (ori/)${abiSummary}.`;
+  } else if (plan?.apkSource === 'installed') {
+    btnRedownload?.classList.remove('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = `Clean installed app APK detected (no root or download needed)${abiSummary}.`;
   } else if (plan?.apkSource === 'cached' || canRedownload) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
     if (note) note.textContent = `Verified clean stock APK found in cache${abiSummary}.`;
+  } else if (plan && !plan.apkCachedPath && plan.directDownloadAvailable === false && plan.manualDownloadUrl && /^https:\/\//i.test(plan.manualDownloadUrl)) {
+    btnRedownload?.classList.add('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (btnOpenManual) {
+      btnOpenManual.classList.remove('hidden');
+      if (btnOpenManual.dataset) btnOpenManual.dataset.url = plan.manualDownloadUrl;
+    }
+    if (note) note.textContent = 'No direct mirror matched this version (older releases or browser-verified mirrors). Download in browser and switch to Custom file, or choose a newer version.';
   } else {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');
@@ -26571,6 +26645,10 @@ function initWizardFlowUI() {
       return;
     }
     await handleCustomStockApkPicked(file, document.getElementById('btnPickCustomStockApk'));
+  });
+  document.getElementById('btnReviewOpenManualStock')?.addEventListener('click', event => {
+    const url = event.currentTarget?.dataset?.url || STATE.pendingDownloadPlan?.manualDownloadUrl || '';
+    openExternalStockUrl(url);
   });
   document.getElementById('btnRedownloadStockApk')?.addEventListener('click', () => {
     STATE.stockApkMode = 'auto';

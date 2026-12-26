@@ -569,11 +569,13 @@ function createLocalPatchPayload() {
     && STATE.customStockApk.version === STATE.currentVersion
     ? STATE.customStockApk.path
     : null;
-  // Never auto-inject mounted installed base.apk paths from PackageManager;
-  // automatic mode strictly uses verified clean stock cache / module ori/ / downloads,
-  // and custom mode strictly uses the file picked by the user.
+  // Keep user-picked custom stock separate from read-only installed APK hints.
+  // The daemon strictly validates installed_apk_path read-only and skips mounted/patched APKs.
   const inputApkPath = customMatch;
   const forceRedownloadStock = stockMode === 'auto' && Boolean(STATE.forceRedownloadStock);
+  const installedApkPath = stockMode === 'auto' && !forceRedownloadStock && typeof getCleanInstalledStockPath === 'function'
+    ? getCleanInstalledStockPath(packageName, STATE.currentVersion)
+    : null;
   const allPatchNames = STATE.patches.map(p => p.name);
   const knownSupportedVersions = (Array.isArray(STATE.sourceVersions) && STATE.sourceVersions.length
     ? STATE.sourceVersions
@@ -638,6 +640,7 @@ function createLocalPatchPayload() {
   return {
     package_name: packageName,
     input_apk_path: inputApkPath,
+    installed_apk_path: installedApkPath,
     stock_mode: stockMode,
     force_redownload_stock: forceRedownloadStock,
     target_version: STATE.currentVersion,

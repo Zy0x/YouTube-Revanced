@@ -122,7 +122,10 @@ const RVX_UI = (() => {
     if (!dependency && /storage|penyimpanan|no space left|tidak dapat ditulis|not writable/.test(text)) dependency = 'storage';
     const names = { apk: 'Stock APK', java: 'Java Runtime', cli: 'Morphe Engine', bundle: 'Patch bundle', storage: 'Storage' };
     const compatibility = !dependency && /fingerprint.*(not found|failed)|patch.*(incompatible|not compatible)|unsupported.*(app version|apk version)/.test(text);
-    return { message, dependency, code: value.code || (dependency ? `${dependency}_unavailable` : compatibility ? 'patch_incompatible' : 'build_failed'),
+    const manualDownloadUrl = typeof value.manualDownloadUrl === 'string' && /^https:\/\//i.test(value.manualDownloadUrl)
+      ? value.manualDownloadUrl
+      : '';
+    return { message, dependency, manualDownloadUrl, code: value.code || (dependency ? `${dependency}_unavailable` : compatibility ? 'patch_incompatible' : 'build_failed'),
       category: dependency ? 'dependency' : compatibility ? 'compatibility' : 'unknown',
       title: dependency ? `${names[dependency] || 'Resource'} not ready` : 'Process incomplete',
       explanation: dependency ? 'Resource preparation did not complete. Check the cause below before continuing to patch.' : compatibility ? 'The patch reported a compatibility mismatch with the selected APK.' : 'Check the error message and process logs to diagnose the issue.' };

@@ -158,6 +158,54 @@ fn find_apkmirror_release_url(html: &str, app_path: &str, version: &str) -> Opti
     best.map(|(_, u)| u)
 }
 
+fn is_cloudflare_challenge_parts(
+    status: u16,
+    cf_mitigated: Option<&str>,
+    server: Option<&str>,
+) -> bool {
+    if cf_mitigated.is_some_and(|v| v.to_ascii_lowercase().contains("challenge")) {
+        return true;
+    }
+    let is_cf_server = server.is_some_and(|v| v.to_ascii_lowercase().contains("cloudflare"));
+    (status == 403 || status == 503) && is_cf_server
+}
+
+fn is_cloudflare_challenge(res: &reqwest::Response) -> bool {
+    is_cloudflare_challenge_parts(
+        res.status().as_u16(),
+        res.headers().get("cf-mitigated").and_then(|v| v.to_str().ok()),
+        res.headers()
+            .get(reqwest::header::SERVER)
+            .and_then(|v| v.to_str().ok()),
+    )
+}
+
+pub fn apkmirror_release_url(package_name: &str, version: &str) -> String {
+    let clean_ver = version.trim().trim_start_matches('v');
+    if let Some((org_slug, app_slug)) = apkmirror_slugs(package_name) {
+        if !clean_ver.is_empty() {
+            let v_slug = clean_ver.replace('.', "-");
+            return format!(
+                "https://www.apkmirror.com/apk/{}/{}/{}-{}-release/",
+                org_slug, app_slug, app_slug, v_slug
+            );
+        }
+        return format!("https://www.apkmirror.com/apk/{}/{}/", org_slug, app_slug);
+    }
+    if clean_ver.is_empty() {
+        format!(
+            "https://www.apkmirror.com/?s={}",
+            encode_query_component(package_name)
+        )
+    } else {
+        format!(
+            "https://www.apkmirror.com/?s={}+{}",
+            encode_query_component(package_name),
+            encode_query_component(clean_ver)
+        )
+    }
+}
+
 async fn resolve_apkmirror_release_page(
     client: &reqwest::Client,
     package_name: &str,
@@ -187,6 +235,11 @@ async fn resolve_apkmirror_release_page(
             .send()
             .await
         {
+            Ok(res) if is_cloudflare_challenge(&res) => {
+                return Err(
+                    "APKMirror requires browser verification (Cloudflare challenge)".to_string(),
+                );
+            }
             Ok(res) if res.status().is_success() => {
                 if let Ok(html) = res.text().await {
                     return Ok((release_url, html));
@@ -202,6 +255,12 @@ async fn resolve_apkmirror_release_page(
                     .send()
                     .await
                 {
+                    if is_cloudflare_challenge(&app_res) {
+                        return Err(
+                            "APKMirror requires browser verification (Cloudflare challenge)"
+                                .to_string(),
+                        );
+                    }
                     if app_res.status().is_success() {
                         if let Ok(app_html) = app_res.text().await {
                             if let Some(found_url) =
@@ -215,6 +274,12 @@ async fn resolve_apkmirror_release_page(
                                     .send()
                                     .await
                                 {
+                                    if is_cloudflare_challenge(&rel_res) {
+                                        return Err(
+                                            "APKMirror requires browser verification (Cloudflare challenge)"
+                                                .to_string(),
+                                        );
+                                    }
                                     if rel_res.status().is_success() {
                                         if let Ok(html) = rel_res.text().await {
                                             return Ok((found_url, html));
@@ -251,6 +316,12 @@ async fn stream_response_to_apk_file(
     version: &str,
     target_file: &Path,
 ) -> Result<PathBuf, String> {
+    if is_cloudflare_challenge(&res) {
+        return Err(format!(
+            "{} requires browser verification (Cloudflare challenge)",
+            source_name
+        ));
+    }
     if !res.status().is_success() {
         return Err(format!("{} returned HTTP {}", source_name, res.status()));
     }
@@ -349,6 +420,9 @@ pub async fn scrape_and_download_apkmirror(
         .await
         .map_err(|e| format!("Failed to load variant page: {}", e))?;
 
+    if is_cloudflare_challenge(&res2) {
+        return Err("APKMirror requires browser verification (Cloudflare challenge)".to_string());
+    }
     if !res2.status().is_success() {
         return Err(format!(
             "APKMirror variant page returned HTTP {}",
@@ -389,6 +463,9 @@ pub async fn scrape_and_download_apkmirror(
         .await
         .map_err(|e| format!("Failed to load download page: {}", e))?;
 
+    if is_cloudflare_challenge(&res3) {
+        return Err("APKMirror requires browser verification (Cloudflare challenge)".to_string());
+    }
     if !res3.status().is_success() {
         return Err(format!(
             "APKMirror download page returned HTTP {}",
@@ -1187,7 +1264,7 @@ pub async fn probe_apkmirror_apk_size(
         .send()
         .await
         .ok()?;
-    if !res.status().is_success() {
+    if is_cloudflare_challenge(&res) || !res.status().is_success() {
         return None;
     }
     let html = res.text().await.ok()?;
@@ -1393,5 +1470,32 @@ mod tests {
             assert!(sample.is_char_boundary(safe));
             let _ = &sample[..safe];
         }
+    }
+
+    #[test]
+    fn builds_apkmirror_release_and_search_urls() {
+        assert_eq!(
+            super::apkmirror_release_url("com.google.android.youtube", "21.13.164"),
+            "https://www.apkmirror.com/apk/google-inc/youtube/youtube-21-13-164-release/"
+        );
+        assert_eq!(
+            super::apkmirror_release_url("com.google.android.youtube", "v21.13.164"),
+            "https://www.apkmirror.com/apk/google-inc/youtube/youtube-21-13-164-release/"
+        );
+        assert_eq!(
+            super::apkmirror_release_url("com.example.unknown", "1.2.3"),
+            "https://www.apkmirror.com/?s=com.example.unknown+1.2.3"
+        );
+    }
+
+    #[test]
+    fn detects_cloudflare_challenge_headers_and_status() {
+        assert!(super::is_cloudflare_challenge_parts(403, Some("challenge"), Some("cloudflare")));
+        assert!(super::is_cloudflare_challenge_parts(403, None, Some("cloudflare")));
+        assert!(super::is_cloudflare_challenge_parts(503, None, Some("Cloudflare")));
+        assert!(super::is_cloudflare_challenge_parts(200, Some("challenge"), None));
+        assert!(!super::is_cloudflare_challenge_parts(404, None, Some("cloudflare")));
+        assert!(!super::is_cloudflare_challenge_parts(403, None, Some("nginx")));
+        assert!(!super::is_cloudflare_challenge_parts(200, None, Some("cloudflare")));
     }
 }

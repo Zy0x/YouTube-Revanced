@@ -2,6 +2,12 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.24 (2026-12-26)
+- **Non-Root Stock APK Resilience, Browser Verification Handoff & Clean Installed-App Reuse:**
+  - **Clean Installed Stock Reuse (No Root Required):** Added optional read-only `installed_apk_path` detection for clean, non-split installed APKs matching the selected package and version (copied into isolated `cache/stock/` after full manifest/signature/clean-stock validation). Bind-mounted or already-patched `base.apk` files are safely skipped without deletion.
+  - **Legacy Root Backup Compatibility:** Extended module `ori/` backup lookup to check both `<package>-<version>.apk` and legacy `<version>.apk` (strictly validated before use; silently skipped when running without root).
+  - **Clear Mirror Verification Detection & 1-Tap Browser Handoff:** Detected upstream browser-verification (Cloudflare challenge) responses immediately instead of failing with opaque `HTTP 403` errors, surfaced `directDownloadAvailable` and `manualDownloadUrl` in Step 8 Review and build failure recovery, and added **Open APKMirror** (`#btnReviewOpenManualStock` / `#btnOpenManualStockUrl`) buttons so users can download older releases in their own browser and import them via **Custom file**.
+
 ## v2.2.23 (2026-12-26)
 - **Hardening, DPI & Display-Size Resilience, Startup Speed, UX Polish & Offline PWA Fix:**
   - **Security & Build Integrity:** Strengthened local session verification, restricted static file serving strictly to WebUI assets, validated package identifiers and module notification text, tightened custom keystore upload handling (private `0600` storage, zero plaintext password persistence in browser storage), enforced signing verification across split APK bundles (`.xapk`/`.apkm`/`.apks`), and fixed AAPT2 `isSplitRequired` detection.
