@@ -453,6 +453,11 @@ function renderWizardResourcePlan(plan) {
     }
   }
   setText('downloadPlanTotal', formatReviewDownloadSummary(plan));
+  const startSub = document.querySelector?.('#btnWizardStartBuild .wizard-next-destination');
+  if (startSub && plan) {
+    const needsDl = Number(plan.knownDownloadBytes || 0) > 0 || Number(plan.unknownSizeCount || 0) > 0;
+    startSub.textContent = needsDl ? 'Download & build APK' : 'Build APK from cache';
+  }
   const warning = document.getElementById('downloadPlanWarning');
   warning.textContent = plan?.enoughStorage === false ? 'Insufficient storage space. Choose another folder or free up space.' : '';
   warning.classList.toggle('hidden', !warning.textContent);
@@ -469,7 +474,7 @@ async function prepareWizardReview() {
   document.getElementById('checkUnknownSizeConsent').checked = false;
   document.getElementById('unknownSizeConsent').classList.add('hidden');
   for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Not selected');
-  setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
+  setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} ${STATE.selectedPatches.size === 1 ? 'patch' : 'patches'} selected`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
   if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
   renderWizardReviewCompatAlert();

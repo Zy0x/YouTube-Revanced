@@ -360,10 +360,10 @@ pub(crate) async fn create_download_plan(
     };
     let stock_cache_path = crate::apk::stock_cache_dir(&cache);
     let mut items = vec![
-        json!({"id":"metadata", "label":"Metadata kompatibilitas", "state":"ready", "downloadBytes":0, "storedBytes": metadata_size, "destination":"Memori sesi", "sizeSource":"manifest"}),
+        json!({"id":"metadata", "label":"Compatibility metadata", "state":"ready", "downloadBytes":0, "storedBytes": metadata_size, "destination":"Session memory", "sizeSource":"manifest"}),
         item(
             "bundle",
-            "Bundle patch",
+            "Patch bundle",
             if bundle_cached { "cached" } else { "download" },
             if bundle_cached { Some(0) } else { bundle_size },
             if bundle_cached { bundle_size } else { None },
@@ -373,17 +373,17 @@ pub(crate) async fn create_download_plan(
         if crate::patcher::should_include_update_notifier(&request, is_reseam) {
             item(
                 "update-notifier",
-                "Notifikasi Update GitHub (Non-root)",
+                "GitHub Update Notifier (Non-root)",
                 "ready",
                 Some(0),
                 Some(crate::patcher::EMBEDDED_UPDATE_CHECK_MPP.len() as u64),
-                Path::new("Bundel offline bawaan"),
+                Path::new("Bundled offline add-on"),
                 false,
             )
         } else {
             json!({
                 "id": "update-notifier",
-                "label": "Notifikasi Update GitHub (Non-root)",
+                "label": "GitHub Update Notifier (Non-root)",
                 "state": "not-needed",
                 "downloadBytes": 0,
                 "storedBytes": null
@@ -392,9 +392,9 @@ pub(crate) async fn create_download_plan(
         item(
             "cli",
             if is_reseam {
-                "Mesin Reseam Native"
+                "Reseam Native Engine"
             } else {
-                "Mesin Morphe"
+                "Morphe Engine"
             },
             if is_reseam {
                 if cli_cached {
@@ -456,8 +456,8 @@ pub(crate) async fn create_download_plan(
                 .unwrap_or(stock_cache_path.as_path()),
             stock_mode == "auto" && apk_local.is_none(),
         ),
-        json!({"id":"module-copy", "label":"Salinan aktif modul", "state": if request.is_root {"generated"} else {"not-needed"}, "downloadBytes":0, "storedBytes":null, "destination":state.modpath.join("app").to_string_lossy(), "sizeSource":"generated-after-patch"}),
-        json!({"id":"output", "label":"Hasil akhir", "state":"generated", "downloadBytes":0, "storedBytes":null, "destination":output.to_string_lossy(), "sizeSource":"generated-after-patch"}),
+        json!({"id":"module-copy", "label":"Active module copy", "state": if request.is_root {"generated"} else {"not-needed"}, "downloadBytes":0, "storedBytes":null, "destination":state.modpath.join("app").to_string_lossy(), "sizeSource":"generated-after-patch"}),
+        json!({"id":"output", "label":"Final output", "state":"generated", "downloadBytes":0, "storedBytes":null, "destination":output.to_string_lossy(), "sizeSource":"generated-after-patch"}),
     ];
     let hash_is_pinned = request
         .patch_bundle_sha256

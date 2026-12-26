@@ -62,6 +62,7 @@ const STATE = {
   patches: [],
   selectedPatches: new Set(),
   selectedOptions: {},
+  selectedOptionsByPatch: {},
   goldenPreset: null,
   filterEnabledOnly: false,
   patchSearchQuery: '',
@@ -606,6 +607,7 @@ function resetSourcesToDefault() {
   STATE.showAllVersions = false;
   STATE.selectedPatches.clear();
   STATE.selectedOptions = {};
+  STATE.selectedOptionsByPatch = {};
   STATE.activePreset = '';
   if (typeof resetOtherVersionCatalog === 'function') resetOtherVersionCatalog();
   STATE.availableApps = getAllSupportedApps();

@@ -271,7 +271,7 @@ function createWizardAppCard(app) {
     <div class="yt-card-text">
       <div style="display: flex; align-items: center; gap: 8px;">
         <h3 class="yt-card-title">${escapeHtml(app.name)}</h3>
-        ${isConfigured ? '<span class="badge-configured">Terkonfigurasi</span>' : ''}
+        ${isConfigured ? '<span class="badge-configured">Configured</span>' : ''}
       </div>
       <p class="yt-card-sub">${formatAppCoverage(app)}</p>
     </div>
@@ -292,6 +292,7 @@ function createWizardAppCard(app) {
     STATE.modeEditorExpanded = true;
     STATE.selectedPatches.clear();
     STATE.selectedOptions = {};
+    STATE.selectedOptionsByPatch = {};
     STATE.activePreset = '';
     selectApp(app.packageName, { renderLegacy: false });
     appGrid?.querySelectorAll('.morphe-app-card[role="radio"]').forEach(appCard => {

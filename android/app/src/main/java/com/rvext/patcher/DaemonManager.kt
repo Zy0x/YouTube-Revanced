@@ -155,6 +155,10 @@ class DaemonManager(private val context: Context) {
                     killStaleDaemonProcesses(workingSu, context.filesDir.absolutePath)
                     waitForDaemonExit(activePort, 1500L)
                 }
+            } else {
+                // Reap any orphaned daemon from a previous app version holding our default port.
+                killStaleDaemonProcesses(workingSu, context.filesDir.absolutePath)
+                waitForDaemonExit(activePort, 1000L)
             }
 
             val daemonFile = getDaemonExecutable()

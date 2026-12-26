@@ -27,12 +27,20 @@ function exportCurrentPatchPreset() {
   (STATE.patches || []).forEach(patch => {
     if (Array.isArray(patch.options)) {
       patch.options.forEach(opt => {
-        if (STATE.selectedOptions && STATE.selectedOptions[opt.key] !== undefined) {
+        const overridden = typeof hasPatchOptionOverride === 'function'
+          ? hasPatchOptionOverride(patch, opt)
+          : (STATE.selectedOptions && STATE.selectedOptions[opt.key] !== undefined);
+        if (!overridden) return;
+        const val = typeof getPatchOptionValue === 'function'
+          ? getPatchOptionValue(patch, opt)
+          : STATE.selectedOptions[opt.key];
+        if (val !== undefined) {
           options.push({
             title: opt.title || opt.name || opt.key,
             patchName: patch.name,
+            patchId: patch.id || undefined,
             key: opt.key,
-            value: STATE.selectedOptions[opt.key]
+            value: val
           });
         }
       });
@@ -60,7 +68,7 @@ function exportCurrentPatchPreset() {
   URL.revokeObjectURL(url);
 
   if (typeof showRvxToast === 'function') {
-    showRvxToast(`Preset ${patches.length} patch diekspor (${sourceName}-${appName}-patches.json)`);
+    showRvxToast(`Exported ${patches.length} ${patches.length === 1 ? 'patch' : 'patches'} preset (${sourceName}-${appName}-patches.json)`);
   }
 }
 
@@ -80,10 +88,14 @@ function savePatchSelectionDraft() {
     if (!key || typeof RVX_STORAGE === 'undefined') return;
     const patches = Array.from(STATE.selectedPatches || []);
     const options = STATE.selectedOptions && typeof STATE.selectedOptions === 'object' ? { ...STATE.selectedOptions } : {};
-    if (patches.length === 0 && Object.keys(options).length === 0) return;
+    const optionsByPatch = STATE.selectedOptionsByPatch && typeof STATE.selectedOptionsByPatch === 'object'
+      ? JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch))
+      : {};
+    if (patches.length === 0 && Object.keys(options).length === 0 && Object.keys(optionsByPatch).length === 0) return;
     const payload = {
       patches,
       options,
+      optionsByPatch,
       activePreset: STATE.activePreset || '',
       includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
       updatedAt: Date.now()
@@ -113,6 +125,12 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     });
     if (draft.options && typeof draft.options === 'object') {
       STATE.selectedOptions = { ...(STATE.selectedOptions || {}), ...draft.options };
+    }
+    if (draft.optionsByPatch && typeof draft.optionsByPatch === 'object') {
+      STATE.selectedOptionsByPatch = {
+        ...(STATE.selectedOptionsByPatch || {}),
+        ...JSON.parse(JSON.stringify(draft.optionsByPatch))
+      };
     }
     if (typeof draft.includeUpdateNotifier === 'boolean' && STATE.morpheEngineOptions) {
       STATE.morpheEngineOptions.includeUpdateNotifier = draft.includeUpdateNotifier;
@@ -195,8 +213,15 @@ function applyPatchPresetData(presetArray) {
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
+    if (!STATE.selectedOptionsByPatch) STATE.selectedOptionsByPatch = {};
     entry.options.forEach(opt => {
-      if (opt.key && opt.value !== undefined) {
+      if (!opt?.key || opt.value === undefined) return;
+      const matchedPatch = (STATE.patches || []).find(p =>
+        (opt.patchId && p.id === opt.patchId) || (opt.patchName && p.name === opt.patchName)
+      );
+      if (typeof setPatchOptionValue === 'function' && matchedPatch) {
+        setPatchOptionValue(matchedPatch, opt.key, opt.value);
+      } else {
         STATE.selectedOptions[opt.key] = opt.value;
       }
     });
@@ -269,7 +294,7 @@ function applyCuratedPreset(type) {
   }
   if (typeof showToast === 'function') {
     const label = type === 'minimal' ? 'Minimal' : type === 'power' ? 'Full' : 'Recommended';
-    showToast(`Preset diterapkan: ${label} (${STATE.selectedPatches.size} patch)`);
+    showToast(`Applied preset: ${label} (${STATE.selectedPatches.size} ${STATE.selectedPatches.size === 1 ? 'patch' : 'patches'})`);
   }
 }
 

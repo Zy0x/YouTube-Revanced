@@ -242,7 +242,7 @@ function renderMorpheEnginePanel(container) {
       <!-- 03B: GITHUB UPDATE NOTIFICATIONS (Non-root, Optional per App) -->
       <section class="engine-section" aria-labelledby="headingEngineUpdateNotifier">
         <div class="engine-section-head">
-          <h4 id="headingEngineUpdateNotifier">Notifikasi Update GitHub</h4>
+          <h4 id="headingEngineUpdateNotifier">GitHub Update Notifier</h4>
           <p class="engine-subtext">Automatically check Non-root release updates via Atom/CDN (avoids GitHub rate limits).</p>
         </div>
         <div class="engine-group-card">
@@ -250,8 +250,8 @@ function renderMorpheEnginePanel(container) {
           <div class="engine-list-row engine-toggle-row">
             <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
               <div class="engine-radio-title-row">
-                <strong>Sertakan Notifikasi Update GitHub</strong>
-                <span class="engine-inline-pill">Opsional</span>
+                <strong>Include GitHub Update Notifier</strong>
+                <span class="engine-inline-pill">Optional</span>
               </div>
               <small>Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.</small>
             </label>
@@ -309,7 +309,7 @@ function renderMorpheEnginePanel(container) {
               <div class="engine-inline-panel">
                 <div class="engine-field-row">
                   <label class="engine-label" for="inputSecondaryBundle">
-                    <span>Bundle Patch Sekunder (Eksperimental)</span>
+                    <span>Secondary Patch Bundle (Experimental)</span>
                     <small class="engine-field-help">Path to an extra .mpp bundle file to load alongside.</small>
                   </label>
                   <input type="text" id="inputSecondaryBundle" class="morphe-input" placeholder="/sdcard/.../extra-patches.mpp" value="${escapeHtml(opts.secondaryBundlePath || '')}">
@@ -473,7 +473,7 @@ function bindMorpheEngineEvents(container) {
       refreshEngineSummaryUi(container);
       notifyEngineToast(toggleUpdateNotifier.checked
         ? `GitHub Update Notifications enabled for ${STATE.currentApp?.name || 'this app'}.`
-        : 'Notifikasi Update GitHub dinonaktifkan.');
+        : 'GitHub Update Notifier disabled.');
     };
   }
 

@@ -320,11 +320,11 @@ class ReseamHostServer(private val appContext: Context) {
             if (bundleProblem != null) {
                 throw IllegalStateException("Corrupted .reseam bundle or invalid signature: $bundleProblem")
             }
-            val effectiveTrustKeys = if (trustKeys.isNotEmpty()) {
-                trustKeys
-            } else {
-                resolveTofuTrustKeys(inspectResponse.bundles, ::emit)
-            }
+            val effectiveTrustKeys = resolveTofuTrustKeys(
+                bundles = inspectResponse.bundles,
+                requestedKeys = trustKeys,
+                emit = ::emit,
+            )
             for (meta in inspectResponse.patches) {
                 val spec = meta.spec
                 specByName["${spec.bundle}/${spec.id}".lowercase()] = spec
@@ -332,7 +332,7 @@ class ReseamHostServer(private val appContext: Context) {
                 specByName[spec.name.lowercase()] = spec
             }
 
-            val optionsMap = parsePatchOptions(json.opt("options"), specByName)
+            val optionsMap = parsePatchOptions(json.opt("options"), specByName, ::emit)
             val abiLabel = if (deviceAbis.isEmpty()) "ALL (universal)" else deviceAbis.joinToString(",")
             Log.i(TAG, "Executing patch apk=$apkPath preset=$presetName ignoreVersions=$ignoreVersions leaveOutFailed=$leaveOutFailed mount=$isMount abis=$abiLabel enable=${enablePatches.size} disable=${disablePatches.size} options=${optionsMap.size}")
             emit(
@@ -530,41 +530,60 @@ class ReseamHostServer(private val appContext: Context) {
 
     private fun parsePatchOptions(
         rawOptions: Any?,
-        specByName: Map<String, PatchSpec>
+        specByName: Map<String, PatchSpec>,
+        emit: ((JSONObject) -> Unit)? = null,
     ): Map<String, Map<String, OptionValue>> {
         val result = linkedMapOf<String, MutableMap<String, OptionValue>>()
+        fun acceptOption(patchName: String, key: String, rawVal: Any) {
+            val spec = specByName[patchName.lowercase()]
+            val optionDecl = spec?.options?.firstOrNull { it.key == key }
+            val typedValue = convertOptionValue(rawVal, optionDecl?.optionType) ?: return
+            if (optionDecl != null && typedValue is OptionValue.Text) {
+                val explicitValidValues = optionDecl.validValues
+                val allowedValues: Set<String>? = when {
+                    explicitValidValues != null -> explicitValidValues.toSet()
+                    !optionDecl.allowsCustom && optionDecl.presets.isNotEmpty() ->
+                        optionDecl.presets.mapNotNull { preset ->
+                            when (val v = preset.value) {
+                                is OptionValue.Text -> v.field0
+                                else -> null
+                            }
+                        }.toSet()
+                    else -> null
+                }
+                if (allowedValues != null && allowedValues.isNotEmpty() && typedValue.field0 !in allowedValues) {
+                    val warning = "Skipping unsupported option value '$key=${typedValue.field0}' for '$patchName' (using patch default)."
+                    Log.w(TAG, warning)
+                    emit?.invoke(
+                        JSONObject()
+                            .put("type", "event")
+                            .put("kind", "info")
+                            .put("message", warning)
+                    )
+                    return
+                }
+            }
+            val map = result.getOrPut(patchName) { linkedMapOf() }
+            map[key] = typedValue
+        }
         if (rawOptions is JSONArray) {
             for (i in 0 until rawOptions.length()) {
                 val entry = rawOptions.optJSONObject(i) ?: continue
                 val patchName = entry.optString("patch", "").trim()
                 val key = entry.optString("key", "").trim()
                 if (patchName.isEmpty() || key.isEmpty() || !entry.has("value") || entry.isNull("value")) continue
-                val rawVal = entry.get("value")
-                val spec = specByName[patchName.lowercase()]
-                val optionDecl = spec?.options?.firstOrNull { it.key == key }
-                val typedValue = convertOptionValue(rawVal, optionDecl?.optionType)
-                if (typedValue != null) {
-                    val map = result.getOrPut(patchName) { linkedMapOf() }
-                    map[key] = typedValue
-                }
+                acceptOption(patchName, key, entry.get("value"))
             }
         } else if (rawOptions is JSONObject) {
             val patchKeys = rawOptions.keys()
             while (patchKeys.hasNext()) {
                 val patchName = patchKeys.next()
                 val nested = rawOptions.optJSONObject(patchName) ?: continue
-                val spec = specByName[patchName.lowercase()]
                 val optKeys = nested.keys()
                 while (optKeys.hasNext()) {
                     val key = optKeys.next()
                     if (nested.isNull(key)) continue
-                    val rawVal = nested.get(key)
-                    val optionDecl = spec?.options?.firstOrNull { it.key == key }
-                    val typedValue = convertOptionValue(rawVal, optionDecl?.optionType)
-                    if (typedValue != null) {
-                        val map = result.getOrPut(patchName) { linkedMapOf() }
-                        map[key] = typedValue
-                    }
+                    acceptOption(patchName, key, nested.get(key))
                 }
             }
         }
@@ -876,6 +895,7 @@ class ReseamHostServer(private val appContext: Context) {
 
     private fun resolveTofuTrustKeys(
         bundles: List<app.reseam.sdk.BundleMetadata>,
+        requestedKeys: List<String>,
         emit: (JSONObject) -> Unit,
     ): List<String> {
         val pinFile = File(appContext.filesDir, "reseam-trusted-keys.json")
@@ -886,12 +906,19 @@ class ReseamHostServer(private val appContext: Context) {
                 JSONObject()
             }
         }
+        val normalizedRequested = requestedKeys.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         val approved = linkedSetOf<String>()
         var dirty = false
         for (bundle in bundles) {
             val pubKey = bundle.publicKey.trim().lowercase()
             if (pubKey.isEmpty()) continue
-            val pinId = bundle.name.trim().ifEmpty { bundle.fileName.trim() }.lowercase()
+            val label = bundle.name.ifEmpty { bundle.fileName }
+            if (normalizedRequested.isNotEmpty() && pubKey !in normalizedRequested) {
+                throw SecurityException(
+                    "Reseam bundle '$label' key (${pubKey.take(12)}…) does not match the source's expected signing key."
+                )
+            }
+            val pinId = label.trim().lowercase()
             val pinned = pins.optString(pinId, "").trim().lowercase()
             if (pinned.isEmpty()) {
                 pins.put(pinId, pubKey)
@@ -900,11 +927,11 @@ class ReseamHostServer(private val appContext: Context) {
                     JSONObject()
                         .put("type", "event")
                         .put("kind", "info")
-                        .put("message", "TOFU: pinned signing key for ${bundle.name.ifEmpty { bundle.fileName }} (${pubKey.take(12)}…)")
+                        .put("message", "TOFU: pinned signing key for $label (${pubKey.take(12)}…)")
                 )
             } else if (pinned != pubKey) {
                 throw SecurityException(
-                    "Reseam bundle signing key changed for '${bundle.name.ifEmpty { bundle.fileName }}'! " +
+                    "Reseam bundle signing key changed for '$label'! " +
                         "Expected pinned key ${pinned.take(12)}…, got ${pubKey.take(12)}…. " +
                         "Patching blocked to protect against tampered bundles."
                 )
@@ -913,7 +940,7 @@ class ReseamHostServer(private val appContext: Context) {
                     JSONObject()
                         .put("type", "event")
                         .put("kind", "info")
-                        .put("message", "Verified pinned bundle signing key for ${bundle.name.ifEmpty { bundle.fileName }} (${pubKey.take(12)}…)")
+                        .put("message", "Verified pinned bundle signing key for $label (${pubKey.take(12)}…)")
                 )
             }
             approved.add(pubKey)
@@ -927,7 +954,7 @@ class ReseamHostServer(private val appContext: Context) {
                 pinFile.setWritable(true, true)
             }
         }
-        return approved.toList()
+        return if (approved.isNotEmpty()) approved.toList() else requestedKeys
     }
 
     private fun sha256Hex(bytes: ByteArray): String =

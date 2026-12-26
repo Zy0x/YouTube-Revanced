@@ -1594,7 +1594,7 @@ test('Step 6 advanced settings uses clean grouped layout, progressive disclosure
   sandbox.renderMorpheEnginePanel(container);
 
   assert.doesNotMatch(renderedHtml, /Mode Kompilasi Bytecode/);
-  assert.doesNotMatch(renderedHtml, /Bundle Patch Sekunder/);
+  assert.doesNotMatch(renderedHtml, /Secondary Patch Bundle/);
   assert.match(renderedHtml, /engine-summary-bar/);
   assert.match(renderedHtml, /Default settings active/);
   assert.match(renderedHtml, /engine-arch-panel hidden/);
@@ -2030,9 +2030,9 @@ test('Reseam Android bridge force flag, ANSI stripping, and redesigned #screenPr
   assert.equal(sandbox.stripAnsiAndControl(rawAnsi), '2026-12-13 INFO opened APK');
   assert.equal(sandbox.processPatchTelemetryEvent('PATCH_PROGRESS|patch_done|ads.hideAds|applied|1|10|58'), true);
   assert.equal(els.get('telemetryAppliedCount').textContent, '1');
-  assert.equal(els.get('progressPatchRatio').textContent, '1/10 patch');
+  assert.equal(els.get('progressPatchRatio').textContent, '1/10 patches');
   assert.equal(sandbox.processPatchTelemetryEvent('PATCH_PROGRESS|patch_done|dep.extra|applied|11|5|72'), true);
-  assert.equal(els.get('progressPatchRatio').textContent, '11/11 patch');
+  assert.equal(els.get('progressPatchRatio').textContent, '11/11 patches');
   sandbox.appendTerminalLog(rawAnsi, 'I');
   assert.equal(sandbox.STATE.logHistory.length, 1);
   assert.equal(sandbox.STATE.logHistory[0].text, '2026-12-13 INFO opened APK');
@@ -2336,7 +2336,7 @@ test('Step 8 auto-recovers daemon connection after startup restart and highlight
   checkbox.checked = true;
   assert.equal(sandbox.updateWizardBuildValidation(), true);
   assert.equal(buildBtn.disabled, false);
-  assert.equal(destEl.textContent, 'Download resources & build APK');
+  assert.equal(destEl.textContent, 'Download & build APK');
 });
 
 test('Dependency panel displays per-item progress bar, percentage, and byte counters during APK and dependency downloads', () => {
@@ -2843,4 +2843,64 @@ test('Security hardening: private keys, TOFU pinning, curated source order, ABI 
 
   const storageRs = read('daemon/src/api/storage.rs');
   assert.match(storageRs, /if name == "stock" && !payload\.all\.unwrap_or\(false\)/);
+});
+
+test('Shared patch option keys (e.g. iconType) never leak across patches', () => {
+  const optsSrc = read('web/js/ui-patch-options.js');
+  const apiSrc = read('web/js/api.js');
+  const morpheSrc = read('web/js/ui-morphe.js');
+  const daemonMgrSrc = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  const hostSrc = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  assert.doesNotMatch(apiSrc, /STATE\.selectedOptions\[opt\.key\]\s*=\s*opt\.default/);
+  assert.match(daemonMgrSrc, /killStaleDaemonProcesses\(workingSu,\s*context\.filesDir\.absolutePath\)/);
+  assert.match(hostSrc, /parsePatchOptions\(json\.opt\("options"\),\s*specByName,\s*::emit\)/);
+
+  const shortsPatch = {
+    id: 'app.morphe.patches.youtube.shorts.icon',
+    name: 'Shorts icon style',
+    options: [
+      { key: 'iconType', title: 'Shorts icon style', type: 'String', default: 'cairo', presets: [{ label: 'Cairo', value: 'cairo' }, { label: 'Outline', value: 'outline' }] }
+    ]
+  };
+  const overlayPatch = {
+    id: 'app.morphe.patches.youtube.player.overlaybuttons.overlayButtonsPatch',
+    name: 'Overlay buttons',
+    options: [
+      { key: 'iconType', title: 'Icon type', type: 'String', default: 'rounded', presets: [{ label: 'Bold', value: 'bold' }, { label: 'Rounded', value: 'rounded' }, { label: 'Thin', value: 'thin' }] }
+    ]
+  };
+  const sandbox = {
+    STATE: {
+      patches: [shortsPatch, overlayPatch],
+      selectedPatches: new Set([shortsPatch.name, overlayPatch.name]),
+      selectedOptions: { iconType: 'cairo' },
+      selectedOptionsByPatch: {}
+    },
+    JSON, Object, Array, String, Set, Map, RegExp, console
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(optsSrc, sandbox);
+
+  assert.equal(sandbox.getPatchOptionValue(overlayPatch, overlayPatch.options[0]), 'rounded');
+  assert.equal(sandbox.hasPatchOptionOverride(overlayPatch, overlayPatch.options[0]), false);
+  sandbox.setPatchOptionValue(overlayPatch, 'iconType', 'bold');
+  assert.equal(sandbox.getPatchOptionValue(overlayPatch, overlayPatch.options[0]), 'bold');
+  assert.equal(sandbox.getPatchOptionValue(shortsPatch, shortsPatch.options[0]), 'cairo');
+  assert.equal(sandbox.hasPatchOptionOverride(overlayPatch, overlayPatch.options[0]), true);
+  assert.match(morpheSrc, /hasPatchOptionOverride\(patch,\s*opt\)/);
+  assert.match(morpheSrc, /isOptionKeySharedAcrossPatches\(k\)/);
+});
+
+test('Reseam SDK preserves Kotlin jvm-default=no-compatibility ABI and unconditional TOFU pinning', () => {
+  const sdkGradle = read('android/reseam-sdk/build.gradle');
+  assert.match(sdkGradle, /'-jvm-default=no-compatibility'/);
+  assert.doesNotMatch(sdkGradle, /'-jvm-default=disable'/);
+
+  const reseamKt = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  assert.match(reseamKt, /requestedKeys\s*=\s*trustKeys/);
+  assert.match(reseamKt, /does not match the source's expected signing key/);
+
+  const reseamRs = read('daemon/src/reseam_runner.rs');
+  assert.match(reseamRs, /if !path\.exists\(\)\s*\{\s*return;\s*\}/);
+  assert.match(reseamRs, /if !path\.starts_with\(owner_ref\)\s*\{\s*return;\s*\}/);
 });

@@ -32,12 +32,13 @@ function renderAppCardsWithConfigStatus() {
     card.setAttribute('aria-label', `Configure ${app.name}`);
 
     const statusBadge = isConfigured
-      ? `<span class="badge-configured">Terkonfigurasi</span>`
+      ? `<span class="badge-configured">Configured</span>`
       : `<span class="badge-needs-setup">+ Setup</span>`;
 
     const versionPrefix = app.recommendedVersion ? `v${app.recommendedVersion} • ` : '';
+    const countVal = savedConfig?.selectedPatches?.length || app.patchCount || 0;
     const subText = isConfigured
-      ? `v${savedConfig.targetVersion || app.recommendedVersion} • ${savedConfig.mode === 'root' ? 'Mode Root' : 'Non-Root'} (${savedConfig.selectedPatches?.length || app.patchCount} patch)`
+      ? `v${savedConfig.targetVersion || app.recommendedVersion} • ${savedConfig.mode === 'root' ? 'Root mode' : 'Non-Root'} (${countVal} ${countVal === 1 ? 'patch' : 'patches'})`
       : `${versionPrefix}${formatAppCoverage(app)}`;
 
     card.innerHTML = `
@@ -147,6 +148,11 @@ function applySavedAppConfig(config) {
   }
   if (config.selectedOptions) {
     STATE.selectedOptions = { ...config.selectedOptions };
+  }
+  if (config.selectedOptionsByPatch && typeof config.selectedOptionsByPatch === 'object') {
+    STATE.selectedOptionsByPatch = JSON.parse(JSON.stringify(config.selectedOptionsByPatch));
+  } else {
+    STATE.selectedOptionsByPatch = {};
   }
   if (config.storageFolders) {
     STATE.wizardStorageDraft = config.storageFolders;

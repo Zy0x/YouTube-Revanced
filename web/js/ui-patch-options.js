@@ -179,10 +179,88 @@ function optionValuesEqual(left, right) {
   return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 }
 
+function patchOptionScopeKey(patch) {
+  return String(patch?.id || patch?.name || '').trim();
+}
+
+function isOptionKeySharedAcrossPatches(key) {
+  if (!key || !Array.isArray(STATE.patches)) return false;
+  let count = 0;
+  for (const patch of STATE.patches) {
+    if (Array.isArray(patch?.options) && patch.options.some(opt => opt?.key === key)) {
+      count += 1;
+      if (count > 1) return true;
+    }
+  }
+  return false;
+}
+
+function optionMatchesDeclaredChoices(option, value) {
+  const choices = getPatchOptionChoices(option);
+  if (!choices.length) return true;
+  if (option?.allowsCustom === true && !isOptionKeySharedAcrossPatches(option?.key)) return true;
+  return choices.some(item => String(item.value) === String(value ?? ''));
+}
+
+function getPatchOptionOverride(patch, option) {
+  const key = option?.key;
+  if (!key) return { found: false, value: undefined };
+  const scope = patchOptionScopeKey(patch);
+  const byPatch = STATE.selectedOptionsByPatch;
+  if (scope && byPatch && typeof byPatch === 'object') {
+    const patchBucket = byPatch[scope] || (patch?.name && byPatch[patch.name]);
+    if (patchBucket && typeof patchBucket === 'object' && Object.prototype.hasOwnProperty.call(patchBucket, key)) {
+      return { found: true, value: patchBucket[key] };
+    }
+  }
+  const flat = STATE.selectedOptions;
+  if (flat && typeof flat === 'object' && Object.prototype.hasOwnProperty.call(flat, key)) {
+    const val = flat[key];
+    // Legacy flat maps cannot distinguish colliding option keys (e.g. `iconType`
+    // in both Shorts icon style = "cairo" and Overlay buttons = "rounded").
+    if (isOptionKeySharedAcrossPatches(key) && !optionMatchesDeclaredChoices(option, val)) {
+      return { found: false, value: undefined };
+    }
+    return { found: true, value: val };
+  }
+  return { found: false, value: undefined };
+}
+
+function getPatchOptionValue(patch, option) {
+  const override = getPatchOptionOverride(patch, option);
+  return override.found ? override.value : option?.default;
+}
+
+function setPatchOptionValue(patch, key, value) {
+  if (!key) return;
+  const scope = patchOptionScopeKey(patch);
+  if (scope) {
+    if (!STATE.selectedOptionsByPatch || typeof STATE.selectedOptionsByPatch !== 'object') {
+      STATE.selectedOptionsByPatch = {};
+    }
+    if (!STATE.selectedOptionsByPatch[scope] || typeof STATE.selectedOptionsByPatch[scope] !== 'object') {
+      STATE.selectedOptionsByPatch[scope] = {};
+    }
+    STATE.selectedOptionsByPatch[scope][key] = cloneOptionValue(value);
+  }
+  // Mirror into legacy flat STATE.selectedOptions only when the key does not collide
+  // across multiple patches (preserving backward compatibility with saved configs/tests).
+  if (!isOptionKeySharedAcrossPatches(key)) {
+    if (!STATE.selectedOptions || typeof STATE.selectedOptions !== 'object') {
+      STATE.selectedOptions = {};
+    }
+    STATE.selectedOptions[key] = cloneOptionValue(value);
+  }
+}
+
+function hasPatchOptionOverride(patch, option) {
+  const override = getPatchOptionOverride(patch, option);
+  return override.found && !optionValuesEqual(override.value, option?.default);
+}
+
 function patchHasCustomizedOptions(patch) {
   return Array.isArray(patch?.options) && patch.options.some(option =>
-    Object.prototype.hasOwnProperty.call(STATE.selectedOptions, option.key)
-    && !optionValuesEqual(STATE.selectedOptions[option.key], option.default)
+    hasPatchOptionOverride(patch, option)
   );
 }
 
@@ -254,7 +332,7 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
       const matchesChoice = choices.some(item => String(item.value) === strVal);
       const showCustomInput = !matchesChoice && strVal !== '';
       return `<div class="option-combo-control" data-combo-key="${key}">
-        <select class="morphe-select option-combo-select" aria-label="Pilihan ${escapeHtml(option.title || option.key)}">
+        <select class="morphe-select option-combo-select" aria-label="Choice for ${escapeHtml(option.title || option.key)}">
           ${choices.map(item => {
             const val = String(item.value);
             return `<option value="${escapeHtml(val)}" ${strVal === val ? 'selected' : ''}>${escapeHtml(item.label)}</option>`;
@@ -369,11 +447,7 @@ async function openPatchOptionsModal(patch) {
   STATE.patchOptionFiles = {};
   STATE.patchOptionsDraft = {};
   (patch.options || []).forEach(option => {
-    STATE.patchOptionsDraft[option.key] = cloneOptionValue(
-      Object.prototype.hasOwnProperty.call(STATE.selectedOptions, option.key)
-        ? STATE.selectedOptions[option.key]
-        : option.default
-    );
+    STATE.patchOptionsDraft[option.key] = cloneOptionValue(getPatchOptionValue(patch, option));
   });
   const status = document.getElementById('patchOptionsSaveStatus');
   if (status) status.textContent = '';
@@ -525,7 +599,7 @@ function validatePatchOptionsDraft(patch) {
     if (option.required && !hasPendingFile && (value === null || value === undefined || String(value).trim() === '')) error = 'This value is required.';
     if (!error && (control === 'integer' || control === 'decimal') && value !== null && !Number.isFinite(value)) error = 'Enter a valid number.';
     if (!error && control === 'json' && value !== null && typeof value !== 'object') error = 'Invalid data format. Use valid JSON.';
-    if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
+    if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Use Android package format, e.g. app.example.youtube.';
     if (!error && control === 'color' && value && !/^#[0-9a-f]{6,8}$/i.test(String(value)) && !/^@[\w.:/-]+$/.test(String(value))) error = 'Use a hex color or Android resource reference.';
     card.classList.toggle('has-error', Boolean(error));
     if (message) {
@@ -571,7 +645,7 @@ async function savePatchOptionsModal() {
       STATE.patchOptionsDraft[key] = await uploadPatchOptionAsset(key, pending);
     }
     (patch.options || []).forEach(option => {
-      STATE.selectedOptions[option.key] = cloneOptionValue(STATE.patchOptionsDraft[option.key]);
+      setPatchOptionValue(patch, option.key, STATE.patchOptionsDraft[option.key]);
     });
     if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     const scrollRoot = document.getElementById('wizardPatchesScroll') || document.querySelector('.mode-curation-scroll');

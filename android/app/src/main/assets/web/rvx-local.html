@@ -11409,7 +11409,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.18</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.19</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -12062,6 +12062,7 @@ const STATE = {
   patches: [],
   selectedPatches: new Set(),
   selectedOptions: {},
+  selectedOptionsByPatch: {},
   goldenPreset: null,
   filterEnabledOnly: false,
   patchSearchQuery: '',
@@ -12606,6 +12607,7 @@ function resetSourcesToDefault() {
   STATE.showAllVersions = false;
   STATE.selectedPatches.clear();
   STATE.selectedOptions = {};
+  STATE.selectedOptionsByPatch = {};
   STATE.activePreset = '';
   if (typeof resetOtherVersionCatalog === 'function') resetOtherVersionCatalog();
   STATE.availableApps = getAllSupportedApps();
@@ -15679,15 +15681,8 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
   }
-  appPatches.forEach(p => {
-    if (Array.isArray(p.options)) {
-      p.options.forEach(opt => {
-        if (opt.key && opt.default !== undefined && STATE.selectedOptions[opt.key] === undefined) {
-          STATE.selectedOptions[opt.key] = opt.default;
-        }
-      });
-    }
-  });
+  // Do not pre-seed patch defaults into flat STATE.selectedOptions: different patches
+  // can share the same option key (e.g. `iconType`) with incompatible values.
   if (typeof restorePatchSelectionDraft === 'function') {
     restorePatchSelectionDraft(foundApp.packageName, STATE.currentSource);
   }
@@ -15770,8 +15765,14 @@ function applyGoldenPresetStateOnly() {
   if (config.options && typeof config.options === 'object') {
     Object.entries(config.options).forEach(([k, v]) => {
       if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const matchedPatch = STATE.patches.find(p => p.id === k || p.name === k);
         Object.entries(v).forEach(([optKey, optVal]) => {
-          STATE.selectedOptions[optKey] = optVal;
+          if (typeof setPatchOptionValue === 'function' && matchedPatch) {
+            setPatchOptionValue(matchedPatch, optKey, optVal);
+          } else {
+            STATE.selectedOptionsByPatch = STATE.selectedOptionsByPatch || {};
+            STATE.selectedOptionsByPatch[k] = { ...(STATE.selectedOptionsByPatch[k] || {}), [optKey]: optVal };
+          }
         });
       } else {
         STATE.selectedOptions[k] = v;
@@ -16278,10 +16279,88 @@ function optionValuesEqual(left, right) {
   return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 }
 
+function patchOptionScopeKey(patch) {
+  return String(patch?.id || patch?.name || '').trim();
+}
+
+function isOptionKeySharedAcrossPatches(key) {
+  if (!key || !Array.isArray(STATE.patches)) return false;
+  let count = 0;
+  for (const patch of STATE.patches) {
+    if (Array.isArray(patch?.options) && patch.options.some(opt => opt?.key === key)) {
+      count += 1;
+      if (count > 1) return true;
+    }
+  }
+  return false;
+}
+
+function optionMatchesDeclaredChoices(option, value) {
+  const choices = getPatchOptionChoices(option);
+  if (!choices.length) return true;
+  if (option?.allowsCustom === true && !isOptionKeySharedAcrossPatches(option?.key)) return true;
+  return choices.some(item => String(item.value) === String(value ?? ''));
+}
+
+function getPatchOptionOverride(patch, option) {
+  const key = option?.key;
+  if (!key) return { found: false, value: undefined };
+  const scope = patchOptionScopeKey(patch);
+  const byPatch = STATE.selectedOptionsByPatch;
+  if (scope && byPatch && typeof byPatch === 'object') {
+    const patchBucket = byPatch[scope] || (patch?.name && byPatch[patch.name]);
+    if (patchBucket && typeof patchBucket === 'object' && Object.prototype.hasOwnProperty.call(patchBucket, key)) {
+      return { found: true, value: patchBucket[key] };
+    }
+  }
+  const flat = STATE.selectedOptions;
+  if (flat && typeof flat === 'object' && Object.prototype.hasOwnProperty.call(flat, key)) {
+    const val = flat[key];
+    // Legacy flat maps cannot distinguish colliding option keys (e.g. `iconType`
+    // in both Shorts icon style = "cairo" and Overlay buttons = "rounded").
+    if (isOptionKeySharedAcrossPatches(key) && !optionMatchesDeclaredChoices(option, val)) {
+      return { found: false, value: undefined };
+    }
+    return { found: true, value: val };
+  }
+  return { found: false, value: undefined };
+}
+
+function getPatchOptionValue(patch, option) {
+  const override = getPatchOptionOverride(patch, option);
+  return override.found ? override.value : option?.default;
+}
+
+function setPatchOptionValue(patch, key, value) {
+  if (!key) return;
+  const scope = patchOptionScopeKey(patch);
+  if (scope) {
+    if (!STATE.selectedOptionsByPatch || typeof STATE.selectedOptionsByPatch !== 'object') {
+      STATE.selectedOptionsByPatch = {};
+    }
+    if (!STATE.selectedOptionsByPatch[scope] || typeof STATE.selectedOptionsByPatch[scope] !== 'object') {
+      STATE.selectedOptionsByPatch[scope] = {};
+    }
+    STATE.selectedOptionsByPatch[scope][key] = cloneOptionValue(value);
+  }
+  // Mirror into legacy flat STATE.selectedOptions only when the key does not collide
+  // across multiple patches (preserving backward compatibility with saved configs/tests).
+  if (!isOptionKeySharedAcrossPatches(key)) {
+    if (!STATE.selectedOptions || typeof STATE.selectedOptions !== 'object') {
+      STATE.selectedOptions = {};
+    }
+    STATE.selectedOptions[key] = cloneOptionValue(value);
+  }
+}
+
+function hasPatchOptionOverride(patch, option) {
+  const override = getPatchOptionOverride(patch, option);
+  return override.found && !optionValuesEqual(override.value, option?.default);
+}
+
 function patchHasCustomizedOptions(patch) {
   return Array.isArray(patch?.options) && patch.options.some(option =>
-    Object.prototype.hasOwnProperty.call(STATE.selectedOptions, option.key)
-    && !optionValuesEqual(STATE.selectedOptions[option.key], option.default)
+    hasPatchOptionOverride(patch, option)
   );
 }
 
@@ -16353,7 +16432,7 @@ function renderPatchOptionControl(patch, option, currentValue, control) {
       const matchesChoice = choices.some(item => String(item.value) === strVal);
       const showCustomInput = !matchesChoice && strVal !== '';
       return `<div class="option-combo-control" data-combo-key="${key}">
-        <select class="morphe-select option-combo-select" aria-label="Pilihan ${escapeHtml(option.title || option.key)}">
+        <select class="morphe-select option-combo-select" aria-label="Choice for ${escapeHtml(option.title || option.key)}">
           ${choices.map(item => {
             const val = String(item.value);
             return `<option value="${escapeHtml(val)}" ${strVal === val ? 'selected' : ''}>${escapeHtml(item.label)}</option>`;
@@ -16468,11 +16547,7 @@ async function openPatchOptionsModal(patch) {
   STATE.patchOptionFiles = {};
   STATE.patchOptionsDraft = {};
   (patch.options || []).forEach(option => {
-    STATE.patchOptionsDraft[option.key] = cloneOptionValue(
-      Object.prototype.hasOwnProperty.call(STATE.selectedOptions, option.key)
-        ? STATE.selectedOptions[option.key]
-        : option.default
-    );
+    STATE.patchOptionsDraft[option.key] = cloneOptionValue(getPatchOptionValue(patch, option));
   });
   const status = document.getElementById('patchOptionsSaveStatus');
   if (status) status.textContent = '';
@@ -16624,7 +16699,7 @@ function validatePatchOptionsDraft(patch) {
     if (option.required && !hasPendingFile && (value === null || value === undefined || String(value).trim() === '')) error = 'This value is required.';
     if (!error && (control === 'integer' || control === 'decimal') && value !== null && !Number.isFinite(value)) error = 'Enter a valid number.';
     if (!error && control === 'json' && value !== null && typeof value !== 'object') error = 'Invalid data format. Use valid JSON.';
-    if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Gunakan format package Android, misalnya app.example.youtube.';
+    if (!error && /packagename/i.test(option.key) && value && !isKnownChoice && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(String(value))) error = 'Use Android package format, e.g. app.example.youtube.';
     if (!error && control === 'color' && value && !/^#[0-9a-f]{6,8}$/i.test(String(value)) && !/^@[\w.:/-]+$/.test(String(value))) error = 'Use a hex color or Android resource reference.';
     card.classList.toggle('has-error', Boolean(error));
     if (message) {
@@ -16670,7 +16745,7 @@ async function savePatchOptionsModal() {
       STATE.patchOptionsDraft[key] = await uploadPatchOptionAsset(key, pending);
     }
     (patch.options || []).forEach(option => {
-      STATE.selectedOptions[option.key] = cloneOptionValue(STATE.patchOptionsDraft[option.key]);
+      setPatchOptionValue(patch, option.key, STATE.patchOptionsDraft[option.key]);
     });
     if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
     const scrollRoot = document.getElementById('wizardPatchesScroll') || document.querySelector('.mode-curation-scroll');
@@ -17276,7 +17351,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
           else card.classList.add('selected');
           syncAllSummaries();
           if (typeof showRvxToast === 'function') {
-            showRvxToast('GmsCore diaktifkan secara manual pada mode Root.');
+            showRvxToast('GmsCore enabled manually in Root mode.');
           }
         });
         return;
@@ -17327,7 +17402,7 @@ function syncAllSummaries() {
   setText('versionAppHeading', appName);
   setText('expertHeaderSource', `${srcName} Patches`);
   setText('expertCounterText', `${active}/${total}`);
-  setText('progressPatchRatio', `${active} patch`);
+  setText('progressPatchRatio', `${active} ${active === 1 ? 'patch' : 'patches'}`);
   setText('sourceSheetPatchCount', `${total} ›`);
 
   const headerEl = document.getElementById('morpheExpertHeader');
@@ -17434,13 +17509,28 @@ function createLocalPatchPayload() {
     STATE.patches.forEach(patch => {
       if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
       patch.options.forEach(opt => {
-        if (!opt?.key || STATE.selectedOptions?.[opt.key] === undefined) return;
+        if (!opt?.key) return;
+        const overridden = typeof hasPatchOptionOverride === 'function'
+          ? hasPatchOptionOverride(patch, opt)
+          : STATE.selectedOptions?.[opt.key] !== undefined;
+        if (!overridden) return;
+        const value = typeof getPatchOptionValue === 'function'
+          ? getPatchOptionValue(patch, opt)
+          : STATE.selectedOptions[opt.key];
+        if (value === undefined) return;
         reseamOptions.push({
           patch: patch.id || patch.name,
           key: opt.key,
-          value: STATE.selectedOptions[opt.key]
+          value
         });
       });
+    });
+  }
+  const safeFlatOptions = {};
+  if (STATE.selectedOptions && typeof STATE.selectedOptions === 'object') {
+    Object.entries(STATE.selectedOptions).forEach(([k, v]) => {
+      if (typeof isOptionKeySharedAcrossPatches === 'function' && isOptionKeySharedAcrossPatches(k)) return;
+      safeFlatOptions[k] = v;
     });
   }
   return {
@@ -17467,7 +17557,7 @@ function createLocalPatchPayload() {
     is_root: STATE.targetMode === 'root',
     included_patches: includedPatches,
     excluded_patches: allPatchNames.filter(name => !STATE.selectedPatches.has(name)),
-    options: STATE.selectedOptions,
+    options: safeFlatOptions,
     reseam_options: reseamOptions,
     download_plan_id: STATE.pendingDownloadPlan?.planId || null,
     workspace_location_id: STATE.storageSelection?.workspaceId || null,
@@ -17885,8 +17975,8 @@ function processPatchTelemetryEvent(line) {
     const total = Number(totalRaw) || 0;
     stats.total = Math.max(stats.total, total);
     document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
-    setText('telemetryCurrentPatch', `Memproses: ${shortId || id}`);
-    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    setText('telemetryCurrentPatch', `Processing: ${shortId || id}`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patches`);
     return true;
   }
 
@@ -17905,7 +17995,7 @@ function processPatchTelemetryEvent(line) {
     setText('telemetryFailedCount', String(stats.failed));
     const shortId = id.includes('.') ? id.split('.').pop() : id;
     setText('telemetryCurrentPatch', `${status === 'failed' ? '✗' : (status === 'applied' ? '✓' : '↷')} ${shortId || id}`);
-    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patches`);
     setLocalBuildProgress(pct, `Applying patches (${completed}/${Math.max(total, completed)})`);
     return true;
   }
@@ -18310,7 +18400,7 @@ function createWizardAppCard(app) {
     <div class="yt-card-text">
       <div style="display: flex; align-items: center; gap: 8px;">
         <h3 class="yt-card-title">${escapeHtml(app.name)}</h3>
-        ${isConfigured ? '<span class="badge-configured">Terkonfigurasi</span>' : ''}
+        ${isConfigured ? '<span class="badge-configured">Configured</span>' : ''}
       </div>
       <p class="yt-card-sub">${formatAppCoverage(app)}</p>
     </div>
@@ -18331,6 +18421,7 @@ function createWizardAppCard(app) {
     STATE.modeEditorExpanded = true;
     STATE.selectedPatches.clear();
     STATE.selectedOptions = {};
+    STATE.selectedOptionsByPatch = {};
     STATE.activePreset = '';
     selectApp(app.packageName, { renderLegacy: false });
     appGrid?.querySelectorAll('.morphe-app-card[role="radio"]').forEach(appCard => {
@@ -19138,7 +19229,7 @@ async function openWizardSourceDetails(source, returnFocus = null) {
   }
   if (engineBadge) {
     const engine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(source, getKnownLatestSourceRelease(source)) : 'morphe';
-    engineBadge.textContent = engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe';
+    engineBadge.textContent = engine === 'reseam' ? 'Reseam Engine' : 'Morphe Engine';
     engineBadge.classList.remove('hidden');
   }
   if (compatTitle) compatTitle.textContent = packageName ? `Compatibility for ${appDisplayName}` : 'Source patch coverage';
@@ -19204,7 +19295,7 @@ async function openWizardSourceDetails(source, returnFocus = null) {
 
     if (engineBadge) {
       const engine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(source, latest) : 'morphe';
-      engineBadge.textContent = engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe';
+      engineBadge.textContent = engine === 'reseam' ? 'Reseam Engine' : 'Morphe Engine';
     }
 
     notesChannel = (latest && !latest.prerelease) || (!dev && stable) ? 'stable' : 'dev';
@@ -20417,6 +20508,7 @@ function resetWizardSelections() {
   STATE.allManifestPatches = [];
   STATE.selectedPatches.clear();
   STATE.selectedOptions = {};
+  STATE.selectedOptionsByPatch = {};
   STATE.patchSearchQuery = '';
   STATE.patchListFilter = 'all';
   STATE.patchGroup = '';
@@ -20685,7 +20777,7 @@ async function refreshWizardStep() {
   button.disabled = true;
   button.classList.add('is-loading');
   button.setAttribute('aria-busy', 'true');
-  updateWizardRefreshStatus('Memperbarui…');
+  updateWizardRefreshStatus('Refreshing…');
 
   const snapshot = {
     source: STATE.currentSource,
@@ -20695,6 +20787,7 @@ async function refreshWizardStep() {
     external: STATE.selectedExternalVersion ? { ...STATE.selectedExternalVersion } : null,
     patches: new Set(STATE.selectedPatches),
     options: { ...STATE.selectedOptions },
+    optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -20756,6 +20849,15 @@ async function refreshWizardStep() {
         STATE.selectedPatches = new Set([...snapshot.patches].filter(name => names.has(name)));
         const optionKeys = new Set(STATE.patches.flatMap(patch => (patch.options || []).map(option => option.key).filter(Boolean)));
         STATE.selectedOptions = Object.fromEntries(Object.entries(snapshot.options).filter(([key]) => optionKeys.has(key)));
+        const nextByPatch = {};
+        Object.entries(snapshot.optionsByPatch || {}).forEach(([scope, bucket]) => {
+          const matchedPatch = STATE.patches.find(patch => (patch.id || patch.name) === scope || patch.name === scope);
+          if (!matchedPatch || !bucket || typeof bucket !== 'object') return;
+          const validKeys = new Set((matchedPatch.options || []).map(option => option.key).filter(Boolean));
+          const filtered = Object.fromEntries(Object.entries(bucket).filter(([key]) => validKeys.has(key)));
+          if (Object.keys(filtered).length) nextByPatch[matchedPatch.id || matchedPatch.name] = filtered;
+        });
+        STATE.selectedOptionsByPatch = nextByPatch;
         STATE.targetMode = snapshot.targetMode;
       }
 
@@ -20803,6 +20905,7 @@ async function refreshWizardStep() {
       STATE.selectedExternalVersion = snapshot.external;
       STATE.selectedPatches = snapshot.patches;
       STATE.selectedOptions = snapshot.options;
+      STATE.selectedOptionsByPatch = snapshot.optionsByPatch || {};
       STATE.targetMode = snapshot.targetMode;
       if (step === 2) renderWizardSourceStep();
       if (step === 3) renderWizardVersionStep();
@@ -20934,7 +21037,7 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     const allCount = versions.length + extraCount;
     inlineMeta.textContent = isAllTab && (activeQuery || allCount > versions.length)
       ? `${allCount} ${activeQuery ? 'matching' : 'known'} versions · ${totalPatches} patches`
-      : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} patch`;
+      : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} ${totalPatches === 1 ? 'patch' : 'patches'}`;
   }
 
   if (versions.length === 0 && !isAllTab) {
@@ -21284,13 +21387,13 @@ function renderWizardBuildStep() {
   setText('summaryRelease', `${release?.tag_name || STATE.patchTag || '—'}${release ? release.prerelease ? ' · Pre-release' : ' · Stable' : ''}`);
   setText('summaryMode', STATE.targetMode === 'root'
     ? 'Root · Magisk / KernelSU / APatch'
-    : STATE.targetMode === 'non-root' ? 'Non-root · APK mandiri' : '—');
+    : STATE.targetMode === 'non-root' ? 'Non-root · Standalone APK' : '—');
   const customOptCount = typeof patchHasCustomizedOptions === 'function'
     ? (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name) && patchHasCustomizedOptions(p)).length
     : 0;
   setText('summaryPatchesCount', `${STATE.selectedPatches.size} active${customOptCount ? ` · ${customOptCount} option(s) set` : ''}`);
   const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
-  setText('summaryEngineLabel', isReseamEngine ? 'Mesin Reseam' : 'Mesin Morphe');
+  setText('summaryEngineLabel', isReseamEngine ? 'Reseam Engine' : 'Morphe Engine');
   if (typeof getMorpheEngineSummaryText === 'function') {
     setText('summaryEngineConfig', getMorpheEngineSummaryText());
   }
@@ -21322,8 +21425,10 @@ function updateWizardBuildValidation(message = '') {
     const needsConsent = Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
     document.getElementById('unknownSizeConsent')?.classList.toggle('is-needs-consent', Boolean(configValid && availability.ready && !STATE.wizardReviewLoading && needsConsent));
     if (destEl) {
+      const plan = STATE.pendingDownloadPlan;
+      const needsDl = !plan || Number(plan.knownDownloadBytes || 0) > 0 || Number(plan.unknownSizeCount || 0) > 0;
       destEl.textContent = valid
-        ? 'Download resources & build APK'
+        ? (needsDl ? 'Download & build APK' : 'Build APK from cache')
         : needsConsent
           ? 'Agree to download notice above first'
           : STATE.wizardReviewLoading
@@ -21369,6 +21474,7 @@ function persistWizardConfiguration() {
     mode: STATE.targetMode,
     selectedPatches: Array.from(STATE.selectedPatches),
     selectedOptions: STATE.selectedOptions,
+    selectedOptionsByPatch: STATE.selectedOptionsByPatch || {},
     storageFolders: STATE.wizardStorageDraft,
     engineOptions: STATE.morpheEngineOptions
   });
@@ -22131,7 +22237,7 @@ function renderMorpheEnginePanel(container) {
       <!-- 03B: GITHUB UPDATE NOTIFICATIONS (Non-root, Optional per App) -->
       <section class="engine-section" aria-labelledby="headingEngineUpdateNotifier">
         <div class="engine-section-head">
-          <h4 id="headingEngineUpdateNotifier">Notifikasi Update GitHub</h4>
+          <h4 id="headingEngineUpdateNotifier">GitHub Update Notifier</h4>
           <p class="engine-subtext">Automatically check Non-root release updates via Atom/CDN (avoids GitHub rate limits).</p>
         </div>
         <div class="engine-group-card">
@@ -22139,8 +22245,8 @@ function renderMorpheEnginePanel(container) {
           <div class="engine-list-row engine-toggle-row">
             <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
               <div class="engine-radio-title-row">
-                <strong>Sertakan Notifikasi Update GitHub</strong>
-                <span class="engine-inline-pill">Opsional</span>
+                <strong>Include GitHub Update Notifier</strong>
+                <span class="engine-inline-pill">Optional</span>
               </div>
               <small>Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.</small>
             </label>
@@ -22198,7 +22304,7 @@ function renderMorpheEnginePanel(container) {
               <div class="engine-inline-panel">
                 <div class="engine-field-row">
                   <label class="engine-label" for="inputSecondaryBundle">
-                    <span>Bundle Patch Sekunder (Eksperimental)</span>
+                    <span>Secondary Patch Bundle (Experimental)</span>
                     <small class="engine-field-help">Path to an extra .mpp bundle file to load alongside.</small>
                   </label>
                   <input type="text" id="inputSecondaryBundle" class="morphe-input" placeholder="/sdcard/.../extra-patches.mpp" value="${escapeHtml(opts.secondaryBundlePath || '')}">
@@ -22362,7 +22468,7 @@ function bindMorpheEngineEvents(container) {
       refreshEngineSummaryUi(container);
       notifyEngineToast(toggleUpdateNotifier.checked
         ? `GitHub Update Notifications enabled for ${STATE.currentApp?.name || 'this app'}.`
-        : 'Notifikasi Update GitHub dinonaktifkan.');
+        : 'GitHub Update Notifier disabled.');
     };
   }
 
@@ -22989,12 +23095,20 @@ function exportCurrentPatchPreset() {
   (STATE.patches || []).forEach(patch => {
     if (Array.isArray(patch.options)) {
       patch.options.forEach(opt => {
-        if (STATE.selectedOptions && STATE.selectedOptions[opt.key] !== undefined) {
+        const overridden = typeof hasPatchOptionOverride === 'function'
+          ? hasPatchOptionOverride(patch, opt)
+          : (STATE.selectedOptions && STATE.selectedOptions[opt.key] !== undefined);
+        if (!overridden) return;
+        const val = typeof getPatchOptionValue === 'function'
+          ? getPatchOptionValue(patch, opt)
+          : STATE.selectedOptions[opt.key];
+        if (val !== undefined) {
           options.push({
             title: opt.title || opt.name || opt.key,
             patchName: patch.name,
+            patchId: patch.id || undefined,
             key: opt.key,
-            value: STATE.selectedOptions[opt.key]
+            value: val
           });
         }
       });
@@ -23022,7 +23136,7 @@ function exportCurrentPatchPreset() {
   URL.revokeObjectURL(url);
 
   if (typeof showRvxToast === 'function') {
-    showRvxToast(`Preset ${patches.length} patch diekspor (${sourceName}-${appName}-patches.json)`);
+    showRvxToast(`Exported ${patches.length} ${patches.length === 1 ? 'patch' : 'patches'} preset (${sourceName}-${appName}-patches.json)`);
   }
 }
 
@@ -23042,10 +23156,14 @@ function savePatchSelectionDraft() {
     if (!key || typeof RVX_STORAGE === 'undefined') return;
     const patches = Array.from(STATE.selectedPatches || []);
     const options = STATE.selectedOptions && typeof STATE.selectedOptions === 'object' ? { ...STATE.selectedOptions } : {};
-    if (patches.length === 0 && Object.keys(options).length === 0) return;
+    const optionsByPatch = STATE.selectedOptionsByPatch && typeof STATE.selectedOptionsByPatch === 'object'
+      ? JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch))
+      : {};
+    if (patches.length === 0 && Object.keys(options).length === 0 && Object.keys(optionsByPatch).length === 0) return;
     const payload = {
       patches,
       options,
+      optionsByPatch,
       activePreset: STATE.activePreset || '',
       includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
       updatedAt: Date.now()
@@ -23075,6 +23193,12 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     });
     if (draft.options && typeof draft.options === 'object') {
       STATE.selectedOptions = { ...(STATE.selectedOptions || {}), ...draft.options };
+    }
+    if (draft.optionsByPatch && typeof draft.optionsByPatch === 'object') {
+      STATE.selectedOptionsByPatch = {
+        ...(STATE.selectedOptionsByPatch || {}),
+        ...JSON.parse(JSON.stringify(draft.optionsByPatch))
+      };
     }
     if (typeof draft.includeUpdateNotifier === 'boolean' && STATE.morpheEngineOptions) {
       STATE.morpheEngineOptions.includeUpdateNotifier = draft.includeUpdateNotifier;
@@ -23157,8 +23281,15 @@ function applyPatchPresetData(presetArray) {
 
   if (Array.isArray(entry.options)) {
     if (!STATE.selectedOptions) STATE.selectedOptions = {};
+    if (!STATE.selectedOptionsByPatch) STATE.selectedOptionsByPatch = {};
     entry.options.forEach(opt => {
-      if (opt.key && opt.value !== undefined) {
+      if (!opt?.key || opt.value === undefined) return;
+      const matchedPatch = (STATE.patches || []).find(p =>
+        (opt.patchId && p.id === opt.patchId) || (opt.patchName && p.name === opt.patchName)
+      );
+      if (typeof setPatchOptionValue === 'function' && matchedPatch) {
+        setPatchOptionValue(matchedPatch, opt.key, opt.value);
+      } else {
         STATE.selectedOptions[opt.key] = opt.value;
       }
     });
@@ -23231,7 +23362,7 @@ function applyCuratedPreset(type) {
   }
   if (typeof showToast === 'function') {
     const label = type === 'minimal' ? 'Minimal' : type === 'power' ? 'Full' : 'Recommended';
-    showToast(`Preset diterapkan: ${label} (${STATE.selectedPatches.size} patch)`);
+    showToast(`Applied preset: ${label} (${STATE.selectedPatches.size} ${STATE.selectedPatches.size === 1 ? 'patch' : 'patches'})`);
   }
 }
 
@@ -23406,12 +23537,13 @@ function renderAppCardsWithConfigStatus() {
     card.setAttribute('aria-label', `Configure ${app.name}`);
 
     const statusBadge = isConfigured
-      ? `<span class="badge-configured">Terkonfigurasi</span>`
+      ? `<span class="badge-configured">Configured</span>`
       : `<span class="badge-needs-setup">+ Setup</span>`;
 
     const versionPrefix = app.recommendedVersion ? `v${app.recommendedVersion} • ` : '';
+    const countVal = savedConfig?.selectedPatches?.length || app.patchCount || 0;
     const subText = isConfigured
-      ? `v${savedConfig.targetVersion || app.recommendedVersion} • ${savedConfig.mode === 'root' ? 'Mode Root' : 'Non-Root'} (${savedConfig.selectedPatches?.length || app.patchCount} patch)`
+      ? `v${savedConfig.targetVersion || app.recommendedVersion} • ${savedConfig.mode === 'root' ? 'Root mode' : 'Non-Root'} (${countVal} ${countVal === 1 ? 'patch' : 'patches'})`
       : `${versionPrefix}${formatAppCoverage(app)}`;
 
     card.innerHTML = `
@@ -23521,6 +23653,11 @@ function applySavedAppConfig(config) {
   }
   if (config.selectedOptions) {
     STATE.selectedOptions = { ...config.selectedOptions };
+  }
+  if (config.selectedOptionsByPatch && typeof config.selectedOptionsByPatch === 'object') {
+    STATE.selectedOptionsByPatch = JSON.parse(JSON.stringify(config.selectedOptionsByPatch));
+  } else {
+    STATE.selectedOptionsByPatch = {};
   }
   if (config.storageFolders) {
     STATE.wizardStorageDraft = config.storageFolders;
@@ -25210,7 +25347,7 @@ function resetBuildDependencies() {
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('progressProcessTitle', 'Checking source readiness');
   setText('progressStateBadgeText', 'Checking');
-  setText('buildDependencyTitle', 'Kesiapan resource');
+  setText('buildDependencyTitle', 'Resource readiness');
   setText(
     'buildDependencyDetail',
     isReseam
@@ -25761,6 +25898,11 @@ function renderWizardResourcePlan(plan) {
     }
   }
   setText('downloadPlanTotal', formatReviewDownloadSummary(plan));
+  const startSub = document.querySelector?.('#btnWizardStartBuild .wizard-next-destination');
+  if (startSub && plan) {
+    const needsDl = Number(plan.knownDownloadBytes || 0) > 0 || Number(plan.unknownSizeCount || 0) > 0;
+    startSub.textContent = needsDl ? 'Download & build APK' : 'Build APK from cache';
+  }
   const warning = document.getElementById('downloadPlanWarning');
   warning.textContent = plan?.enoughStorage === false ? 'Insufficient storage space. Choose another folder or free up space.' : '';
   warning.classList.toggle('hidden', !warning.textContent);
@@ -25777,7 +25919,7 @@ async function prepareWizardReview() {
   document.getElementById('checkUnknownSizeConsent').checked = false;
   document.getElementById('unknownSizeConsent').classList.add('hidden');
   for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Not selected');
-  setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} fitur patch dipilih`);
+  setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} ${STATE.selectedPatches.size === 1 ? 'patch' : 'patches'} selected`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
   if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
   renderWizardReviewCompatAlert();

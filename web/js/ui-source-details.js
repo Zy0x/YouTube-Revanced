@@ -483,7 +483,7 @@ async function openWizardSourceDetails(source, returnFocus = null) {
   }
   if (engineBadge) {
     const engine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(source, getKnownLatestSourceRelease(source)) : 'morphe';
-    engineBadge.textContent = engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe';
+    engineBadge.textContent = engine === 'reseam' ? 'Reseam Engine' : 'Morphe Engine';
     engineBadge.classList.remove('hidden');
   }
   if (compatTitle) compatTitle.textContent = packageName ? `Compatibility for ${appDisplayName}` : 'Source patch coverage';
@@ -549,7 +549,7 @@ async function openWizardSourceDetails(source, returnFocus = null) {
 
     if (engineBadge) {
       const engine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(source, latest) : 'morphe';
-      engineBadge.textContent = engine === 'reseam' ? 'Mesin Reseam' : 'Mesin Morphe';
+      engineBadge.textContent = engine === 'reseam' ? 'Reseam Engine' : 'Morphe Engine';
     }
 
     notesChannel = (latest && !latest.prerelease) || (!dev && stable) ? 'stable' : 'dev';

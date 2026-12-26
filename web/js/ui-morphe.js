@@ -437,7 +437,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
           else card.classList.add('selected');
           syncAllSummaries();
           if (typeof showRvxToast === 'function') {
-            showRvxToast('GmsCore diaktifkan secara manual pada mode Root.');
+            showRvxToast('GmsCore enabled manually in Root mode.');
           }
         });
         return;
@@ -488,7 +488,7 @@ function syncAllSummaries() {
   setText('versionAppHeading', appName);
   setText('expertHeaderSource', `${srcName} Patches`);
   setText('expertCounterText', `${active}/${total}`);
-  setText('progressPatchRatio', `${active} patch`);
+  setText('progressPatchRatio', `${active} ${active === 1 ? 'patch' : 'patches'}`);
   setText('sourceSheetPatchCount', `${total} ›`);
 
   const headerEl = document.getElementById('morpheExpertHeader');
@@ -595,13 +595,28 @@ function createLocalPatchPayload() {
     STATE.patches.forEach(patch => {
       if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
       patch.options.forEach(opt => {
-        if (!opt?.key || STATE.selectedOptions?.[opt.key] === undefined) return;
+        if (!opt?.key) return;
+        const overridden = typeof hasPatchOptionOverride === 'function'
+          ? hasPatchOptionOverride(patch, opt)
+          : STATE.selectedOptions?.[opt.key] !== undefined;
+        if (!overridden) return;
+        const value = typeof getPatchOptionValue === 'function'
+          ? getPatchOptionValue(patch, opt)
+          : STATE.selectedOptions[opt.key];
+        if (value === undefined) return;
         reseamOptions.push({
           patch: patch.id || patch.name,
           key: opt.key,
-          value: STATE.selectedOptions[opt.key]
+          value
         });
       });
+    });
+  }
+  const safeFlatOptions = {};
+  if (STATE.selectedOptions && typeof STATE.selectedOptions === 'object') {
+    Object.entries(STATE.selectedOptions).forEach(([k, v]) => {
+      if (typeof isOptionKeySharedAcrossPatches === 'function' && isOptionKeySharedAcrossPatches(k)) return;
+      safeFlatOptions[k] = v;
     });
   }
   return {
@@ -628,7 +643,7 @@ function createLocalPatchPayload() {
     is_root: STATE.targetMode === 'root',
     included_patches: includedPatches,
     excluded_patches: allPatchNames.filter(name => !STATE.selectedPatches.has(name)),
-    options: STATE.selectedOptions,
+    options: safeFlatOptions,
     reseam_options: reseamOptions,
     download_plan_id: STATE.pendingDownloadPlan?.planId || null,
     workspace_location_id: STATE.storageSelection?.workspaceId || null,
@@ -1046,8 +1061,8 @@ function processPatchTelemetryEvent(line) {
     const total = Number(totalRaw) || 0;
     stats.total = Math.max(stats.total, total);
     document.getElementById('progressTelemetryRow')?.classList.remove('hidden');
-    setText('telemetryCurrentPatch', `Memproses: ${shortId || id}`);
-    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    setText('telemetryCurrentPatch', `Processing: ${shortId || id}`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patches`);
     return true;
   }
 
@@ -1066,7 +1081,7 @@ function processPatchTelemetryEvent(line) {
     setText('telemetryFailedCount', String(stats.failed));
     const shortId = id.includes('.') ? id.split('.').pop() : id;
     setText('telemetryCurrentPatch', `${status === 'failed' ? '✗' : (status === 'applied' ? '✓' : '↷')} ${shortId || id}`);
-    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patch`);
+    if (total > 0) setText('progressPatchRatio', `${completed}/${Math.max(total, completed)} patches`);
     setLocalBuildProgress(pct, `Applying patches (${completed}/${Math.max(total, completed)})`);
     return true;
   }

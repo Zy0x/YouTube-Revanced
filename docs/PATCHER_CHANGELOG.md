@@ -2,6 +2,20 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.20 (2026-12-26)
+- **Per-Patch Option Scoping (`overlayButtonsPatch` Fix), Stale Daemon Reaping & UI Localization Polish:**
+  - **Critical Fix (Cross-Patch Option Key Collision):** Scoped patch options per patch (`selectedOptionsByPatch`) across option editing, preset export/import, draft persistence, and payload generation instead of flattening all defaults into `STATE.selectedOptions`. Previously, `Shorts icon style`'s default `iconType = "cairo"` leaked into `Overlay buttons` (which only accepts `bold`, `rounded`, or `thin`), causing `overlayButtonsPatch` to skip its PNG drawables and fail with `drawable/playlist_repeat_button: @drawable/yt_outline_arrow_repeat_1_white_24 is not defined in the resource table`.
+  - **Host Option Validation (Defense-in-Depth):** Added allowed-value checks in `ReseamHostServer.parsePatchOptions` when a patch option specifies `validValues` or closed `presets` (`allowsCustom = false`), logging a warning and falling back to the patch default instead of crashing.
+  - **Stale Daemon Cleanup on App Upgrade:** `DaemonManager.startDaemon()` now reaps any orphaned `librvx_daemon.so` process for the same `modpath` left behind by a previous app version before spawning the new daemon, keeping the default port `8088` clean across updates.
+  - **English Localization & Copy Polish:** Translated remaining Indonesian strings (`Resource readiness`, `Resetting dependent patch(es)`, `patches selected`, `Choice for`, `Use Android package format`, `Applied preset`, `Refreshing…`, `Processing:`), pluralized `patch`/`patches` counters, and kept Step 8's start button subtitle compact and cache-aware (`Build APK from cache` / `Download & build APK`).
+
+## v2.2.19 (2026-12-26)
+- **Reseam Kotlin 2.5 ABI Fix (`NoSuchMethodError: PointMatch.invoke$default`), Unconditional TOFU Pinning & UI Polish:**
+  - **Critical Fix (`android/reseam-sdk/build.gradle`):** Restored `-jvm-default=no-compatibility` (reverted `-jvm-default=disable` introduced during the AGP 9.5.3 / Kotlin 2.5.0 toolchain migration) so `app.reseam.patch.PointMatch.invoke$default` and interface default methods match `.reseam` bundles (fixing `conversionContextPatch` failures on Root & Non-Root).
+  - **Unconditional TOFU Pinning:** Updated `ReseamHostServer` so Ed25519 signing keys are always verified and pinned in `reseam-trusted-keys.json` even when the upstream release manifest supplies `reseamPublicKey`.
+  - **Keystore `chown` Guard:** Guarded `ensure_private_file_for_app` to skip missing files (eliminating `chown: No such file or directory` noise before first-run key generation) and paths outside private app storage (protecting user-selected custom keystores).
+  - **English Localization & Review Polish:** Translated remaining Indonesian labels across Home/Wizard/Advanced Settings/Review resource rows (`Configured`, `Root mode`, `Reseam Engine`, `Patch bundle`, `Compatibility metadata`, `Final output`, `GitHub Update Notifier`), and made the Step 8 start button subtitle reflect cache readiness (`Build APK from cache` vs `Download & build APK`).
+
 ## v2.2.18 (2026-12-25)
 - **Security Hardening, Official Stock Verification, ABI Visibility & Reliability Polish:**
   - **Private Signing Keys:** Moved persistent `morphe.keystore` and Reseam `reseam.pk8`/`reseam.der` into private app storage (`filesDir/keystore/`, `0600`) with one-time migration from legacy shared paths, and eliminated `chmod 0444` world-readable permissions on signing keys (`chown` to app UID when running as root).

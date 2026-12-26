@@ -179,7 +179,7 @@ pub(crate) async fn validate_reseam_bundle(
                 .and_then(|b| b.get("problem"))
                 .and_then(|p| p.as_str())
             {
-                return Err(format!("Bundle .reseam bermasalah: {}", problem));
+                return Err(format!("Invalid .reseam bundle: {}", problem));
             }
         }
     }
@@ -545,6 +545,12 @@ fn ensure_world_readable_file(_path: &Path) {}
 #[cfg(unix)]
 fn ensure_private_file_for_app(path: &Path, owner_ref: &Path) {
     use std::os::unix::fs::PermissionsExt;
+    if !path.exists() {
+        return;
+    }
+    if !path.starts_with(owner_ref) {
+        return;
+    }
     let is_dir = path.is_dir();
     let mode = if is_dir { 0o700 } else { 0o600 };
     let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
@@ -738,7 +744,7 @@ async fn execute_reseam_via_android_host(
                                 .unwrap_or(0);
                             if count > 0 {
                                 state
-                                    .log(format!("↺ Mengatur ulang {} patch bergantung...", count));
+                                    .log(format!("↺ Resetting {} dependent patch(es)...", count));
                             }
                         }
                         "info" => {

@@ -31,6 +31,7 @@ function resetWizardSelections() {
   STATE.allManifestPatches = [];
   STATE.selectedPatches.clear();
   STATE.selectedOptions = {};
+  STATE.selectedOptionsByPatch = {};
   STATE.patchSearchQuery = '';
   STATE.patchListFilter = 'all';
   STATE.patchGroup = '';
@@ -299,7 +300,7 @@ async function refreshWizardStep() {
   button.disabled = true;
   button.classList.add('is-loading');
   button.setAttribute('aria-busy', 'true');
-  updateWizardRefreshStatus('Memperbarui…');
+  updateWizardRefreshStatus('Refreshing…');
 
   const snapshot = {
     source: STATE.currentSource,
@@ -309,6 +310,7 @@ async function refreshWizardStep() {
     external: STATE.selectedExternalVersion ? { ...STATE.selectedExternalVersion } : null,
     patches: new Set(STATE.selectedPatches),
     options: { ...STATE.selectedOptions },
+    optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -370,6 +372,15 @@ async function refreshWizardStep() {
         STATE.selectedPatches = new Set([...snapshot.patches].filter(name => names.has(name)));
         const optionKeys = new Set(STATE.patches.flatMap(patch => (patch.options || []).map(option => option.key).filter(Boolean)));
         STATE.selectedOptions = Object.fromEntries(Object.entries(snapshot.options).filter(([key]) => optionKeys.has(key)));
+        const nextByPatch = {};
+        Object.entries(snapshot.optionsByPatch || {}).forEach(([scope, bucket]) => {
+          const matchedPatch = STATE.patches.find(patch => (patch.id || patch.name) === scope || patch.name === scope);
+          if (!matchedPatch || !bucket || typeof bucket !== 'object') return;
+          const validKeys = new Set((matchedPatch.options || []).map(option => option.key).filter(Boolean));
+          const filtered = Object.fromEntries(Object.entries(bucket).filter(([key]) => validKeys.has(key)));
+          if (Object.keys(filtered).length) nextByPatch[matchedPatch.id || matchedPatch.name] = filtered;
+        });
+        STATE.selectedOptionsByPatch = nextByPatch;
         STATE.targetMode = snapshot.targetMode;
       }
 
@@ -417,6 +428,7 @@ async function refreshWizardStep() {
       STATE.selectedExternalVersion = snapshot.external;
       STATE.selectedPatches = snapshot.patches;
       STATE.selectedOptions = snapshot.options;
+      STATE.selectedOptionsByPatch = snapshot.optionsByPatch || {};
       STATE.targetMode = snapshot.targetMode;
       if (step === 2) renderWizardSourceStep();
       if (step === 3) renderWizardVersionStep();
@@ -548,7 +560,7 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
     const allCount = versions.length + extraCount;
     inlineMeta.textContent = isAllTab && (activeQuery || allCount > versions.length)
       ? `${allCount} ${activeQuery ? 'matching' : 'known'} versions · ${totalPatches} patches`
-      : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} patch`;
+      : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} ${totalPatches === 1 ? 'patch' : 'patches'}`;
   }
 
   if (versions.length === 0 && !isAllTab) {
@@ -898,13 +910,13 @@ function renderWizardBuildStep() {
   setText('summaryRelease', `${release?.tag_name || STATE.patchTag || '—'}${release ? release.prerelease ? ' · Pre-release' : ' · Stable' : ''}`);
   setText('summaryMode', STATE.targetMode === 'root'
     ? 'Root · Magisk / KernelSU / APatch'
-    : STATE.targetMode === 'non-root' ? 'Non-root · APK mandiri' : '—');
+    : STATE.targetMode === 'non-root' ? 'Non-root · Standalone APK' : '—');
   const customOptCount = typeof patchHasCustomizedOptions === 'function'
     ? (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name) && patchHasCustomizedOptions(p)).length
     : 0;
   setText('summaryPatchesCount', `${STATE.selectedPatches.size} active${customOptCount ? ` · ${customOptCount} option(s) set` : ''}`);
   const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
-  setText('summaryEngineLabel', isReseamEngine ? 'Mesin Reseam' : 'Mesin Morphe');
+  setText('summaryEngineLabel', isReseamEngine ? 'Reseam Engine' : 'Morphe Engine');
   if (typeof getMorpheEngineSummaryText === 'function') {
     setText('summaryEngineConfig', getMorpheEngineSummaryText());
   }
@@ -936,8 +948,10 @@ function updateWizardBuildValidation(message = '') {
     const needsConsent = Number(STATE.pendingDownloadPlan?.unknownSizeCount) > 0 && !document.getElementById('checkUnknownSizeConsent')?.checked;
     document.getElementById('unknownSizeConsent')?.classList.toggle('is-needs-consent', Boolean(configValid && availability.ready && !STATE.wizardReviewLoading && needsConsent));
     if (destEl) {
+      const plan = STATE.pendingDownloadPlan;
+      const needsDl = !plan || Number(plan.knownDownloadBytes || 0) > 0 || Number(plan.unknownSizeCount || 0) > 0;
       destEl.textContent = valid
-        ? 'Download resources & build APK'
+        ? (needsDl ? 'Download & build APK' : 'Build APK from cache')
         : needsConsent
           ? 'Agree to download notice above first'
           : STATE.wizardReviewLoading
@@ -983,6 +997,7 @@ function persistWizardConfiguration() {
     mode: STATE.targetMode,
     selectedPatches: Array.from(STATE.selectedPatches),
     selectedOptions: STATE.selectedOptions,
+    selectedOptionsByPatch: STATE.selectedOptionsByPatch || {},
     storageFolders: STATE.wizardStorageDraft,
     engineOptions: STATE.morpheEngineOptions
   });

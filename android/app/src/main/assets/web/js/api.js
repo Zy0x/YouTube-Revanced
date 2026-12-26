@@ -573,15 +573,8 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
   }
-  appPatches.forEach(p => {
-    if (Array.isArray(p.options)) {
-      p.options.forEach(opt => {
-        if (opt.key && opt.default !== undefined && STATE.selectedOptions[opt.key] === undefined) {
-          STATE.selectedOptions[opt.key] = opt.default;
-        }
-      });
-    }
-  });
+  // Do not pre-seed patch defaults into flat STATE.selectedOptions: different patches
+  // can share the same option key (e.g. `iconType`) with incompatible values.
   if (typeof restorePatchSelectionDraft === 'function') {
     restorePatchSelectionDraft(foundApp.packageName, STATE.currentSource);
   }
@@ -664,8 +657,14 @@ function applyGoldenPresetStateOnly() {
   if (config.options && typeof config.options === 'object') {
     Object.entries(config.options).forEach(([k, v]) => {
       if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const matchedPatch = STATE.patches.find(p => p.id === k || p.name === k);
         Object.entries(v).forEach(([optKey, optVal]) => {
-          STATE.selectedOptions[optKey] = optVal;
+          if (typeof setPatchOptionValue === 'function' && matchedPatch) {
+            setPatchOptionValue(matchedPatch, optKey, optVal);
+          } else {
+            STATE.selectedOptionsByPatch = STATE.selectedOptionsByPatch || {};
+            STATE.selectedOptionsByPatch[k] = { ...(STATE.selectedOptionsByPatch[k] || {}), [optKey]: optVal };
+          }
         });
       } else {
         STATE.selectedOptions[k] = v;

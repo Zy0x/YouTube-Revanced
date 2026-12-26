@@ -139,7 +139,7 @@ function resetBuildDependencies() {
   const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('progressProcessTitle', 'Checking source readiness');
   setText('progressStateBadgeText', 'Checking');
-  setText('buildDependencyTitle', 'Kesiapan resource');
+  setText('buildDependencyTitle', 'Resource readiness');
   setText(
     'buildDependencyDetail',
     isReseam
