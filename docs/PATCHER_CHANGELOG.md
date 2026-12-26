@@ -2,6 +2,12 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.29 (2026-12-27)
+- **Morphe CLI Option Scoping & Add-on Bundle Isolation + `360px` Mobile Polish:**
+  - **Per-Patch Morphe `-O` Ordering Fix:** Added `morphe_options` scoping so Morphe CLI v2.7+ receives each patch's `-O<key>=<value>` arguments immediately before its matching `-e <patch>` (preventing options from binding onto the last enabled patch in picocli repeating groups).
+  - **Update Notifier Bundle Isolation:** Moved the optional non-root `update-check.mpp` (`j-hc Update Check`) and secondary bundle `-p` groups after the primary bundle's `-d`/`-e`/`-O` flags so patch selections and options never spill across bundles.
+  - **Narrow Phone (`360px`) UI Polish:** Added the missing icon glyph to **Open Dashboard & Diagnostics**, kept Step 5 preset (`Recommended · 91`) and `With Options` filter pills comfortably padded on single lines, and trimmed narrow header status width so `RVext Patcher` stays readable.
+
 ## v2.2.28 (2026-12-26)
 - **Zero-Copy Reuse of Verified Imported Stock APKs in Automatic Mode:**
   - **Automatic Discovery of Captured APKs:** When `Automatic` stock mode runs (and `Re-download` is not toggled), the daemon now also checks `cache/stock/custom/` after strict manifest, clean-stock, and official-signer verification (`StockSourceKind::ImportedCustom`), reusing previously captured in-app browser/shared/custom APKs in place without duplicating 200+ MB on device storage.

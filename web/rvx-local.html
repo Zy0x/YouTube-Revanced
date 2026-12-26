@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.28
+   Version: 2.2.29
    ========================================================================== */
 
 /* ==========================================================================
@@ -10962,13 +10962,14 @@ button, a, label, [role="button"], [role="tab"], [role="radio"], [role="checkbox
 /* 6. Narrow-DPI phones (<= 380px logical width / high Display Size) */
 @media (max-width: 380px) {
   .wizard-top-bar { padding-left: 8px; padding-right: 8px; gap: 6px; }
-  .wizard-brand-title { font-size: clamp(14px, 4.2vw, 17px); }
+  .wizard-brand-title { font-size: clamp(13.5px, 4vw, 16px); white-space: nowrap; }
+  .wizard-refresh-status.is-visible { max-width: 52px; }
   .wizard-journey { gap: 4px; padding-left: 4px; padding-right: 4px; }
   .wizard-step-label { font-size: 10.5px; }
   .wizard-nav-actions { flex-wrap: wrap; gap: 6px; }
   .wizard-nav-actions .morphe-pill-btn { padding-left: 12px; padding-right: 12px; }
-  #wizardStep5 .patch-filter-btn,
-  #wizardStep5 .preset-pill-btn { padding-left: 10px; padding-right: 10px; font-size: 12px; }
+  #wizardStep5 .patch-filter-btn { padding-left: 8px; padding-right: 8px; font-size: 11.5px; white-space: nowrap; }
+  #wizardStep5 .preset-pill-btn { padding-left: 5px; padding-right: 5px; font-size: 11px; }
 }
 
 /* 7. Tablet, hybrid & 4K centered readability */
@@ -11105,7 +11106,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <button aria-label="Refresh this step" class="icon-circle-btn wizard-refresh-button" id="btnWizardStepRefresh" title="Refresh this step" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M5.7 9A7 7 0 0 1 18.4 6.6L20 11M4 13l1.6 4.4A7 7 0 0 0 18.3 15"/></svg></button>
       <button aria-controls="wizardHeaderMenu" aria-expanded="false" aria-label="Open menu" class="icon-circle-btn" id="btnWizardHeaderMenu" title="Menu" type="button"><svg fill="currentColor" height="19" viewbox="0 0 24 24" width="19"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
       <div class="wizard-header-menu hidden" id="wizardHeaderMenu" role="menu">
-       <button id="btnWizardOpenDashboard" role="menuitem" type="button"><span aria-hidden="true"></span> <span>Open Dashboard &amp; Diagnostics</span></button>
+       <button id="btnWizardOpenDashboard" role="menuitem" type="button"><span aria-hidden="true">▤</span> <span>Open Dashboard &amp; Diagnostics</span></button>
        <button id="btnOpenModuleMaker" role="menuitem" type="button"><span aria-hidden="true">⚙</span> <span>Module Maker (*-RVext)</span></button>
        <button id="btnWizardToggleUi" role="menuitem" type="button"><span aria-hidden="true">›_</span> <span>Open TUI View</span></button>
        <button id="btnDownloadSingleHtml" role="menuitem" type="button"><span aria-hidden="true">⇩</span> <span>Download Single-File WebUI</span></button>
@@ -11704,7 +11705,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.28</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.29</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -17842,27 +17843,34 @@ function createLocalPatchPayload() {
     })
     : Array.from(STATE.selectedPatches);
   const reseamOptions = [];
-  if (bundleFormat === 'reseam') {
-    STATE.patches.forEach(patch => {
-      if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
-      patch.options.forEach(opt => {
-        if (!opt?.key) return;
-        const overridden = typeof hasPatchOptionOverride === 'function'
-          ? hasPatchOptionOverride(patch, opt)
-          : STATE.selectedOptions?.[opt.key] !== undefined;
-        if (!overridden) return;
-        const value = typeof getPatchOptionValue === 'function'
-          ? getPatchOptionValue(patch, opt)
-          : STATE.selectedOptions[opt.key];
-        if (value === undefined) return;
+  const morpheOptions = [];
+  STATE.patches.forEach(patch => {
+    if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
+    patch.options.forEach(opt => {
+      if (!opt?.key) return;
+      const overridden = typeof hasPatchOptionOverride === 'function'
+        ? hasPatchOptionOverride(patch, opt)
+        : STATE.selectedOptions?.[opt.key] !== undefined;
+      if (!overridden) return;
+      const value = typeof getPatchOptionValue === 'function'
+        ? getPatchOptionValue(patch, opt)
+        : STATE.selectedOptions[opt.key];
+      if (value === undefined) return;
+      if (bundleFormat === 'reseam') {
         reseamOptions.push({
           patch: patch.id || patch.name,
           key: opt.key,
           value
         });
-      });
+      } else {
+        morpheOptions.push({
+          patch: patch.name,
+          key: opt.key,
+          value
+        });
+      }
     });
-  }
+  });
   const safeFlatOptions = {};
   if (STATE.selectedOptions && typeof STATE.selectedOptions === 'object') {
     Object.entries(STATE.selectedOptions).forEach(([k, v]) => {
@@ -17909,6 +17917,7 @@ function createLocalPatchPayload() {
     included_patches: includedPatches,
     excluded_patches: allPatchNames.filter(name => !STATE.selectedPatches.has(name)),
     options: safeFlatOptions,
+    morphe_options: bundleFormat !== 'reseam' ? morpheOptions : null,
     reseam_options: reseamOptions,
     download_plan_id: STATE.pendingDownloadPlan?.planId || null,
     workspace_location_id: STATE.storageSelection?.workspaceId || null,

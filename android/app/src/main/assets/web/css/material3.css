@@ -1202,13 +1202,14 @@ button, a, label, [role="button"], [role="tab"], [role="radio"], [role="checkbox
 /* 6. Narrow-DPI phones (<= 380px logical width / high Display Size) */
 @media (max-width: 380px) {
   .wizard-top-bar { padding-left: 8px; padding-right: 8px; gap: 6px; }
-  .wizard-brand-title { font-size: clamp(14px, 4.2vw, 17px); }
+  .wizard-brand-title { font-size: clamp(13.5px, 4vw, 16px); white-space: nowrap; }
+  .wizard-refresh-status.is-visible { max-width: 52px; }
   .wizard-journey { gap: 4px; padding-left: 4px; padding-right: 4px; }
   .wizard-step-label { font-size: 10.5px; }
   .wizard-nav-actions { flex-wrap: wrap; gap: 6px; }
   .wizard-nav-actions .morphe-pill-btn { padding-left: 12px; padding-right: 12px; }
-  #wizardStep5 .patch-filter-btn,
-  #wizardStep5 .preset-pill-btn { padding-left: 10px; padding-right: 10px; font-size: 12px; }
+  #wizardStep5 .patch-filter-btn { padding-left: 8px; padding-right: 8px; font-size: 11.5px; white-space: nowrap; }
+  #wizardStep5 .preset-pill-btn { padding-left: 5px; padding-right: 5px; font-size: 11px; }
 }
 
 /* 7. Tablet, hybrid & 4K centered readability */

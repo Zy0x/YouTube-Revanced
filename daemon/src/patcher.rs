@@ -85,6 +85,8 @@ pub struct PatchRequest {
     #[serde(default)]
     pub options: HashMap<String, serde_json::Value>,
     #[serde(default)]
+    pub morphe_options: Option<Vec<crate::reseam_runner::ReseamOptionEntry>>,
+    #[serde(default)]
     pub reseam_options: Vec<crate::reseam_runner::ReseamOptionEntry>,
     #[serde(default)]
     pub download_plan_id: Option<String>,
@@ -133,6 +135,7 @@ impl PatchRequest {
             "includedPatches": self.included_patches,
             "excludedPatches": self.excluded_patches,
             "options": options,
+            "morpheOptions": self.morphe_options,
             "reseamOptions": self.reseam_options,
             "morpheEngineOptions": self.morphe_engine_options,
             "inputApkPath": self.input_apk_path,
@@ -745,6 +748,110 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     Ok(())
 }
 
+fn format_morphe_option_arg(key: &str, value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Null => format!("-O{}", key),
+        serde_json::Value::String(text) => format!("-O{}={}", key, text),
+        serde_json::Value::Bool(boolean) => format!("-O{}={}", key, boolean),
+        serde_json::Value::Number(number) => format!("-O{}={}", key, number),
+        serde_json::Value::Array(items) => {
+            let values = items
+                .iter()
+                .map(|item| match item {
+                    serde_json::Value::String(text) => text.clone(),
+                    other => other.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("-O{}=[{}]", key, values)
+        }
+        serde_json::Value::Object(_) => format!("-O{}={}", key, value),
+    }
+}
+
+pub(crate) fn build_morphe_patch_group_args(
+    req: &PatchRequest,
+    patch_mpp: &Path,
+    addon_mpp: Option<&Path>,
+    secondary_mpp: Option<&Path>,
+) -> Vec<String> {
+    let mut args = Vec::new();
+    // Primary bundle group: keep all exclusions, per-patch -O options, and -e flags
+    // bound strictly to patch_mpp per Morphe CLI v2.7+ picocli grammar:
+    //   (-p=<bundle> [[[-O=<k=v>]... -e=<name>] [-d=<name>]]...)
+    args.push("-p".to_string());
+    args.push(patch_mpp.to_string_lossy().to_string());
+
+    for exc in &req.excluded_patches {
+        if !exc.trim().is_empty() {
+            args.push("-d".to_string());
+            args.push(exc.clone());
+        }
+    }
+
+    if let Some(scoped_options) = req.morphe_options.as_deref() {
+        for inc in &req.included_patches {
+            if inc.trim().is_empty() {
+                continue;
+            }
+            let mut matched: Vec<_> = scoped_options
+                .iter()
+                .filter(|entry| entry.patch.eq_ignore_ascii_case(inc))
+                .collect();
+            matched.sort_by(|left, right| left.key.cmp(&right.key));
+            for entry in matched {
+                if !entry.key.trim().is_empty() {
+                    args.push(format_morphe_option_arg(&entry.key, &entry.value));
+                }
+            }
+            args.push("-e".to_string());
+            args.push(inc.clone());
+        }
+    } else {
+        for inc in &req.included_patches {
+            if !inc.trim().is_empty() {
+                args.push("-e".to_string());
+                args.push(inc.clone());
+            }
+        }
+        let mut option_entries: Vec<_> = req.options.iter().collect();
+        option_entries.sort_by(|(left, _), (right, _)| left.cmp(right));
+        for (key, value) in option_entries {
+            args.push(format_morphe_option_arg(key, value));
+        }
+    }
+
+    if req.is_root {
+        for r_name in ["GmsCore support", "MicroG support", "Spoof signature"] {
+            if req
+                .included_patches
+                .iter()
+                .chain(&req.excluded_patches)
+                .any(|name| name == r_name)
+            {
+                args.push("-d".to_string());
+                args.push(r_name.to_string());
+            }
+        }
+    }
+
+    // Separate group for the optional non-root GitHub Update Notifier add-on so
+    // patch_mpp's -d/-e/-O flags never spill onto update-check.mpp.
+    if let Some(addon_path) = addon_mpp {
+        args.push("-p".to_string());
+        args.push(addon_path.to_string_lossy().to_string());
+        args.push("-e".to_string());
+        args.push("j-hc Update Check".to_string());
+    }
+
+    if let Some(sec_path) = secondary_mpp {
+        args.push("-p".to_string());
+        args.push(sec_path.to_string_lossy().to_string());
+    }
+
+    args
+}
+
 async fn execute_morphe_patch(
     state: &AppState,
     java_bin: &Path,
@@ -781,39 +888,39 @@ async fn execute_morphe_patch(
         args.push(format!("--striplibs={}", normalized_abis.join(",")));
     }
 
-    args.push("-p".to_string());
-    args.push(patch_mpp.to_string_lossy().to_string());
-
     let include_update_addon = should_include_update_notifier(req, false);
-    if include_update_addon {
+    let addon_mpp_path = if include_update_addon {
         let addon_path = build_dir.join("update-check.mpp");
         tokio::fs::write(&addon_path, EMBEDDED_UPDATE_CHECK_MPP)
             .await
             .map_err(|e| format!("Failed to prepare GitHub Update Notification bundle: {}", e))?;
         validate_downloaded_patch_bundle(&addon_path).await?;
-        args.push("-p".to_string());
-        args.push(addon_path.to_string_lossy().to_string());
-        args.push("-e".to_string());
-        args.push("j-hc Update Check".to_string());
         state.log("🔔 Including GitHub Update Notification add-on (j-hc Update Check)".to_string());
-    }
+        Some(addon_path)
+    } else {
+        None
+    };
 
-    if let Some(sec_path) = &engine_opts.secondary_bundle_path {
+    let secondary_mpp_path = if let Some(sec_path) = &engine_opts.secondary_bundle_path {
         let trimmed = sec_path.trim();
         if !trimmed.is_empty() {
             let sec_file = PathBuf::from(trimmed);
             if sec_file.exists() {
-                args.push("-p".to_string());
-                args.push(sec_file.to_string_lossy().to_string());
                 state.log(format!(
                     "📦 Added secondary patch bundle: {}",
                     sec_file.display()
                 ));
+                Some(sec_file)
             } else {
                 state.log(format!("⚠️ Secondary patch bundle not found: {}", trimmed));
+                None
             }
+        } else {
+            None
         }
-    }
+    } else {
+        None
+    };
 
     let mut created_persistent_ks: Option<PathBuf> = None;
     if engine_opts.unsigned {
@@ -865,56 +972,12 @@ async fn execute_morphe_patch(
     args.push("-o".to_string());
     args.push(output_apk.to_string_lossy().to_string());
 
-    for exc in &req.excluded_patches {
-        if !exc.trim().is_empty() {
-            args.push("-d".to_string());
-            args.push(exc.clone());
-        }
-    }
-    for inc in &req.included_patches {
-        if !inc.trim().is_empty() {
-            args.push("-e".to_string());
-            args.push(inc.clone());
-        }
-    }
-
-    let mut option_entries: Vec<_> = req.options.iter().collect();
-    option_entries.sort_by(|(left, _), (right, _)| left.cmp(right));
-    for (key, value) in option_entries {
-        let option_arg = match value {
-            serde_json::Value::Null => format!("-O{}", key),
-            serde_json::Value::String(text) => format!("-O{}={}", key, text),
-            serde_json::Value::Bool(boolean) => format!("-O{}={}", key, boolean),
-            serde_json::Value::Number(number) => format!("-O{}={}", key, number),
-            serde_json::Value::Array(items) => {
-                let values = items
-                    .iter()
-                    .map(|item| match item {
-                        serde_json::Value::String(text) => text.clone(),
-                        other => other.to_string(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",");
-                format!("-O{}=[{}]", key, values)
-            }
-            serde_json::Value::Object(_) => format!("-O{}={}", key, value),
-        };
-        args.push(option_arg);
-    }
-
-    if req.is_root {
-        for r_name in ["GmsCore support", "MicroG support", "Spoof signature"] {
-            if req
-                .included_patches
-                .iter()
-                .chain(&req.excluded_patches)
-                .any(|name| name == r_name)
-            {
-                args.push("-d".to_string());
-                args.push(r_name.to_string());
-            }
-        }
-    }
+    args.extend(build_morphe_patch_group_args(
+        req,
+        patch_mpp,
+        addon_mpp_path.as_deref(),
+        secondary_mpp_path.as_deref(),
+    ));
 
     args.push(stock_apk.to_string_lossy().to_string());
 
@@ -1209,5 +1272,50 @@ mod config_fingerprint_tests {
             version: request.target_version.clone(),
         };
         assert!(validate_patched_identity(&nonroot_identity, &request).is_ok());
+    }
+
+    #[test]
+    fn morphe_args_scope_options_before_patch_and_isolate_addon_bundle() {
+        let mut req = request();
+        req.is_root = false;
+        req.included_patches = vec!["Custom branding".into(), "Theme".into()];
+        req.excluded_patches = vec!["Unused patch".into()];
+        req.morphe_options = Some(vec![
+            crate::reseam_runner::ReseamOptionEntry {
+                patch: "Custom branding".into(),
+                key: "appName".into(),
+                value: serde_json::json!("X RVext"),
+            },
+            crate::reseam_runner::ReseamOptionEntry {
+                patch: "Theme".into(),
+                key: "darkColor".into(),
+                value: serde_json::json!("#000000"),
+            },
+        ]);
+        let args = super::build_morphe_patch_group_args(
+            &req,
+            std::path::Path::new("/ws/patches.mpp"),
+            Some(std::path::Path::new("/ws/update-check.mpp")),
+            None,
+        );
+        assert_eq!(
+            args,
+            vec![
+                "-p",
+                "/ws/patches.mpp",
+                "-d",
+                "Unused patch",
+                "-OappName=X RVext",
+                "-e",
+                "Custom branding",
+                "-OdarkColor=#000000",
+                "-e",
+                "Theme",
+                "-p",
+                "/ws/update-check.mpp",
+                "-e",
+                "j-hc Update Check",
+            ]
+        );
     }
 }

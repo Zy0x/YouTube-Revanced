@@ -600,27 +600,34 @@ function createLocalPatchPayload() {
     })
     : Array.from(STATE.selectedPatches);
   const reseamOptions = [];
-  if (bundleFormat === 'reseam') {
-    STATE.patches.forEach(patch => {
-      if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
-      patch.options.forEach(opt => {
-        if (!opt?.key) return;
-        const overridden = typeof hasPatchOptionOverride === 'function'
-          ? hasPatchOptionOverride(patch, opt)
-          : STATE.selectedOptions?.[opt.key] !== undefined;
-        if (!overridden) return;
-        const value = typeof getPatchOptionValue === 'function'
-          ? getPatchOptionValue(patch, opt)
-          : STATE.selectedOptions[opt.key];
-        if (value === undefined) return;
+  const morpheOptions = [];
+  STATE.patches.forEach(patch => {
+    if (!STATE.selectedPatches.has(patch.name) || !Array.isArray(patch.options)) return;
+    patch.options.forEach(opt => {
+      if (!opt?.key) return;
+      const overridden = typeof hasPatchOptionOverride === 'function'
+        ? hasPatchOptionOverride(patch, opt)
+        : STATE.selectedOptions?.[opt.key] !== undefined;
+      if (!overridden) return;
+      const value = typeof getPatchOptionValue === 'function'
+        ? getPatchOptionValue(patch, opt)
+        : STATE.selectedOptions[opt.key];
+      if (value === undefined) return;
+      if (bundleFormat === 'reseam') {
         reseamOptions.push({
           patch: patch.id || patch.name,
           key: opt.key,
           value
         });
-      });
+      } else {
+        morpheOptions.push({
+          patch: patch.name,
+          key: opt.key,
+          value
+        });
+      }
     });
-  }
+  });
   const safeFlatOptions = {};
   if (STATE.selectedOptions && typeof STATE.selectedOptions === 'object') {
     Object.entries(STATE.selectedOptions).forEach(([k, v]) => {
@@ -667,6 +674,7 @@ function createLocalPatchPayload() {
     included_patches: includedPatches,
     excluded_patches: allPatchNames.filter(name => !STATE.selectedPatches.has(name)),
     options: safeFlatOptions,
+    morphe_options: bundleFormat !== 'reseam' ? morpheOptions : null,
     reseam_options: reseamOptions,
     download_plan_id: STATE.pendingDownloadPlan?.planId || null,
     workspace_location_id: STATE.storageSelection?.workspaceId || null,

@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.28</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.29</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.28'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.29'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.28/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.28/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.29/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.29/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3088,4 +3088,22 @@ test('v2.2.26 in-app stock browser, auto-capture, Share/Open With intent, and St
 
   const wizardFlowJs2 = read('web/js/ui-wizard-flow.js');
   assert.match(wizardFlowJs2, /plan\?\.apkSource === 'imported'/);
+});
+
+test('v2.2.29 Morphe CLI per-patch -O ordering, update-check bundle isolation, and 360px polish', () => {
+  const patcherRs = read('daemon/src/patcher.rs');
+  assert.match(patcherRs, /pub\(crate\) fn build_morphe_patch_group_args/);
+  assert.match(patcherRs, /pub morphe_options: Option<Vec<crate::reseam_runner::ReseamOptionEntry>>/);
+  const addonIdx = patcherRs.indexOf('args.push("j-hc Update Check"');
+  const primaryExcIdx = patcherRs.indexOf('for exc in &req.excluded_patches');
+  assert.ok(primaryExcIdx > 0 && addonIdx > primaryExcIdx);
+
+  const morpheJs = read('web/js/ui-morphe.js');
+  assert.match(morpheJs, /morphe_options:\s*bundleFormat !== 'reseam' \? morpheOptions : null/);
+
+  const indexHtml = read('web/index.html');
+  assert.match(indexHtml, /btnWizardOpenDashboard[\s\S]*?▤[\s\S]*?Open Dashboard/);
+
+  const m3Css = read('web/css/material3.css');
+  assert.match(m3Css, /#wizardStep5 \.preset-pill-btn \{ padding-left: 5px; padding-right: 5px; font-size: 11px; \}/);
 });
