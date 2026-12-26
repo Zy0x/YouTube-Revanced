@@ -2,6 +2,12 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.26 (2026-12-26)
+- **Interactive In-App Browser with Auto-Capture, Open With / Share Import & FAB Polish:**
+  - **User-Controlled In-App Stock Browser (`StockBrowserActivity`):** When a mirror requires browser verification (e.g., APKMirror Cloudflare challenge), **Download in browser** opens the release page inside a visible, interactive in-app browser (toolbar with Close, Back, Reload, and External Browser; zero privileged JS bridges; HTTPS-only navigation; DPI & rotation safe). When you tap Download, the app captures the file directly into app cache, validates package/version/clean-stock signature via the local daemon, stores it in `cache/stock/custom/`, and returns straight to Step 8 ready to patch — with inline errors if the wrong variant is picked and automatic temp-file cleanup.
+  - **Open With / Share → RVext Patcher:** Added Android `ACTION_VIEW` and `ACTION_SEND` handlers for `.apk`, `.xapk`, `.apkm`, and `.apks` files so downloads from Chrome or any file manager can be sent straight into RVext Patcher (supporting both cold-start and warm-start delivery).
+  - **Step 8 FAB Clearance:** Increased bottom padding and adjusted the floating Back-to-Top button inset so resource badges stay clear when scrolled.
+
 ## v2.2.25 (2026-12-26)
 - **Live Non-Root Switch Fix & UI Polish:**
   - **Automatic Root ↔ Non-Root Daemon Switch:** `DaemonManager` now detects when root access is revoked or granted while a daemon instance is still alive, gracefully shuts down the stale daemon via the local session token (no root required to stop it), and respawns in the matching access mode.

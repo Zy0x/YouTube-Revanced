@@ -952,10 +952,11 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .wizard-apps-stage .wizard-pane-scrollable,
 .wizard-apps-stage .wizard-picker-body,
 .wizard-apps-stage .modal-tags-scroll-list { padding-bottom: 84px; }
+#wizardStep8 .wizard-pane-scrollable { padding-bottom: 108px; }
 .wizard-back-to-top-fab {
   position: absolute;
-  right: 6px;
-  bottom: 10px;
+  right: 12px;
+  bottom: 12px;
   z-index: 8;
   display: grid;
   width: 44px;

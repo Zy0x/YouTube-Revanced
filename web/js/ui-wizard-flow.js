@@ -328,12 +328,53 @@ function getCleanInstalledStockPath(packageName, targetVersion) {
 
 function openExternalStockUrl(url) {
   if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return;
-  if (window.RVXNativeBridge?.openBrowser) {
+  if (window.RVXNativeBridge?.openStockBrowser) {
+    window.RVXNativeBridge.openStockBrowser(
+      url,
+      STATE.currentApp?.packageName || '',
+      STATE.currentVersion || ''
+    );
+  } else if (window.RVXNativeBridge?.openBrowser) {
     window.RVXNativeBridge.openBrowser(url);
   } else {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
+
+function applyImportedCustomStock(result, { fromShare = false } = {}) {
+  if (!result || typeof result !== 'object') return;
+  if (result.error) {
+    if (typeof showRvxToast === 'function') showRvxToast(`${fromShare ? 'Shared' : 'Downloaded'} APK rejected: ${result.error}`);
+    return;
+  }
+  if (!result.path || !result.packageName || !result.version) return;
+  const displayName = result.displayName || String(result.path).split('/').pop() || 'stock.apk';
+  const matchesCurrent = STATE.currentApp?.packageName === result.packageName && STATE.currentVersion === result.version;
+  STATE.customStockApk = {
+    path: result.path,
+    name: displayName,
+    packageName: result.packageName,
+    version: result.version,
+    size: Number(result.size || 0)
+  };
+  if (fromShare && !matchesCurrent) {
+    if (typeof showRvxToast === 'function') {
+      showRvxToast(`Shared clean APK saved (${result.packageName} v${result.version}). Select matching app & version to patch.`);
+    }
+    return;
+  }
+  STATE.stockApkMode = 'custom';
+  STATE.forceRedownloadStock = false;
+  if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
+  if (typeof showRvxToast === 'function') showRvxToast(`Clean stock APK captured & verified: ${displayName}`);
+  if (typeof switchScreen === 'function') switchScreen('wizard');
+  if (typeof goToWizardStep === 'function') goToWizardStep(8);
+  renderStockApkControl(null);
+  prepareWizardReview();
+}
+
+window.rvxOnNativeStockImported = result => applyImportedCustomStock(result, { fromShare: false });
+window.rvxOnNativeStockShared = result => applyImportedCustomStock(result, { fromShare: true });
 
 function renderStockApkControl(plan) {
   const control = document.getElementById('stockApkSourceControl');
@@ -415,7 +456,7 @@ function renderStockApkControl(plan) {
       btnOpenManual.classList.remove('hidden');
       if (btnOpenManual.dataset) btnOpenManual.dataset.url = plan.manualDownloadUrl;
     }
-    if (note) note.textContent = 'No direct mirror matched this version (older releases or browser-verified mirrors). Download in browser and switch to Custom file, or choose a newer version.';
+    if (note) note.textContent = 'This version needs browser verification (or is older than APKPure mirrors). Tap Download in browser — captured APKs return here ready to patch.';
   } else {
     btnRedownload?.classList.add('hidden');
     btnCancelRedownload?.classList.add('hidden');
@@ -706,4 +747,13 @@ function initWizardFlowUI() {
   document.getElementById('btnUseStorageFolder').addEventListener('click', useSelectedStorageFolder);
   for (const id of ['btnCloseStorageBrowser', 'btnCancelStorageBrowser']) document.getElementById(id).addEventListener('click', closeStorageBrowser);
   document.getElementById('storageBrowserModal').addEventListener('click', event => { if (event.target.id === 'storageBrowserModal') closeStorageBrowser(); });
+  if (window.RVXNativeBridge?.consumePendingSharedStockResult) {
+    try {
+      const pendingRaw = window.RVXNativeBridge.consumePendingSharedStockResult();
+      if (pendingRaw) {
+        const parsed = JSON.parse(pendingRaw);
+        applyImportedCustomStock(parsed, { fromShare: Boolean(parsed?.shared) });
+      }
+    } catch (_) {}
+  }
 }

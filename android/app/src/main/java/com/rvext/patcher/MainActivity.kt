@@ -7,6 +7,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 import android.view.View
 import android.view.Gravity
 import android.view.animation.PathInterpolator
@@ -52,6 +60,24 @@ class MainActivity : AppCompatActivity() {
     private var firstWebPageReady = false
     private var awaitingStoragePermission = false
     private var lastKnownStoragePermission = false
+    @Volatile private var pendingSharedStockResultJson: String? = null
+    private val sharedImportClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .build()
+
+    private val stockBrowserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val raw = result.data?.getStringExtra(StockBrowserActivity.EXTRA_RESULT_JSON) ?: return@registerForActivityResult
+        if (::webView.isInitialized && firstWebPageReady) {
+            webView.evaluateJavascript("window.rvxOnNativeStockImported?.($raw);", null)
+        } else {
+            pendingSharedStockResultJson = raw
+        }
+    }
 
     private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode != InstallCapabilities.SHIZUKU_PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
@@ -148,7 +174,130 @@ class MainActivity : AppCompatActivity() {
         setupLayout()
         setupWebView()
         setupBackHandler()
+        handleIncomingStockIntent(intent)
         bootDaemonWithRetry()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingStockIntent(intent)
+    }
+
+    private fun handleIncomingStockIntent(incoming: Intent?) {
+        if (incoming == null) return
+        val uri: Uri = when (incoming.action) {
+            Intent.ACTION_VIEW -> incoming.data
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                incoming.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            else -> null
+        } ?: return
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme != "content" && scheme != "file") return
+        if (scheme == "file") {
+            val filePath = uri.path ?: return
+            val f = try { File(filePath).canonicalFile } catch (_: Exception) { return }
+            if (!f.isFile || !isAllowedUserPath(f)) return
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val displayName = resolveDisplayName(uri)
+            val ext = displayName.substringAfterLast('.', "").lowercase()
+                .takeIf { it in setOf("apk", "xapk", "apkm", "apks") } ?: "apk"
+            val tempFile = File(cacheDir, "shared-stock-${System.currentTimeMillis()}.$ext")
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(tempFile).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var written = 0L
+                        while (true) {
+                            val r = input.read(buf)
+                            if (r < 0) break
+                            written += r
+                            if (written > 1_500_000_000L) {
+                                throw IllegalStateException("Shared file exceeds the 1.5 GB safety limit.")
+                            }
+                            out.write(buf, 0, r)
+                        }
+                        if (written <= 0L) throw IllegalStateException("Shared file is empty.")
+                    }
+                } ?: throw IllegalStateException("Could not open shared file.")
+
+                // Wait briefly for daemon boot on cold start.
+                var attempts = 0
+                while (!daemonManager.isDaemonAlive() && attempts < 30) {
+                    kotlinx.coroutines.delay(400)
+                    attempts++
+                }
+                val tokenFile = File(filesDir, ".daemon_token")
+                val token = if (tokenFile.isFile) tokenFile.readText().trim() else ""
+                if (token.isEmpty()) throw IllegalStateException("Local helper session not ready.")
+
+                val mediaType = (if (ext == "apk") "application/vnd.android.package-archive" else "application/octet-stream").toMediaTypeOrNull()
+                val body = MultipartBody.Builder()
+                    .setType(MultipartBody.FORM)
+                    .addFormDataPart("kind", "custom")
+                    .addFormDataPart("file", displayName, tempFile.asRequestBody(mediaType))
+                    .build()
+                val req = Request.Builder()
+                    .url("${daemonManager.baseUrl}/api/v1/downloads/import-apk")
+                    .header("x-rvx-token", token)
+                    .post(body)
+                    .build()
+                val resultJson = sharedImportClient.newCall(req).execute().use { res ->
+                    val raw = res.body?.string().orEmpty()
+                    val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                    if (!res.isSuccessful) {
+                        throw IllegalStateException(json.optString("error").ifBlank { "HTTP ${res.code}" })
+                    }
+                    json.put("displayName", displayName).put("shared", true)
+                }
+                deliverSharedStockResult(resultJson.toString())
+            } catch (e: Exception) {
+                val errJson = JSONObject()
+                    .put("error", e.message ?: "Failed to import shared APK.")
+                    .put("displayName", displayName)
+                    .put("shared", true)
+                    .toString()
+                deliverSharedStockResult(errJson)
+            } finally {
+                try { tempFile.delete() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String {
+        if (uri.scheme == "content") {
+            try {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val name = cursor.getString(0)
+                        if (!name.isNullOrBlank()) {
+                            return name.replace(Regex("""[\\/:*?"<>|\r\n]+"""), "_").take(120)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return (uri.lastPathSegment ?: "shared.apk")
+            .substringAfterLast('/')
+            .replace(Regex("""[\\/:*?"<>|\r\n]+"""), "_")
+            .take(120)
+            .ifBlank { "shared.apk" }
+    }
+
+    private fun deliverSharedStockResult(json: String) {
+        runOnUiThread {
+            if (::webView.isInitialized && firstWebPageReady) {
+                webView.evaluateJavascript("window.rvxOnNativeStockShared?.($json);", null)
+            } else {
+                pendingSharedStockResultJson = json
+            }
+        }
     }
 
     private fun bootDaemonWithRetry() {
@@ -351,6 +500,15 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 firstWebPageReady = true
                 hideSplashWhenReady()
+                val pending = pendingSharedStockResultJson
+                if (pending != null) {
+                    view?.postDelayed({
+                        val current = pendingSharedStockResultJson ?: return@postDelayed
+                        pendingSharedStockResultJson = null
+                        val fn = if (current.contains("\"shared\":true")) "rvxOnNativeStockShared" else "rvxOnNativeStockImported"
+                        view.evaluateJavascript("window.$fn?.($current);", null)
+                    }, 350L)
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -952,6 +1110,32 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity, "Failed to open link: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun openStockBrowser(url: String, packageName: String, targetVersion: String) {
+            val safe = url.trim()
+            if (!safe.startsWith("https://", ignoreCase = true)) return
+            runOnUiThread {
+                try {
+                    val intent = Intent(this@MainActivity, StockBrowserActivity::class.java).apply {
+                        putExtra(StockBrowserActivity.EXTRA_URL, safe)
+                        putExtra(StockBrowserActivity.EXTRA_PACKAGE_NAME, packageName.trim())
+                        putExtra(StockBrowserActivity.EXTRA_TARGET_VERSION, targetVersion.trim())
+                        putExtra(StockBrowserActivity.EXTRA_DAEMON_BASE_URL, daemonManager.baseUrl)
+                    }
+                    stockBrowserLauncher.launch(intent)
+                } catch (e: Exception) {
+                    openBrowser(safe)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun consumePendingSharedStockResult(): String {
+            val value = pendingSharedStockResultJson ?: return ""
+            pendingSharedStockResultJson = null
+            return value
         }
 
         @JavascriptInterface

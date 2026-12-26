@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.25</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.26</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.25'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.26'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.25/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.25/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.26/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.26/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3050,4 +3050,32 @@ test('v2.2.25 live non-root fixes: daemon root/non-root hot-switch, accurate lab
 
   const baseCss = read('web/css/base.css');
   assert.match(baseCss, /bottom:\s*calc\(96px \+ env\(safe-area-inset-bottom/);
+});
+
+test('v2.2.26 in-app stock browser, auto-capture, Share/Open With intent, and Step 8 FAB clearance', () => {
+  const browserKt = read('android/app/src/main/java/com/rvext/patcher/StockBrowserActivity.kt');
+  assert.match(browserKt, /setDownloadListener/);
+  assert.match(browserKt, /allowFileAccess = false/);
+  assert.match(browserKt, /\/api\/v1\/downloads\/import-apk/);
+  assert.doesNotMatch(browserKt, /addJavascriptInterface/);
+
+  const manifestXml = read('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifestXml, /android:name="\.StockBrowserActivity"/);
+  assert.match(manifestXml, /android:launchMode="singleTask"/);
+  assert.match(manifestXml, /android\.intent\.action\.SEND/);
+  assert.match(manifestXml, /application\/vnd\.android\.package-archive/);
+
+  const mainKt = read('android/app/src/main/java/com/rvext/patcher/MainActivity.kt');
+  assert.match(mainKt, /fun openStockBrowser/);
+  assert.match(mainKt, /fun consumePendingSharedStockResult/);
+  assert.match(mainKt, /handleIncomingStockIntent/);
+
+  const wizardFlowJs = read('web/js/ui-wizard-flow.js');
+  assert.match(wizardFlowJs, /openStockBrowser/);
+  assert.match(wizardFlowJs, /window\.rvxOnNativeStockImported/);
+  assert.match(wizardFlowJs, /window\.rvxOnNativeStockShared/);
+  assert.match(wizardFlowJs, /consumePendingSharedStockResult/);
+
+  const m3Css = read('web/css/material3.css');
+  assert.match(m3Css, /#wizardStep8 \.wizard-pane-scrollable \{ padding-bottom: 108px; \}/);
 });
