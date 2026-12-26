@@ -140,7 +140,8 @@ impl PatchRequest {
         let bytes = serde_json::to_vec(&canonical).map_err(|e| e.to_string())?;
         let mut hasher = Sha256::new();
         hasher.update(bytes);
-        Ok(format!("{:x}", hasher.finalize()))
+        let digest = hasher.finalize();
+        Ok(digest.iter().map(|b| format!("{:02x}", b)).collect())
     }
 }
 

@@ -2,6 +2,12 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.22 (2026-12-26)
+- **Full Dependency & Toolchain Upgrade (Android Catalog, Rust Crates & NDK r30 LTS):**
+  - **Android Dependencies & Portable Version Catalog:** Added `android/gradle/libs.versions.toml` (aligned with `AGP 9.5.3` / `Kotlin 2.5.0`) and upgraded all libraries to latest stable: `core-ktx 1.20.0`, `appcompat 1.8.0`, `lifecycle-runtime-ktx 2.11.1`, `webkit 1.18.0`, `material 1.14.0`, `kotlinx-coroutines-android 1.11.0`, `okhttp 5.5.1`, `apksig 9.5.3`, and `shizuku 13.1.5`.
+  - **Rust Daemon Crates:** Upgraded `axum 0.8.9`, `tower-http 0.7.1`, `rust-embed 8.14.0`, `zip 9.10.1`, `sha2 0.11.3`, `getrandom 0.4.4`, `clap 4.6.x`, `flate2 1.1.x`, `tar 0.4.47`, `tracing 0.1.45`, `tokio-stream 0.1.19`, and `anyhow 1.0.105` (adapted `getrandom::fill`, `zip` `Result<Cow<str>, ZipError>` entry names, and `sha2 0.11` hex formatting). Kept `reqwest 0.12` (`rustls-tls` / `ring`) intentionally because `reqwest 0.13` mandates `rustls-platform-verifier` (JVM JNI init) and `aws-lc-sys`/`cmake`, whereas the standalone daemon runs without a JVM.
+  - **Build Script Defaults & NDK:** Updated `build-android-release.ps1` and `build-reseam-cli.ps1` to default to `JDK 25` and Gradle `9.9.4` (with fallback), and installed Android NDK `30.0.16248370` (r30 LTS) alongside `r27`.
+
 ## v2.2.21 (2026-12-26)
 - **Root-to-Non-Root File Ownership Healing, Closed Preset Guard & Progress Screen Polish:**
   - **Root → Non-Root Transition Fix:** Added `ensure_app_owned_path` across `patcher.rs` (`files/app/` & staged Root APK), `release_cache.rs` (`files/cache/*.json`), and `DaemonManager.healAppDirOwnershipIfRoot` so files written while running with Root never lock out a later non-root daemon (`u0_a438`) with `Permission denied`.

@@ -13,7 +13,10 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 if (-not $AndroidSdk) { $AndroidSdk = $env:ANDROID_HOME }
 if (-not $AndroidSdk) { throw 'Set ANDROID_SDK_ROOT or pass -AndroidSdk.' }
 $toolchains = Split-Path $AndroidSdk -Parent
-if (-not $JavaHome) { $JavaHome = Join-Path $toolchains 'jdk-17' }
+if (-not $JavaHome) {
+    $jdk25 = Join-Path $toolchains 'jdk-25'
+    $JavaHome = if (Test-Path -LiteralPath (Join-Path $jdk25 'bin/java.exe')) { $jdk25 } else { Join-Path $toolchains 'jdk-17' }
+}
 $env:JAVA_HOME = $JavaHome
 $env:ANDROID_SDK_ROOT = $AndroidSdk
 $env:ANDROID_HOME = $AndroidSdk

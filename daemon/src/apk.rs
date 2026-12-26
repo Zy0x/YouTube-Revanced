@@ -223,8 +223,12 @@ fn find_base_entry_name<R: std::io::Read + std::io::Seek>(
     let mut apk_names = Vec::new();
     for i in 0..zip.len() {
         if let Ok(entry) = zip.by_index(i) {
-            if !entry.is_dir() && entry.name().to_ascii_lowercase().ends_with(".apk") {
-                apk_names.push(entry.name().to_string());
+            if !entry.is_dir() {
+                if let Ok(name) = entry.name() {
+                    if name.to_ascii_lowercase().ends_with(".apk") {
+                        apk_names.push(name.into_owned());
+                    }
+                }
             }
         }
     }
@@ -321,7 +325,10 @@ pub fn prepare_reseam_split_inputs(
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_string();
+        let Ok(name_cow) = entry.name() else {
+            continue;
+        };
+        let name = name_cow.into_owned();
         if !name.to_ascii_lowercase().ends_with(".apk") {
             continue;
         }
@@ -383,14 +390,17 @@ pub fn detect_patched_apk_marker_in_zip<R: Read + std::io::Seek>(
         let Ok(entry) = zip.by_index_raw(i) else {
             continue;
         };
-        let lower = entry.name().to_ascii_lowercase();
+        let Ok(name_cow) = entry.name() else {
+            continue;
+        };
+        let lower = name_cow.to_ascii_lowercase();
         for marker in MARKERS {
             if lower.starts_with(marker) {
                 return Some((*marker).trim_end_matches('/').to_string());
             }
         }
         if lower.contains("revanced-integrations") || lower.contains("morphe-extensions") {
-            return Some(entry.name().to_string());
+            return Some(name_cow.into_owned());
         }
     }
     None
@@ -541,7 +551,9 @@ pub fn inspect_apk_abis(path: &Path) -> Vec<String> {
         let Ok(entry) = zip.by_index_raw(i) else {
             continue;
         };
-        let name = entry.name();
+        let Ok(name) = entry.name() else {
+            continue;
+        };
         if let Some(rest) = name.strip_prefix("lib/") {
             if let Some((abi, file_name)) = rest.split_once('/') {
                 if !abi.is_empty() && file_name.ends_with(".so") {
@@ -584,7 +596,10 @@ pub fn detect_patched_apk_marker(path: &Path) -> Option<String> {
             let Ok(entry) = zip.by_index_raw(i) else {
                 continue;
             };
-            entry.name().to_ascii_lowercase()
+            let Ok(raw_name) = entry.name() else {
+                continue;
+            };
+            raw_name.to_ascii_lowercase()
         };
         if !name.ends_with(".apk") || (name.contains('/') && !name.starts_with("base")) {
             continue;

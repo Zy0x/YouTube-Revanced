@@ -24,8 +24,8 @@ android {
         applicationId providers.gradleProperty('rvxApplicationId').getOrElse('com.rvext.patcher')
         minSdk 26
         targetSdk 34
-        versionCode 20261277
-        versionName "2.2.21"
+        versionCode 20261278
+        versionName "2.2.22"
         manifestPlaceholders = [appLabel: providers.gradleProperty('rvxAppLabel').getOrElse('RVext Patcher')]
         buildConfigField 'boolean', 'PREFER_ROOT', providers.gradleProperty('rvxPreferRoot').getOrElse('true').toBoolean().toString()
 
@@ -79,14 +79,14 @@ android {
 
 dependencies {
     implementation project(':reseam-sdk')
-    implementation 'androidx.core:core-ktx:1.12.0'
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
-    implementation 'androidx.webkit:webkit:1.10.0'
-    implementation 'com.google.android.material:material:1.11.0'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'dev.rikka.shizuku:api:13.1.5'
-    implementation 'dev.rikka.shizuku:provider:13.1.5'
-    implementation 'com.android.tools.build:apksig:8.2.2'
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.lifecycle.runtime.ktx
+    implementation libs.androidx.webkit
+    implementation libs.google.material
+    implementation libs.kotlinx.coroutines.android
+    implementation libs.okhttp
+    implementation libs.shizuku.api
+    implementation libs.shizuku.provider
+    implementation libs.apksig
 }

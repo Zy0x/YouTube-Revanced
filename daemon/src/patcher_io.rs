@@ -58,7 +58,8 @@ pub(crate) async fn sha256_file(path: &Path) -> Result<String, String> {
         }
         hasher.update(&buffer[..read]);
     }
-    Ok(format!("{:x}", hasher.finalize()))
+    let digest = hasher.finalize();
+    Ok(digest.iter().map(|b| format!("{:02x}", b)).collect())
 }
 
 pub(crate) fn validate_sha256(expected: &str) -> Result<(), String> {

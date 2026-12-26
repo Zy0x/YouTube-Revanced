@@ -15,12 +15,16 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 if (-not $AndroidSdk) { $AndroidSdk = $env:ANDROID_HOME }
 if (-not $AndroidSdk) { throw 'Set ANDROID_SDK_ROOT or pass -AndroidSdk.' }
 $toolchains = Split-Path $AndroidSdk -Parent
-if (-not $JavaHome) { $JavaHome = Join-Path $toolchains 'jdk-17' }
-if (-not $GradleExecutable) {
-    $installedGradle = Get-Command gradle -ErrorAction SilentlyContinue
-    $GradleExecutable = if ($installedGradle) { $installedGradle.Source } else { Join-Path $toolchains 'gradle-8.7/bin/gradle.bat' }
+if (-not $JavaHome) {
+    $jdk25 = Join-Path $toolchains 'jdk-25'
+    $JavaHome = if (Test-Path -LiteralPath (Join-Path $jdk25 'bin/java.exe')) { $jdk25 } else { Join-Path $toolchains 'jdk-17' }
 }
-if (-not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin/java.exe'))) { throw 'Java 17 was not found.' }
+if (-not $GradleExecutable) {
+    $sharedGradle994 = Get-ChildItem 'F:\Dev\build-cache\gradle\wrapper\dists\gradle-9.9.4-bin' -Filter 'gradle.bat' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    $installedGradle = Get-Command gradle -ErrorAction SilentlyContinue
+    $GradleExecutable = if ($sharedGradle994) { $sharedGradle994.FullName } elseif ($installedGradle) { $installedGradle.Source } else { Join-Path $toolchains 'gradle-8.7/bin/gradle.bat' }
+}
+if (-not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin/java.exe'))) { throw "JDK was not found at $JavaHome." }
 if (-not (Test-Path -LiteralPath $GradleExecutable)) { throw 'Gradle was not found; pass -GradleExecutable.' }
 $env:JAVA_HOME = $JavaHome
 $env:ANDROID_SDK_ROOT = $AndroidSdk

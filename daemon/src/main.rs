@@ -268,7 +268,7 @@ fn load_or_create_token(path: &std::path::Path) -> anyhow::Result<String> {
         std::fs::create_dir_all(parent)?;
     }
     let mut entropy = [0_u8; 32];
-    getrandom::getrandom(&mut entropy)
+    getrandom::fill(&mut entropy)
         .map_err(|_| anyhow::anyhow!("secure random source unavailable"))?;
     let token = entropy
         .iter()

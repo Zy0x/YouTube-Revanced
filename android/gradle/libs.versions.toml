@@ -1,0 +1,30 @@
+# Portable Android version catalog aligned with shared toolchain hub (AGP 9.5.3 / Kotlin 2.5.0).
+
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+coreKtx = "1.20.0"
+appcompat = "1.8.0"
+lifecycle = "2.11.1"
+webkit = "1.18.0"
+material = "1.14.0"
+coroutines = "1.11.0"
+okhttp = "5.5.1"
+shizuku = "13.1.5"
+apksig = "9.5.3"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+google-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+apksig = { group = "com.android.tools.build", name = "apksig", version.ref = "apksig" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
