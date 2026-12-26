@@ -378,6 +378,8 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
     return;
   }
 
+  const patchIndexMap = new Map();
+  (STATE.patches || []).forEach((p, idx) => patchIndexMap.set(p, idx));
   const sorted = sortPatchList(filtered);
 
   sorted.forEach(patch => {
@@ -404,7 +406,7 @@ function renderMorphePatchList(containerId = 'patchCategoriesContainer') {
         </span>
         <span class="wizard-patch-description">${escapeHtml(patch.description || 'No description from patch source.')}</span>
       </span>
-      ${hasOptions ? `<button type="button" id="patchOptBtn-${STATE.patches.indexOf(patch)}" class="morphe-patch-gear-btn wizard-patch-options" title="Configure ${escapeHtml(patch.name)}" aria-label="Configure ${escapeHtml(patch.name)}">${SVG_GEAR}<span>Configure</span></button>` : ''}
+      ${hasOptions ? `<button type="button" id="patchOptBtn-${patchIndexMap.get(patch) ?? 0}" class="morphe-patch-gear-btn wizard-patch-options" title="Configure ${escapeHtml(patch.name)}" aria-label="Configure ${escapeHtml(patch.name)}">${SVG_GEAR}<span>Configure</span></button>` : ''}
     ` : `
       <div class="morphe-circle-check" aria-hidden="true">${SVG_CHECK}</div>
       <div class="patch-info">
@@ -503,6 +505,7 @@ function syncAllSummaries() {
     }
   }
 
+  setText('infoAppPackage', STATE.currentApp?.packageName || 'Not selected');
   setText('infoTargetVersion', STATE.currentVersion ? `v${ver}` : 'Not selected');
   setText('infoActiveSource', STATE.currentSource ? `${srcName}${STATE.patchTag ? ` · ${STATE.patchTag}` : ''}` : 'Not selected');
   setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
@@ -617,6 +620,19 @@ function createLocalPatchPayload() {
     Object.entries(STATE.selectedOptions).forEach(([k, v]) => {
       if (typeof isOptionKeySharedAcrossPatches === 'function' && isOptionKeySharedAcrossPatches(k)) return;
       safeFlatOptions[k] = v;
+    });
+  }
+  if (bundleFormat !== 'reseam' && STATE.selectedOptionsByPatch && typeof STATE.selectedOptionsByPatch === 'object') {
+    const selectedPatchList = (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name));
+    selectedPatchList.forEach(patch => {
+      const scopeKey = patch.id || patch.name;
+      const scoped = STATE.selectedOptionsByPatch[scopeKey] || STATE.selectedOptionsByPatch[patch.name];
+      if (!scoped || typeof scoped !== 'object') return;
+      Object.entries(scoped).forEach(([k, v]) => {
+        if (v !== undefined && safeFlatOptions[k] === undefined) {
+          safeFlatOptions[k] = v;
+        }
+      });
     });
   }
   return {
@@ -780,7 +796,12 @@ function parseDownloadProgress(line) {
 async function triggerLocalPatch(payload = createLocalPatchPayload()) {
   const activeSourceObj = STATE.sources.find(s => s.id === STATE.currentSource);
   const packageName = STATE.currentApp?.packageName;
-  if (!activeSourceObj?.bundleUrl || !packageName || !beginBuildSession()) return;
+  const bundleUrl = payload?.patch_bundle_url || activeSourceObj?.bundleUrl || '';
+  if (!bundleUrl || !packageName) {
+    if (typeof showRvxToast === 'function') showRvxToast('Selected patch bundle is missing. Please re-select a release on Step 2.');
+    return;
+  }
+  if (!beginBuildSession()) return;
 
   if (STATE.uiMode === 'morphe') {
     switchScreen('progress');
@@ -876,7 +897,7 @@ async function triggerLocalPatch(payload = createLocalPatchPayload()) {
         const [start, end] = ranges[download.label] || [1, 10];
         const fraction = download.total > 0 ? download.received / download.total : 0;
         const pctLabel = download.total > 0 ? ` (${Math.min(100, Math.round(fraction * 100))}%)` : '';
-        setLocalBuildProgress(start + ((end - start) * fraction), `Mengunduh ${download.label}${pctLabel} · ${formatDownloadBytes(download.received)}${download.total > 0 ? ` / ${formatDownloadBytes(download.total)}` : ''}`);
+        setLocalBuildProgress(start + ((end - start) * fraction), `Downloading ${download.label}${pctLabel} · ${formatDownloadBytes(download.received)}${download.total > 0 ? ` / ${formatDownloadBytes(download.total)}` : ''}`);
         setText('telemetryIoVal', formatDownloadBytes(download.received));
         return;
       }
@@ -1113,6 +1134,9 @@ function appendTerminalLog(rawLine, type = 'I') {
   if (/^\[DEBUG\]/i.test(trimmed)) return;
 
   STATE.logHistory.push({ type, text: line });
+  if (STATE.logHistory.length > 1500) {
+    STATE.logHistory.splice(0, STATE.logHistory.length - 1500);
+  }
 
   setText('logLineCountPill', `${STATE.logHistory.length} line(s)`);
 
@@ -1170,7 +1194,12 @@ function appendTerminalLog(rawLine, type = 'I') {
   }
 
   if (STATE.uiMode === 'tui' && STATE.tuiScreen === 'logs') {
-    renderTuiView();
+    const tuiBody = document.getElementById('tuiDialogBody');
+    if (tuiBody && typeof appendTuiLogEntry === 'function') {
+      appendTuiLogEntry(tuiBody, { type, text: line });
+    } else if (typeof renderTuiView === 'function') {
+      renderTuiView();
+    }
   }
 }
 

@@ -337,7 +337,10 @@ pub fn validate_zip(path: &Path, required: Option<&str>) -> Result<(), String> {
 pub async fn cli_valid(path: &Path) -> Result<(), String> {
     let result = async {
         crate::patcher::verify_file_sha256(path, Some(CLI_SHA256)).await?;
-        validate_zip(path, Some("META-INF/MANIFEST.MF"))
+        let owned = path.to_path_buf();
+        tokio::task::spawn_blocking(move || validate_zip(&owned, Some("META-INF/MANIFEST.MF")))
+            .await
+            .map_err(|e| format!("CLI archive check failed: {}", e))?
     }
     .await;
     remember("cli", path, result.is_ok());

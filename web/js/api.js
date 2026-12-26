@@ -97,7 +97,7 @@ function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = 
     if (latestStable) {
       const optStable = document.createElement('option');
       optStable.value = 'latest';
-      optStable.textContent = `Stabil / Resmi (${latestStable.tag_name})`;
+      optStable.textContent = `Stable / Official (${latestStable.tag_name})`;
       select.appendChild(optStable);
     }
     bundleReleases.slice(0, 10).forEach(rel => {
@@ -142,6 +142,8 @@ async function selectPatchSource(sourceId, { awaitFullReleases = true, skipSourc
   STATE.showAllVersions = false;
   resetOtherVersionCatalog();
   STATE.selectedPatches.clear();
+  STATE.selectedOptions = {};
+  STATE.selectedOptionsByPatch = {};
   RVX_STORAGE.local.setItem('rvx_active_source', sourceId);
 
   const existingBundleReleases = (STATE.sourceReleases[sourceId] || [])
@@ -714,11 +716,15 @@ function importPreset(file) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
+      if (Array.isArray(data) && typeof applyPatchPresetData === 'function') {
+        applyPatchPresetData(data);
+        return;
+      }
       if (data.patch_source && STATE.sources.some(s => s.id === data.patch_source)) {
         STATE.currentSource = data.patch_source;
       }
-      if (data.target_youtube_version) {
-        STATE.currentVersion = data.target_youtube_version;
+      if (data.target_version || data.target_youtube_version) {
+        STATE.currentVersion = data.target_version || data.target_youtube_version;
       }
 
       const exc = new Set([
@@ -862,7 +868,7 @@ async function checkAppGitHubUpdates({ manual = false } = {}) {
       if (patcher.hasUpdate && patcher.latestVersion) {
         statusEl.textContent = `Update available: v${patcher.latestVersion}`;
       } else if (nonRoot.version) {
-        statusEl.textContent = `Terbaru · YT Non-root GitHub: ${nonRoot.tagName || nonRoot.version}`;
+        statusEl.textContent = `Latest · YT Non-root GitHub: ${nonRoot.tagName || nonRoot.version}`;
       } else {
         statusEl.textContent = `Up to date (v${patcher.currentVersion || STATE.daemonVersion || '2.2.3'})`;
       }
@@ -892,6 +898,15 @@ async function checkAppGitHubUpdates({ manual = false } = {}) {
 
 async function ensureDaemonSession(url = STATE.daemonUrl) {
   if (!window.RVX_RUNTIME?.allowsNativeBridge || !STATE.daemonOnline) return false;
+  try {
+    if (typeof window.RVXNativeBridge?.getDaemonToken === 'function') {
+      const nativeToken = String(window.RVXNativeBridge.getDaemonToken() || '').trim();
+      if (nativeToken) {
+        RVX_STORAGE.session.setItem('rvx_daemon_token', nativeToken);
+        return true;
+      }
+    }
+  } catch (_) {}
   try {
     const bootstrap = await fetch(`${url}/api/v1/session/bootstrap`, { signal: rvxTimeoutSignal(1600) });
     if (bootstrap.ok) {
@@ -948,9 +963,10 @@ async function fetchInstalledAppInfo() {
     return;
   }
   try {
-    let res = await fetch(`${STATE.daemonUrl}/api/v1/system/app-info?pkg=${encodeURIComponent(pkg)}`);
+    const authHdrs = typeof daemonAuthHeaders === 'function' ? daemonAuthHeaders() : {};
+    let res = await fetch(`${STATE.daemonUrl}/api/v1/system/app-info?pkg=${encodeURIComponent(pkg)}`, { headers: authHdrs });
     if (!res.ok) {
-      res = await fetch(`${STATE.daemonUrl}/api/v1/system/youtube-info`);
+      res = await fetch(`${STATE.daemonUrl}/api/v1/system/youtube-info`, { headers: authHdrs });
     }
     if (!isCurrentRequest()) return;
     if (res.ok) {

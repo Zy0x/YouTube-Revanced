@@ -27,7 +27,10 @@ const DEFAULT_ENGINE_OPTIONS = {
 
 function saveMorpheEngineOptions() {
   try {
-    RVX_STORAGE.local.setItem('rvx_morphe_engine_config', JSON.stringify(STATE.morpheEngineOptions));
+    const safeOpts = { ...(STATE.morpheEngineOptions || {}) };
+    delete safeOpts.keystorePassword;
+    delete safeOpts.keystoreEntryPassword;
+    RVX_STORAGE.local.setItem('rvx_morphe_engine_config', JSON.stringify(safeOpts));
   } catch (_) {}
   syncAllSummaries();
 }
@@ -173,8 +176,8 @@ function renderMorpheEnginePanel(container) {
                 <input type="text" id="inputEngineKeystoreAlias" class="morphe-input" placeholder="Morphe Key" value="${escapeHtml(opts.keystoreAlias || '')}">
               </div>
               <div class="engine-field-row">
-                <label class="engine-label" for="inputEngineKeystorePass">Kata Sandi</label>
-                <input type="password" id="inputEngineKeystorePass" class="morphe-input" placeholder="Optional if empty" value="${escapeHtml(opts.keystorePassword || '')}">
+                <label class="engine-label" for="inputEngineKeystorePass">Password</label>
+                <input type="password" id="inputEngineKeystorePass" class="morphe-input" placeholder="Optional if empty (kept in memory only)" value="${escapeHtml(opts.keystorePassword || '')}">
               </div>
             </div>
           </div>
@@ -189,7 +192,7 @@ function renderMorpheEnginePanel(container) {
               ${opts.keystoreMode === 'persistent' ? `
               <div id="enginePersistentKeystoreInfo" class="engine-ks-manage">
                 <div class="engine-keystore-head">
-                  <span class="engine-keystore-label">Lokasi keystore lokal</span>
+                  <span class="engine-keystore-label">Local keystore location</span>
                   <span class="engine-status-pill is-ok">Auto sync</span>
                 </div>
                 <div class="engine-keystore-path-row">
@@ -200,7 +203,7 @@ function renderMorpheEnginePanel(container) {
               </div>
               ` : ''}
               <div class="engine-field-row">
-                <label class="engine-label" for="inputEngineSignerName">Nama Penandatangan APK</label>
+                <label class="engine-label" for="inputEngineSignerName">APK Signer Name</label>
                 <input type="text" id="inputEngineSignerName" class="morphe-input" placeholder="Morphe" value="${escapeHtml(opts.signerName || 'Morphe')}">
               </div>
             </div>
@@ -512,14 +515,34 @@ function bindMorpheEngineEvents(container) {
         ksInput.style.display = 'none';
         document.body.appendChild(ksInput);
       }
-      ksInput.onchange = (e) => {
+      ksInput.onchange = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        STATE.morpheEngineOptions.keystoreMode = 'custom';
-        STATE.morpheEngineOptions.customKeystorePath = file.name;
-        saveMorpheEngineOptions();
-        renderMorpheEnginePanel(container);
-        notifyEngineToast(`Custom keystore selected: ${file.name}`);
+        if (!STATE.daemonOnline) {
+          notifyEngineToast('Start the local daemon to upload a custom keystore file.');
+          return;
+        }
+        try {
+          const form = new FormData();
+          form.append('file', file, file.name);
+          const headers = typeof daemonAuthHeaders === 'function' ? daemonAuthHeaders() : {};
+          const res = await fetch(`${STATE.daemonUrl}/api/v1/storage/upload-keystore`, {
+            method: 'POST',
+            headers,
+            body: form
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.path) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+          }
+          STATE.morpheEngineOptions.keystoreMode = 'custom';
+          STATE.morpheEngineOptions.customKeystorePath = data.path;
+          saveMorpheEngineOptions();
+          renderMorpheEnginePanel(container);
+          notifyEngineToast(`Custom keystore imported securely: ${data.name || file.name}`);
+        } catch (err) {
+          notifyEngineToast(`Failed to import keystore: ${err.message}`);
+        }
       };
       ksInput.value = '';
       ksInput.click();
@@ -535,13 +558,13 @@ function bindMorpheEngineEvents(container) {
         setTimeout(() => {
           if (btnUmount.dataset.armed === '1') {
             btnUmount.dataset.armed = '0';
-            btnUmount.textContent = 'Lepas Mount';
+            btnUmount.textContent = 'Unmount';
           }
         }, 4000);
         return;
       }
       btnUmount.dataset.armed = '0';
-      btnUmount.textContent = 'Lepas Mount';
+      btnUmount.textContent = 'Unmount';
       try {
         const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/umount`, {
           method: 'POST',

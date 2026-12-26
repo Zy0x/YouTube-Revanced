@@ -32,16 +32,23 @@ use sources::{
 };
 use storage::{
     browse_storage_directories, clean_storage_cache, file_operation, get_storage_locations,
-    save_storage_selection,
+    save_storage_selection, upload_custom_keystore,
 };
 
 pub fn router(state: AppState) -> Router {
     let protected = Router::new()
+        .route("/system/app-info", get(get_app_info))
+        .route("/system/youtube-info", get(get_youtube_info))
+        .route("/sources/option-previews", get(get_option_previews))
         .route("/storage/locations", get(get_storage_locations))
         .route("/storage/browse", get(browse_storage_directories))
         .route("/storage/selection", put(save_storage_selection))
         .route("/storage/file-op", post(file_operation))
         .route("/storage/clean-cache", post(clean_storage_cache))
+        .route(
+            "/storage/upload-keystore",
+            post(upload_custom_keystore).layer(DefaultBodyLimit::max(5 * 1024 * 1024)),
+        )
         .route("/downloads/plan", post(create_download_plan))
         .route("/downloads/stock-apk", post(download_stock_apk))
         .route(
@@ -71,9 +78,7 @@ pub fn router(state: AppState) -> Router {
         .route("/system/health", get(get_health))
         .route("/system/status", get(get_status))
         .route("/session/bootstrap", get(bootstrap_session))
-        .route("/system/app-info", get(get_app_info))
         .route("/system/app-updates", get(get_app_updates))
-        .route("/system/youtube-info", get(get_youtube_info))
         .route("/apps/icon", get(get_app_icon))
         .route("/apps/versions", get(get_app_versions))
         .route("/sources/catalog", get(get_source_catalog))
@@ -81,7 +86,6 @@ pub fn router(state: AppState) -> Router {
         .route("/sources/catalog/patches", get(get_source_catalog_patches))
         .route("/sources/manifest", get(get_source_manifest))
         .route("/sources/releases", get(get_source_releases))
-        .route("/sources/option-previews", get(get_option_previews))
         .merge(protected)
         .with_state(state)
 }
@@ -107,29 +111,48 @@ async fn require_daemon_token(
     next.run(request).await
 }
 
+fn header_matches_host(raw_url: &str, host: &str) -> bool {
+    if host.is_empty() {
+        return false;
+    }
+    reqwest::Url::parse(raw_url)
+        .ok()
+        .and_then(|url| {
+            url.host_str().map(|name| {
+                let origin_host = url
+                    .port()
+                    .map(|port| format!("{}:{}", name, port))
+                    .unwrap_or_else(|| name.to_string());
+                origin_host.eq_ignore_ascii_case(host)
+            })
+        })
+        .unwrap_or(false)
+}
+
 fn request_is_same_origin(headers: &HeaderMap) -> bool {
-    let origin = headers
-        .get(header::ORIGIN)
+    let sec_fetch = headers
+        .get("sec-fetch-site")
         .and_then(|value| value.to_str().ok());
+    if sec_fetch.is_some_and(|v| v.eq_ignore_ascii_case("same-origin")) {
+        return true;
+    }
     let host = headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default();
-    origin.is_none()
-        || origin.is_some_and(|value| {
-            reqwest::Url::parse(value)
-                .ok()
-                .and_then(|url| {
-                    url.host_str().map(|name| {
-                        let origin_host = url
-                            .port()
-                            .map(|port| format!("{}:{}", name, port))
-                            .unwrap_or_else(|| name.to_string());
-                        origin_host.eq_ignore_ascii_case(host)
-                    })
-                })
-                .unwrap_or(false)
-        })
+    if let Some(origin) = headers
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok())
+    {
+        return header_matches_host(origin, host);
+    }
+    if let Some(referer) = headers
+        .get(header::REFERER)
+        .and_then(|value| value.to_str().ok())
+    {
+        return header_matches_host(referer, host);
+    }
+    false
 }
 
 async fn bootstrap_session(State(state): State<AppState>, headers: HeaderMap) -> Response {
@@ -142,4 +165,42 @@ async fn bootstrap_session(State(state): State<AppState>, headers: HeaderMap) ->
     }
     Json(json!({"token":state.token, "paired":true, "automatic":true, "scope":"same-origin-root-webui"}))
         .into_response()
+}
+
+#[cfg(test)]
+mod auth_tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn same_origin_requires_browser_origin_referer_or_sec_fetch_site() {
+        let mut bare = HeaderMap::new();
+        bare.insert(header::HOST, HeaderValue::from_static("127.0.0.1:8088"));
+        assert!(!request_is_same_origin(&bare));
+
+        let mut sec_fetch = bare.clone();
+        sec_fetch.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
+        assert!(request_is_same_origin(&sec_fetch));
+
+        let mut same_origin = bare.clone();
+        same_origin.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("http://127.0.0.1:8088"),
+        );
+        assert!(request_is_same_origin(&same_origin));
+
+        let mut same_referer = bare.clone();
+        same_referer.insert(
+            header::REFERER,
+            HeaderValue::from_static("http://127.0.0.1:8088/index.html"),
+        );
+        assert!(request_is_same_origin(&same_referer));
+
+        let mut cross_origin = bare;
+        cross_origin.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://evil.example"),
+        );
+        assert!(!request_is_same_origin(&cross_origin));
+    }
 }

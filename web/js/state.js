@@ -76,9 +76,9 @@ const STATE = {
       return {
         keystoreMode: saved.keystoreMode || 'persistent',
         customKeystorePath: saved.customKeystorePath || '',
-        keystorePassword: saved.keystorePassword || '',
+        keystorePassword: '',
         keystoreAlias: saved.keystoreAlias || '',
-        keystoreEntryPassword: saved.keystoreEntryPassword || '',
+        keystoreEntryPassword: '',
         signerName: saved.signerName || 'Morphe',
         stripLibs: saved.stripLibs === true,
         selectedArchs: Array.isArray(saved.selectedArchs) && saved.selectedArchs.length > 0 ? saved.selectedArchs : ['arm64-v8a'],

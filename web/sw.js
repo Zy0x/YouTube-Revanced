@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'rvx-shell-v2.2.22';
+const SHELL_CACHE = 'rvx-shell-v2.2.23';
 const METADATA_CACHE = 'rvx-metadata-v2';
 const ARTIFACT_CACHE = 'rvx-immutable-v1';
 
@@ -84,7 +84,7 @@ async function networkFirst(request) {
     }
     return response;
   } catch (_) {
-    return (await caches.match(request)) || (await caches.match('./index.html'));
+    return (await caches.match(request, { ignoreSearch: true })) || (await caches.match('./index.html'));
   }
 }
 
@@ -129,5 +129,5 @@ self.addEventListener('fetch', event => {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }
-  event.respondWith(caches.match(request, { cacheName: SHELL_CACHE }).then(cached => cached || fetch(request)));
+  event.respondWith(caches.match(request, { cacheName: SHELL_CACHE, ignoreSearch: true }).then(cached => cached || fetch(request)));
 });

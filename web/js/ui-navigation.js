@@ -65,6 +65,7 @@ function rvxHasBackNavTarget() {
   const modalIds = [
     'storageBrowserModal',
     'patchOptionsModal',
+    'modalWizardSourceDetails',
     'modalPatchTagPicker',
     'modalWizardSourcePicker',
     'patchNotesModal',
@@ -157,7 +158,8 @@ window.RVXHandleBackGesture = function() {
 
   const addSourceDrawer = document.getElementById('wizAddSourceDrawer');
   if (addSourceDrawer && !addSourceDrawer.classList.contains('hidden')) {
-    addSourceDrawer.classList.add('hidden');
+    if (typeof resetWizardSourcePickerView === 'function') resetWizardSourcePickerView();
+    else addSourceDrawer.classList.add('hidden');
     syncPwaHistory();
     return true;
   }
@@ -195,16 +197,38 @@ window.RVXHandleBackGesture = function() {
     return true;
   }
 
+  const sourceDetailsModal = document.getElementById('modalWizardSourceDetails');
+  if (sourceDetailsModal && !sourceDetailsModal.classList.contains('hidden')) {
+    const closeDetailsBtn = document.getElementById('btnCloseWizardSourceDetails');
+    if (closeDetailsBtn) closeDetailsBtn.click();
+    else sourceDetailsModal.classList.add('hidden');
+    syncPwaHistory();
+    return true;
+  }
+
   const tagPickerModal = document.getElementById('modalPatchTagPicker');
   if (tagPickerModal && !tagPickerModal.classList.contains('hidden')) {
-    tagPickerModal.classList.add('hidden');
+    const backBtn = document.getElementById('btnBackFromTagPicker') || document.getElementById('btnClosePatchTagPicker');
+    if (backBtn) backBtn.click();
+    else {
+      tagPickerModal.classList.add('hidden');
+      document.getElementById('modalWizardSourcePicker')?.classList.remove('hidden');
+    }
     syncPwaHistory();
     return true;
   }
 
   const sourcePickerModal = document.getElementById('modalWizardSourcePicker');
   if (sourcePickerModal && !sourcePickerModal.classList.contains('hidden')) {
-    sourcePickerModal.classList.add('hidden');
+    const backBtn = document.getElementById('btnCloseWizardSourcePicker');
+    if (backBtn) {
+      backBtn.click();
+    } else if (STATE.activeScreen === 'wizard' && STATE.wizardStep === 2 && typeof goToWizardStep === 'function') {
+      sourcePickerModal.classList.add('hidden');
+      goToWizardStep(1);
+    } else {
+      sourcePickerModal.classList.add('hidden');
+    }
     syncPwaHistory();
     return true;
   }
@@ -403,10 +427,12 @@ function handleSmartOutsideDismiss(event) {
       closePatchOptionsModal();
     } else if (target.id === 'storageBrowserModal' && typeof closeStorageBrowser === 'function') {
       closeStorageBrowser();
-    } else if (target.id === 'modalWizardSourcePicker' && typeof closeWizardSourcePicker === 'function') {
-      closeWizardSourcePicker();
-    } else if (target.id === 'modalPatchTagPicker' && typeof closePatchTagPicker === 'function') {
-      closePatchTagPicker();
+    } else if (target.id === 'modalWizardSourcePicker') {
+      document.getElementById('btnCloseWizardSourcePicker')?.click();
+    } else if (target.id === 'modalPatchTagPicker') {
+      (document.getElementById('btnBackFromTagPicker') || document.getElementById('btnClosePatchTagPicker'))?.click();
+    } else if (target.id === 'modalWizardSourceDetails') {
+      document.getElementById('btnCloseWizardSourceDetails')?.click();
     } else if (target.id === 'moduleMakerModal' && typeof closeModuleMakerModal === 'function') {
       closeModuleMakerModal();
     } else {
@@ -459,7 +485,7 @@ function initRvxNavigation() {
   // Also close open floating menus when user begins scrolling away
   document.addEventListener('scroll', () => {
     closeAllRvxFloatingMenus();
-  }, true);
+  }, { capture: true, passive: true });
 
   // Keyboard accessibility: Escape key triggers ordered back navigation
   document.addEventListener('keydown', (event) => {
@@ -485,8 +511,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = document.getElementById('btnCleanCache');
     if (btn) btn.disabled = true;
     try {
+      if (!STATE?.daemonOnline) {
+        if (typeof showRvxToast === 'function') showRvxToast('Start the local daemon to clean device cache.');
+        return;
+      }
       const token = RVX_STORAGE.session.getItem('rvx_daemon_token') || '';
-      const res = await fetch('/api/v1/storage/clean-cache', {
+      const res = await fetch(`${STATE.daemonUrl || ''}/api/v1/storage/clean-cache`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -494,6 +524,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         body: JSON.stringify({ all: false })
       });
+      if (res.ok && typeof invalidateWizardReview === 'function') invalidateWizardReview();
       if (res.ok) {
         const data = await res.json();
         if (typeof showToast === 'function') {

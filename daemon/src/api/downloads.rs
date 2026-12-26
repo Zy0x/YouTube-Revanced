@@ -535,7 +535,13 @@ pub(crate) async fn download_stock_apk(
     State(state): State<AppState>,
     Json(req): Json<StockDownloadRequest>,
 ) -> impl IntoResponse {
-    let (workspace, _) = storage_defaults(&state);
+    let selection = read_storage_selection(&state).await;
+    let workspace = selection
+        .as_ref()
+        .and_then(|v| v.get("workspacePath").or_else(|| v.get("storagePath")))
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| storage_defaults(&state).0);
     let cache = workspace.join("cache");
     let stock_dir = crate::apk::stock_cache_dir(&cache);
     let _ = tokio::fs::create_dir_all(&stock_dir).await;
@@ -620,7 +626,22 @@ pub(crate) async fn import_local_apk(
     State(state): State<AppState>,
     mut multipart: Multipart,
 ) -> Response {
-    let (workspace, _) = storage_defaults(&state);
+    struct PartCleanup(Option<PathBuf>);
+    impl Drop for PartCleanup {
+        fn drop(&mut self) {
+            if let Some(path) = self.0.take() {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+
+    let selection = read_storage_selection(&state).await;
+    let workspace = selection
+        .as_ref()
+        .and_then(|v| v.get("workspacePath").or_else(|| v.get("storagePath")))
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| storage_defaults(&state).0);
     let cache = workspace.join("cache");
     if let Err(err) = tokio::fs::create_dir_all(&cache).await {
         return (
@@ -633,6 +654,7 @@ pub(crate) async fn import_local_apk(
     let mut expected_ver = String::new();
     let mut import_kind = String::from("custom");
     let mut saved_part: Option<PathBuf> = None;
+    let mut part_guard = PartCleanup(None);
 
     while let Ok(Some(mut field)) = multipart.next_field().await {
         let name = field.name().unwrap_or_default().to_string();
@@ -650,6 +672,7 @@ pub(crate) async fn import_local_apk(
                 .unwrap_or_default()
                 .as_nanos();
             let part = custom_dir.join(format!("import-{}.apk.part", stamp));
+            part_guard.0 = Some(part.clone());
             let mut out = match tokio::fs::File::create(&part).await {
                 Ok(f) => f,
                 Err(err) => {
@@ -662,17 +685,36 @@ pub(crate) async fn import_local_apk(
                         .into_response();
                 }
             };
-            while let Ok(Some(chunk)) = field.chunk().await {
-                if let Err(err) = tokio::io::AsyncWriteExt::write_all(&mut out, &chunk).await {
-                    let _ = tokio::fs::remove_file(&part).await;
-                    return (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(json!({"error": format!("Failed to write APK file: {}", err)})),
-                    )
-                        .into_response();
+            loop {
+                match field.chunk().await {
+                    Ok(Some(chunk)) => {
+                        if let Err(err) =
+                            tokio::io::AsyncWriteExt::write_all(&mut out, &chunk).await
+                        {
+                            return (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                Json(json!({"error": format!("Failed to write APK file: {}", err)})),
+                            )
+                                .into_response();
+                        }
+                    }
+                    Ok(None) => break,
+                    Err(err) => {
+                        return (
+                            StatusCode::BAD_REQUEST,
+                            Json(json!({"error": format!("APK upload interrupted: {}", err)})),
+                        )
+                            .into_response();
+                    }
                 }
             }
-            let _ = tokio::io::AsyncWriteExt::flush(&mut out).await;
+            if let Err(err) = tokio::io::AsyncWriteExt::flush(&mut out).await {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"error": format!("Failed to finalize APK file: {}", err)})),
+                )
+                    .into_response();
+            }
             saved_part = Some(part);
         }
     }
@@ -742,9 +784,18 @@ pub(crate) async fn import_local_apk(
         crate::apk::verify_stock_signer(&check_patched_path, &check_pkg)
     })
     .await;
-    if let Ok(Err(reason)) = check_res {
-        let _ = tokio::fs::remove_file(&part_path).await;
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": reason }))).into_response();
+    match check_res {
+        Ok(Ok(())) => {}
+        Ok(Err(reason)) => {
+            return (StatusCode::BAD_REQUEST, Json(json!({ "error": reason }))).into_response();
+        }
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("APK integrity check failed: {}", err) })),
+            )
+                .into_response();
+        }
     }
 
     let ext = crate::apk::detect_stock_extension(&part_path);
@@ -761,13 +812,13 @@ pub(crate) async fn import_local_apk(
         let _ = tokio::fs::remove_file(&final_path).await;
     }
     if let Err(err) = tokio::fs::rename(&part_path, &final_path).await {
-        let _ = tokio::fs::remove_file(&part_path).await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({"error": format!("Failed to save APK to cache: {}", err)})),
         )
             .into_response();
     }
+    part_guard.0 = None;
     let size = tokio::fs::metadata(&final_path)
         .await
         .map(|m| m.len())

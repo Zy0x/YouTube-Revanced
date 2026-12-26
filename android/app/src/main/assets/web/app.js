@@ -407,13 +407,13 @@ function initEventListeners() {
   });
 
   document.getElementById('btnClearLogs')?.addEventListener('click', () => {
-    STATE.logHistory = [{ type: 'I', text: 'Log dibersihkan.' }];
+    STATE.logHistory = [{ type: 'I', text: 'Logs cleared.' }];
     const list = document.getElementById('morpheStructuredLogs');
     if (list) {
       list.innerHTML = `
         <div class="morphe-log-row">
           <span class="log-badge log-badge-info">I</span>
-          <span class="log-msg">Log dibersihkan.</span>
+          <span class="log-msg">Logs cleared.</span>
         </div>
       `;
     }
@@ -424,25 +424,30 @@ function initEventListeners() {
     const text = STATE.logHistory.map(x => `[${x.type}] ${x.text}`).join('\n');
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(() => {
-        setText('copyBtnLabel', 'Tersalin');
+        setText('copyBtnLabel', 'Copied');
         setTimeout(() => setText('copyBtnLabel', 'Copy log'), 1500);
       });
     }
   });
 
   // Post-Patch Mount & Export ZIP
+  let rootMountBusy = false;
   async function executeRootMountWithBootOption(installOnBoot = true) {
-    if (!hasCurrentBuildResult()) return;
-    document.getElementById('installBootModal')?.classList.add('hidden');
-    const alertBox = document.getElementById('heroMountAlert');
-    if (alertBox) {
-      alertBox.textContent = installOnBoot
-        ? 'Installing output to device and preparing boot script…'
-        : 'Installing output to device for this session (no boot script)…';
-      alertBox.className = 'morphe-alert';
-      alertBox.classList.remove('hidden');
-    }
+    if (rootMountBusy) return;
+    rootMountBusy = true;
+    const mountButtons = ['btnHeroHotMount', 'btnInstallBootYes', 'btnInstallBootSessionOnly']
+      .map(id => document.getElementById(id))
+      .filter(Boolean);
+    mountButtons.forEach(b => { b.disabled = true; });
     try {
+      document.getElementById('installBootModal')?.classList.add('hidden');
+      const alertBox = document.getElementById('heroMountAlert');
+      if (alertBox) {
+        alertBox.textContent = 'Preparing root mount…';
+        alertBox.className = 'morphe-alert';
+        alertBox.classList.remove('hidden');
+      }
+      if (!hasCurrentBuildResult()) throw new Error('Build output is missing.');
       if (STATE.daemonStatus?.is_android !== true || !(STATE.daemonStatus?.root_available || STATE.daemonStatus?.root_installer_available)) throw new Error('Root manager is unavailable.');
       const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/mount`, {
         method: 'POST', headers: daemonAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -465,10 +470,14 @@ function initEventListeners() {
         throw new Error(data.error || 'Failed to mount');
       }
     } catch (err) {
+      const alertBox = document.getElementById('heroMountAlert');
       if (alertBox) {
         alertBox.textContent = `Installation failed: ${err.message}`;
         alertBox.className = 'morphe-alert text-danger';
       }
+    } finally {
+      rootMountBusy = false;
+      mountButtons.forEach(b => { b.disabled = false; });
     }
   }
 
@@ -484,7 +493,9 @@ function initEventListeners() {
   });
 
   document.getElementById('btnHeroExportZip')?.addEventListener('click', async () => {
-    if (!hasCurrentBuildResult()) return;
+    const btn = document.getElementById('btnHeroExportZip');
+    if (!hasCurrentBuildResult() || btn?.disabled) return;
+    if (btn) btn.disabled = true;
     const alertBox = document.getElementById('heroMountAlert');
     if (alertBox) {
       alertBox.textContent = 'Preparing ZIP module…';
@@ -500,7 +511,7 @@ function initEventListeners() {
       const data = await res.json();
       if (res.ok) {
         if (alertBox) {
-          alertBox.textContent = `Modul ZIP disimpan: ${data.path || 'Folder Output'}`;
+          alertBox.textContent = `ZIP module saved: ${data.path || 'Output folder'}`;
           alertBox.className = 'morphe-alert text-success';
         }
       } else {
@@ -511,18 +522,21 @@ function initEventListeners() {
         alertBox.textContent = `Export failed: ${err.message}`;
         alertBox.className = 'morphe-alert text-danger';
       }
+    } finally {
+      if (btn) btn.disabled = false;
     }
   });
   // Direct Root Install Handler
   document.getElementById('btnHeroDirectInstall')?.addEventListener('click', async () => {
-    if (!hasCurrentBuildResult()) return;
+    const btn = document.getElementById('btnHeroDirectInstall');
+    if (!hasCurrentBuildResult() || btn?.disabled) return;
+    if (btn) btn.disabled = true;
     const alertBox = document.getElementById('heroMountAlert');
     if (alertBox) {
-      alertBox.textContent = 'Memasang APK via hak root...';
+      alertBox.textContent = 'Installing APK with root access…';
       alertBox.className = 'morphe-alert';
       alertBox.classList.remove('hidden');
     }
-    if (!hasCurrentBuildResult()) return;
     const apkPath = STATE.buildSession.path;
     try {
       const res = await fetch(`${STATE.daemonUrl}/api/v1/patch/install-root`, {
@@ -544,6 +558,8 @@ function initEventListeners() {
         alertBox.textContent = `Root installation failed: ${err.message}`;
         alertBox.className = 'morphe-alert text-danger';
       }
+    } finally {
+      if (btn) btn.disabled = false;
     }
   });
 
@@ -568,6 +584,8 @@ function initEventListeners() {
   });
 
   document.getElementById('btnExecuteFileOp')?.addEventListener('click', async () => {
+    const execBtn = document.getElementById('btnExecuteFileOp');
+    if (execBtn?.disabled) return;
     const alertBox = document.getElementById('fileOpAlert');
     const fileKind = document.getElementById('selectFileOpTargetFile')?.value || 'apk';
     const actionEl = document.querySelector('input[name="radFileOpAction"]:checked');
@@ -749,9 +767,6 @@ function initEventListeners() {
     const optionsModal = document.getElementById('patchOptionsModal');
     const optionsOpen = optionsModal && !optionsModal.classList.contains('hidden');
     if (event.key === 'Escape') {
-      closePatchBulkMenu();
-      if (optionsOpen) closePatchOptionsModal();
-      if (!document.getElementById('modalOtherVersions')?.classList.contains('hidden')) closeOtherVersionsModal();
       return;
     }
     if (event.key !== 'Tab' || !optionsOpen) return;
@@ -812,7 +827,6 @@ function initEventListeners() {
   document.getElementById('btnWizardFinish')?.addEventListener('click', () => {
     completeWizardAndEnterDashboard();
   });
-  document.getElementById('btnWizStep8Back')?.addEventListener('click', () => goToWizardStep(7));
 
   // Silent Developer Listener & Dispatch
   const infoVerEl = document.getElementById('infoEngineStatus');

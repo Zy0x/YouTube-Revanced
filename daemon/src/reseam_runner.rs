@@ -293,13 +293,37 @@ pub(crate) fn build_reseam_patch_args(
     output_apk: &Path,
     persistent_identity: Option<(&Path, &Path)>,
 ) -> (Vec<String>, Option<String>) {
+    build_reseam_patch_args_ext(
+        req,
+        bundle_path,
+        stock_apk,
+        &[],
+        output_apk,
+        persistent_identity,
+        None,
+    )
+}
+
+pub(crate) fn build_reseam_patch_args_ext(
+    req: &PatchRequest,
+    bundle_path: &Path,
+    stock_apk: &Path,
+    split_paths: &[String],
+    output_apk: &Path,
+    persistent_identity: Option<(&Path, &Path)>,
+    shared_keystore: Option<&Path>,
+) -> (Vec<String>, Option<String>) {
     let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
     let mut args = vec![
         "patch".to_string(),
         stock_apk.to_string_lossy().to_string(),
-        "--bundle".to_string(),
-        bundle_path.to_string_lossy().to_string(),
     ];
+    for split in split_paths {
+        args.push("--split".to_string());
+        args.push(split.clone());
+    }
+    args.push("--bundle".to_string());
+    args.push(bundle_path.to_string_lossy().to_string());
 
     if let Some(sec_path) = &engine_opts.secondary_bundle_path {
         let trimmed = sec_path.trim();
@@ -321,7 +345,10 @@ pub(crate) fn build_reseam_patch_args(
 
     let mut keystore_password: Option<String> = None;
     let ks_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
-    if ks_mode == "custom" {
+    let is_unsigned = engine_opts.unsigned || ks_mode == "unsigned";
+    if is_unsigned {
+        args.push("--unsigned".to_string());
+    } else if ks_mode == "custom" {
         if let Some(custom_path) = &engine_opts.custom_keystore_path {
             let trimmed = custom_path.trim();
             if !trimmed.is_empty() {
@@ -335,6 +362,9 @@ pub(crate) fn build_reseam_patch_args(
         args.push(pk8.to_string_lossy().to_string());
         args.push("--cert".to_string());
         args.push(der.to_string_lossy().to_string());
+    } else if let Some(shared_ks) = shared_keystore {
+        args.push("--keystore".to_string());
+        args.push(shared_ks.to_string_lossy().to_string());
     }
 
     args.push("--preset".to_string());
@@ -630,6 +660,7 @@ async fn execute_reseam_via_android_host(
     );
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(20 * 60))
         .build()
         .map_err(|e| format!("Failed to initialize Reseam HTTP bridge: {}", e))?;
 
@@ -888,8 +919,15 @@ pub(crate) async fn execute_reseam_patch(
         }
     }
 
-    let (args, keystore_pass) =
-        build_reseam_patch_args(req, bundle_path, stock_apk, output_apk, identity_refs);
+    let (args, keystore_pass) = build_reseam_patch_args_ext(
+        req,
+        bundle_path,
+        &effective_stock,
+        &split_paths,
+        output_apk,
+        identity_refs,
+        shared_morphe_ks.as_deref(),
+    );
 
     state.log("PIPELINE_STAGE|patch|Applying selected patches using native Reseam engine");
     state.log("⚡ Executing Reseam native patcher...");
@@ -925,10 +963,16 @@ pub(crate) async fn execute_reseam_patch(
         }
     });
 
-    let exit = child
-        .wait()
-        .await
-        .map_err(|e| format!("Reseam process error: {}", e))?;
+    let wait_res = tokio::time::timeout(Duration::from_secs(20 * 60), child.wait()).await;
+    let exit = match wait_res {
+        Ok(res) => res.map_err(|e| format!("Reseam process error: {}", e))?,
+        Err(_) => {
+            let _ = child.kill().await;
+            let _ = stdout_task.await;
+            let _ = stderr_task.await;
+            return Err("Reseam CLI timed out after 20 minutes.".to_string());
+        }
+    };
     let _ = stdout_task.await;
     let _ = stderr_task.await;
 

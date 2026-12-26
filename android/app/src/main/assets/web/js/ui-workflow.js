@@ -275,6 +275,11 @@ function renderBuildResult() {
     setText('progressProcessTitle', 'Build completed');
   } else if (session.status === 'failed') {
     setText('progressProcessTitle', 'Build failed');
+    if (STATE.preReleasePatches && typeof openSmartRecoveryModal === 'function' && session.error) {
+      try {
+        openSmartRecoveryModal({ error: session.error, details: (STATE.logHistory || []).slice(-10).map(e => e.text).join('\n') });
+      } catch (_) {}
+    }
   } else if (session.status === 'cancelled') {
     setText('progressProcessTitle', 'Build cancelled');
   }
@@ -362,14 +367,14 @@ function initWorkflowUI() {
 
   document.getElementById('btnResultInstallApk')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path) return;
+    const btn = document.getElementById('btnResultInstallApk');
     const targetPkg = STATE.buildSession.outputPackage || '';
     const caps = readInstallCapabilities(targetPkg);
     const plan = resolveNonRootInstallPlan(caps);
     try {
       if (plan.hasSilent && typeof window.RVXNativeBridge?.installApkSmart === 'function') {
-        const btn = document.getElementById('btnResultInstallApk');
         if (btn) btn.disabled = true;
-        setInstallFeedback(plan.method === 'shizuku' ? 'Memasang APK instan via Shizuku…' : 'Memasang APK instan via akses root…');
+        setInstallFeedback(plan.method === 'shizuku' ? 'Installing APK silently via Shizuku…' : 'Installing APK silently via root access…');
         window.RVXNativeBridge.installApkSmart(STATE.buildSession.path, targetPkg, plan.method);
         return;
       }
@@ -377,16 +382,19 @@ function initWorkflowUI() {
         window.RVXNativeBridge.installApk(STATE.buildSession.path);
         setInstallFeedback('Android system installer opened. Once finished, tap Open App.');
       }
-    } catch (error) { showRvxToast(`Could not open installer: ${error.message}`); }
+    } catch (error) {
+      if (btn) btn.disabled = false;
+      showRvxToast(`Could not open installer: ${error.message}`);
+    }
   });
   document.getElementById('btnResultReplaceConflict')?.addEventListener('click', () => {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path) return;
+    const btn = document.getElementById('btnResultReplaceConflict');
     const targetPkg = STATE.buildSession.outputPackage || '';
     const caps = readInstallCapabilities(targetPkg);
     const plan = resolveNonRootInstallPlan(caps);
     try {
       if (typeof window.RVXNativeBridge?.replaceConflictingApk === 'function') {
-        const btn = document.getElementById('btnResultReplaceConflict');
         if (btn && plan.hasSilent) btn.disabled = true;
         setInstallFeedback(
           plan.hasSilent
@@ -396,6 +404,7 @@ function initWorkflowUI() {
         window.RVXNativeBridge.replaceConflictingApk(STATE.buildSession.path, targetPkg, plan.method);
       }
     } catch (error) {
+      if (btn) btn.disabled = false;
       showRvxToast(`Failed to uninstall existing version: ${error.message}`);
     }
   });
@@ -403,7 +412,7 @@ function initWorkflowUI() {
     if (!hasCurrentBuildResult() || !STATE.buildSession.path || !window.RVXNativeBridge?.installApk) return;
     try {
       window.RVXNativeBridge.installApk(STATE.buildSession.path);
-      setInstallFeedback('Pemasang standar Android dibuka.');
+      setInstallFeedback('Android system installer opened.');
     } catch (error) { showRvxToast(`Could not open installer: ${error.message}`); }
   });
   document.getElementById('btnResultShizukuSetup')?.addEventListener('click', () => {
@@ -546,7 +555,18 @@ function initWorkflowUI() {
     });
     openModals = visible;
   };
-  new MutationObserver(updateModals).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  const modalObserver = new MutationObserver(updateModals);
+  document.querySelectorAll('.modal-overlay').forEach(modal => {
+    modalObserver.observe(modal, { attributes: true, attributeFilter: ['class'] });
+  });
+  window.addEventListener('rvx:app_resumed', () => {
+    const picker = document.getElementById('storageBrowserModal');
+    if (!picker || picker.classList.contains('hidden')) {
+      setTimeout(() => {
+        if (typeof window.rvxResetPendingFolderRequest === 'function') window.rvxResetPendingFolderRequest();
+      }, 1500);
+    }
+  });
   document.addEventListener('keydown', event => {
     const modal = openModals.at(-1);
     if (!modal || event.key !== 'Tab') return;

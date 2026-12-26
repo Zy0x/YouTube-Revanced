@@ -75,7 +75,9 @@ async function ensureVerifiedOptionPreviews(patch) {
         patch: patch?.name || '',
         refresh: STATE.forceOptionPreviewRefresh ? 'true' : 'false'
       });
-      const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/option-previews?${params}`);
+      const response = await fetch(`${STATE.daemonUrl}/api/v1/sources/option-previews?${params}`, {
+        headers: typeof daemonAuthHeaders === 'function' ? daemonAuthHeaders() : {}
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       return Array.isArray(data.choices) ? data.choices : [];
@@ -454,7 +456,7 @@ async function openPatchOptionsModal(patch) {
 
   renderPatchOptionsForm(patch);
   modal.classList.remove('hidden');
-  requestAnimationFrame(() => document.getElementById('btnClosePatchOpts')?.focus({ preventScroll: true }));
+  requestAnimationFrame(() => document.getElementById('btnClosePatchOptsModal')?.focus({ preventScroll: true }));
 
   const key = optionPreviewCacheKey(patch);
   if (!Array.isArray(STATE.optionPreviewCache[key])) {

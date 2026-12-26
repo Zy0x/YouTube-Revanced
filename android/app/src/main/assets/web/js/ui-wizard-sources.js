@@ -437,17 +437,6 @@ function bindWizardSourceToolbar() {
       renderWizardSourcePickerList();
       setWizardSourcePendingSelection(wizardSourcePendingSelection);
     });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') {
-        if (!document.getElementById('modalWizardSourceDetails')?.classList.contains('hidden')) {
-          closeDetails();
-        } else if (document.querySelector('.wizard-picker-card')?.classList.contains('is-adding-source')) {
-          document.getElementById('btnWizCancelAddSource')?.click();
-        } else if (!document.getElementById('modalWizardSourcePicker')?.classList.contains('hidden')) {
-          closePicker();
-        }
-      }
-    });
   }
 
   if (fab && drawer) fab.onclick = () => enterAddSourceMode();
@@ -744,9 +733,6 @@ function bindPatchTagPickerModalEvents() {
     modal.onclick = (e) => {
       if (e.target === modal) returnToSource();
     };
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !modal.classList.contains('hidden')) returnToSource();
-    });
   }
 
   if (btnToggleManual && drawerManual) {
@@ -772,10 +758,21 @@ function bindPatchTagPickerModalEvents() {
       const activeSrc = STATE.sources.find(s => s.id === STATE.currentSource);
       const release = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === tag);
       const isCached = typeof hasCachedSourceManifest === 'function' && hasCachedSourceManifest(activeSrc, tag);
-      if (isCached) {
-        await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
-      } else {
-        syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+      btnConfirmTag.disabled = true;
+      try {
+        if (isCached) {
+          await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+        } else {
+          await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+        }
+        if (activeSrc && activeSrc.bundleStatus === 'missing') {
+          if (typeof showRvxToast === 'function') {
+            showRvxToast(`Release "${tag}" has no compatible patch bundle asset for ${activeSrc.name || activeSrc.id}. Pick a listed release.`);
+          }
+          return;
+        }
+      } finally {
+        btnConfirmTag.disabled = false;
       }
       if (modal) modal.classList.add('hidden');
       if (inputManual) inputManual.value = '';
@@ -855,11 +852,11 @@ function renderFilteredTagsList() {
     row.tabIndex = 0;
 
     const statusBadge = tagName === stableTag && isLatestRelease
-      ? '<span class="tag-simple-badge badge-latest">Terbaru</span>'
+      ? '<span class="tag-simple-badge badge-latest">Latest</span>'
       : tagName === stableTag
-        ? '<span class="tag-simple-badge badge-stable">Stabil terbaru</span>'
+        ? '<span class="tag-simple-badge badge-stable">Latest stable</span>'
         : isLatestRelease
-          ? '<span class="tag-simple-badge badge-latest">Terbaru</span>'
+          ? '<span class="tag-simple-badge badge-latest">Latest</span>'
           : `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pre-release' : 'Stable'}</span>`;
 
     row.innerHTML = `
@@ -920,7 +917,7 @@ function openPatchTagPickerModal() {
   wizardOverlayReturnFocus = document.querySelector('#wizardStep2 .wizard-pane-title');
   tagPickerPendingTag = STATE.patchTag || '';
   const sourceName = activeSrc.name || getSourceDisplayName(activeSrc.id);
-  if (titleEl) titleEl.textContent = `Rilis · ${sourceName}`;
+  if (titleEl) titleEl.textContent = `Releases · ${sourceName}`;
 
   tagPickerFilter = 'all';
   tagPickerSearch = '';
@@ -969,7 +966,7 @@ function openPatchTagPickerModal() {
       if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
       if (subEl) {
         subEl.textContent = activeSrc.releaseMeta?.status === 'rate-limited'
-          ? `${sourceName} · Cache dipakai (limit API sementara)`
+          ? `${sourceName} · Cached data (temporary API limit)`
           : sourceName;
       }
       renderFilteredTagsList();
@@ -984,7 +981,7 @@ function openPatchTagPickerModal() {
 function formatCompactReleaseDate(isoStr) {
   const date = new Date(isoStr);
   if (!isoStr || Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
 /* ==========================================================================

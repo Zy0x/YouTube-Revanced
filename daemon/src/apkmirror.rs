@@ -30,6 +30,14 @@ pub fn validate_apk_file(path: &Path) -> Result<bool, String> {
     Ok(crate::apk::inspect_apk(path).is_ok())
 }
 
+fn floor_char_boundary(s: &str, idx: usize) -> usize {
+    let mut i = idx.min(s.len());
+    while i > 0 && !s.is_char_boundary(i) {
+        i -= 1;
+    }
+    i
+}
+
 fn extract_attr(tag: &str, attr: &str) -> Option<String> {
     let needle = format!("{}=\"", attr);
     let start = tag.find(&needle)? + needle.len();
@@ -82,7 +90,7 @@ pub(crate) fn pick_apkmirror_apk_variant(html: &str) -> Option<String> {
                 .find("table-row")
                 .map(|i| after + i)
                 .unwrap_or(html.len());
-            let row_end = (after + 600).min(next_row).min(html.len());
+            let row_end = floor_char_boundary(html, (after + 600).min(next_row).min(html.len()));
             let context = &html[after..row_end];
             let lower = context.to_ascii_lowercase();
             let mut score = 0;
@@ -286,7 +294,15 @@ async fn stream_response_to_apk_file(
             source_name, downloaded, total_size
         ));
     }
-    if let Err(err) = crate::apk::validate_target(&part, package_name, version) {
+    let part_check = part.clone();
+    let pkg_check = package_name.to_string();
+    let ver_check = version.to_string();
+    let valid_res = tokio::task::spawn_blocking(move || {
+        crate::apk::validate_target(&part_check, &pkg_check, &ver_check)
+    })
+    .await
+    .map_err(|e| format!("APK validation task failed: {}", e))?;
+    if let Err(err) = valid_res {
         let _ = tokio::fs::remove_file(&part).await;
         return Err(err);
     }
@@ -1113,7 +1129,7 @@ pub(crate) fn parse_apkmirror_size_from_html(html: &str) -> Option<u64> {
         .find("-android-apk-download/")
         .or_else(|| html.find("-apk-download/"))
         .map(|pos| {
-            let end = (pos + 2500).min(html.len());
+            let end = floor_char_boundary(html, (pos + 2500).min(html.len()));
             &html[pos..end]
         })
         .unwrap_or(html);
@@ -1367,5 +1383,15 @@ mod tests {
             matched.url,
             "https://f-droid.org/repo/org.schabi.newpipe_1001.apk"
         );
+    }
+
+    #[test]
+    fn floor_char_boundary_handles_multibyte_utf8() {
+        let sample = "YouTube — 21.45.90 • Universal ™";
+        for idx in 0..=sample.len() + 5 {
+            let safe = super::floor_char_boundary(sample, idx);
+            assert!(sample.is_char_boundary(safe));
+            let _ = &sample[..safe];
+        }
     }
 }

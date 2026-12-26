@@ -156,6 +156,28 @@ pub async fn install(
 
     let saved_cfg = crate::module_maker::read_module_config(state).await;
     let mut eff_cfg = crate::module_maker::merge_module_config(&saved_cfg, override_cfg);
+    // Avoid letting a saved single-app moduleId/moduleName override a different app's root install.
+    let explicit_id = override_cfg
+        .and_then(|c| c.module_id.as_deref())
+        .is_some_and(|s| !s.trim().is_empty());
+    let explicit_name = override_cfg
+        .and_then(|c| c.module_name.as_deref())
+        .is_some_and(|s| !s.trim().is_empty());
+    let default_pkg_id = crate::module_maker::module_identity_for_package(package, &identity.version);
+    if !explicit_id {
+        if let Some(ref cur_id) = eff_cfg.module_id {
+            if cur_id.ends_with("-RVext") && cur_id != &default_pkg_id.module_id {
+                eff_cfg.module_id = None;
+            }
+        }
+    }
+    if !explicit_name {
+        if let Some(ref cur_name) = eff_cfg.module_name {
+            if cur_name.ends_with(" RVext") && cur_name != &default_pkg_id.module_name {
+                eff_cfg.module_name = None;
+            }
+        }
+    }
     if save_profile {
         if let Some(cfg_in) = override_cfg {
             let _ = crate::module_maker::save_module_config(state, cfg_in).await;
@@ -235,12 +257,21 @@ pub async fn install(
     tokio::fs::write(&prop_file, &scripts.module_prop).await.map_err(|e| e.to_string())?;
     tokio::fs::write(&manifest_file, &scripts.app_manifest_tsv).await.map_err(|e| e.to_string())?;
 
+    let modpath_canon = std::fs::canonicalize(&state.modpath).ok();
     let mut legacy_cleanup = String::new();
     for old_id in crate::module_maker::legacy_module_ids_for_package(package) {
         if old_id != module_id {
             let old_mod = format!("/data/adb/modules/{}", old_id);
+            let same_as_modpath = std::fs::canonicalize(&old_mod)
+                .ok()
+                .zip(modpath_canon.as_ref())
+                .is_some_and(|(a, b)| &a == b)
+                || state.modpath == Path::new(&old_mod);
+            if same_as_modpath {
+                continue;
+            }
             legacy_cleanup.push_str(&format!(
-                "if [ -d {old} ]; then rm -rf {old}; fi\n",
+                "if [ -d {old} ] && [ ! -f {old}/.daemon_token ] && [ ! -f {old}/bin/rvx-daemon ]; then rm -rf {old}; fi\n",
                 old = quote(&old_mod)
             ));
         }
@@ -285,6 +316,7 @@ for OLD_APK in "$MOD/app"/*.apk; do
 done
 if [ -f "$MOD/service.sh" ]; then cp -p "$MOD/service.sh" "$MOD/rvx-backup/$STAMP-service.sh"; fi
 if [ -f /data/adb/service.d/mount_{raw_pkg}.sh ]; then cp -p /data/adb/service.d/mount_{raw_pkg}.sh "$MOD/rvx-backup/$STAMP-legacy-mount.sh"; fi
+ls -1t "$MOD/rvx-backup"/*.apk 2>/dev/null | tail -n +3 | xargs -r rm -f 2>/dev/null || true
 mv "$MOD/app/result.next.apk" "$MOD/app/$APK_REL"
 if [ -n "$ORIGINAL" ] && [ -f "$ORIGINAL" ]; then
  cp -f "$ORIGINAL" "$MOD/ori/{raw_pkg}-{version_slug}.apk" 2>/dev/null || true
@@ -331,7 +363,17 @@ echo "ROOT_INSTALL_VERIFIED|$PKG|{version}|$STOCKAPK"
         install_on_boot = if install_on_boot { "1" } else { "0" },
         legacy_cleanup = legacy_cleanup,
     );
-    let text = root_command(&script).await?;
+    let root_res = root_command(&script).await;
+    for tmp_file in [
+        &service_file,
+        &action_file,
+        &uninstall_file,
+        &prop_file,
+        &manifest_file,
+    ] {
+        let _ = tokio::fs::remove_file(tmp_file).await;
+    }
+    let text = root_res?;
     if !text.contains(&format!(
         "ROOT_INSTALL_VERIFIED|{}|{}|",
         package, identity.version

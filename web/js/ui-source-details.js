@@ -183,7 +183,7 @@ function formatSourceLatestRelease(source, release = null) {
   if (!latest) return 'Latest release · date unavailable';
   const version = latest.tag_name || latest.name || 'Unknown version';
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
-  return `Rilis terbaru · ${version}${date ? ` · ${date}` : ''}`;
+  return `Latest release · ${version}${date ? ` · ${date}` : ''}`;
 }
 
 function renderSourceLatestRelease(source) {
@@ -191,7 +191,7 @@ function renderSourceLatestRelease(source) {
   if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · date unavailable</span></span>`;
   const version = latest.tag_name || latest.name || 'Unknown version';
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
-  return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Rilis terbaru · ${escapeHtml(version)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
+  return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · ${escapeHtml(version)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
 }
 
 function sourcePatchCompatibility(patch) {
@@ -701,7 +701,7 @@ function appendReleaseLoadMoreFooter(listContainer, activeSrc, filteredCount = 0
   } else if (filteredCount === 0 && totalLoaded > 0) {
     hint.textContent = 'Try loading older releases to search earlier versions.';
   } else {
-    hint.textContent = `${totalLoaded} rilis dimuat`;
+    hint.textContent = `${totalLoaded} releases loaded`;
   }
   wrap.appendChild(hint);
 

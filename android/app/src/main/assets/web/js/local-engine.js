@@ -181,7 +181,7 @@
       unknownSizeCount: 0,
       items: [
         {
-          label: 'Mesin patch browser',
+          label: 'Browser patch engine',
           state: engineCached ? 'cached' : 'download',
           downloadBytes: engineCached ? 0 : engineArtifact.size,
           storedBytes: engineCached ? engineArtifact.size : 0,
@@ -195,7 +195,7 @@
           destination: 'Private browser storage'
         },
         {
-          label: 'Ruang sementara APK',
+          label: 'Temporary APK workspace',
           state: 'generated',
           downloadBytes: 0,
           storedBytes: temporaryBytes,
@@ -257,7 +257,7 @@
       };
       worker.onerror = event => {
         cleanup();
-        reject(new Error(event.message || 'Worker mesin patch berhenti'));
+        reject(new Error(event.message || 'Patch engine worker stopped'));
       };
       Promise.all([
         prepared.engineBlob.arrayBuffer(),

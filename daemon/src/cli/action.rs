@@ -91,9 +91,22 @@ pub async fn run_action(modpath: PathBuf) -> anyhow::Result<()> {
             .and_then(|s| s.trim().parse().ok())
             .unwrap_or(8088);
 
-        let is_running = run_shell_command("pgrep -f rvx-daemon")
-            .await
-            .map_or(false, |out| !out.trim().is_empty());
+        let is_running = reqwest::Client::builder()
+            .connect_timeout(Duration::from_millis(800))
+            .timeout(Duration::from_millis(1200))
+            .build()
+            .ok()
+            .map(|c| c)
+            .map(|c| async move {
+                c.get(format!("http://127.0.0.1:{}/api/v1/system/health", port))
+                    .send()
+                    .await
+                    .is_ok_and(|res| res.status().is_success())
+            });
+        let is_running = match is_running {
+            Some(fut) => fut.await,
+            None => false,
+        };
         if !is_running {
             println!("🌐 Starting RVext Patcher Daemon on port {}...", port);
             let _ = run_shell_command(&format!("chmod 755 \"{}\"", daemon_bin.display())).await;

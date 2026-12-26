@@ -65,7 +65,7 @@ function exportCurrentPatchPreset() {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1500);
 
   if (typeof showRvxToast === 'function') {
     showRvxToast(`Exported ${patches.length} ${patches.length === 1 ? 'patch' : 'patches'} preset (${sourceName}-${appName}-patches.json)`);
@@ -136,6 +136,7 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
       STATE.morpheEngineOptions.includeUpdateNotifier = draft.includeUpdateNotifier;
     }
     STATE.activePreset = '';
+    if (typeof adjustMicrogForMode === 'function') adjustMicrogForMode(STATE.targetMode);
     if (typeof enforceNonRootGmsCore === 'function') enforceNonRootGmsCore();
     if (STATE.selectedPatches.size > 0 && typeof setText === 'function') {
       setText('presetSelectionStatus', `Saved selections auto-loaded · ${STATE.selectedPatches.size} patches active`);
@@ -180,14 +181,33 @@ function handlePresetFileSelected(event) {
   event.target.value = '';
 }
 
-function applyPatchPresetData(presetArray) {
-  if (!Array.isArray(presetArray) || presetArray.length === 0) {
-    if (typeof showRvxToast === 'function') showRvxToast('Invalid preset format (must be a standard Revancify JSON array).');
+function applyPatchPresetData(presetInput) {
+  const pkgName = STATE.currentApp?.packageName || 'com.google.android.youtube';
+  let entry = null;
+
+  if (Array.isArray(presetInput) && presetInput.length > 0) {
+    entry = presetInput.find(item => item?.pkgName === pkgName) || null;
+  } else if (presetInput && typeof presetInput === 'object') {
+    const patchNames = Array.isArray(presetInput.included_patches)
+      ? presetInput.included_patches
+      : Array.isArray(presetInput.patches)
+        ? presetInput.patches
+        : [];
+    const optList = [];
+    if (Array.isArray(presetInput.options)) {
+      optList.push(...presetInput.options);
+    } else if (presetInput.options && typeof presetInput.options === 'object') {
+      Object.entries(presetInput.options).forEach(([k, v]) => optList.push({ key: k, value: v }));
+    }
+    entry = { pkgName: presetInput.package_name || pkgName, patches: patchNames, options: optList };
+    if (presetInput.package_name && presetInput.package_name !== pkgName) {
+      if (typeof showRvxToast === 'function') showRvxToast(`Preset targets ${presetInput.package_name}, not ${pkgName}.`);
+      return;
+    }
+  } else {
+    if (typeof showRvxToast === 'function') showRvxToast('Invalid preset format.');
     return;
   }
-
-  const pkgName = STATE.currentApp?.packageName || 'com.google.android.youtube';
-  const entry = presetArray.find(item => item.pkgName === pkgName);
 
   if (!entry || !Array.isArray(entry.patches)) {
     if (typeof showRvxToast === 'function') showRvxToast('No matching patch data found for this app.');
@@ -197,6 +217,8 @@ function applyPatchPresetData(presetArray) {
   STATE.activePreset = '';
   if (!STATE.selectedPatches) STATE.selectedPatches = new Set();
   STATE.selectedPatches.clear();
+  STATE.selectedOptions = {};
+  STATE.selectedOptionsByPatch = {};
 
   const availableNames = new Set((STATE.patches || []).map(p => p.name));
   let matched = 0;
@@ -207,13 +229,14 @@ function applyPatchPresetData(presetArray) {
       matched++;
     }
   });
+  if (typeof adjustMicrogForMode === 'function') adjustMicrogForMode(STATE.targetMode);
   if (typeof enforceNonRootGmsCore === 'function' && enforceNonRootGmsCore()) {
+    matched = STATE.selectedPatches.size;
+  } else {
     matched = STATE.selectedPatches.size;
   }
 
   if (Array.isArray(entry.options)) {
-    if (!STATE.selectedOptions) STATE.selectedOptions = {};
-    if (!STATE.selectedOptionsByPatch) STATE.selectedOptionsByPatch = {};
     entry.options.forEach(opt => {
       if (!opt?.key || opt.value === undefined) return;
       const matchedPatch = (STATE.patches || []).find(p =>

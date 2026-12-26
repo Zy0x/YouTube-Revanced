@@ -89,24 +89,26 @@ fn add_file_to_zip<W: Write + std::io::Seek>(
             .compression_level(None);
     }
 
+    let is_exec = clean_name.ends_with(".sh")
+        || clean_name.contains("bin/")
+        || clean_name.ends_with("META-INF/com/google/android/update-binary")
+        || clean_name.contains("update-binary");
+
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if let Ok(meta) = src.metadata() {
-            let mode = meta.permissions().mode();
-            opts = opts.unix_permissions(mode);
-        }
+        let mode = if is_exec {
+            0o755
+        } else {
+            src.metadata()
+                .map(|m| m.permissions().mode() | 0o644)
+                .unwrap_or(0o644)
+        };
+        opts = opts.unix_permissions(mode);
     }
     #[cfg(not(unix))]
     {
-        if clean_name.ends_with(".sh")
-            || clean_name.contains("bin/")
-            || clean_name.contains("update-binary")
-        {
-            opts = opts.unix_permissions(0o755);
-        } else {
-            opts = opts.unix_permissions(0o644);
-        }
+        opts = opts.unix_permissions(if is_exec { 0o755 } else { 0o644 });
     }
 
     zip.start_file(clean_name, opts)?;

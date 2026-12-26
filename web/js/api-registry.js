@@ -881,20 +881,24 @@ function mergeRegistryCatalogSources(baseSources, registryData) {
 function applyRegistryCatalogUpdate(registryData, { render = true, refreshAppMetadata = true } = {}) {
   if (!registryData?.sources || !Array.isArray(STATE.sources) || STATE.sources.length === 0) return;
   const isPatchingOrBeyond = STATE.activeScreen === 'progress' || STATE.wizardStep > 2 || STATE.channelLoading;
+  const preserveActiveSource = Boolean(STATE.wizardStep === 2 && STATE.currentSource && STATE.patchTag);
   const baseSources = STATE.sources.filter(source => !source.isDiscovered);
   STATE.sources = mergeRegistryCatalogSources(baseSources, registryData);
   STATE.registryApps = getCachedRegistryAppMetadata(registryData.apps);
 
   STATE.sources.forEach(source => {
     if (!Array.isArray(source.registryPackages)) return;
-    STATE.sourceManifestStatus[source.id] = {
-      status: 'ready',
-      packageNames: new Set(source.registryPackages)
-    };
+    if (!(preserveActiveSource && source.id === STATE.currentSource && STATE.sourceManifestStatus[source.id]?.status === 'ready')) {
+      STATE.sourceManifestStatus[source.id] = {
+        status: 'ready',
+        packageNames: new Set(source.registryPackages)
+      };
+    }
     if (typeof mergeCatalogReleaseIntoHistory === 'function') {
       mergeCatalogReleaseIntoHistory(source);
     }
-    refreshSourceBundleAvailability(source, isPatchingOrBeyond && source.id === STATE.currentSource && STATE.patchTag ? STATE.patchTag : null);
+    const keepTag = (isPatchingOrBeyond || preserveActiveSource) && source.id === STATE.currentSource && STATE.patchTag ? STATE.patchTag : null;
+    refreshSourceBundleAvailability(source, keepTag);
   });
 
   if (STATE.currentSource && !isPatchingOrBeyond && !STATE.sources.some(source => source.id === STATE.currentSource)) {

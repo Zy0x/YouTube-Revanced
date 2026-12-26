@@ -274,8 +274,17 @@ fn validate_patched_identity(
     Ok(())
 }
 
+struct PatchingGuard(AppState);
+
+impl Drop for PatchingGuard {
+    fn drop(&mut self) {
+        self.0.set_patching(false);
+    }
+}
+
 pub async fn execute_patch_job(state: AppState, req: PatchRequest) {
     state.set_patching(true);
+    let _patching_guard = PatchingGuard(state.clone());
     state.clear_job_logs();
     {
         *state.last_build.write().await = Some(serde_json::json!({
@@ -927,10 +936,16 @@ async fn execute_morphe_patch(
         }
     });
 
-    let status = child
-        .wait()
-        .await
-        .map_err(|e| format!("Process error: {}", e))?;
+    let wait_res = tokio::time::timeout(std::time::Duration::from_secs(20 * 60), child.wait()).await;
+    let status = match wait_res {
+        Ok(res) => res.map_err(|e| format!("Process error: {}", e))?,
+        Err(_) => {
+            let _ = child.kill().await;
+            let _ = stdout_task.await;
+            let _ = stderr_task.await;
+            return Err("Morphe CLI timed out after 20 minutes.".to_string());
+        }
+    };
     let _ = stdout_task.await;
     let _ = stderr_task.await;
 

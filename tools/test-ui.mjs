@@ -1969,7 +1969,7 @@ test('Step 8 resource plan displays real storedBytes for ready/cached items and 
   assert.match(planList.innerHTML, /8192 KB · Available on device\./);
   assert.match(planList.innerHTML, /143360 KB to download\./);
   assert.match(read('web/index.html'), /id="downloadPlanList"[\s\S]*review-total-footer[\s\S]*id="downloadPlanTotal"/);
-  assert.doesNotMatch(read('web/index.html'), /id="btnWizardFinish"/);
+  assert.match(read('web/index.html'), /class="[^"]*hidden[^"]*"[^>]*id="btnWizardFinish"/);
   assert.match(read('web/index.html'), /id="btnImportLocalStockApk"/);
   assert.doesNotMatch(read('web/js/ui-dependencies.js'), /openSmartRecoveryModal/);
   assert.doesNotMatch(read('web/css/smart-recovery.css'), /backdrop-filter:\s*blur/);
@@ -2921,4 +2921,68 @@ test('Reseam SDK preserves Kotlin jvm-default=no-compatibility ABI and unconditi
   const workflowJs = read('web/js/ui-workflow.js');
   assert.match(workflowJs, /Build completed/);
   assert.doesNotMatch(workflowJs, /Dibatalkan/);
+});
+
+test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA offline cache, security & state hygiene', () => {
+  const indexHtml = read('web/index.html');
+  assert.match(indexHtml, /viewport-fit=cover/);
+  assert.doesNotMatch(indexHtml, /user-scalable=no|maximum-scale=1\.0/);
+  assert.match(indexHtml, /id="btnWizardFinish"/);
+  assert.match(indexHtml, /id="wizardRuntimeNotice"/);
+  assert.match(indexHtml, /id="infoAppPackage"/);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.23</);
+  assert.doesNotMatch(indexHtml, /--text-main/);
+
+  const swJs = read('web/sw.js');
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.23'/);
+  assert.match(swJs, /ignoreSearch:\s*true/);
+
+  const styleCss = read('web/style.css');
+  const editorialCss = read('web/css/editorial.css');
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.23/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.23/);
+
+  const manifest = JSON.parse(read('web/manifest.json'));
+  assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
+
+  const m3Css = read('web/css/material3.css');
+  assert.match(m3Css, /overflow-x:\s*clip/);
+  assert.match(m3Css, /env\(safe-area-inset-bottom/);
+  assert.match(m3Css, /min-height:\s*44px/);
+  assert.match(m3Css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(m3Css, /#screenVersion\.morphe-screen\.active/);
+  assert.match(m3Css, /\.patch-curation-tools\.is-search-pinned/);
+
+  const manifestXml = read('android/app/src/main/AndroidManifest.xml');
+  assert.match(manifestXml, /android:configChanges="[^"]*density[^"]*fontScale[^"]*"/);
+  assert.match(manifestXml, /uiMode/);
+  assert.match(manifestXml, /smallestScreenSize/);
+  assert.match(manifestXml, /FOREGROUND_SERVICE_DATA_SYNC/);
+  assert.match(manifestXml, /PatchForegroundService/);
+  assert.match(manifestXml, /com\.rifsxd\.ksunext/);
+
+  const modelA = state();
+  modelA.selectedOptionsByPatch = { overlay: { iconType: 'rounded' } };
+  const modelB = state();
+  modelB.selectedOptionsByPatch = { overlay: { iconType: 'thin' } };
+  assert.notEqual(model.buildKey(modelA), model.buildKey(modelB));
+
+  const engineJs = read('web/js/ui-morphe-engine.js');
+  assert.match(engineJs, /delete safeOpts\.keystorePassword/);
+  assert.match(engineJs, /\/api\/v1\/storage\/upload-keystore/);
+
+  const stateJs = read('web/js/state.js');
+  assert.match(stateJs, /keystorePassword:\s*''/);
+
+  const microgJs = read('web/js/ui-microg.js');
+  assert.match(microgJs, /getActivePatchEngine/);
+
+  const mmJs = read('web/js/ui-module-maker.js');
+  assert.match(mmJs, /validateModuleId/);
+  assert.match(mmJs, /savedMatchesCurrentApp/);
+  assert.match(mmJs, /STATE\.patchTag/);
+
+  const navJs = read('web/js/ui-navigation.js');
+  assert.ok(navJs.indexOf('modalWizardSourceDetails') < navJs.indexOf('modalPatchTagPicker'));
+  assert.match(navJs, /resetWizardSourcePickerView/);
 });

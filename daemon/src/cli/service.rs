@@ -146,16 +146,30 @@ async fn mount_all_patched_apps(modpath: &Path) -> anyhow::Result<()> {
 }
 
 #[cfg(unix)]
+async fn is_daemon_http_alive(port: u16) -> bool {
+    let url = format!("http://127.0.0.1:{}/api/v1/system/health", port);
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_millis(800))
+        .timeout(Duration::from_millis(1200))
+        .build();
+    let Ok(client) = client else { return false };
+    client
+        .get(url)
+        .send()
+        .await
+        .is_ok_and(|res| res.status().is_success())
+}
+
+#[cfg(unix)]
 async fn start_background_daemon(modpath: &Path) {
     let daemon_bin = modpath.join("bin").join("rvx-daemon");
     if daemon_bin.exists() {
-        let check_running = run_shell_command("pgrep -f rvx-daemon").await;
-        let is_running = check_running.map_or(false, |out| !out.trim().is_empty());
+        let port: u16 = std::fs::read_to_string(modpath.join(".daemon_port"))
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or(8088);
+        let is_running = is_daemon_http_alive(port).await;
         if !is_running {
-            let port: u16 = std::fs::read_to_string(modpath.join(".daemon_port"))
-                .ok()
-                .and_then(|s| s.trim().parse().ok())
-                .unwrap_or(8088);
             tracing::info!(
                 "🌐 [Service] Starting rvx-daemon background WebUI on port {}...",
                 port

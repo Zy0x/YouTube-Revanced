@@ -22,26 +22,57 @@ fn cache_control(uri: &Uri, path: &str) -> &'static str {
     }
 }
 
-fn find_file_on_disk(rel_path: &str) -> Option<PathBuf> {
-    let clean = rel_path.trim_start_matches('/').trim_start_matches('\\');
+fn is_safe_static_rel_path(rel_path: &str) -> Option<String> {
+    let trimmed = rel_path.trim_start_matches('/').trim_start_matches('\\');
+    if trimmed.is_empty() || trimmed.contains('\0') || trimmed.contains('\\') {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for segment in trimmed.split('/') {
+        if segment.is_empty() || segment == "." || segment == ".." || segment.starts_with('.') {
+            return None;
+        }
+        parts.push(segment);
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    Some(parts.join("/"))
+}
 
+fn find_file_on_disk_in(rel_path: &str, candidate_dirs: &[PathBuf]) -> Option<PathBuf> {
+    let clean = is_safe_static_rel_path(rel_path)?;
+    for dir in candidate_dirs {
+        let Ok(canon_dir) = std::fs::canonicalize(dir) else {
+            continue;
+        };
+        let file_path = canon_dir.join(&clean);
+        let Ok(canon_file) = std::fs::canonicalize(&file_path) else {
+            continue;
+        };
+        if canon_file.starts_with(&canon_dir) && canon_file.is_file() {
+            return Some(canon_file);
+        }
+    }
+    None
+}
+
+fn find_file_on_disk(rel_path: &str) -> Option<PathBuf> {
     let mut candidate_dirs: Vec<PathBuf> = Vec::new();
 
-    // 1. Check MODPATH first (always points to module root on Android / local repo on PC)
+    // 1. Only serve explicit web/ or webroot/ subdirectories inside MODPATH (never MODPATH root).
     if let Ok(modpath_env) = std::env::var("MODPATH") {
         let mp = PathBuf::from(modpath_env);
         candidate_dirs.push(mp.join("web"));
         candidate_dirs.push(mp.join("webroot"));
-        candidate_dirs.push(mp);
     }
 
-    // 2. Direct candidates relative to CWD and standard directories
+    // 2. Direct web/webroot candidates relative to CWD.
     candidate_dirs.push(PathBuf::from("web"));
     candidate_dirs.push(PathBuf::from("webroot"));
     candidate_dirs.push(PathBuf::from("..").join("web"));
-    candidate_dirs.push(PathBuf::from("."));
 
-    // 3. Check relative to current executable directory
+    // 3. Relative to current executable directory.
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
             candidate_dirs.push(parent.join("web"));
@@ -52,14 +83,7 @@ fn find_file_on_disk(rel_path: &str) -> Option<PathBuf> {
         }
     }
 
-    for dir in candidate_dirs {
-        let file_path = dir.join(clean);
-        if file_path.is_file() {
-            return Some(file_path);
-        }
-    }
-
-    None
+    find_file_on_disk_in(rel_path, &candidate_dirs)
 }
 
 pub async fn static_handler(uri: Uri) -> impl IntoResponse {
@@ -139,5 +163,32 @@ pub async fn static_handler(uri: Uri) -> impl IntoResponse {
                 StatusCode::NOT_FOUND.into_response()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_handler_blocks_traversal_and_dotfiles() {
+        let base = std::env::temp_dir().join(format!("rvx-embed-test-{}", std::process::id()));
+        let web_dir = base.join("web");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&web_dir).unwrap();
+        std::fs::write(base.join(".daemon_token"), "secret").unwrap();
+        std::fs::create_dir_all(base.join("keystore")).unwrap();
+        std::fs::write(base.join("keystore/reseam.pk8"), "key").unwrap();
+        std::fs::write(web_dir.join("index.html"), "<html>ok</html>").unwrap();
+
+        let candidates = vec![web_dir];
+        assert!(find_file_on_disk_in("/.daemon_token", &candidates).is_none());
+        assert!(find_file_on_disk_in("/../.daemon_token", &candidates).is_none());
+        assert!(find_file_on_disk_in("/../keystore/reseam.pk8", &candidates).is_none());
+        assert!(find_file_on_disk_in("/keystore/reseam.pk8", &candidates).is_none());
+        assert!(find_file_on_disk_in("..\\keystore\\reseam.pk8", &candidates).is_none());
+        assert!(find_file_on_disk_in("/index.html", &candidates).is_some());
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

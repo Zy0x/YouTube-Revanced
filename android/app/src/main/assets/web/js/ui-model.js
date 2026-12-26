@@ -34,7 +34,7 @@ const RVX_UI = (() => {
   }
 
   function buildKey(state) {
-    return JSON.stringify(canonical({
+    const payload = {
       app: state.currentApp?.packageName,
       source: state.currentSource,
       tag: state.patchTag,
@@ -51,7 +51,11 @@ const RVX_UI = (() => {
       stockMode: state.stockApkMode === 'custom' ? 'custom' : 'auto',
       customStock: state.stockApkMode === 'custom' && state.customStockApk ? [state.customStockApk.path, state.customStockApk.packageName, state.customStockApk.version, state.customStockApk.size] : null,
       forceRedownloadStock: state.stockApkMode !== 'custom' && Boolean(state.forceRedownloadStock)
-    }));
+    };
+    if (state.selectedOptionsByPatch && Object.keys(state.selectedOptionsByPatch).length > 0) {
+      payload.optionsByPatch = state.selectedOptionsByPatch;
+    }
+    return JSON.stringify(canonical(payload));
   }
 
   function ownsResult(session, key) {

@@ -41,12 +41,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loadingContainer: LinearLayout
     private lateinit var loadingText: TextView
     private lateinit var progressBar: ProgressBar
+    private lateinit var retryButton: android.widget.Button
     private lateinit var daemonManager: DaemonManager
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime: Long = 0L
     private var pendingDirectoryRequest: Pair<String, String>? = null
-    private var pendingReinstallAfterUninstall: Pair<String, String>? = null
+    private var pendingReinstallAfterUninstall: Triple<String, String, Long>? = null
     private var splashBrandAnimationFinished = false
     private var firstWebPageReady = false
     private var awaitingStoragePermission = false
@@ -147,8 +148,13 @@ class MainActivity : AppCompatActivity() {
         setupLayout()
         setupWebView()
         setupBackHandler()
+        bootDaemonWithRetry()
+    }
 
+    private fun bootDaemonWithRetry() {
         lifecycleScope.launch {
+            retryButton.visibility = View.GONE
+            progressBar.visibility = View.VISIBLE
             loadingText.text = getString(R.string.daemon_starting)
             val ready = daemonManager.startDaemon()
             if (ready) {
@@ -157,19 +163,46 @@ class MainActivity : AppCompatActivity() {
             } else {
                 loadingText.text = getString(R.string.daemon_failed)
                 progressBar.visibility = View.GONE
+                retryButton.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::webView.isInitialized) {
+            webView.post {
+                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('rvx:viewport_changed'));", null)
             }
         }
     }
 
     private fun setupLayout() {
+        val uiPrefs = getSharedPreferences("ui-prefs", MODE_PRIVATE)
+        val savedThemeColor = uiPrefs.getString("surface_color", null)
+        val initialBg = try {
+            if (savedThemeColor != null && savedThemeColor.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
+                Color.parseColor(savedThemeColor)
+            } else {
+                getColor(R.color.background_dark)
+            }
+        } catch (_: Exception) {
+            getColor(R.color.background_dark)
+        }
+        val initialLightBg = (Color.red(initialBg) * 0.299 + Color.green(initialBg) * 0.587 + Color.blue(initialBg) * 0.114) > 150
+        val splashInk = if (initialLightBg) Color.parseColor("#211D19") else getColor(R.color.white)
+        val splashSubInk = if (initialLightBg) Color.parseColor("#5C534A") else getColor(R.color.on_surface_variant)
+        window.statusBarColor = initialBg
+        window.navigationBarColor = initialBg
+
         val root = android.widget.FrameLayout(this).apply {
-            setBackgroundColor(getColor(R.color.background_dark))
+            setBackgroundColor(initialBg)
         }
 
         webView = WebView(this).apply {
             visibility = View.GONE
             alpha = 0f
-            setBackgroundColor(getColor(R.color.background_dark))
+            setBackgroundColor(initialBg)
         }
         root.addView(webView, android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
 
@@ -177,7 +210,7 @@ class MainActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(32), dp(24), dp(32), dp(24))
-            setBackgroundColor(getColor(R.color.background_dark))
+            setBackgroundColor(initialBg)
         }
 
         val splashContent = LinearLayout(this).apply {
@@ -196,7 +229,7 @@ class MainActivity : AppCompatActivity() {
 
         fun brandText(value: String) = TextView(this).apply {
             text = value
-            setTextColor(getColor(R.color.white))
+            setTextColor(splashInk)
             textSize = 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -230,23 +263,23 @@ class MainActivity : AppCompatActivity() {
         brandTitle.postDelayed({
             if (loadingContainer.visibility != View.VISIBLE) return@postDelayed
             val motion = PathInterpolator(.2f, 0f, 0f, 1f)
-            brandRv.animate().translationX(0f).setDuration(780L).setInterpolator(motion).start()
-            brandPatcher.animate().translationX(0f).setDuration(780L).setInterpolator(motion).start()
+            brandRv.animate().translationX(0f).setDuration(320L).setInterpolator(motion).start()
+            brandPatcher.animate().translationX(0f).setDuration(320L).setInterpolator(motion).start()
             brandExt.animate()
                 .translationY(0f)
                 .alpha(1f)
-                .setDuration(780L)
+                .setDuration(320L)
                 .setInterpolator(motion)
                 .withEndAction {
                     splashBrandAnimationFinished = true
                     hideSplashWhenReady()
                 }
                 .start()
-        }, 500L)
+        }, 120L)
 
         loadingText = TextView(this).apply {
             text = getString(R.string.daemon_starting)
-            setTextColor(getColor(R.color.on_surface_variant))
+            setTextColor(splashSubInk)
             textSize = 13f
             setPadding(0, dp(6), 0, 0)
             gravity = Gravity.CENTER
@@ -268,6 +301,21 @@ class MainActivity : AppCompatActivity() {
             topMargin = dp(22)
         })
 
+        retryButton = android.widget.Button(this).apply {
+            text = "Retry"
+            isAllCaps = false
+            visibility = View.GONE
+            minHeight = dp(48)
+            minWidth = dp(120)
+            setOnClickListener { bootDaemonWithRetry() }
+        }
+        splashContent.addView(retryButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(18)
+        })
+
         loadingContainer.addView(splashContent, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -287,8 +335,8 @@ class MainActivity : AppCompatActivity() {
         settings.allowFileAccess = true
         settings.allowContentAccess = true
         settings.cacheMode = WebSettings.LOAD_NO_CACHE
-        settings.setSupportZoom(false)
-        settings.builtInZoomControls = false
+        settings.setSupportZoom(true)
+        settings.builtInZoomControls = true
         settings.displayZoomControls = false
         settings.useWideViewPort = true
         settings.loadWithOverviewMode = true
@@ -334,8 +382,16 @@ class MainActivity : AppCompatActivity() {
                 filePathCallback = filePathCb
 
                 val acceptTypes = fileChooserParams?.acceptTypes?.filter { it.isNotBlank() }.orEmpty()
-                val wantsJson = acceptTypes.any { it.contains("json", ignoreCase = true) }
-                val intent = if (wantsJson) {
+                val needsWildcard = acceptTypes.any {
+                    it.contains("json", ignoreCase = true) ||
+                        it.contains("apk", ignoreCase = true) ||
+                        it.contains("xapk", ignoreCase = true) ||
+                        it.contains("apkm", ignoreCase = true) ||
+                        it.contains("apks", ignoreCase = true) ||
+                        it.contains("keystore", ignoreCase = true) ||
+                        it.contains("android.package-archive", ignoreCase = true)
+                }
+                val intent = if (needsWildcard) {
                     Intent(Intent.ACTION_GET_CONTENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
@@ -400,13 +456,43 @@ class MainActivity : AppCompatActivity() {
         try {
             Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         } catch (_: Throwable) {}
-        daemonManager.stopDaemon()
+        if (isFinishing) {
+            PatchForegroundService.stop(this)
+            daemonManager.stopDaemon(stopHostBridge = true)
+        }
     }
 
     inner class AndroidBridge {
         @JavascriptInterface
+        fun getDaemonToken(): String {
+            return try {
+                val tokenFile = File(filesDir, ".daemon_token")
+                if (tokenFile.isFile) tokenFile.readText().trim() else ""
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun setBuildActive(active: Boolean, label: String) {
+            runOnUiThread {
+                if (active) {
+                    PatchForegroundService.start(
+                        this@MainActivity,
+                        label.ifBlank { "Patch build in progress…" }
+                    )
+                } else {
+                    PatchForegroundService.stop(this@MainActivity)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun setSystemBars(color: String, useDarkIcons: Boolean) {
             if (!color.matches(Regex("^#[0-9A-Fa-f]{6}$"))) return
+            getSharedPreferences("ui-prefs", MODE_PRIVATE).edit()
+                .putString("surface_color", color)
+                .apply()
             runOnUiThread {
                 val surface = Color.parseColor(color)
                 window.statusBarColor = surface
@@ -490,7 +576,7 @@ class MainActivity : AppCompatActivity() {
 
                 val method = preferredMethod.trim().lowercase()
                 val shizukuReady = InstallCapabilities.isShizukuGranted()
-                val suReady = InstallCapabilities.findSuBinary() != null
+                val suReady = daemonManager.hasVerifiedRootAccess && InstallCapabilities.findSuBinary() != null
                 val chosen = when {
                     method == "shizuku" && shizukuReady -> "shizuku"
                     method == "root" && suReady -> "root"
@@ -502,7 +588,7 @@ class MainActivity : AppCompatActivity() {
 
                 if (chosen == "system") {
                     withContext(Dispatchers.Main) {
-                        pendingReinstallAfterUninstall = file.absolutePath to pkg
+                        pendingReinstallAfterUninstall = Triple(file.absolutePath, pkg, System.currentTimeMillis())
                         try {
                             val uninstallIntent = Intent(Intent.ACTION_DELETE).apply {
                                 data = Uri.parse("package:$pkg")
@@ -620,7 +706,7 @@ class MainActivity : AppCompatActivity() {
 
                 val method = preferredMethod.trim().lowercase()
                 val shizukuReady = InstallCapabilities.isShizukuGranted()
-                val suReady = InstallCapabilities.findSuBinary() != null
+                val suReady = daemonManager.hasVerifiedRootAccess && InstallCapabilities.findSuBinary() != null
                 val chosen = when {
                     method == "shizuku" && shizukuReady -> "shizuku"
                     method == "root" && suReady -> "root"
@@ -706,8 +792,12 @@ class MainActivity : AppCompatActivity() {
 
                     val cmd = "cp -f -- ${shellQuote(file.absolutePath)} /data/local/tmp/install_temp.apk && chmod 644 /data/local/tmp/install_temp.apk && pm install -r -d /data/local/tmp/install_temp.apk; ret=\$?; rm -f /data/local/tmp/install_temp.apk; exit \$ret"
                     val p = ProcessBuilder(suBin, "-c", cmd).start()
+                    val finished = p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)
+                    if (!finished) {
+                        p.destroyForcibly()
+                    }
                     val out = p.inputStream.bufferedReader().readText() + "\n" + p.errorStream.bufferedReader().readText()
-                    val exitCode = p.waitFor()
+                    val exitCode = if (finished) p.exitValue() else -1
 
                     withContext(Dispatchers.Main) {
                         if (exitCode == 0 && out.contains("Success")) {
@@ -773,11 +863,16 @@ class MainActivity : AppCompatActivity() {
                             true
                         }
                     } catch (_: Exception) {
-                        val suCandidates = arrayOf("/system/bin/su", "/system/xbin/su", "/system_ext/bin/su", "/data/adb/ap/bin/su", "/data/adb/ksu/bin/su", "/data/adb/magisk/su", "su")
-                        val suBin = suCandidates.firstOrNull { File(it).exists() } ?: "su"
-                        val opCmd = if (isMove) "mv -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}" else "cp -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}"
-                        val proc = ProcessBuilder(suBin, "-c", opCmd).start()
-                        proc.waitFor() == 0 && destFile.exists()
+                        if (!daemonManager.hasVerifiedRootAccess) {
+                            false
+                        } else {
+                            val suBin = InstallCapabilities.findSuBinary() ?: "su"
+                            val opCmd = if (isMove) "mv -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}" else "cp -f -- ${shellQuote(src.absolutePath)} ${shellQuote(destFile.absolutePath)}"
+                            val proc = ProcessBuilder(suBin, "-c", opCmd).start()
+                            val ok = proc.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)
+                            if (!ok) proc.destroyForcibly()
+                            ok && proc.exitValue() == 0 && destFile.exists()
+                        }
                     }
 
                     withContext(Dispatchers.Main) {
@@ -801,8 +896,10 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (enabled) {
                     window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    PatchForegroundService.start(this@MainActivity, "Patch build in progress…")
                 } else {
                     window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    PatchForegroundService.stop(this@MainActivity)
                 }
             }
         }
@@ -900,16 +997,37 @@ class MainActivity : AppCompatActivity() {
 
     private fun isAllowedUserPath(file: File): Boolean {
         val candidate = file.canonicalFile.toPath()
-        val roots = listOfNotNull(
-            filesDir.canonicalFile.toPath(),
-            getExternalFilesDir(null)?.canonicalFile?.toPath(),
-            File("/storage/emulated/0").canonicalFile.toPath(),
-            File("/sdcard").canonicalFile.toPath(),
-        )
+        val roots = mutableListOf<java.nio.file.Path>()
+        roots.add(filesDir.canonicalFile.toPath())
+        getExternalFilesDir(null)?.canonicalFile?.toPath()?.let { roots.add(it) }
+        roots.add(File("/storage/emulated/0").canonicalFile.toPath())
+        roots.add(File("/sdcard").canonicalFile.toPath())
+        File("/storage").listFiles()?.forEach { vol ->
+            if (vol.isDirectory && vol.name.matches(Regex("[A-Za-z0-9-]+"))) {
+                try {
+                    roots.add(vol.canonicalFile.toPath())
+                } catch (_: Exception) {}
+            }
+        }
         return roots.any { candidate == it || candidate.startsWith(it) }
     }
 
     private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001 && grantResults.isNotEmpty() &&
+            grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        ) {
+            awaitingStoragePermission = false
+            lastKnownStoragePermission = true
+            handleStoragePermissionBecameGranted()
+        }
+    }
 
     override fun onResume() {
         super.onResume()
@@ -921,8 +1039,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             lastKnownStoragePermission = nowGranted
         }
-        pendingReinstallAfterUninstall?.let { (apkPath, targetPkg) ->
-            if (!InstallCapabilities.isPackageInstalled(packageManager, targetPkg)) {
+        pendingReinstallAfterUninstall?.let { (apkPath, targetPkg, startedAt) ->
+            if (System.currentTimeMillis() - startedAt > 120_000L) {
+                pendingReinstallAfterUninstall = null
+            } else if (!InstallCapabilities.isPackageInstalled(packageManager, targetPkg)) {
                 pendingReinstallAfterUninstall = null
                 launchApkInstaller(apkPath)
             }

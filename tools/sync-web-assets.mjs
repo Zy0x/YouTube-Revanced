@@ -6,13 +6,25 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'web');
 const destination = path.join(root, 'android/app/src/main/assets/web');
+const EXCLUDED_FILES = new Set([
+  'rvx-local.html',
+  'assets/branding/rvext-patcher-logo.png',
+  '.gitignore',
+  'vercel.json',
+  'sw.js',
+]);
 let changed = 0;
+let removed = 0;
 const checkOnly = process.argv.includes('--check');
 const differences = [];
+function isExcluded(relPath) {
+  return EXCLUDED_FILES.has(relPath.replaceAll('\\', '/'));
+}
 function sync(directory = '') {
   for (const entry of fs.readdirSync(path.join(source, directory), { withFileTypes: true })) {
     const relative = path.join(directory, entry.name);
     if (entry.isDirectory()) { sync(relative); continue; }
+    if (isExcluded(relative)) continue;
     const input = fs.readFileSync(path.join(source, relative));
     const output = path.join(destination, relative);
     if (fs.existsSync(output) && input.equals(fs.readFileSync(output))) continue;
@@ -25,22 +37,38 @@ function sync(directory = '') {
     changed++;
   }
 }
-sync();
-if (checkOnly) {
-  function checkExtraFiles(directory = '') {
-    for (const entry of fs.readdirSync(path.join(destination, directory), { withFileTypes: true })) {
-      const relative = path.join(directory, entry.name);
-      if (entry.isDirectory()) { checkExtraFiles(relative); continue; }
-      if (!fs.existsSync(path.join(source, relative))) differences.push(`extra:${relative.replaceAll('\\', '/')}`);
+function pruneOrCheckExtra(directory = '') {
+  const dirPath = path.join(destination, directory);
+  if (!fs.existsSync(dirPath)) return;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const relative = path.join(directory, entry.name);
+    const full = path.join(destination, relative);
+    if (entry.isDirectory()) {
+      pruneOrCheckExtra(relative);
+      if (!checkOnly && fs.existsSync(full) && fs.readdirSync(full).length === 0) {
+        fs.rmdirSync(full);
+      }
+      continue;
+    }
+    if (isExcluded(relative) || !fs.existsSync(path.join(source, relative))) {
+      if (checkOnly) {
+        differences.push(`extra:${relative.replaceAll('\\', '/')}`);
+      } else {
+        fs.rmSync(full, { force: true });
+        removed++;
+      }
     }
   }
-  checkExtraFiles();
+}
+sync();
+pruneOrCheckExtra();
+if (checkOnly) {
   if (differences.length) {
     console.error(`Android WebView assets differ from web/:\n${differences.join('\n')}`);
     process.exitCode = 1;
   } else {
-    console.log('Android WebView assets match web/.');
+    console.log('Android WebView assets match web/ (excluding web-only files).');
   }
 } else {
-  console.log(`Android WebView: ${changed} asset(s) updated.`);
+  console.log(`Android WebView: ${changed} asset(s) updated, ${removed} excluded/stale file(s) removed.`);
 }

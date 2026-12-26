@@ -63,8 +63,13 @@ function selectMicrogAssetUrl(variantKey, releaseData) {
 }
 
 function getPreferredMicrogVariant(state = typeof STATE !== 'undefined' ? STATE : {}) {
-  const engine = String(state?.patchEngine || '').toLowerCase();
-  const sourceText = `${state?.selectedSource?.id || ''} ${state?.selectedSource?.name || ''} ${state?.selectedSource?.repo || ''}`.toLowerCase();
+  let engine = String(state?.patchEngine || '').toLowerCase();
+  if (!engine && typeof getActivePatchEngine === 'function') {
+    engine = String(getActivePatchEngine() || '').toLowerCase();
+  }
+  const activeSrc = state?.selectedSource
+    || (Array.isArray(state?.sources) ? state.sources.find(s => s.id === state.currentSource) : null);
+  const sourceText = `${activeSrc?.id || ''} ${activeSrc?.name || ''} ${activeSrc?.repository || activeSrc?.repo || ''}`.toLowerCase();
   if (engine === 'reseam' || sourceText.includes('reseam')) return 'reseam';
   if (engine === 'morphe' || sourceText.includes('morphe')) return 'morphe';
   return 'morphe';
@@ -222,30 +227,36 @@ function openMicrogManagerModal() {
   const btnDownload = document.getElementById('btnMicrogDownloadInstall');
   if (btnDownload) {
     btnDownload.onclick = async () => {
-      const selectedRadio = modal.querySelector('input[name="microg_choice"]:checked');
-      const variantKey = selectedRadio?.value || defaultVariant;
-      const variant = MICROG_VARIANTS[variantKey] || MICROG_VARIANTS.morphe;
-      let resolved = selectMicrogAssetUrl(variantKey, readMicrogReleaseCache()?.[variant.repo]);
-      if (!resolved?.directApk) {
-        try {
-          const latest = await Promise.race([
-            fetchRepoLatestMicrog(variant.repo),
-            new Promise(resolve => setTimeout(() => resolve(null), 3500))
-          ]);
-          if (latest) resolved = selectMicrogAssetUrl(variantKey, latest);
-        } catch {}
-      }
-      const targetUrl = resolved?.url || variant.url;
+      if (btnDownload.disabled) return;
+      btnDownload.disabled = true;
+      try {
+        const selectedRadio = modal.querySelector('input[name="microg_choice"]:checked');
+        const variantKey = selectedRadio?.value || defaultVariant;
+        const variant = MICROG_VARIANTS[variantKey] || MICROG_VARIANTS.morphe;
+        let resolved = selectMicrogAssetUrl(variantKey, readMicrogReleaseCache()?.[variant.repo]);
+        if (!resolved?.directApk) {
+          try {
+            const latest = await Promise.race([
+              fetchRepoLatestMicrog(variant.repo),
+              new Promise(resolve => setTimeout(() => resolve(null), 3500))
+            ]);
+            if (latest) resolved = selectMicrogAssetUrl(variantKey, latest);
+          } catch {}
+        }
+        const targetUrl = resolved?.url || variant.url;
 
-      if (window.RVXNativeBridge?.openBrowser) {
-        window.RVXNativeBridge.openBrowser(targetUrl);
-      } else {
-        window.open(targetUrl, '_blank');
+        if (window.RVXNativeBridge?.openBrowser) {
+          window.RVXNativeBridge.openBrowser(targetUrl);
+        } else {
+          window.open(targetUrl, '_blank');
+        }
+        if (typeof showToast === 'function') {
+          showToast(`Opening download: ${variant.name} (${resolved?.tag || variant.defaultTag})…`);
+        }
+        modal.classList.add('hidden');
+      } finally {
+        btnDownload.disabled = false;
       }
-      if (typeof showToast === 'function') {
-        showToast(`Membuka unduhan: ${variant.name} (${resolved?.tag || variant.defaultTag})...`);
-      }
-      modal.classList.add('hidden');
     };
   }
 
@@ -274,7 +285,7 @@ function formatMicrogDate(iso) {
   if (!iso) return 'Release date unavailable';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function openExternalMicrogUrl(url, toastText) {
@@ -313,9 +324,9 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
     metaEl.replaceChildren();
     [
       ['Version', tag],
-      ['Tanggal Rilis', published],
-      ['ID Paket', variant.pkg],
-      ['Repositori', variant.repo]
+      ['Release Date', published],
+      ['Package ID', variant.pkg],
+      ['Repository', variant.repo]
     ].forEach(([key, val]) => {
       const box = document.createElement('div');
       box.className = 'microg-meta-item';
@@ -382,7 +393,7 @@ async function openMicrogDetailsModal(variantKey) {
   if (!variant || !detailsModal) return;
 
   const titleEl = document.getElementById('microgDetailsTitle');
-  if (titleEl) titleEl.textContent = `Info Rilis · ${variant.name}`;
+  if (titleEl) titleEl.textContent = `Release Info · ${variant.name}`;
 
   const btnClose = document.getElementById('btnCloseMicrogDetails');
   if (btnClose) btnClose.onclick = () => detailsModal.classList.add('hidden');

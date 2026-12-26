@@ -215,12 +215,42 @@ pub(crate) async fn shutdown_daemon() -> impl IntoResponse {
     Json(json!({ "status": "restarting" }))
 }
 
+fn is_valid_android_pkg(pkg: &str) -> bool {
+    if pkg.len() < 3 || pkg.len() > 128 {
+        return false;
+    }
+    let parts: Vec<&str> = pkg.split('.').collect();
+    if parts.len() < 2 {
+        return false;
+    }
+    parts.iter().all(|part| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    })
+}
+
+#[cfg(unix)]
+fn sh_quote(val: &str) -> String {
+    format!("'{}'", val.replace('\'', "'\\''"))
+}
+
 pub(crate) async fn get_app_info(
     axum::extract::Query(query): axum::extract::Query<AppQuery>,
 ) -> impl IntoResponse {
     let pkg = query
         .pkg
-        .unwrap_or_else(|| "com.google.android.youtube".to_string());
+        .unwrap_or_else(|| "com.google.android.youtube".to_string())
+        .trim()
+        .to_string();
+    if !is_valid_android_pkg(&pkg) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Invalid Android package name." })),
+        )
+            .into_response();
+    }
     #[allow(unused_mut)]
     let mut installed_version = "Unknown".to_string();
     #[allow(unused_mut)]
@@ -228,9 +258,10 @@ pub(crate) async fn get_app_info(
 
     #[cfg(unix)]
     {
+        let quoted_pkg = sh_quote(&pkg);
         let ver_cmd = format!(
-            "/system/bin/su -c 'dumpsys package {pkg} 2>/dev/null | grep versionName | cut -d= -f2 | head -n 1' 2>/dev/null || su -c 'dumpsys package {pkg} 2>/dev/null | grep versionName | cut -d= -f2 | head -n 1' 2>/dev/null || dumpsys package {pkg} 2>/dev/null | grep versionName | cut -d= -f2 | head -n 1",
-            pkg = pkg
+            "dumpsys package {pkg} 2>/dev/null | sed -n 's/^[[:space:]]*versionName=//p' | head -n 1",
+            pkg = quoted_pkg
         );
         if let Ok(ver) = run_shell_command(&ver_cmd).await {
             let v = ver.trim();
@@ -239,8 +270,8 @@ pub(crate) async fn get_app_info(
             }
         }
         let path_cmd = format!(
-            "/system/bin/su -c 'pm path {pkg} 2>/dev/null | grep base | cut -d: -f2 | head -n 1' 2>/dev/null || su -c 'pm path {pkg} 2>/dev/null | grep base | cut -d: -f2 | head -n 1' 2>/dev/null || pm path {pkg} 2>/dev/null | grep base | cut -d: -f2 | head -n 1",
-            pkg = pkg
+            "pm path {pkg} 2>/dev/null | sed -n 's/^package://p' | grep -m1 base || pm path {pkg} 2>/dev/null | sed -n 's/^package://p' | head -n 1",
+            pkg = quoted_pkg
         );
         if let Ok(path) = run_shell_command(&path_cmd).await {
             let p = path.trim();
@@ -279,7 +310,15 @@ pub(crate) async fn get_app_info(
                             && !name.contains("-Patched")
                         {
                             let p = entry.path();
-                            if let Ok(true) = crate::apkmirror::validate_apk_file(&p) {
+                            let p_check = p.clone();
+                            let valid = tokio::task::spawn_blocking(move || {
+                                crate::apkmirror::validate_apk_file(&p_check)
+                            })
+                            .await
+                            .ok()
+                            .and_then(Result::ok)
+                            .unwrap_or(false);
+                            if valid {
                                 stock_apk = p.to_string_lossy().to_string();
                                 if installed_version == "Unknown" {
                                     let mut clean = p
@@ -306,11 +345,15 @@ pub(crate) async fn get_app_info(
         }
     }
 
-    Json(json!({
-        "package_name": pkg,
-        "installed_version": installed_version,
-        "stock_apk_path": stock_apk
-    }))
+    (
+        StatusCode::OK,
+        Json(json!({
+            "package_name": pkg,
+            "installed_version": installed_version,
+            "stock_apk_path": stock_apk
+        })),
+    )
+        .into_response()
 }
 
 pub(crate) async fn get_youtube_info() -> impl IntoResponse {
@@ -591,13 +634,31 @@ pub(crate) async fn export_zip(
         );
     }
 
+    let allowed_roots: Vec<PathBuf> = [
+        output_dir.clone(),
+        workspace_dir.clone(),
+        state.modpath.join("app"),
+    ]
+    .into_iter()
+    .filter_map(|p| std::fs::canonicalize(p).ok())
+    .collect();
+    let is_allowed_apk = |p: &PathBuf| -> bool {
+        if !p.is_file() || !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("apk")) {
+            return false;
+        }
+        let Ok(canon) = std::fs::canonicalize(p) else {
+            return false;
+        };
+        allowed_roots.iter().any(|root| canon.starts_with(root))
+    };
+
     let mut source_apks: Vec<PathBuf> = payload
         .selected_apks
         .iter()
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
-        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "apk"))
+        .filter(is_allowed_apk)
         .collect();
 
     if source_apks.is_empty() {
@@ -607,7 +668,7 @@ pub(crate) async fn export_zip(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(PathBuf::from)
-            .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "apk"));
+            .filter(is_allowed_apk);
         if single.is_none() {
             if let Some(last) = state.last_build.read().await.as_ref() {
                 if let Some(p) = last
@@ -754,7 +815,13 @@ pub(crate) async fn export_zip(
     let (module_id, _module_name, _version, _version_code, _author, _desc, export_filename, _) =
         crate::module_maker::resolve_effective_prop_and_zip_name(&targets, &eff_cfg);
 
-    let stage_root = workspace_dir.join("cache/tmp/zip-export");
+    let stage_stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let stage_root = workspace_dir
+        .join("cache/tmp")
+        .join(format!("zip-export-{}-{}", std::process::id(), stage_stamp));
     let _ = tokio::fs::remove_dir_all(&stage_root).await;
     let meta_dir = stage_root.join("META-INF/com/google/android");
     let stage_app = stage_root.join("app");
@@ -824,7 +891,15 @@ pub(crate) async fn export_zip(
         );
     }
     let export_path = target_output_dir.join(&export_filename);
-    let pack_res = crate::cli::run_pack(stage_root.clone(), Some(export_path.clone())).await;
+    let pack_stage = stage_root.clone();
+    let pack_out = export_path.clone();
+    let handle = tokio::runtime::Handle::current();
+    let pack_res = tokio::task::spawn_blocking(move || {
+        handle.block_on(crate::cli::run_pack(pack_stage, Some(pack_out)))
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!("ZIP packer task failed: {}", e))
+    .and_then(|res| res);
     let _ = tokio::fs::remove_dir_all(&stage_root).await;
 
     match pack_res {
@@ -908,6 +983,16 @@ mod zip_export_tests {
         build_module_scripts, module_identity_for_package, ModuleAppTarget, ModuleMakerConfig,
     };
     use std::path::PathBuf;
+
+    #[test]
+    fn android_package_validation_blocks_injection() {
+        assert!(super::is_valid_android_pkg("com.google.android.youtube"));
+        assert!(super::is_valid_android_pkg("anddea.youtube"));
+        assert!(!super::is_valid_android_pkg("com.example.app'; id; echo '"));
+        assert!(!super::is_valid_android_pkg("com.example.app$(id)"));
+        assert!(!super::is_valid_android_pkg("singleword"));
+        assert!(!super::is_valid_android_pkg(""));
+    }
 
     #[test]
     fn youtube_module_identity_matches_rvext_convention() {

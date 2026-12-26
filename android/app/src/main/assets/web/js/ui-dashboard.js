@@ -247,7 +247,14 @@ function updatePreflightDoctor({ force = false } = {}) {
   let nativeMicrog = null;
   try {
     if (window.RVXNativeBridge?.isRootAvailable) nativeRoot = Boolean(window.RVXNativeBridge.isRootAvailable());
-    if (window.RVXNativeBridge?.isPackageInstalled) nativeMicrog = Boolean(window.RVXNativeBridge.isPackageInstalled('app.revanced.android.gms') || window.RVXNativeBridge.isPackageInstalled('com.mgoogle.android.gms'));
+    if (window.RVXNativeBridge?.isPackageInstalled) {
+      nativeMicrog = Boolean(
+        window.RVXNativeBridge.isPackageInstalled('app.revanced.android.gms') ||
+        window.RVXNativeBridge.isPackageInstalled('app.morphe.android.gms') ||
+        window.RVXNativeBridge.isPackageInstalled('app.reseam.android.gms') ||
+        window.RVXNativeBridge.isPackageInstalled('com.mgoogle.android.gms')
+      );
+    }
   } catch (_) { /* An unavailable bridge is unknown, never ready. */ }
   const engine = typeof getActivePatchEngine === 'function' ? getActivePatchEngine() : 'morphe';
   setText('docEngineLabel', engine === 'reseam' ? 'Reseam Engine' : 'Morphe Engine');

@@ -36,6 +36,9 @@ function resetWizardSelections() {
   STATE.patchListFilter = 'all';
   STATE.patchGroup = '';
   STATE.activePreset = '';
+  STATE.stockApkMode = 'auto';
+  STATE.customStockApk = null;
+  STATE.forceRedownloadStock = false;
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
   }
@@ -64,7 +67,7 @@ function updateWizardNavigationState() {
     button.disabled = !enabled;
     button.title = enabled ? '' : hint;
     const step = id.match(/Step(\d)/)?.[1];
-    setText(`wizardStep${step}Hint`, enabled ? (step === '1' ? `Dipilih: ${STATE.currentApp?.name}` : '') : hint);
+    setText(`wizardStep${step}Hint`, enabled ? (step === '1' ? `Selected: ${STATE.currentApp?.name}` : '') : hint);
     if (step) button.setAttribute('aria-describedby', `wizardStep${step}Hint`);
   });
 }
@@ -311,6 +314,7 @@ async function refreshWizardStep() {
     patches: new Set(STATE.selectedPatches),
     options: { ...STATE.selectedOptions },
     optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
+    includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -366,6 +370,7 @@ async function refreshWizardStep() {
         : '';
 
       if (step >= 4) {
+        if (!contextIsCurrent()) return;
         STATE.optionPreviewCache = {};
         STATE.forceOptionPreviewRefresh = true;
         const names = new Set(STATE.patches.map(patch => patch.name));
@@ -381,6 +386,9 @@ async function refreshWizardStep() {
           if (Object.keys(filtered).length) nextByPatch[matchedPatch.id || matchedPatch.name] = filtered;
         });
         STATE.selectedOptionsByPatch = nextByPatch;
+        if (STATE.morpheEngineOptions) {
+          STATE.morpheEngineOptions.includeUpdateNotifier = snapshot.includeUpdateNotifier;
+        }
         STATE.targetMode = snapshot.targetMode;
       }
 
@@ -881,7 +889,7 @@ function updateWizardPatchStats(visibleCount = null) {
     const shown = visibleCount === null
       ? document.querySelectorAll('#wizardPatchCategoriesContainer .wizard-patch-row').length
       : visibleCount;
-    visibleEl.textContent = `${shown} ditampilkan`;
+    visibleEl.textContent = `${shown} shown`;
   }
 
   document.querySelectorAll('[data-patch-filter]').forEach(button => {

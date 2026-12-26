@@ -129,6 +129,19 @@ fn sanitize_prop_line(text: &str) -> String {
         .to_string()
 }
 
+fn shell_single_quote(text: &str) -> String {
+    let cleaned: String = text.chars().filter(|c| !c.is_control()).collect();
+    format!("'{}'", cleaned.replace('\'', "'\\''"))
+}
+
+fn sanitize_notify_title(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() && !matches!(c, '"' | '\'' | '$' | '`' | '\\' | ';'))
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
 /// Pure civil date in UTC+8 (matching local WIB/WITA build convention YYYYMMDD).
 pub fn today_ymd_parts() -> (i64, u32, u32) {
     let secs = SystemTime::now()
@@ -589,7 +602,12 @@ pub fn build_module_scripts(
 
     let legacy_rm_block: String = legacy_cleanup_dirs
         .iter()
-        .map(|old| format!("rm -rf \"/data/adb/modules/{}\" \"/data/adb/modules_update/{}\" 2>/dev/null || true", old, old))
+        .map(|old| {
+            format!(
+                "for LEG in \"/data/adb/modules/{old}\" \"/data/adb/modules_update/{old}\"; do\n  if [ -d \"$LEG\" ] && [ \"$LEG\" != \"$MODPATH\" ] && [ ! -f \"$LEG/.daemon_token\" ] && [ ! -f \"$LEG/bin/rvx-daemon\" ]; then\n    rm -rf \"$LEG\" 2>/dev/null || true\n  fi\ndone",
+                old = old
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     let legacy_svc_rm_block: String = legacy_service_files
@@ -756,13 +774,21 @@ fi
         extra_yt_cleanup = extra_yt_cleanup
     );
 
+    let safe_notify_title = {
+        let s = sanitize_notify_title(&module_name);
+        if s.is_empty() {
+            "RVext Module".to_string()
+        } else {
+            s
+        }
+    };
     let service_sh = format!(
         r#"#!/system/bin/sh
 MODPATH=${{0%/*}}
 MANIFEST="$MODPATH/app_manifest.tsv"
 LOG_FILE="$MODPATH/module.log"
 NOTIFY_BOOT="{notify_boot}"
-MODULE_TITLE="{module_name}"
+MODULE_TITLE={module_title_quoted}
 
 log_msg() {{
   printf '%s %s\n' "$(date '+%H:%M:%S' 2>/dev/null || echo boot)" "$1" >> "$LOG_FILE" 2>/dev/null || true
@@ -773,7 +799,7 @@ log_msg() {{
 (
   flock -x 9 2>/dev/null || true
   : > "$LOG_FILE" 2>/dev/null || true
-  log_msg "[Boot] Memulai $MODULE_TITLE"
+  log_msg "[Boot] Starting $MODULE_TITLE"
 
   N=0
   until [ "$(getprop sys.boot_completed)" = "1" ]; do
@@ -848,12 +874,13 @@ log_msg() {{
   apply_playstore_guard
 
   if [ "$NOTIFY_BOOT" = "1" ] && [ "$MOUNTED" -gt 0 ]; then
-    su -lp 2000 -c "cmd notification post -S bigtext -t '$MODULE_TITLE' tag '✅ $MOUNTED RVext app(s) active & ready'" >/dev/null 2>&1 || true
+    su -lp 2000 -c "cmd notification post -S bigtext -t '{notify_title}' tag '✅ $MOUNTED RVext app(s) active & ready'" >/dev/null 2>&1 || true
   fi
 ) 9>"$MODPATH/.rvx-mount.lock"
 "#,
         notify_boot = notify_boot_flag,
-        module_name = module_name,
+        module_title_quoted = shell_single_quote(&safe_notify_title),
+        notify_title = safe_notify_title,
         ps_service = ps_service
     );
 
@@ -1177,8 +1204,12 @@ pub async fn list_module_candidates(state: &AppState) -> Vec<Value> {
 
         let is_root = prov
             .as_ref()
-            .and_then(|v| v.get("is_root"))
-            .and_then(Value::as_bool)
+            .and_then(|v| {
+                v.get("mode")
+                    .and_then(Value::as_str)
+                    .map(|m| m.eq_ignore_ascii_case("root"))
+                    .or_else(|| v.get("is_root").and_then(Value::as_bool))
+            })
             .unwrap_or(!is_nonroot_hint);
         let source = prov
             .as_ref()
@@ -1329,7 +1360,15 @@ mod tests {
         assert!(scripts.service_sh.contains("am force-stop com.android.vending"));
         assert!(scripts.service_sh.contains("EXCLUDE_APPS=\"com.google.android.apps.youtube.music com.google.android.youtube com.reddit.frontpage\""));
         assert!(scripts.uninstall_sh.contains("INSERT OR IGNORE INTO"));
-        assert!(scripts.customize_sh.contains("rm -rf \"/data/adb/modules/YouTube-RVX\""));
+        assert!(scripts.customize_sh.contains("/data/adb/modules/YouTube-RVX"));
+        assert!(scripts.customize_sh.contains("[ \"$LEG\" != \"$MODPATH\" ]"));
+        assert!(scripts.customize_sh.contains("[ ! -f \"$LEG/.daemon_token\" ]"));
+        assert!(scripts.customize_sh.contains("[ ! -f \"$LEG/bin/rvx-daemon\" ]"));
         assert!(!scripts.customize_sh.contains("com.example.app2"));
+    }
+
+    #[test]
+    fn sanitize_notify_title_strips_shell_metacharacters() {
+        assert_eq!(sanitize_notify_title("YouTube's \"$(id)`x`;\\n"), "YouTubes (id)xn");
     }
 }

@@ -91,6 +91,10 @@ fn string_pool(bytes: &[u8], start: usize, size: usize) -> Result<Vec<String>, S
 }
 
 pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
+    manifest_identity_inner(bytes, false)
+}
+
+fn manifest_identity_inner(bytes: &[u8], allow_split_base: bool) -> Result<ApkIdentity, String> {
     if u16_at(bytes, 0)? != 3 {
         return Err("AndroidManifest is not Android binary XML".into());
     }
@@ -140,7 +144,7 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
                     })
                     .cloned();
                 if name == "split" && value.as_deref().is_some_and(|v| !v.is_empty())
-                    || name == "isSplitRequired" && data == 1
+                    || (!allow_split_base && name == "isSplitRequired" && data != 0)
                 {
                     return Err("Split APKs require the full bundle; select a universal APK".into());
                 }
@@ -166,6 +170,13 @@ pub fn manifest_identity(bytes: &[u8]) -> Result<ApkIdentity, String> {
 fn read_manifest_from_zip<R: std::io::Read + std::io::Seek>(
     zip: &mut zip::ZipArchive<R>,
 ) -> Result<ApkIdentity, String> {
+    read_manifest_from_zip_inner(zip, false)
+}
+
+fn read_manifest_from_zip_inner<R: std::io::Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    allow_split_base: bool,
+) -> Result<ApkIdentity, String> {
     let mut manifest = Vec::new();
     {
         let mut entry = zip
@@ -178,7 +189,7 @@ fn read_manifest_from_zip<R: std::io::Read + std::io::Seek>(
             .read_to_end(&mut manifest)
             .map_err(|e| format!("Corrupted APK manifest: {}", e))?;
     }
-    manifest_identity(&manifest)
+    manifest_identity_inner(&manifest, allow_split_base)
 }
 
 fn find_base_entry_name<R: std::io::Read + std::io::Seek>(
@@ -278,7 +289,7 @@ fn read_manifest_from_container<R: std::io::Read + std::io::Seek>(
         std::fs::File::open(&temp_base).map_err(|e| format!("APK cannot be read: {}", e))?;
     let mut base_zip = zip::ZipArchive::new(base_file)
         .map_err(|e| format!("Base APK inside bundle is corrupted: {}", e))?;
-    read_manifest_from_zip(&mut base_zip).map(|id| (id, true))
+    read_manifest_from_zip_inner(&mut base_zip, true).map(|id| (id, true))
 }
 
 pub fn detect_stock_extension(path: &Path) -> &'static str {
@@ -514,8 +525,32 @@ pub fn extract_apk_signer_sha256(path: &Path) -> Option<String> {
     Some(digest.iter().map(|b| format!("{:02x}", b)).collect())
 }
 
+fn extract_bundle_base_signer_sha256(path: &Path) -> Option<String> {
+    let file = std::fs::File::open(path).ok()?;
+    let mut zip = zip::ZipArchive::new(file).ok()?;
+    if zip.by_name("AndroidManifest.xml").is_ok() {
+        return None;
+    }
+    let base_name = find_base_entry_name(&mut zip).ok()?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp_base =
+        std::env::temp_dir().join(format!("rvx-sig-{}-{}.apk", std::process::id(), nanos));
+    let _guard = TempFileGuard(temp_base.clone());
+    {
+        let mut entry = zip.by_name(&base_name).ok()?;
+        let mut out = std::fs::File::create(&temp_base).ok()?;
+        std::io::copy(&mut entry, &mut out).ok()?;
+    }
+    extract_apk_signer_sha256(&temp_base)
+}
+
 pub fn verify_stock_signer(path: &Path, package: &str) -> Result<(), String> {
-    let Some(actual) = extract_apk_signer_sha256(path) else {
+    let actual_opt = extract_apk_signer_sha256(path)
+        .or_else(|| extract_bundle_base_signer_sha256(path));
+    let Some(actual) = actual_opt else {
         return Ok(());
     };
     if KNOWN_PATCHED_SIGNER_SHA256.contains(&actual.as_str()) {
@@ -971,16 +1006,26 @@ pub async fn locate_or_download_stock(
     )
     .await
     {
-        Ok(path) => match validate_target(&path, package_name, version) {
-            Ok(()) => return Ok(path),
-            Err(error) => {
-                let _ = tokio::fs::remove_file(&path).await;
-                return Err(format!(
-                    "Downloaded stock APK {} v{} failed verification: {}. Try picking a clean custom stock APK or another version.",
-                    package_name, version, error
-                ));
+        Ok(path) => {
+            let check = path.clone();
+            let pkg_owned = package_name.to_string();
+            let ver_owned = version.to_string();
+            let validated = tokio::task::spawn_blocking(move || {
+                validate_target(&check, &pkg_owned, &ver_owned)
+            })
+            .await
+            .map_err(|e| format!("Stock verification task failed: {}", e))?;
+            match validated {
+                Ok(()) => return Ok(path),
+                Err(error) => {
+                    let _ = tokio::fs::remove_file(&path).await;
+                    return Err(format!(
+                        "Downloaded stock APK {} v{} failed verification: {}. Try picking a clean custom stock APK or another version.",
+                        package_name, version, error
+                    ));
+                }
             }
-        },
+        }
         Err(error) => Err(format!(
             "Stock APK {} v{} could not be downloaded automatically ({}). You can pick a clean custom stock APK or select another version.",
             package_name, version, error
@@ -1291,6 +1336,79 @@ mod tests {
         assert!(stock.join("com.twitter.android-12.0.apk").exists());
         assert!(custom.join("com.google.android.youtube-21.39.0.apk").exists());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn is_split_required_rejects_standalone_aapt2_bool_true() {
+        // Construct minimal AXML with manifest package, versionName, and isSplitRequired=0xFFFFFFFF.
+        let mut pool = Vec::new();
+        let strings = ["manifest", "package", "versionName", "isSplitRequired", "com.example.split", "1.0.0"];
+        let mut offsets = Vec::new();
+        let mut data = Vec::new();
+        for s in strings {
+            offsets.push(data.len() as u32);
+            data.push(s.len() as u8);
+            data.push(s.len() as u8);
+            data.extend_from_slice(s.as_bytes());
+            data.push(0);
+        }
+        while data.len() % 4 != 0 {
+            data.push(0);
+        }
+        let header_size = 28u16;
+        let strings_start = header_size as u32 + (strings.len() as u32) * 4;
+        let chunk_size = strings_start + data.len() as u32;
+        le16(&mut pool, 1);
+        le16(&mut pool, header_size);
+        le32(&mut pool, chunk_size);
+        le32(&mut pool, strings.len() as u32);
+        le32(&mut pool, 0);
+        le32(&mut pool, 1 << 8); // UTF-8
+        le32(&mut pool, strings_start);
+        le32(&mut pool, 0);
+        for off in offsets {
+            le32(&mut pool, off);
+        }
+        pool.extend_from_slice(&data);
+
+        let mut elem = Vec::new();
+        let attr_count = 3u16;
+        let elem_hdr = 16u16;
+        let attr_start = 20u16;
+        let attr_stride = 20u16;
+        let elem_size = (elem_hdr + attr_start + attr_count * attr_stride) as u32;
+        le16(&mut elem, 0x0102);
+        le16(&mut elem, elem_hdr);
+        le32(&mut elem, elem_size);
+        le32(&mut elem, 1);
+        le32(&mut elem, u32::MAX);
+        le32(&mut elem, u32::MAX);
+        le32(&mut elem, 0); // "manifest"
+        le16(&mut elem, attr_start);
+        le16(&mut elem, attr_stride);
+        le16(&mut elem, attr_count);
+        le16(&mut elem, 0);
+        le16(&mut elem, 0);
+        le16(&mut elem, 0);
+        // package = "com.example.split"
+        le32(&mut elem, u32::MAX); le32(&mut elem, 1); le32(&mut elem, 4); le32(&mut elem, 0x0300_0008); le32(&mut elem, 4);
+        // versionName = "1.0.0"
+        le32(&mut elem, u32::MAX); le32(&mut elem, 2); le32(&mut elem, 5); le32(&mut elem, 0x0300_0008); le32(&mut elem, 5);
+        // isSplitRequired = true (AAPT2 encodes true as 0xFFFFFFFF)
+        le32(&mut elem, u32::MAX); le32(&mut elem, 3); le32(&mut elem, u32::MAX); le32(&mut elem, 0x1200_0008); le32(&mut elem, u32::MAX);
+
+        let mut axml = Vec::new();
+        let total = 8 + pool.len() + elem.len();
+        le16(&mut axml, 3);
+        le16(&mut axml, 8);
+        le32(&mut axml, total as u32);
+        axml.extend_from_slice(&pool);
+        axml.extend_from_slice(&elem);
+
+        assert!(manifest_identity_inner(&axml, false).is_err());
+        let id = manifest_identity_inner(&axml, true).unwrap();
+        assert_eq!(id.package, "com.example.split");
+        assert_eq!(id.version, "1.0.0");
     }
 
     #[test]

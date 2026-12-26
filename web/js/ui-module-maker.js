@@ -66,8 +66,11 @@
     if (chosen.length > 0) return chosen;
     const sessionPath = typeof STATE !== 'undefined' ? (STATE.buildSession?.path || STATE.lastOutputApkPath) : '';
     if (sessionPath) {
-      const pkg = STATE?.buildSession?.package || STATE?.currentApp?.packageName || 'com.google.android.youtube';
-      const ver = STATE?.buildSession?.version || STATE?.currentVersion || '';
+      const pkg = STATE?.buildSession?.outputPackage || STATE?.buildSession?.package || STATE?.currentApp?.packageName || 'com.google.android.youtube';
+      const ver = STATE?.currentVersion || STATE?.buildSession?.version || '';
+      const activeEngine = typeof getActivePatchEngine === 'function'
+        ? getActivePatchEngine()
+        : (STATE?.currentSourceFormat || 'morphe');
       return [{
         path: sessionPath,
         fileName: sessionPath.split('/').pop() || 'patched.apk',
@@ -75,8 +78,8 @@
         version: ver,
         label: shortLabelForPackage(pkg),
         source: STATE?.currentSource || '',
-        tag: STATE?.currentTag || '',
-        engine: STATE?.currentSourceFormat === 'reseam' ? 'Reseam' : 'Morphe',
+        tag: STATE?.patchTag || STATE?.currentTag || '',
+        engine: activeEngine === 'reseam' ? 'Reseam' : 'Morphe',
       }];
     }
     return [];
@@ -96,7 +99,7 @@
       .replaceAll('{app}', primaryLabel)
       .replaceAll('{version}', verClean || 'latest')
       .replaceAll('{source}', first.source || (typeof STATE !== 'undefined' ? STATE.currentSource : '') || 'RVext')
-      .replaceAll('{tag}', first.tag || (typeof STATE !== 'undefined' ? STATE.currentTag : '') || 'latest')
+      .replaceAll('{tag}', first.tag || (typeof STATE !== 'undefined' ? STATE.patchTag : '') || 'latest')
       .replaceAll('{engine}', first.engine || 'Native')
       .replaceAll('{patch_count}', String(first.patchCount || '-'))
       .replaceAll('{date}', MM_STATE.defaults.date || todayIsoDate());
@@ -142,13 +145,17 @@
       ? `v${(MM_STATE.defaults.date || todayIsoDate()).replaceAll('-', '.')}`
       : (first?.version ? `v${String(first.version).replace(/^v/i, '')}` : '');
 
+    const savedMatchesCurrentApp = !multi && first && (
+      (MM_STATE.savedConfig.moduleId && MM_STATE.savedConfig.moduleId === autoId) ||
+      (MM_STATE.savedConfig.targetPackage && MM_STATE.savedConfig.targetPackage === first.package)
+    );
     if (!MM_STATE.dirtyPropFields.has('mmModuleId')) {
       const el = document.getElementById('mmModuleId');
-      if (el) el.value = MM_STATE.savedConfig.moduleId && !multi ? MM_STATE.savedConfig.moduleId : autoId;
+      if (el) el.value = savedMatchesCurrentApp && MM_STATE.savedConfig.moduleId ? MM_STATE.savedConfig.moduleId : autoId;
     }
     if (!MM_STATE.dirtyPropFields.has('mmModuleName')) {
       const el = document.getElementById('mmModuleName');
-      if (el) el.value = MM_STATE.savedConfig.moduleName && !multi ? MM_STATE.savedConfig.moduleName : autoName;
+      if (el) el.value = savedMatchesCurrentApp && MM_STATE.savedConfig.moduleName ? MM_STATE.savedConfig.moduleName : autoName;
     }
     if (!MM_STATE.dirtyPropFields.has('mmVersion')) {
       const el = document.getElementById('mmVersion');
@@ -337,12 +344,24 @@
     if (typeof syncPwaHistory === 'function') syncPwaHistory();
   }
 
+  function validateModuleId(cfg) {
+    const id = String(cfg?.moduleId || '').trim();
+    if (!id) return true;
+    return /^[A-Za-z][A-Za-z0-9._-]{1,63}$/.test(id);
+  }
+
   async function saveProfileOnly() {
     if (!(await ensureModuleDaemonReady())) {
       setModuleMakerStatus('Local daemon is not ready yet. Reload the page and try saving again.', 'text-danger');
       return;
     }
     const cfg = readFormConfig();
+    if (!validateModuleId(cfg)) {
+      setModuleMakerStatus('Invalid Module ID. Use letters, numbers, dots, underscores, or hyphens (2-64 chars, starting with a letter).', 'text-danger');
+      return;
+    }
+    const selected = getSelectedCandidates();
+    if (selected.length === 1) cfg.targetPackage = selected[0].package;
     const btn = document.getElementById('btnMmSaveProfile');
     if (btn) btn.disabled = true;
     setModuleMakerStatus('Saving Module Maker profile…');
@@ -356,7 +375,7 @@
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       MM_STATE.savedConfig = cfg;
       setModuleMakerStatus('✓ Module Maker profile saved and automatically applied to future Root & ZIP builds.', 'text-success');
-      if (typeof showRvxToast === 'function') showRvxToast('Profil Module Maker tersimpan!');
+      if (typeof showRvxToast === 'function') showRvxToast('Module Maker profile saved!');
     } catch (err) {
       setModuleMakerStatus(`Failed to save profile: ${err.message}`, 'text-danger');
     } finally {
@@ -375,6 +394,11 @@
       return;
     }
     const cfg = readFormConfig();
+    if (!validateModuleId(cfg)) {
+      setModuleMakerStatus('Invalid Module ID. Use letters, numbers, dots, underscores, or hyphens (2-64 chars, starting with a letter).', 'text-danger');
+      return;
+    }
+    if (selected.length === 1) cfg.targetPackage = selected[0].package;
     const btn = document.getElementById('btnMmBuildZip');
     if (btn) btn.disabled = true;
     setModuleMakerStatus(`Packaging module ${cfg.moduleId || 'RVext'} (${selected.length} apps)…`);
@@ -393,10 +417,10 @@
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to build ZIP module');
       if (STATE.buildSession) STATE.buildSession.zipPath = data.path;
       const msg = data.updateJsonPath
-        ? `Modul ZIP dibuat: ${data.path} (+ update.json)`
-        : `Modul ZIP dibuat: ${data.path}`;
+        ? `ZIP module created: ${data.path} (+ update.json)`
+        : `ZIP module created: ${data.path}`;
       setModuleMakerStatus(msg, 'text-success');
-      if (typeof showRvxToast === 'function') showRvxToast(`ZIP ${data.moduleId || 'modul'} siap!`);
+      if (typeof showRvxToast === 'function') showRvxToast(`ZIP ${data.moduleId || 'module'} ready!`);
     } catch (err) {
       setModuleMakerStatus(`Export failed: ${err.message}`, 'text-danger');
     } finally {
@@ -415,9 +439,14 @@
       return;
     }
     const cfg = readFormConfig();
+    if (!validateModuleId(cfg)) {
+      setModuleMakerStatus('Invalid Module ID. Use letters, numbers, dots, underscores, or hyphens (2-64 chars, starting with a letter).', 'text-danger');
+      return;
+    }
+    cfg.targetPackage = selected[0].package;
     const btn = document.getElementById('btnMmInstallRoot');
     if (btn) btn.disabled = true;
-    setModuleMakerStatus(`Memasang modul ${cfg.moduleId || 'RVext'} melalui akses Root…`);
+    setModuleMakerStatus(`Installing module ${cfg.moduleId || 'RVext'} with Root access…`);
     try {
       const res = await fetch(`${daemonBase()}/api/v1/patch/install-root`, {
         method: 'POST',

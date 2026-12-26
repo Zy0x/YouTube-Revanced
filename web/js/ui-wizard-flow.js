@@ -112,6 +112,10 @@ async function pickWizardFolder(kind) {
   setText('wizardStorageStatus', 'Folder picker is unavailable in this browser. Use the Android app or keep default folders for your configuration.');
 }
 
+window.rvxResetPendingFolderRequest = function rvxResetPendingFolderRequest() {
+  nativeFolderRequest = null;
+};
+
 window.rvxStorageDirectoryResult = function rvxStorageDirectoryResult(result) {
   if (!nativeFolderRequest || result.requestId !== nativeFolderRequest.id) return;
   const { kind } = nativeFolderRequest;
@@ -632,6 +636,11 @@ function initWizardFlowUI() {
   document.getElementById('btnWizardStoragePermission').addEventListener('click', () => window.RVXNativeBridge?.requestStoragePermission());
   document.getElementById('btnApplyWizardStoragePaths').addEventListener('click', () => {
     const paths = Object.fromEntries(['workspace', 'output'].map(kind => [kind, document.getElementById(`wizard${kind === 'workspace' ? 'Workspace' : 'Output'}Manual`).value.trim()]));
+    if (paths.workspace && paths.output && paths.workspace.replace(/\/+$/, '') === paths.output.replace(/\/+$/, '')) {
+      document.getElementById('wizardStorageBanner')?.classList.add('is-error');
+      setText('wizardStorageStatus', 'Workspace and Output folders must be different paths.');
+      return;
+    }
     for (const [kind, path] of Object.entries(paths)) {
       if (path) setWizardStorageFolder(kind, { type: 'path', path, label: path });
     }

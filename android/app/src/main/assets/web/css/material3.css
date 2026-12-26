@@ -1017,3 +1017,292 @@ html[data-rvx-theme="light"] .wizard-brand-title { color: var(--m3-on-surface); 
 .mm-toggle-row input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--m3-primary); }
 .mm-actions-footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 4px; }
 .mm-actions-footer .morphe-pill-btn { min-height: 48px; flex: 1 1 auto; }
+
+/* ==========================================================================
+   v2.2.23 — DPI / Font-Scale Resilience, Safe-Area, Touch Targets (>=44px),
+   Scroll Unlock, Step 5 Sticky Search, Light/Dark Contrast & Mobile Perf
+   ========================================================================== */
+
+/* 1. DPI, non-regular aspect ratio, and font-scale fluid containment */
+html, body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+button, a, label, [role="button"], [role="tab"], [role="radio"], [role="checkbox"] {
+  touch-action: manipulation;
+}
+.morphe-shell,
+.wizard-screen,
+.wizard-top-bar,
+.wizard-journey,
+.wizard-step-pane,
+.wizard-apps-stage,
+.wizard-pane-scrollable,
+.wizard-nav-dock,
+.morphe-app-card,
+.wizard-patch-row,
+.patch-item,
+.summary-item,
+.review-summary-grouped,
+.wizard-storage-card,
+.source-picker-item,
+.tag-picker-item,
+.mm-sheet-card,
+.morphe-sheet-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.morphe-shell,
+.wizard-screen,
+.wizard-step-pane {
+  overflow-x: clip;
+}
+.wizard-storage-path,
+.engine-keystore-path-text,
+.mono-code,
+.review-storage-stack span,
+.morphe-log-row .log-msg,
+.source-item-repo,
+.mm-prop-preview {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.wizard-pane-title {
+  font-size: clamp(18px, 4.4vw, 23px);
+  line-height: 1.25;
+}
+.wizard-pane-desc {
+  font-size: clamp(12.5px, 3.2vw, 14px);
+}
+.morphe-shell {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.wizard-top-bar {
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+
+/* 2. Safe-area restoration for Wizard Steps 1-7 & all modal overlays */
+.wizard-nav-dock:not(.wizard-nav-dock-review) {
+  padding: 8px 10px max(10px, env(safe-area-inset-bottom, 10px));
+}
+.modal-overlay {
+  padding: max(10px, env(safe-area-inset-top, 10px))
+           max(10px, env(safe-area-inset-right, 10px))
+           max(10px, env(safe-area-inset-bottom, 10px))
+           max(10px, env(safe-area-inset-left, 10px));
+}
+.morphe-sheet-card {
+  max-height: min(88dvh, 760px);
+}
+
+/* 3. Scroll unlock for reachable classic Morphe screens & TUI */
+#screenVersion.morphe-screen.active,
+#screenPatches.morphe-screen.active {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+.tui-shell {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: max(8px, env(safe-area-inset-top, 8px))
+           max(8px, env(safe-area-inset-right, 8px))
+           max(12px, env(safe-area-inset-bottom, 12px))
+           max(8px, env(safe-area-inset-left, 8px));
+}
+.tui-dialog-window {
+  max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+}
+.tui-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/* 4. Step 5 sticky search pinning & bulk menu z-index above FAB */
+#wizardStep5 .patch-curation-tools.is-search-pinned {
+  position: sticky !important;
+  top: 0;
+  z-index: 9;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  background: var(--m3-surface, var(--rvx-panel));
+}
+#wizardStep5 .patch-curation-tools.is-search-pinned .patch-search-field.is-search-pinned {
+  position: static;
+}
+#wizardStep5 .patch-curation-tools.is-search-pinned + .patch-filter-row {
+  top: 56px !important;
+}
+#wizardStep5 .patch-filter-row:has(.patch-bulk-menu:not(.hidden)) {
+  z-index: 12 !important;
+}
+.wizard-runtime-notice {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--m3-surface-container-high);
+  color: var(--m3-on-surface);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* 5. Mandatory >= 44x44px touch targets (overrides compact mobile & coarse selectors) */
+#wizardStep5 .patch-filter-btn,
+#wizardStep5 .preset-pill-btn,
+#wizardStep5 .patch-bulk-trigger,
+#wizardStep5 #wizardPatchGroup,
+.wizard-picker-card .tag-filter-pill,
+.wizard-release-page-card .tag-filter-pill,
+.wizard-source-release-pill,
+.wizard-source-action,
+.morphe-pill-btn.btn-sm,
+.btn-clean-primary.btn-sm,
+#screenProgress .logs-back-result-btn,
+.logs-tab-pill,
+.source-details-notes-btn,
+.source-details-notes-expand,
+.source-details-scope-btn,
+.btn-setup-ulang,
+.progress-phase-step[role="button"] {
+  min-height: 44px;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.form-cancel-btn,
+.btn-close,
+.wizard-search-clear-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.morphe-switch {
+  min-width: 52px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 6. Narrow-DPI phones (<= 380px logical width / high Display Size) */
+@media (max-width: 380px) {
+  .wizard-top-bar { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .wizard-brand-title { font-size: clamp(14px, 4.2vw, 17px); }
+  .wizard-journey { gap: 4px; padding-left: 4px; padding-right: 4px; }
+  .wizard-step-label { font-size: 10.5px; }
+  .wizard-nav-actions { flex-wrap: wrap; gap: 6px; }
+  .wizard-nav-actions .morphe-pill-btn { padding-left: 12px; padding-right: 12px; }
+  #wizardStep5 .patch-filter-btn,
+  #wizardStep5 .preset-pill-btn { padding-left: 10px; padding-right: 10px; font-size: 12px; }
+}
+
+/* 7. Tablet, hybrid & 4K centered readability */
+@media (min-width: 820px) {
+  .morphe-shell {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+}
+
+/* 8. Landscape & short-height displays (eliminates dead 64px gap & crushes less chrome) */
+@media (max-height: 560px) {
+  .morphe-shell {
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+  }
+  .wizard-journey {
+    display: none !important;
+  }
+  .wizard-top-bar {
+    min-height: 46px !important;
+    padding-top: max(4px, env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: 4px !important;
+  }
+  .wizard-pane-header {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+  .wizard-nav-dock:not(.wizard-nav-dock-review) {
+    padding: 4px 8px max(6px, env(safe-area-inset-bottom, 6px)) !important;
+  }
+}
+
+/* 9. Light & Dark Mode WCAG contrast fixes */
+select,
+.morphe-select,
+select option {
+  background-color: var(--rvx-panel);
+  color: var(--rvx-ink);
+}
+.source-item-tag.tag-custom {
+  background: #6b5312 !important;
+  color: #ffffff !important;
+}
+html[data-rvx-theme="dark"] .source-item-tag.tag-custom,
+html:not([data-rvx-theme="light"]) .source-item-tag.tag-custom {
+  background: #d5c58f !important;
+  color: #1f1a0a !important;
+}
+html[data-rvx-theme="light"] #screenProgress .morphe-log-row.is-err {
+  color: #b91c1c !important;
+}
+html[data-rvx-theme="light"] .morphe-pill-slate-blue {
+  background: var(--m3-surface-container-high, #e3ddd4) !important;
+  color: var(--m3-on-surface, #211d19) !important;
+}
+html[data-rvx-theme="light"] .external-version-warning {
+  background: #fdf2dc !important;
+  border-color: #d9a441 !important;
+  color: #3d2c07 !important;
+}
+html[data-rvx-theme="light"] .external-version-warning p {
+  color: #4f3a0b !important;
+}
+html[data-rvx-theme="light"] .boot-option-tag,
+html[data-rvx-theme="light"] .stock-mode-btn.active {
+  color: #ffffff !important;
+}
+html[data-rvx-theme="light"] .source-active-title {
+  color: var(--rvx-ink, #211d19) !important;
+}
+html[data-rvx-theme="light"] .smart-recovery-card,
+html[data-rvx-theme="light"] .smart-recovery-option {
+  background: var(--m3-surface-container, #f1ede7) !important;
+  color: var(--m3-on-surface, #211d19) !important;
+  border-color: var(--m3-outline-variant, #cfc6ba) !important;
+}
+
+/* 10. Low-end Android WebView performance & reduced motion */
+@media (max-width: 768px) {
+  .modal-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .rvx-floating-toast {
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

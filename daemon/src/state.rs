@@ -1,10 +1,12 @@
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{broadcast, RwLock};
+
+const MAX_JOB_LOGS: usize = 5000;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -17,7 +19,7 @@ pub struct AppState {
     pub download_plans: Arc<RwLock<HashMap<String, Value>>>,
     pub preview_trees: Arc<RwLock<HashMap<String, Value>>>,
     pub last_build: Arc<RwLock<Option<Value>>>,
-    pub job_logs: Arc<RwLock<Vec<String>>>,
+    pub job_logs: Arc<Mutex<VecDeque<String>>>,
 }
 
 impl AppState {
@@ -39,7 +41,7 @@ impl AppState {
             download_plans: Arc::new(RwLock::new(HashMap::new())),
             preview_trees: Arc::new(RwLock::new(HashMap::new())),
             last_build: Arc::new(RwLock::new(None)),
-            job_logs: Arc::new(RwLock::new(Vec::new())),
+            job_logs: Arc::new(Mutex::new(VecDeque::new())),
         }
     }
 
@@ -52,25 +54,46 @@ impl AppState {
     }
 
     pub fn clear_job_logs(&self) {
-        if let Ok(mut logs) = self.job_logs.try_write() {
+        if let Ok(mut logs) = self.job_logs.lock() {
             logs.clear();
         }
     }
 
     pub fn snapshot_job_logs(&self) -> Vec<String> {
         self.job_logs
-            .try_read()
-            .map(|logs| logs.clone())
+            .lock()
+            .map(|logs| logs.iter().cloned().collect())
             .unwrap_or_default()
     }
 
     pub fn log(&self, msg: impl Into<String>) {
         let m = msg.into();
-        if let Ok(mut logs) = self.job_logs.try_write() {
-            if logs.len() < 5000 {
-                logs.push(m.clone());
+        if let Ok(mut logs) = self.job_logs.lock() {
+            if logs.len() >= MAX_JOB_LOGS {
+                logs.pop_front();
             }
+            logs.push_back(m.clone());
         }
         let _ = self.log_tx.send(m);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn job_logs_ring_buffer_retains_latest_lines() {
+        let state = AppState::new(PathBuf::from("."), "tok".into());
+        for i in 0..(MAX_JOB_LOGS + 25) {
+            state.log(format!("line-{}", i));
+        }
+        let snap = state.snapshot_job_logs();
+        assert_eq!(snap.len(), MAX_JOB_LOGS);
+        assert_eq!(snap.first().map(String::as_str), Some("line-25"));
+        assert_eq!(
+            snap.last().map(String::as_str),
+            Some(format!("line-{}", MAX_JOB_LOGS + 24).as_str())
+        );
     }
 }

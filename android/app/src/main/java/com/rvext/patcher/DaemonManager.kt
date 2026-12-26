@@ -307,8 +307,23 @@ class DaemonManager(private val context: Context) {
     private fun extractWebAssets() {
         try {
             val webDir = File(context.filesDir, "web")
-            if (!webDir.exists()) webDir.mkdirs()
+            val stampFile = File(webDir, ".web-assets-stamp")
+            val expectedStamp = "${BuildConfig.VERSION_CODE}-${BuildConfig.VERSION_NAME}"
+            if (stampFile.isFile && File(webDir, "index.html").isFile) {
+                val existing = try { stampFile.readText().trim() } catch (_: Exception) { "" }
+                if (existing == expectedStamp) {
+                    Log.i(TAG, "Web assets already up to date ($expectedStamp); skipping re-extraction.")
+                    return
+                }
+            }
+            if (webDir.exists()) {
+                webDir.deleteRecursively()
+            }
+            webDir.mkdirs()
             copyAssetTree("web", webDir)
+            try {
+                stampFile.writeText(expectedStamp)
+            } catch (_: Exception) {}
         } catch (e: Exception) {
             Log.w(TAG, "Failed extracting web assets: ${e.message}")
         }
@@ -362,7 +377,7 @@ class DaemonManager(private val context: Context) {
         return false
     }
 
-    fun stopDaemon() {
+    fun stopDaemon(stopHostBridge: Boolean = false) {
         try {
             process?.let {
                 Log.i(TAG, "Stopping daemon process")
@@ -372,6 +387,9 @@ class DaemonManager(private val context: Context) {
                 }
             }
             process = null
+            if (stopHostBridge) {
+                try { reseamHostServer.stop() } catch (_: Exception) {}
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Error stopping daemon", e)
         }

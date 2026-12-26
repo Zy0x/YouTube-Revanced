@@ -202,6 +202,8 @@ internal object InstallCapabilities {
     fun detectRootManager(pm: PackageManager, rootAvailable: Boolean): String {
         if (!rootAvailable) return ""
         return when {
+            isPackageInstalled(pm, "com.rifsxd.ksunext") -> "KernelSU Next"
+            isPackageInstalled(pm, "com.sukisu.ultra") -> "SukiSU"
             isPackageInstalled(pm, "me.bmax.apatch") -> "APatch"
             isPackageInstalled(pm, "me.weishu.kernelsu") -> "KernelSU"
             isPackageInstalled(pm, "com.topjohnwu.magisk") -> "Magisk"
@@ -229,7 +231,7 @@ internal object InstallCapabilities {
     ): JSONObject {
         val pm = context.packageManager
         val suPresent = findSuBinary() != null
-        val rootAvailable = hasVerifiedRoot || suPresent
+        val rootAvailable = hasVerifiedRoot
         val shizukuInstalled = isPackageInstalled(pm, SHIZUKU_PACKAGE)
         val shizukuRunning = isShizukuRunning()
         val shizukuGranted = if (shizukuRunning) isShizukuGranted() else false
@@ -242,6 +244,7 @@ internal object InstallCapabilities {
             .put("isAndroid", true)
             .put("rootAvailable", rootAvailable)
             .put("rootVerified", hasVerifiedRoot)
+            .put("suBinaryPresent", suPresent)
             .put("rootManager", detectRootManager(pm, rootAvailable))
             .put("shizukuInstalled", shizukuInstalled)
             .put("shizukuRunning", shizukuRunning)

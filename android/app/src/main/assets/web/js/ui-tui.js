@@ -14,7 +14,7 @@ function renderTuiView() {
   const srcName = getSourceDisplayName(STATE.currentSource);
 
   if (STATE.tuiScreen === 'main') {
-    if (titleEl) titleEl.textContent = '| Menu utama |';
+    if (titleEl) titleEl.textContent = '| Main Menu |';
     const menuItems = [
       { num: '1', label: 'Select app', sub: STATE.currentApp?.name || 'YouTube', action: () => { STATE.tuiScreen = 'app'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
       { num: '2', label: 'Change patch source', sub: srcName, action: () => { STATE.tuiScreen = 'source'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
@@ -24,12 +24,8 @@ function renderTuiView() {
       { num: '6', label: 'Manage presets', sub: 'JSON', action: () => { STATE.tuiScreen = 'presets'; STATE.tuiSelectedIndex = 0; renderTuiView(); } },
       { num: '7', label: 'Build patched app', sub: 'Start build', action: () => triggerBuildPipeline() },
       { num: '8', label: 'Install / export ZIP', sub: 'Module', action: () => {
-          document.getElementById('screenVersion')?.classList.remove('active');
-          document.getElementById('screenPatches')?.classList.remove('active');
-          document.getElementById('screenHome')?.classList.remove('active');
-          document.getElementById('screenProgress')?.classList.add('active');
-          document.getElementById('tuiAppContainer')?.classList.add('hidden');
-          document.getElementById('morpheAppContainer')?.classList.remove('hidden');
+          if (typeof setUiMode === 'function') setUiMode('morphe');
+          if (typeof switchScreen === 'function') switchScreen('progress');
         }
       },
       { num: '9', label: 'Settings', sub: STATE.engineMode === 'browser' ? 'Local browser' : STATE.engineMode === 'local' ? 'Local' : 'Cloud', action: () => { document.getElementById('settingsModal')?.classList.remove('hidden'); } }
@@ -98,6 +94,9 @@ function renderTuiView() {
       row.addEventListener('click', async () => {
         STATE.tuiSelectedIndex = idx;
         await selectPatchSource(s.id);
+        if (typeof selectPatchChannel === 'function') {
+          try { await selectPatchChannel('latest'); } catch (_) {}
+        }
         STATE.tuiScreen = 'main';
         renderTuiView();
       });
@@ -206,7 +205,7 @@ function renderTuiView() {
     strip.innerHTML = `
       <button type="button" class="tui-btn" id="tuiBtnAll">[ All ]</button>
       <button type="button" class="tui-btn" id="tuiBtnGolden">[ Recommended ]</button>
-      <button type="button" class="tui-btn" id="tuiBtnNone">[ Kosongkan ]</button>
+      <button type="button" class="tui-btn" id="tuiBtnNone">[ Clear ]</button>
     `;
     bodyEl.appendChild(strip);
 
@@ -275,8 +274,8 @@ function renderTuiView() {
     if (titleEl) titleEl.textContent = '| Preset |';
     const items = [
       { num: '1', label: 'Apply recommended preset', action: () => { applyGoldenPreset(); STATE.tuiScreen = 'main'; renderTuiView(); } },
-      { num: '2', label: 'Ekspor preset (.json)', action: () => exportPreset() },
-      { num: '3', label: 'Impor preset (.json)', action: () => document.getElementById('inputImportPreset')?.click() }
+      { num: '2', label: 'Export preset (.json)', action: () => exportPreset() },
+      { num: '3', label: 'Import preset (.json)', action: () => document.getElementById('inputImportPreset')?.click() }
     ];
     items.forEach((it, idx) => {
       const row = document.createElement('button');
@@ -295,18 +294,26 @@ function renderTuiView() {
   }
 
   if (STATE.tuiScreen === 'logs') {
-    if (titleEl) titleEl.textContent = '| Keluaran patch |';
-    STATE.logHistory.forEach(entry => {
-      const div = document.createElement('div');
-      div.className = 'morphe-log-row';
-      div.innerHTML = `
-        <span class="log-badge log-badge-info">${escapeHtml(entry.type)}</span>
-        <span class="log-msg">${escapeHtml(entry.text)}</span>
-      `;
-      bodyEl.appendChild(div);
-    });
+    if (titleEl) titleEl.textContent = '| Patch Output |';
+    const slice = STATE.logHistory.slice(-300);
+    slice.forEach(entry => appendTuiLogEntry(bodyEl, entry));
     bodyEl.scrollTop = bodyEl.scrollHeight;
   }
+}
+
+function appendTuiLogEntry(bodyEl, entry) {
+  if (!bodyEl || !entry) return;
+  const div = document.createElement('div');
+  div.className = 'morphe-log-row';
+  div.innerHTML = `
+    <span class="log-badge log-badge-info">${escapeHtml(entry.type)}</span>
+    <span class="log-msg">${escapeHtml(entry.text)}</span>
+  `;
+  bodyEl.appendChild(div);
+  while (bodyEl.children.length > 350 && bodyEl.firstElementChild) {
+    bodyEl.firstElementChild.remove();
+  }
+  bodyEl.scrollTop = bodyEl.scrollHeight;
 }
 
 function initKeyboardNavigation() {

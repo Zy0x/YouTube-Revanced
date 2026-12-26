@@ -2,6 +2,7 @@
 <paths>
     <external-path name="external_files" path="." />
     <external-path name="download" path="Download" />
+    <root-path name="storage_root" path="/storage" />
     <files-path name="internal_files" path="." />
     <cache-path name="cache" path="." />
 </paths>

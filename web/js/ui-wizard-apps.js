@@ -25,11 +25,13 @@ function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, 
   const activeStep = typeof isActive === 'function' ? isActive() : STATE.wizardStep === step;
   const active = Boolean(activeStep && scrollable && anchor);
   const resolvedClear = clearButton || anchor?.querySelector('.wizard-search-clear-btn');
+  const toolsParent = anchor?.closest?.('.patch-curation-tools') || null;
   if (!active) {
     searchToggle.hidden = true;
     searchToggle.classList.remove('has-active-query', 'is-pinned');
     searchToggle.setAttribute('aria-pressed', 'false');
     anchor?.classList.remove('is-search-pinned');
+    toolsParent?.classList.remove('is-search-pinned');
     return;
   }
   const config = { step, scrollable, anchor, searchInput, query, clearButton: resolvedClear, onClear, isActive };
@@ -53,6 +55,7 @@ function syncHeaderSearchToggleForStep({ step, scrollable, anchor, searchInput, 
   const wasVisible = !searchToggle.hidden;
   const shouldShow = pinned || (wasVisible ? scrollTop > restoreThreshold : scrollTop >= threshold);
   anchor.classList.toggle('is-search-pinned', pinned);
+  toolsParent?.classList.toggle('is-search-pinned', pinned);
   searchToggle.hidden = !shouldShow;
   searchToggle.classList.toggle('is-pinned', pinned);
   searchToggle.classList.toggle('has-active-query', shouldShow && (pinned || hasQuery));
@@ -530,7 +533,7 @@ function renderOtherVersionsList({ recommendedMatchesCount = 0 } = {}) {
     row.className = `other-version-row ${selected ? 'active' : ''}`;
     row.setAttribute('role', 'radio');
     row.setAttribute('aria-checked', String(selected));
-    const originLabel = item.origin === 'patch-registry' ? 'Registry patch' : item.origin === 'local-youtube-catalog' ? 'Katalog lokal' : 'Katalog registry';
+    const originLabel = item.origin === 'patch-registry' ? 'Registry patch' : item.origin === 'local-youtube-catalog' ? 'Local catalog' : 'Registry catalog';
     row.innerHTML = `
       <span class="version-choice-radio" aria-hidden="true">${selected ? SVG_CHECK : ''}</span>
       <span class="other-version-main"><strong>${escapeHtml(display)}</strong><small>${item.isBeta ? 'Beta / pre-release' : 'Stable'} · ${originLabel}</small></span>

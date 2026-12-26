@@ -762,9 +762,42 @@ pub(crate) async fn clean_storage_cache(
     State(state): State<AppState>,
     Json(payload): Json<CleanCacheRequest>,
 ) -> impl IntoResponse {
-    let (ws, _) = storage_defaults(&state);
+    if state.is_patching() {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "success": false,
+                "error": "Cannot clean cache while a patching job is running."
+            })),
+        )
+            .into_response();
+    }
+    let selection = read_storage_selection(&state).await;
+    let ws = selection
+        .as_ref()
+        .and_then(|v| v.get("workspacePath").or_else(|| v.get("storagePath")))
+        .and_then(Value::as_str)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| storage_defaults(&state).0);
     let cache_dir = ws.join("cache");
     let mut freed_bytes: u64 = 0;
+
+    let uploads_dir = ws.join("uploads");
+    if let Ok(mut entries) = tokio::fs::read_dir(&uploads_dir).await {
+        let cutoff = SystemTime::now()
+            .checked_sub(std::time::Duration::from_secs(3600))
+            .unwrap_or(UNIX_EPOCH);
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let p = entry.path();
+            let modified = entry.metadata().await.ok().and_then(|m| m.modified().ok());
+            if p.is_dir() && modified.is_some_and(|t| t < cutoff) {
+                let dir_size = directory_size(&p).await.unwrap_or(0);
+                if tokio::fs::remove_dir_all(&p).await.is_ok() {
+                    freed_bytes = freed_bytes.saturating_add(dir_size);
+                }
+            }
+        }
+    }
 
     if let Ok(mut entries) = tokio::fs::read_dir(&cache_dir).await {
         while let Ok(Some(entry)) = entries.next_entry().await {
@@ -830,6 +863,99 @@ pub(crate) async fn clean_storage_cache(
             "freedBytes": freed_bytes,
             "freedFormatted": formatted
         })),
+    )
+        .into_response()
+}
+
+pub(crate) async fn upload_custom_keystore(
+    State(state): State<AppState>,
+    mut multipart: axum::extract::Multipart,
+) -> impl IntoResponse {
+    const MAX_KS_BYTES: usize = 5 * 1024 * 1024;
+    let ks_dir = state.modpath.join("keystore").join("custom");
+    if let Err(err) = tokio::fs::create_dir_all(&ks_dir).await {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Failed to prepare private keystore folder: {}", err) })),
+        )
+            .into_response();
+    }
+    while let Ok(Some(field)) = multipart.next_field().await {
+        if field.name().unwrap_or_default() != "file" {
+            continue;
+        }
+        let raw_name = field.file_name().unwrap_or("custom.keystore").to_string();
+        let safe_name: String = raw_name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("custom.keystore")
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let lower = safe_name.to_ascii_lowercase();
+        let allowed = lower.ends_with(".keystore")
+            || lower.ends_with(".bks")
+            || lower.ends_with(".jks")
+            || lower.ends_with(".p12")
+            || lower.ends_with(".pfx");
+        if !allowed || safe_name.is_empty() || safe_name.starts_with('.') {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "Unsupported keystore format. Use .keystore, .bks, .jks, .p12, or .pfx." })),
+            )
+                .into_response();
+        }
+        let bytes = match field.bytes().await {
+            Ok(b) => b,
+            Err(err) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "error": format!("Failed to read keystore upload: {}", err) })),
+                )
+                    .into_response();
+            }
+        };
+        if bytes.is_empty() || bytes.len() > MAX_KS_BYTES {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "Keystore file must be between 1 byte and 5 MB." })),
+            )
+                .into_response();
+        }
+        let dest = ks_dir.join(&safe_name);
+        if let Err(err) = tokio::fs::write(&dest, &bytes).await {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Failed to save keystore: {}", err) })),
+            )
+                .into_response();
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o600));
+            crate::reseam_runner::ensure_app_owned_path(&dest, &state.modpath, 0o600);
+        }
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "success": true,
+                "name": safe_name,
+                "path": dest.to_string_lossy(),
+                "bytes": bytes.len()
+            })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({ "error": "No keystore file provided." })),
     )
         .into_response()
 }

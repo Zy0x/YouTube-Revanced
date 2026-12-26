@@ -232,11 +232,15 @@ pub(crate) async fn get_option_previews(
             .cmp(&right.get("value").and_then(Value::as_str))
     });
     let result = json!({"source":query.source, "repository":repository, "tag":query.tag, "sourceCommit":commit, "choices":choices});
-    state
-        .preview_trees
-        .write()
-        .await
-        .insert(key, result.clone());
+    {
+        let mut cache = state.preview_trees.write().await;
+        if cache.len() >= 64 {
+            if let Some(evict_key) = cache.keys().next().cloned() {
+                cache.remove(&evict_key);
+            }
+        }
+        cache.insert(key, result.clone());
+    }
     Json(result).into_response()
 }
 
