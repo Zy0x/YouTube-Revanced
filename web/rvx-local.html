@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.27
+   Version: 2.2.28
    ========================================================================== */
 
 /* ==========================================================================
@@ -11704,7 +11704,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.27</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.28</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -26366,6 +26366,12 @@ function applyImportedCustomStock(result, { fromShare = false } = {}) {
     }
     return;
   }
+  if (STATE.buildSession?.status === 'running') {
+    if (typeof showRvxToast === 'function') {
+      showRvxToast(`Clean stock APK saved (${displayName}). Ready to use once the current build finishes.`);
+    }
+    return;
+  }
   STATE.stockApkMode = 'custom';
   STATE.forceRedownloadStock = false;
   if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
@@ -26448,6 +26454,10 @@ function renderStockApkControl(plan) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
     if (note) note.textContent = `Clean installed app APK detected (no root or download needed)${abiSummary}.`;
+  } else if (plan?.apkSource === 'imported') {
+    btnRedownload?.classList.remove('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = `Verified imported stock APK ready in cache (no download needed)${abiSummary}.`;
   } else if (plan?.apkSource === 'cached' || canRedownload) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');

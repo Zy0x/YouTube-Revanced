@@ -740,6 +740,7 @@ pub fn is_supported_stock_extension(path: &Path) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StockSourceKind {
     Custom,
+    ImportedCustom,
     Cached,
     ModuleOri,
     InstalledStock,
@@ -749,6 +750,7 @@ impl StockSourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Custom => "custom",
+            Self::ImportedCustom => "imported",
             Self::Cached => "cached",
             Self::ModuleOri => "module-ori",
             Self::InstalledStock => "installed",
@@ -882,6 +884,15 @@ pub async fn find_local_stock_with_kind(
         candidates.push((
             stock_cache_dir(build_dir).join(format!("{}-{}.{}", alias, version, ext)),
             StockSourceKind::Cached,
+        ));
+    }
+    // 1b. Previously imported clean stock APKs (Workspace/cache/stock/custom/).
+    // Reused read-only in place after full validation so users never re-download
+    // or duplicate a 200+ MB APK they already captured via in-app browser or picker.
+    for ext in STOCK_ARCHIVE_EXTENSIONS {
+        candidates.push((
+            custom_cache_path_with_ext(build_dir, package_name, version, ext),
+            StockSourceKind::ImportedCustom,
         ));
     }
     // 2. Legacy flat cache (accepted only if verified clean; poisoned entries are auto-deleted)
@@ -1049,6 +1060,10 @@ pub async fn locate_or_download_stock(
         )
         .await
     {
+        if kind == StockSourceKind::ImportedCustom {
+            state.log("DEPENDENCY_STATUS|apk|preparing|Using verified imported stock APK from cache");
+            return Ok(source);
+        }
         let ext = detect_stock_extension(&source);
         let target = cache_path_with_ext(build_dir, package_name, version, ext);
         if source != target {
@@ -1576,6 +1591,41 @@ mod tests {
         assert_eq!(skipped, None);
         assert!(patched_apk.is_file(), "already-patched installed base.apk must never be deleted");
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn auto_mode_reuses_verified_imported_custom_without_duplicating() {
+        let root = std::env::temp_dir().join(format!(
+            "rvx-imported-reuse-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cache = root.join("cache");
+        let custom_dir = custom_stock_cache_dir(&cache);
+        std::fs::create_dir_all(&custom_dir).unwrap();
+        let imported_apk = custom_cache_path_with_ext(&cache, "com.example.app", "1.2.3", "apk");
+        {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(&imported_apk).unwrap());
+            z.start_file("AndroidManifest.xml", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(&manifest("com.example.app", "1.2.3")).unwrap();
+            z.start_file("classes.dex", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"dex\n035\0clean").unwrap();
+            z.finish().unwrap();
+        }
+        let state = AppState::new(root.clone(), String::new());
+        let found = find_local_stock_with_kind(&state, "com.example.app", "1.2.3", &cache, None, None, false).await;
+        assert_eq!(found, Some((imported_apk.clone(), StockSourceKind::ImportedCustom)));
+
+        let resolved = locate_or_download_stock(&state, "com.example.app", "1.2.3", &cache, None, None, false).await.unwrap();
+        assert_eq!(resolved, imported_apk);
+        assert!(!cache_path(&cache, "com.example.app", "1.2.3").exists(), "must not duplicate imported APK into auto cache");
+
+        let skipped = find_local_stock_with_kind(&state, "com.example.app", "1.2.3", &cache, None, None, true).await;
+        assert_eq!(skipped, None);
         let _ = std::fs::remove_dir_all(&root);
     }
 

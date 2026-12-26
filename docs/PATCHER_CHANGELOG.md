@@ -2,6 +2,11 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.28 (2026-12-26)
+- **Zero-Copy Reuse of Verified Imported Stock APKs in Automatic Mode:**
+  - **Automatic Discovery of Captured APKs:** When `Automatic` stock mode runs (and `Re-download` is not toggled), the daemon now also checks `cache/stock/custom/` after strict manifest, clean-stock, and official-signer verification (`StockSourceKind::ImportedCustom`), reusing previously captured in-app browser/shared/custom APKs in place without duplicating 200+ MB on device storage.
+  - **Active-Build Safety:** Prevented imported-APK callbacks from interrupting a running build session and surfaced clear Step 8 status (`Verified imported stock APK ready in cache`).
+
 ## v2.2.27 (2026-12-26)
 - **Resilient In-App Browser Capture After Low-Memory Daemon Restart:**
   - **Zero Lost Downloads:** `StockBrowserActivity` now hands the completed download file directly back to `MainActivity` instead of uploading to `127.0.0.1:8088` while the browser Activity is active. If Android kills the local daemon under memory pressure while heavy upstream pages are open, `MainActivity` automatically restarts the daemon (serialized with a `Mutex`) and validates/imports the downloaded APK without losing it.

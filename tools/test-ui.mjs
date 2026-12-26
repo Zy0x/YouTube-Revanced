@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.27</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.28</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.27'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.28'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.27/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.27/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.28/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.28/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3081,4 +3081,11 @@ test('v2.2.26 in-app stock browser, auto-capture, Share/Open With intent, and St
 
   const m3Css = read('web/css/material3.css');
   assert.match(m3Css, /#wizardStep8 \.wizard-pane-scrollable \{ padding-bottom: 108px; \}/);
+
+  const apkRs = read('daemon/src/apk.rs');
+  assert.match(apkRs, /StockSourceKind::ImportedCustom/);
+  assert.match(apkRs, /Using verified imported stock APK from cache/);
+
+  const wizardFlowJs2 = read('web/js/ui-wizard-flow.js');
+  assert.match(wizardFlowJs2, /plan\?\.apkSource === 'imported'/);
 });

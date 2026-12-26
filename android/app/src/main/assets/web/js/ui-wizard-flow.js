@@ -363,6 +363,12 @@ function applyImportedCustomStock(result, { fromShare = false } = {}) {
     }
     return;
   }
+  if (STATE.buildSession?.status === 'running') {
+    if (typeof showRvxToast === 'function') {
+      showRvxToast(`Clean stock APK saved (${displayName}). Ready to use once the current build finishes.`);
+    }
+    return;
+  }
   STATE.stockApkMode = 'custom';
   STATE.forceRedownloadStock = false;
   if (typeof invalidateWizardReview === 'function') invalidateWizardReview();
@@ -445,6 +451,10 @@ function renderStockApkControl(plan) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');
     if (note) note.textContent = `Clean installed app APK detected (no root or download needed)${abiSummary}.`;
+  } else if (plan?.apkSource === 'imported') {
+    btnRedownload?.classList.remove('hidden');
+    btnCancelRedownload?.classList.add('hidden');
+    if (note) note.textContent = `Verified imported stock APK ready in cache (no download needed)${abiSummary}.`;
   } else if (plan?.apkSource === 'cached' || canRedownload) {
     btnRedownload?.classList.remove('hidden');
     btnCancelRedownload?.classList.add('hidden');

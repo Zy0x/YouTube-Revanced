@@ -268,6 +268,7 @@ pub(crate) async fn create_download_plan(
                 apk_found.as_ref().map(|(_, k)| *k),
                 Some(
                     crate::apk::StockSourceKind::Cached
+                        | crate::apk::StockSourceKind::ImportedCustom
                         | crate::apk::StockSourceKind::ModuleOri
                         | crate::apk::StockSourceKind::InstalledStock
                 )
