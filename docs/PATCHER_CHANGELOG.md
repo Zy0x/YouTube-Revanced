@@ -2,6 +2,11 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.27 (2026-12-26)
+- **Resilient In-App Browser Capture After Low-Memory Daemon Restart:**
+  - **Zero Lost Downloads:** `StockBrowserActivity` now hands the completed download file directly back to `MainActivity` instead of uploading to `127.0.0.1:8088` while the browser Activity is active. If Android kills the local daemon under memory pressure while heavy upstream pages are open, `MainActivity` automatically restarts the daemon (serialized with a `Mutex`) and validates/imports the downloaded APK without losing it.
+  - **Temp Cache Hygiene:** Automatically cleans up orphaned `browser-stock-*` / `shared-stock-*` cache files older than 1 hour on app startup while always deleting active temp files after verification or cancellation.
+
 ## v2.2.26 (2026-12-26)
 - **Interactive In-App Browser with Auto-Capture, Open With / Share Import & FAB Polish:**
   - **User-Controlled In-App Stock Browser (`StockBrowserActivity`):** When a mirror requires browser verification (e.g., APKMirror Cloudflare challenge), **Download in browser** opens the release page inside a visible, interactive in-app browser (toolbar with Close, Back, Reload, and External Browser; zero privileged JS bridges; HTTPS-only navigation; DPI & rotation safe). When you tap Download, the app captures the file directly into app cache, validates package/version/clean-stock signature via the local daemon, stores it in `cache/stock/custom/`, and returns straight to Step 8 ready to patch — with inline errors if the wrong variant is picked and automatic temp-file cleanup.

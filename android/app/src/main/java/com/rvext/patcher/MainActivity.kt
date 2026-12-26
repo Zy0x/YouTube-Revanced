@@ -71,11 +71,96 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val filePath = result.data?.getStringExtra(StockBrowserActivity.EXTRA_DOWNLOADED_FILE_PATH)
+        if (!filePath.isNullOrBlank()) {
+            val displayName = result.data?.getStringExtra(StockBrowserActivity.EXTRA_DISPLAY_NAME).orEmpty().ifBlank { "stock.apk" }
+            val pkg = result.data?.getStringExtra(StockBrowserActivity.EXTRA_PACKAGE_NAME).orEmpty()
+            val ver = result.data?.getStringExtra(StockBrowserActivity.EXTRA_TARGET_VERSION).orEmpty()
+            importLocalTempStockFile(File(filePath), displayName, pkg, ver, isShared = false)
+            return@registerForActivityResult
+        }
         val raw = result.data?.getStringExtra(StockBrowserActivity.EXTRA_RESULT_JSON) ?: return@registerForActivityResult
         if (::webView.isInitialized && firstWebPageReady) {
             webView.evaluateJavascript("window.rvxOnNativeStockImported?.($raw);", null)
         } else {
             pendingSharedStockResultJson = raw
+        }
+    }
+
+    private fun importLocalTempStockFile(
+        tempFile: File,
+        displayName: String,
+        expectedPkg: String,
+        expectedVer: String,
+        isShared: Boolean
+    ) {
+        if (!isShared) {
+            Toast.makeText(this, "Verifying downloaded stock APK…", Toast.LENGTH_SHORT).show()
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                if (!tempFile.isFile || tempFile.length() <= 0L) {
+                    throw IllegalStateException("Downloaded APK file is missing or empty.")
+                }
+                if (!daemonManager.isDaemonAlive()) {
+                    val started = daemonManager.startDaemon()
+                    if (!started) {
+                        throw IllegalStateException("Local helper could not restart to verify the APK.")
+                    }
+                }
+                val tokenFile = File(filesDir, ".daemon_token")
+                val token = if (tokenFile.isFile) tokenFile.readText().trim() else ""
+                if (token.isEmpty()) throw IllegalStateException("Local helper session not ready.")
+
+                val ext = displayName.substringAfterLast('.', "").lowercase()
+                val mediaType = (if (ext == "apk") "application/vnd.android.package-archive" else "application/octet-stream").toMediaTypeOrNull()
+                val multipart = MultipartBody.Builder()
+                    .setType(MultipartBody.FORM)
+                    .addFormDataPart("kind", "custom")
+                    .apply {
+                        if (expectedPkg.isNotBlank()) addFormDataPart("packageName", expectedPkg)
+                        if (expectedVer.isNotBlank()) addFormDataPart("targetVersion", expectedVer)
+                    }
+                    .addFormDataPart("file", displayName, tempFile.asRequestBody(mediaType))
+                    .build()
+
+                val req = Request.Builder()
+                    .url("${daemonManager.baseUrl}/api/v1/downloads/import-apk")
+                    .header("x-rvx-token", token)
+                    .post(multipart)
+                    .build()
+                val resultJson = sharedImportClient.newCall(req).execute().use { res ->
+                    val raw = res.body?.string().orEmpty()
+                    val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+                    if (!res.isSuccessful) {
+                        throw IllegalStateException(json.optString("error").ifBlank { "HTTP ${res.code}" })
+                    }
+                    json.put("displayName", displayName)
+                    if (isShared) json.put("shared", true)
+                    json
+                }
+                deliverStockImportResult(resultJson.toString(), isShared)
+            } catch (e: Exception) {
+                val errJson = JSONObject()
+                    .put("error", e.message ?: "Failed to verify stock APK.")
+                    .put("displayName", displayName)
+                    .apply { if (isShared) put("shared", true) }
+                    .toString()
+                deliverStockImportResult(errJson, isShared)
+            } finally {
+                try { tempFile.delete() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun deliverStockImportResult(json: String, isShared: Boolean) {
+        val fn = if (isShared) "rvxOnNativeStockShared" else "rvxOnNativeStockImported"
+        runOnUiThread {
+            if (::webView.isInitialized && firstWebPageReady) {
+                webView.evaluateJavascript("window.$fn?.($json);", null)
+            } else {
+                pendingSharedStockResultJson = json
+            }
         }
     }
 
@@ -174,6 +259,15 @@ class MainActivity : AppCompatActivity() {
         setupLayout()
         setupWebView()
         setupBackHandler()
+        // Remove stale browser/share temp files left behind by prior interrupted runs.
+        lifecycleScope.launch(Dispatchers.IO) {
+            val cutoff = System.currentTimeMillis() - 3_600_000L
+            cacheDir.listFiles()?.forEach { f ->
+                if ((f.name.startsWith("browser-stock-") || f.name.startsWith("shared-stock-")) && f.lastModified() < cutoff) {
+                    try { f.delete() } catch (_: Exception) {}
+                }
+            }
+        }
         handleIncomingStockIntent(intent)
         bootDaemonWithRetry()
     }

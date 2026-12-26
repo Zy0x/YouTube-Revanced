@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.Environment
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,6 +26,7 @@ class DaemonManager(private val context: Context) {
     }
 
     private var process: Process? = null
+    private val startMutex = Mutex()
     private val reseamHostServer by lazy { ReseamHostServer(context.applicationContext) }
     @Volatile private var restartInProgress: Boolean = false
     @Volatile var hasVerifiedRootAccess: Boolean = false
@@ -152,6 +155,7 @@ class DaemonManager(private val context: Context) {
     }
 
     suspend fun startDaemon(forceRestart: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        startMutex.withLock {
         try {
             // Refresh the on-disk UI even when this app's helper is already alive.
             extractWebAssets()
@@ -258,6 +262,7 @@ class DaemonManager(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start daemon", e)
             false
+        }
         }
     }
 

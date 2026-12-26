@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.26</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.27</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.26'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.27'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.26/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.26/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.27/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.27/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3056,7 +3056,8 @@ test('v2.2.26 in-app stock browser, auto-capture, Share/Open With intent, and St
   const browserKt = read('android/app/src/main/java/com/rvext/patcher/StockBrowserActivity.kt');
   assert.match(browserKt, /setDownloadListener/);
   assert.match(browserKt, /allowFileAccess = false/);
-  assert.match(browserKt, /\/api\/v1\/downloads\/import-apk/);
+  assert.match(browserKt, /EXTRA_DOWNLOADED_FILE_PATH/);
+  assert.match(browserKt, /handedOffToMain/);
   assert.doesNotMatch(browserKt, /addJavascriptInterface/);
 
   const manifestXml = read('android/app/src/main/AndroidManifest.xml');
@@ -3069,6 +3070,8 @@ test('v2.2.26 in-app stock browser, auto-capture, Share/Open With intent, and St
   assert.match(mainKt, /fun openStockBrowser/);
   assert.match(mainKt, /fun consumePendingSharedStockResult/);
   assert.match(mainKt, /handleIncomingStockIntent/);
+  assert.match(mainKt, /importLocalTempStockFile/);
+  assert.match(mainKt, /daemonManager\.startDaemon\(\)/);
 
   const wizardFlowJs = read('web/js/ui-wizard-flow.js');
   assert.match(wizardFlowJs, /openStockBrowser/);

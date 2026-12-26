@@ -62,6 +62,8 @@ class StockBrowserActivity : AppCompatActivity() {
         const val EXTRA_TARGET_VERSION = "extra_target_version"
         const val EXTRA_DAEMON_BASE_URL = "extra_daemon_base_url"
         const val EXTRA_RESULT_JSON = "extra_result_json"
+        const val EXTRA_DOWNLOADED_FILE_PATH = "extra_downloaded_file_path"
+        const val EXTRA_DISPLAY_NAME = "extra_display_name"
 
         private const val MAX_DOWNLOAD_BYTES = 1_500_000_000L // 1.5 GB cap
         private val SUPPORTED_EXTS = setOf("apk", "xapk", "apkm", "apks")
@@ -83,6 +85,7 @@ class StockBrowserActivity : AppCompatActivity() {
     private var currentDownloadJob: Job? = null
     private var activeCall: Call? = null
     private var activeTempFile: File? = null
+    @Volatile private var handedOffToMain: Boolean = false
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -458,6 +461,7 @@ class StockBrowserActivity : AppCompatActivity() {
         currentDownloadJob = lifecycleScope.launch(Dispatchers.IO) {
             val tempFile = File(cacheDir, "browser-stock-${System.currentTimeMillis()}.$ext")
             activeTempFile = tempFile
+            handedOffToMain = false
             try {
                 val reqBuilder = Request.Builder().url(url)
                 if (!userAgent.isNullOrBlank()) reqBuilder.header("User-Agent", userAgent)
@@ -511,48 +515,15 @@ class StockBrowserActivity : AppCompatActivity() {
                     if (written <= 0L) throw IllegalStateException("Downloaded file is empty.")
                 }
 
+                // Hand off the completed file directly to MainActivity so it can revive the
+                // local daemon if Android killed it under memory pressure during browsing.
+                handedOffToMain = true
                 withContext(Dispatchers.Main) {
-                    downloadProgress.isIndeterminate = true
-                    downloadStatus.text = "Verifying clean stock APK…"
-                }
-
-                val tokenFile = File(filesDir, ".daemon_token")
-                val token = if (tokenFile.isFile) tokenFile.readText().trim() else ""
-                if (token.isEmpty()) throw IllegalStateException("Local helper session not ready.")
-
-                val mediaType = when (ext) {
-                    "apk" -> "application/vnd.android.package-archive"
-                    else -> "application/octet-stream"
-                }.toMediaTypeOrNull()
-
-                val multipart = MultipartBody.Builder()
-                    .setType(MultipartBody.FORM)
-                    .addFormDataPart("kind", "custom")
-                    .addFormDataPart("packageName", targetPackage)
-                    .addFormDataPart("targetVersion", targetVersion)
-                    .addFormDataPart("file", displayName, tempFile.asRequestBody(mediaType))
-                    .build()
-
-                val importReq = Request.Builder()
-                    .url("$daemonBaseUrl/api/v1/downloads/import-apk")
-                    .header("x-rvx-token", token)
-                    .post(multipart)
-                    .build()
-
-                val importCall = httpClient.newCall(importReq)
-                activeCall = importCall
-                val responseJson = importCall.execute().use { res ->
-                    val raw = res.body?.string().orEmpty()
-                    val json = try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
-                    if (!res.isSuccessful) {
-                        val errMsg = json.optString("error").ifBlank { "HTTP ${res.code}" }
-                        throw IllegalStateException(errMsg)
-                    }
-                    json.put("displayName", displayName)
-                }
-
-                withContext(Dispatchers.Main) {
-                    val data = Intent().putExtra(EXTRA_RESULT_JSON, responseJson.toString())
+                    val data = Intent()
+                        .putExtra(EXTRA_DOWNLOADED_FILE_PATH, tempFile.absolutePath)
+                        .putExtra(EXTRA_DISPLAY_NAME, displayName)
+                        .putExtra(EXTRA_PACKAGE_NAME, targetPackage)
+                        .putExtra(EXTRA_TARGET_VERSION, targetVersion)
                     setResult(RESULT_OK, data)
                     finish()
                 }
@@ -564,7 +535,9 @@ class StockBrowserActivity : AppCompatActivity() {
                 }
             } finally {
                 activeCall = null
-                try { tempFile.delete() } catch (_: Exception) {}
+                if (!handedOffToMain) {
+                    try { tempFile.delete() } catch (_: Exception) {}
+                }
                 if (activeTempFile == tempFile) activeTempFile = null
             }
         }
@@ -588,7 +561,9 @@ class StockBrowserActivity : AppCompatActivity() {
         activeCall = null
         currentDownloadJob?.cancel()
         currentDownloadJob = null
-        try { activeTempFile?.delete() } catch (_: Exception) {}
+        if (!handedOffToMain) {
+            try { activeTempFile?.delete() } catch (_: Exception) {}
+        }
         activeTempFile = null
     }
 
