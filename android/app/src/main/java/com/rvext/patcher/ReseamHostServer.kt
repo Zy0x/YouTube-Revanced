@@ -540,9 +540,10 @@ class ReseamHostServer(private val appContext: Context) {
             val typedValue = convertOptionValue(rawVal, optionDecl?.optionType) ?: return
             if (optionDecl != null && typedValue is OptionValue.Text) {
                 val explicitValidValues = optionDecl.validValues
+                val isClosedPresetOption = !optionDecl.allowsCustom || optionDecl.key.equals("iconType", ignoreCase = true)
                 val allowedValues: Set<String>? = when {
                     explicitValidValues != null -> explicitValidValues.toSet()
-                    !optionDecl.allowsCustom && optionDecl.presets.isNotEmpty() ->
+                    isClosedPresetOption && optionDecl.presets.isNotEmpty() ->
                         optionDecl.presets.mapNotNull { preset ->
                             when (val v = preset.value) {
                                 is OptionValue.Text -> v.field0

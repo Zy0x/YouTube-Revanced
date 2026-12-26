@@ -1097,6 +1097,7 @@ function processPatchTelemetryEvent(line) {
     setText('telemetrySkippedCount', String(stats.skipped));
     setText('telemetryFailedCount', String(stats.failed));
     setText('telemetryCurrentPatch', `Finished in ${sec}s`);
+    setText('progressPatchRatio', `${stats.applied} applied`);
     if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
     setLocalBuildProgress(94, 'Validating and saving final APK');
     return true;

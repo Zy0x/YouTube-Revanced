@@ -2901,6 +2901,24 @@ test('Reseam SDK preserves Kotlin jvm-default=no-compatibility ABI and unconditi
   assert.match(reseamKt, /does not match the source's expected signing key/);
 
   const reseamRs = read('daemon/src/reseam_runner.rs');
-  assert.match(reseamRs, /if !path\.exists\(\)\s*\{\s*return;\s*\}/);
-  assert.match(reseamRs, /if !path\.starts_with\(owner_ref\)\s*\{\s*return;\s*\}/);
+  assert.match(reseamRs, /pub\(crate\)\s+fn\s+ensure_app_owned_path/);
+  assert.match(reseamRs, /if !path\.exists\(\)\s*\|\|\s*!path\.starts_with\(owner_ref\)\s*\{\s*return;\s*\}/);
+
+  const patcherRs = read('daemon/src/patcher.rs');
+  assert.match(patcherRs, /ensure_app_owned_path\(&published_output/);
+  assert.match(patcherRs, /Patch log saved:/);
+
+  const cacheRs = read('daemon/src/api/release_cache.rs');
+  assert.match(cacheRs, /ensure_app_owned_path\(&final_path/);
+
+  const daemonMgrKt = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  assert.match(daemonMgrKt, /healAppDirOwnershipIfRoot/);
+  assert.match(daemonMgrKt, /destroyForcibly\(\)/);
+
+  const hostKt = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  assert.match(hostKt, /optionDecl\.key\.equals\("iconType",\s*ignoreCase\s*=\s*true\)/);
+
+  const workflowJs = read('web/js/ui-workflow.js');
+  assert.match(workflowJs, /Build completed/);
+  assert.doesNotMatch(workflowJs, /Dibatalkan/);
 });

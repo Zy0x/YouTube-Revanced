@@ -105,11 +105,27 @@ class DaemonManager(private val context: Context) {
     private fun killStaleDaemonProcesses(workingSu: Pair<String, Boolean>?, modPath: String) {
         val killCmd = "for p in /proc/[0-9]*; do [ -r \"\$p/cmdline\" ] || continue; set -- \$(tr '\\0' ' ' < \"\$p/cmdline\" 2>/dev/null); case \"\$1:\$2:\$3\" in */librvx_daemon.so:--modpath:$modPath) kill -9 \"\${p#/proc/}\" 2>/dev/null || kill \"\${p#/proc/}\" 2>/dev/null || true ;; esac; done"
         try {
-            if (workingSu != null) {
+            val proc = if (workingSu != null) {
                 val args = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", killCmd) else arrayOf(workingSu.first, "-c", killCmd)
-                ProcessBuilder(*args).start().waitFor(2, TimeUnit.SECONDS)
+                ProcessBuilder(*args).start()
             } else {
-                ProcessBuilder("sh", "-c", killCmd).start().waitFor(2, TimeUnit.SECONDS)
+                ProcessBuilder("sh", "-c", killCmd).start()
+            }
+            if (!proc.waitFor(2, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun healAppDirOwnershipIfRoot(workingSu: Pair<String, Boolean>?, modPath: String) {
+        if (workingSu == null) return
+        val uid = android.os.Process.myUid()
+        val healCmd = "for d in \"$modPath/app\" \"$modPath/cache\"; do [ -d \"\$d\" ] && chown -R $uid:$uid \"\$d\" 2>/dev/null || true; done"
+        try {
+            val args = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", healCmd) else arrayOf(workingSu.first, "-c", healCmd)
+            val proc = ProcessBuilder(*args).start()
+            if (!proc.waitFor(2, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
             }
         } catch (_: Exception) {}
     }
@@ -189,6 +205,7 @@ class DaemonManager(private val context: Context) {
             val proc = if (workingSu != null) {
                 Log.i(TAG, "Root available (${workingSu.first}, mountMaster=${workingSu.second}). Spawning daemon via root shell.")
                 val modPath = workingDir.absolutePath
+                healAppDirOwnershipIfRoot(workingSu, modPath)
                 val suCmd = "export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
                 val suArgs = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", suCmd) else arrayOf(workingSu.first, "-c", suCmd)
                 ProcessBuilder(*suArgs)

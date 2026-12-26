@@ -8879,11 +8879,12 @@ button:focus-visible,
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 #screenProgress .progress-title-group {
-  min-width: 0;
-  flex: 1 1 auto;
+  min-width: 180px;
+  flex: 1 1 200px;
 }
 #screenProgress .progress-heading-bar {
   display: flex;
@@ -18011,6 +18012,7 @@ function processPatchTelemetryEvent(line) {
     setText('telemetrySkippedCount', String(stats.skipped));
     setText('telemetryFailedCount', String(stats.failed));
     setText('telemetryCurrentPatch', `Finished in ${sec}s`);
+    setText('progressPatchRatio', `${stats.applied} applied`);
     if (typeof setBuildPhaseStepper === 'function') setBuildPhaseStepper('output');
     setLocalBuildProgress(94, 'Validating and saving final APK');
     return true;
@@ -24924,6 +24926,13 @@ function renderBuildResult() {
         ? 'Failed'
         : (running ? (STATE.buildSession?.phase === 'patching' ? 'Running' : 'Preparing') : 'Ready'));
   }
+  if (session.status === 'succeeded') {
+    setText('progressProcessTitle', 'Build completed');
+  } else if (session.status === 'failed') {
+    setText('progressProcessTitle', 'Build failed');
+  } else if (session.status === 'cancelled') {
+    setText('progressProcessTitle', 'Build cancelled');
+  }
   if (session.status === 'succeeded' && typeof setBuildPhaseStepper === 'function') {
     setBuildPhaseStepper('done');
   } else if ((session.status === 'failed' || session.status === 'cancelled') && typeof setBuildPhaseStepper === 'function') {
@@ -24943,7 +24952,7 @@ async function cancelBuildSession() {
     STATE.eventSource?.close();
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     failBuildSession('Process cancelled. Your configuration is still preserved.', 'cancelled');
-    setText('progressStatusSub', 'Dibatalkan');
+    setText('progressStatusSub', 'Cancelled');
     return;
   }
   goToWizardStep(8);

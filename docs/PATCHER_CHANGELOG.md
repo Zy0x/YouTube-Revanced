@@ -2,6 +2,13 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.21 (2026-12-26)
+- **Root-to-Non-Root File Ownership Healing, Closed Preset Guard & Progress Screen Polish:**
+  - **Root → Non-Root Transition Fix:** Added `ensure_app_owned_path` across `patcher.rs` (`files/app/` & staged Root APK), `release_cache.rs` (`files/cache/*.json`), and `DaemonManager.healAppDirOwnershipIfRoot` so files written while running with Root never lock out a later non-root daemon (`u0_a438`) with `Permission denied`.
+  - **Closed Preset Guard (`iconType`):** Updated `ReseamHostServer.parsePatchOptions` to validate `iconType` preset values even when an upstream `.reseam` manifest omits `allows_custom = false`, preventing legacy imported presets (`iconType = "cairo"`) from breaking `overlayButtonsPatch`.
+  - **Stale Reap Safety:** `DaemonManager.killStaleDaemonProcesses` now forcefully stops any `/proc` scan process that exceeds its 2s timeout so it cannot race against a newly spawned daemon.
+  - **Progress UI & Localization Polish:** Updated the completed/failed/cancelled progress title (`Build completed` / `Build failed` / `Build cancelled`), displayed `${applied} applied` on completion to match summary counters, allowed `.progress-title-row` to wrap cleanly on narrow mobile viewports, and translated `Patch log saved:` and `Cancelled`.
+
 ## v2.2.20 (2026-12-26)
 - **Per-Patch Option Scoping (`overlayButtonsPatch` Fix), Stale Daemon Reaping & UI Localization Polish:**
   - **Critical Fix (Cross-Patch Option Key Collision):** Scoped patch options per patch (`selectedOptionsByPatch`) across option editing, preset export/import, draft persistence, and payload generation instead of flattening all defaults into `STATE.selectedOptions`. Previously, `Shorts icon style`'s default `iconType = "cairo"` leaked into `Overlay buttons` (which only accepts `bold`, `rounded`, or `thin`), causing `overlayButtonsPatch` to skip its PNG drawables and fail with `drawable/playlist_repeat_button: @drawable/yt_outline_arrow_repeat_1_white_24 is not defined in the resource table`.

@@ -174,7 +174,12 @@ async fn write_disk_map<T: Serialize + CachedTimestamped>(
         let _ = tokio::fs::remove_file(&final_path).await;
         if tokio::fs::rename(&tmp_path, &final_path).await.is_err() {
             let _ = tokio::fs::remove_file(&tmp_path).await;
+            return;
         }
+    }
+    if let Some(modpath) = cache_dir.parent() {
+        crate::reseam_runner::ensure_app_owned_path(cache_dir, modpath, 0o700);
+        crate::reseam_runner::ensure_app_owned_path(&final_path, modpath, 0o600);
     }
 }
 

@@ -608,6 +608,12 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     move_file_safe(&output_apk, &published_output)
         .await
         .map_err(|e| format!("Validated output could not be saved: {}", e))?;
+    if req.is_root {
+        if let Some(app_dir) = published_output.parent() {
+            crate::reseam_runner::ensure_app_owned_path(app_dir, &state.modpath, 0o755);
+        }
+        crate::reseam_runner::ensure_app_owned_path(&published_output, &state.modpath, 0o644);
+    }
     let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
     let output_apk = published_output;
 
@@ -687,7 +693,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     )
     .await
     {
-        Ok(log_path) => state.log(format!("📄 Log patch disimpan: {}", log_path.display())),
+        Ok(log_path) => state.log(format!("📄 Patch log saved: {}", log_path.display())),
         Err(err) => state.log(format!("⚠️ {}", err)),
     }
     let out_bytes = tokio::fs::metadata(&final_output.0)

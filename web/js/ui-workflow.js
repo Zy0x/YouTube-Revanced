@@ -271,6 +271,13 @@ function renderBuildResult() {
         ? 'Failed'
         : (running ? (STATE.buildSession?.phase === 'patching' ? 'Running' : 'Preparing') : 'Ready'));
   }
+  if (session.status === 'succeeded') {
+    setText('progressProcessTitle', 'Build completed');
+  } else if (session.status === 'failed') {
+    setText('progressProcessTitle', 'Build failed');
+  } else if (session.status === 'cancelled') {
+    setText('progressProcessTitle', 'Build cancelled');
+  }
   if (session.status === 'succeeded' && typeof setBuildPhaseStepper === 'function') {
     setBuildPhaseStepper('done');
   } else if ((session.status === 'failed' || session.status === 'cancelled') && typeof setBuildPhaseStepper === 'function') {
@@ -290,7 +297,7 @@ async function cancelBuildSession() {
     STATE.eventSource?.close();
     window.RVXNativeBridge?.setKeepScreenOn?.(false);
     failBuildSession('Process cancelled. Your configuration is still preserved.', 'cancelled');
-    setText('progressStatusSub', 'Dibatalkan');
+    setText('progressStatusSub', 'Cancelled');
     return;
   }
   goToWizardStep(8);

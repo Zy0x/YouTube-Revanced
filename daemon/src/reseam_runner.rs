@@ -543,16 +543,11 @@ fn ensure_world_readable_file(path: &Path) {
 fn ensure_world_readable_file(_path: &Path) {}
 
 #[cfg(unix)]
-fn ensure_private_file_for_app(path: &Path, owner_ref: &Path) {
+pub(crate) fn ensure_app_owned_path(path: &Path, owner_ref: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
-    if !path.exists() {
+    if !path.exists() || !path.starts_with(owner_ref) {
         return;
     }
-    if !path.starts_with(owner_ref) {
-        return;
-    }
-    let is_dir = path.is_dir();
-    let mode = if is_dir { 0o700 } else { 0o600 };
     let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
     #[cfg(target_os = "android")]
     {
@@ -579,6 +574,18 @@ fn ensure_private_file_for_app(path: &Path, owner_ref: &Path) {
     }
     #[cfg(not(target_os = "android"))]
     let _ = owner_ref;
+}
+
+#[cfg(not(unix))]
+pub(crate) fn ensure_app_owned_path(_path: &Path, _owner_ref: &Path, _mode: u32) {}
+
+#[cfg(unix)]
+fn ensure_private_file_for_app(path: &Path, owner_ref: &Path) {
+    if !path.exists() || !path.starts_with(owner_ref) {
+        return;
+    }
+    let mode = if path.is_dir() { 0o700 } else { 0o600 };
+    ensure_app_owned_path(path, owner_ref, mode);
 }
 
 #[cfg(not(unix))]
