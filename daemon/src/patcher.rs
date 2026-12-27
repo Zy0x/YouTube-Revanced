@@ -776,9 +776,10 @@ pub(crate) fn build_morphe_patch_group_args(
     secondary_mpp: Option<&Path>,
 ) -> Vec<String> {
     let mut args = Vec::new();
-    // Primary bundle group: keep all exclusions, per-patch -O options, and -e flags
-    // bound strictly to patch_mpp per Morphe CLI v2.7+ picocli grammar:
-    //   (-p=<bundle> [[[-O=<k=v>]... -e=<name>] [-d=<name>]]...)
+    // Primary bundle group: keep all exclusions, -e flags, and per-patch -O options
+    // bound strictly to patch_mpp. Empirically on Morphe Desktop v2.7.0, each -O flag
+    // binds to the preceding -e patch (even though picocli's usage string prints
+    // [-O]... -e), so emit -e <patch> immediately followed by its scoped -O<k>=<v>.
     args.push("-p".to_string());
     args.push(patch_mpp.to_string_lossy().to_string());
 
@@ -794,6 +795,8 @@ pub(crate) fn build_morphe_patch_group_args(
             if inc.trim().is_empty() {
                 continue;
             }
+            args.push("-e".to_string());
+            args.push(inc.clone());
             let mut matched: Vec<_> = scoped_options
                 .iter()
                 .filter(|entry| entry.patch.eq_ignore_ascii_case(inc))
@@ -804,8 +807,6 @@ pub(crate) fn build_morphe_patch_group_args(
                     args.push(format_morphe_option_arg(&entry.key, &entry.value));
                 }
             }
-            args.push("-e".to_string());
-            args.push(inc.clone());
         }
     } else {
         for inc in &req.included_patches {
@@ -1275,7 +1276,7 @@ mod config_fingerprint_tests {
     }
 
     #[test]
-    fn morphe_args_scope_options_before_patch_and_isolate_addon_bundle() {
+    fn morphe_args_scope_options_after_patch_and_isolate_addon_bundle() {
         let mut req = request();
         req.is_root = false;
         req.included_patches = vec!["Custom branding".into(), "Theme".into()];
@@ -1305,12 +1306,12 @@ mod config_fingerprint_tests {
                 "/ws/patches.mpp",
                 "-d",
                 "Unused patch",
-                "-OappName=X RVext",
                 "-e",
                 "Custom branding",
-                "-OdarkColor=#000000",
+                "-OappName=X RVext",
                 "-e",
                 "Theme",
+                "-OdarkColor=#000000",
                 "-p",
                 "/ws/update-check.mpp",
                 "-e",

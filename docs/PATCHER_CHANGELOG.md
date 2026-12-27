@@ -2,6 +2,10 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.30 (2026-12-27)
+- **Morphe CLI Option Binding Order Fix:**
+  - **Corrected `-e` Before `-O` Ordering:** Updated per-patch option serialization so each enabled patch emits `-e <patch>` immediately before its scoped `-O<key>=<value>` options, matching Morphe CLI v2.7.0 runtime parsing verified live on device and eliminating cross-patch `"option does not exist"` warnings when multiple patches carry custom options.
+
 ## v2.2.29 (2026-12-27)
 - **Morphe CLI Option Scoping & Add-on Bundle Isolation + `360px` Mobile Polish:**
   - **Per-Patch Morphe `-O` Ordering Fix:** Added `morphe_options` scoping so Morphe CLI v2.7+ receives each patch's `-O<key>=<value>` arguments immediately before its matching `-e <patch>` (preventing options from binding onto the last enabled patch in picocli repeating groups).

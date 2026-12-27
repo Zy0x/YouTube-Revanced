@@ -2930,17 +2930,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.29</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.30</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.29'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.30'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.29/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.29/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.30/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.30/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3106,4 +3106,15 @@ test('v2.2.29 Morphe CLI per-patch -O ordering, update-check bundle isolation, a
 
   const m3Css = read('web/css/material3.css');
   assert.match(m3Css, /#wizardStep5 \.preset-pill-btn \{ padding-left: 5px; padding-right: 5px; font-size: 11px; \}/);
+});
+
+test('v2.2.30 Morphe CLI emits -e before scoped -O options per patch', () => {
+  const patcherRs = read('daemon/src/patcher.rs');
+  const start = patcherRs.indexOf('if let Some(scoped_options) = req.morphe_options.as_deref()');
+  const end = patcherRs.indexOf('} else {', start);
+  assert.ok(start > 0 && end > start);
+  const block = patcherRs.slice(start, end);
+  const enableIdx = block.indexOf('args.push("-e".to_string())');
+  const optIdx = block.indexOf('format_morphe_option_arg(&entry.key, &entry.value)');
+  assert.ok(enableIdx > 0 && optIdx > enableIdx, 'Expected -e <patch> to precede its scoped -O flags');
 });
