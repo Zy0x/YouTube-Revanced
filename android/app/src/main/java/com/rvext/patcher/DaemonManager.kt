@@ -123,7 +123,9 @@ class DaemonManager(private val context: Context) {
     private fun healAppDirOwnershipIfRoot(workingSu: Pair<String, Boolean>?, modPath: String) {
         if (workingSu == null) return
         val uid = android.os.Process.myUid()
-        val healCmd = "for d in \"$modPath/app\" \"$modPath/cache\"; do [ -d \"\$d\" ] && chown -R $uid:$uid \"\$d\" 2>/dev/null || true; done"
+        val healCmd = "for d in \"$modPath/app\" \"$modPath/cache\" \"$modPath/config\" \"$modPath/build_out\" \"$modPath/web\"; do [ -d \"\$d\" ] && chown -R $uid:$uid \"\$d\" 2>/dev/null || true; done; " +
+            "if [ -d \"$modPath/keystore\" ]; then chown -R $uid:$uid \"$modPath/keystore\" 2>/dev/null || true; chmod 700 \"$modPath/keystore\" 2>/dev/null || true; find \"$modPath/keystore\" -type f -exec chmod 600 {} + 2>/dev/null || true; fi; " +
+            "for f in \"$modPath/.daemon_port\" \"$modPath/.daemon_token\" \"$modPath/reseam-trusted-keys.json\"; do [ -f \"\$f\" ] && chown $uid:$uid \"\$f\" 2>/dev/null && chmod 600 \"\$f\" 2>/dev/null || true; done"
         try {
             val args = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", healCmd) else arrayOf(workingSu.first, "-c", healCmd)
             val proc = ProcessBuilder(*args).start()

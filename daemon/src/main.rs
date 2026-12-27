@@ -245,7 +245,9 @@ async fn run_server(bind_addr_str: &str, port: u16, modpath: PathBuf) -> anyhow:
     };
 
     // Save active port to module dir and current dir for WebUI / am start launchers
-    let _ = std::fs::write(modpath.join(".daemon_port"), bound_port.to_string());
+    let port_file = modpath.join(".daemon_port");
+    let _ = std::fs::write(&port_file, bound_port.to_string());
+    crate::reseam_runner::ensure_app_owned_path(&port_file, &modpath, 0o600);
     let _ = std::fs::write(".daemon_port", bound_port.to_string());
 
     tracing::info!("🚀 Server running at http://{}", addr);
@@ -294,6 +296,9 @@ fn restrict_token_permissions(path: &std::path::Path) -> anyhow::Result<()> {
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        if let Some(parent) = path.parent() {
+            crate::reseam_runner::ensure_app_owned_path(path, parent, 0o600);
+        }
     }
     #[cfg(not(unix))]
     let _ = path;

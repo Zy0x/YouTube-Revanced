@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
-pub const MORPHE_CLI_URL: &str = "https://github.com/MorpheApp/morphe-desktop/releases/download/v2.7.0/morphe-desktop-2.7.0-all.jar";
+pub const MORPHE_CLI_URL: &str = "https://github.com/MorpheApp/morphe-desktop/releases/download/v2.8.0/morphe-desktop-2.8.0-all.jar";
 pub(crate) const EMBEDDED_UPDATE_CHECK_MPP: &[u8] =
     include_bytes!("../../updater-check-addon/bin/update-check.mpp");
 
@@ -777,8 +777,8 @@ pub(crate) fn build_morphe_patch_group_args(
 ) -> Vec<String> {
     let mut args = Vec::new();
     // Primary bundle group: keep all exclusions, -e flags, and per-patch -O options
-    // bound strictly to patch_mpp. Empirically on Morphe Desktop v2.7.0, each -O flag
-    // binds to the preceding -e patch (even though picocli's usage string prints
+    // bound strictly to patch_mpp. Empirically on Morphe Desktop v2.7+/v2.8+, each -O
+    // flag binds to the preceding -e patch (even though picocli's usage string prints
     // [-O]... -e), so emit -e <patch> immediately followed by its scoped -O<k>=<v>.
     args.push("-p".to_string());
     args.push(patch_mpp.to_string_lossy().to_string());
@@ -1050,6 +1050,10 @@ async fn execute_morphe_patch(
                     let _ = tokio::fs::create_dir_all(parent).await;
                 }
                 if tokio::fs::copy(&generated, &target_ks).await.is_ok() {
+                    if let Some(parent) = target_ks.parent() {
+                        crate::reseam_runner::ensure_app_owned_path(parent, &state.modpath, 0o700);
+                    }
+                    crate::reseam_runner::ensure_app_owned_path(&target_ks, &state.modpath, 0o600);
                     let _ = tokio::fs::remove_file(&generated).await;
                     state.log(format!(
                         "🔑 Saved new persistent keystore to {}",
@@ -1100,11 +1104,8 @@ pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
     let private_dir = state.modpath.join("keystore");
     let private_ks = private_dir.join("morphe.keystore");
     if private_ks.exists() {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&private_ks, std::fs::Permissions::from_mode(0o600));
-        }
+        crate::reseam_runner::ensure_app_owned_path(&private_dir, &state.modpath, 0o700);
+        crate::reseam_runner::ensure_app_owned_path(&private_ks, &state.modpath, 0o600);
         state.log(format!(
             "🔑 Using private app Keystore: {}",
             private_ks.display()
@@ -1131,12 +1132,8 @@ pub(crate) async fn resolve_existing_or_imported_morphe_keystore(
             if tokio::fs::create_dir_all(&private_dir).await.is_ok()
                 && tokio::fs::copy(&legacy_ks, &private_ks).await.is_ok()
             {
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ = std::fs::set_permissions(&private_dir, std::fs::Permissions::from_mode(0o700));
-                    let _ = std::fs::set_permissions(&private_ks, std::fs::Permissions::from_mode(0o600));
-                }
+                crate::reseam_runner::ensure_app_owned_path(&private_dir, &state.modpath, 0o700);
+                crate::reseam_runner::ensure_app_owned_path(&private_ks, &state.modpath, 0o600);
                 state.log(format!(
                     "🔑 Migrated Keystore from {} into private app storage: {}",
                     label,
@@ -1163,11 +1160,7 @@ async fn resolve_persistent_keystore(state: &AppState, workspace_root: &Path) ->
 
     let private_dir = state.modpath.join("keystore");
     if tokio::fs::create_dir_all(&private_dir).await.is_ok() {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&private_dir, std::fs::Permissions::from_mode(0o700));
-        }
+        crate::reseam_runner::ensure_app_owned_path(&private_dir, &state.modpath, 0o700);
         let ks = private_dir.join("morphe.keystore");
         state.log(format!(
             "🔑 Target persistent private Keystore: {}",

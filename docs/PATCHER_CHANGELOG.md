@@ -2,6 +2,11 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.31 (2026-12-27)
+- **Morphe Desktop v2.8.0 Upgrade & Cross-Mode Keystore Ownership Fix:**
+  - **Morphe CLI v2.8.0 (SHA-256 Pinned):** Upgraded the default Morphe patching engine from `v2.7.0` to `v2.8.0` with its official pinned release digest, automatically refreshing older cached engines on the next check.
+  - **Cross-Mode App Ownership Healing:** Ensured `morphe.keystore` (`0600`), `keystore/` (`0700`), runtime metadata files (`.daemon_port`, `.daemon_token`, `reseam-trusted-keys.json`), and app directories (`config`, `build_out`, `web`) are consistently owned by the app UID when created or healed in Root mode, preventing permission errors when switching to Non-root mode.
+
 ## v2.2.30 (2026-12-27)
 - **Morphe CLI Option Binding Order Fix:**
   - **Corrected `-e` Before `-O` Ordering:** Updated per-patch option serialization so each enabled patch emits `-e <patch>` immediately before its scoped `-O<key>=<value>` options, matching Morphe CLI v2.7.0 runtime parsing verified live on device and eliminating cross-patch `"option does not exist"` warnings when multiple patches carry custom options.
