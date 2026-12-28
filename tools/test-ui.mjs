@@ -2396,7 +2396,8 @@ test('Optional GitHub Update Notifier defaults off, persists per-app, and priori
 
   assert.match(engineSrc, /toggleEngineUpdateNotifier/);
   assert.match(presetSrc, /includeUpdateNotifier/);
-  assert.match(morpheSrc, /include_update_notifier:\s*STATE\.targetMode === 'non-root'\s*&& bundleFormat === 'morphe'\s*&& STATE\.morpheEngineOptions\?\.includeUpdateNotifier === true/);
+  assert.match(morpheSrc, /include_update_notifier:\s*STATE\.targetMode === 'non-root'\s*&& STATE\.morpheEngineOptions\?\.includeUpdateNotifier === true/);
+  assert.match(morpheSrc, /update_notifier_tag:/);
 
   // Verify zero-rate-limit channels come strictly BEFORE api.github.com in UpdateNetworkClient.java
   const pCheckStart = updaterClientJava.indexOf('static void performCheck(');
@@ -2930,17 +2931,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.31</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.32</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.31'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.32'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.31/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.31/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.32/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.32/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3128,4 +3129,41 @@ test('v2.2.31 Morphe CLI v2.8.0 SHA-256 pin and cross-mode keystore ownership he
   const daemonKt = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
   assert.match(daemonKt, /\$modPath\/keystore/);
   assert.match(daemonKt, /\$modPath\/\.daemon_token/);
+});
+
+test('v2.2.32 universal cross-engine GitHub Update Notifier and DEX-safe tag patching', () => {
+  const patcherRs = read('daemon/src/patcher.rs');
+  assert.match(patcherRs, /pub update_notifier_tag: Option<String>/);
+  assert.match(patcherRs, /fn should_include_update_notifier\(req: &PatchRequest, _is_reseam: bool\)/);
+  assert.match(patcherRs, /fn build_update_check_mpp_bytes\(/);
+  assert.match(patcherRs, /async fn apply_update_notifier_postpass\(/);
+  assert.match(patcherRs, /UPDATE_CHECK_TAG_PLACEHOLDER:\s*&\[u8\]\s*=\s*b"__RVXTAG:~~~~~~~~~~~~~~~~~~~~~~~"/);
+
+  const downloadsRs = read('daemon/src/api/downloads.rs');
+  assert.match(downloadsRs, /needs_morphe_runtime\s*=\s*!is_reseam\s*\|\|\s*include_notifier/);
+  assert.match(downloadsRs, /Morphe Update-Check Helper/);
+
+  const engineJs = read('web/js/ui-morphe-engine.js');
+  assert.match(engineJs, /inputEngineUpdateTag/);
+  assert.match(engineJs, /All engines/);
+  assert.doesNotMatch(engineJs, /Morphe sources \(\.mpp\) only/);
+
+  const sandbox = {
+    STATE: {
+      currentApp: { name: 'YouTube', packageName: 'com.google.android.youtube' },
+      targetMode: 'non-root',
+      morpheEngineOptions: {
+        keystoreMode: 'persistent',
+        stripLibs: false,
+        selectedArchs: ['arm64-v8a'],
+        bytecodeMode: 'STRIP_FAST',
+        includeUpdateNotifier: true,
+        updateNotifierTag: 'R1'
+      }
+    },
+    getActivePatchEngine: () => 'reseam'
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(engineJs, sandbox);
+  assert.match(sandbox.getMorpheEngineSummaryText(), /GitHub Update Notifier \(R1\)/);
 });

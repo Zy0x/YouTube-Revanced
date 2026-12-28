@@ -96,15 +96,21 @@ shutil.copytree(os.path.join(repo_dir, 'src'), staged_src_dir)
 staged_java_src = os.path.join(staged_src_dir, 'app', 'morphe', 'extension', 'jhc', 'JhcUpdateCheckPatch.java')
 with open(staged_java_src, 'r', encoding='utf-8') as source_file:
     source_content = source_file.read()
+TAG_PLACEHOLDER = '__RVXTAG:~~~~~~~~~~~~~~~~~~~~~~~'
+TAG_PREFIX = '__RVXTAG:'
 if release_tag and release_tag.lower() != 'template':
     if not re.fullmatch(r'v?[0-9]+(?:\.[0-9]+){1,3}(?:-R[0-9]+)?', release_tag, re.IGNORECASE):
         raise ValueError(f'Invalid RVX_RELEASE_TAG: {release_tag}')
     if not release_tag.lower().startswith('v'):
         release_tag = 'v' + release_tag
-    source_content = source_content.replace('"__RVX_RELEASE_TAG__"', json.dumps(release_tag))
+    if len(release_tag) > len(TAG_PLACEHOLDER) - len(TAG_PREFIX):
+        raise ValueError(f'RVX_RELEASE_TAG too long ({len(release_tag)} chars): {release_tag}')
+    padded = TAG_PREFIX + release_tag + ('~' * (len(TAG_PLACEHOLDER) - len(TAG_PREFIX) - len(release_tag)))
+    source_content = source_content.replace(f'"{TAG_PLACEHOLDER}"', json.dumps(padded))
+    source_content = source_content.replace('"__RVX_RELEASE_TAG__"', json.dumps(padded))
     print(f'[0/4] Embedding release identity: {release_tag}')
 else:
-    print('[0/4] Building reusable template bundle (__RVX_RELEASE_TAG__ preserved)')
+    print(f'[0/4] Building reusable template bundle ({TAG_PLACEHOLDER} preserved)')
 with open(staged_java_src, 'w', encoding='utf-8', newline='\n') as staged_file:
     staged_file.write(source_content)
 

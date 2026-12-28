@@ -547,12 +547,12 @@ final class UpdateNetworkClient {
 
             boolean isLatest = false;
             if (!JhcUpdateCheckPatch.FORCE_TEST_ALWAYS_SHOW && !manualCheck) {
-                if (!JhcUpdateCheckPatch.hasNewerBuild(appVersion, targetTag, getInstalledAppVersion(context), JhcUpdateCheckPatch.EMBEDDED_RELEASE_TAG)) {
+                if (!JhcUpdateCheckPatch.hasNewerBuild(appVersion, targetTag, getInstalledAppVersion(context), JhcUpdateCheckPatch.embeddedReleaseTag())) {
                     Log.d(JhcUpdateCheckPatch.TAG, "YouTube is up to date (remote: " + appVersion + ")");
                     return;
                 }
             } else if (manualCheck && !JhcUpdateCheckPatch.FORCE_TEST_ALWAYS_SHOW) {
-                if (!JhcUpdateCheckPatch.hasNewerBuild(appVersion, targetTag, getInstalledAppVersion(context), JhcUpdateCheckPatch.EMBEDDED_RELEASE_TAG)) {
+                if (!JhcUpdateCheckPatch.hasNewerBuild(appVersion, targetTag, getInstalledAppVersion(context), JhcUpdateCheckPatch.embeddedReleaseTag())) {
                     isLatest = true;
                 }
             }

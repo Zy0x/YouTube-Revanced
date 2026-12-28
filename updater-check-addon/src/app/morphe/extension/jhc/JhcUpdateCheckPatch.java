@@ -143,8 +143,18 @@ public class JhcUpdateCheckPatch {
     private static final long STARTUP_DELAY_MS = 10000L;
     // 24 hours cooldown between automatic background checks
     private static final long API_COOLDOWN_MS = 86_400_000L;
-    // Replaced in the build-only Java source copy with the published GitHub release tag.
-    static final String EMBEDDED_RELEASE_TAG = "__RVX_RELEASE_TAG__";
+    // Fixed 32-byte DEX-safe placeholder replaced at patch time with "__RVXTAG:<tag>~~~...".
+    static final String EMBEDDED_RELEASE_TAG = "__RVXTAG:~~~~~~~~~~~~~~~~~~~~~~~";
+
+    static String embeddedReleaseTag() {
+        String raw = EMBEDDED_RELEASE_TAG;
+        if (raw == null) return "";
+        if (raw.startsWith("__RVXTAG:")) {
+            return raw.substring("__RVXTAG:".length()).replace("~", "").trim();
+        }
+        String trimmed = raw.trim();
+        return trimmed.startsWith("__") ? "" : trimmed;
+    }
     // Automatic checks are throttled; manual checks always contact the release service.
     static final boolean FORCE_TEST_ALWAYS_SHOW = false;
 

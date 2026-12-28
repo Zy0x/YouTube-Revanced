@@ -41,15 +41,231 @@ pub struct MorpheEngineOptions {
     pub secondary_bundle_path: Option<String>,
     #[serde(default)]
     pub include_update_notifier: bool,
+    #[serde(default)]
+    pub update_notifier_tag: Option<String>,
 }
 
-pub(crate) fn should_include_update_notifier(req: &PatchRequest, is_reseam: bool) -> bool {
+pub(crate) fn should_include_update_notifier(req: &PatchRequest, _is_reseam: bool) -> bool {
     !req.is_root
-        && !is_reseam
         && req
             .morphe_engine_options
             .as_ref()
             .is_some_and(|opts| opts.include_update_notifier)
+}
+
+const UPDATE_CHECK_TAG_PREFIX: &[u8] = b"__RVXTAG:";
+const UPDATE_CHECK_TAG_PLACEHOLDER: &[u8] = b"__RVXTAG:~~~~~~~~~~~~~~~~~~~~~~~";
+const UPDATE_CHECK_TAG_MAX_VALUE: usize = 23;
+
+pub(crate) fn normalize_update_notifier_tag(target_version: &str, raw_tag: Option<&str>) -> String {
+    let base = target_version.trim().trim_start_matches(['v', 'V']);
+    let raw = raw_tag.unwrap_or("").trim();
+    if raw.is_empty() {
+        return format!("v{}", base);
+    }
+    let candidate = if let Some(rest) = raw.strip_prefix("-R").or_else(|| raw.strip_prefix("-r")) {
+        format!("v{}-R{}", base, rest)
+    } else if (raw.starts_with('R') || raw.starts_with('r'))
+        && raw.len() > 1
+        && raw[1..].bytes().all(|b| b.is_ascii_digit())
+    {
+        format!("v{}-R{}", base, &raw[1..])
+    } else if raw.starts_with('v') || raw.starts_with('V') {
+        format!("v{}", &raw[1..])
+    } else {
+        format!("v{}", raw)
+    };
+    let sanitized: String = candidate
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .take(UPDATE_CHECK_TAG_MAX_VALUE)
+        .collect();
+    if sanitized.len() <= 1 {
+        format!("v{}", base)
+    } else {
+        sanitized
+    }
+}
+
+fn adler32(data: &[u8]) -> u32 {
+    const MOD_ADLER: u32 = 65_521;
+    let mut a: u32 = 1;
+    let mut b: u32 = 0;
+    for &byte in data {
+        a = (a + byte as u32) % MOD_ADLER;
+        b = (b + a) % MOD_ADLER;
+    }
+    (b << 16) | a
+}
+
+/// Pure-Rust FIPS 180-4 SHA-1 used only to refresh DEX header signatures after
+/// in-place placeholder replacement inside `update-check.mpp`.
+fn sha1_digest(data: &[u8]) -> [u8; 20] {
+    let mut h0: u32 = 0x6745_2301;
+    let mut h1: u32 = 0xEFCD_AB89;
+    let mut h2: u32 = 0x98BA_DCFE;
+    let mut h3: u32 = 0x1032_5476;
+    let mut h4: u32 = 0xC3D2_E1F0;
+
+    let bit_len = (data.len() as u64) * 8;
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0x00);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+
+    let mut w = [0_u32; 80];
+    for chunk in msg.chunks_exact(64) {
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e) = (h0, h1, h2, h3, h4);
+        for (i, &wi) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | ((!b) & d), 0x5A82_7999),
+                20..=39 => (b ^ c ^ d, 0x6ED9_EBA1),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1B_BCDC),
+                _ => (b ^ c ^ d, 0xCA62_C1D6),
+            };
+            let temp = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(wi);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = temp;
+        }
+        h0 = h0.wrapping_add(a);
+        h1 = h1.wrapping_add(b);
+        h2 = h2.wrapping_add(c);
+        h3 = h3.wrapping_add(d);
+        h4 = h4.wrapping_add(e);
+    }
+
+    let mut out = [0_u8; 20];
+    out[0..4].copy_from_slice(&h0.to_be_bytes());
+    out[4..8].copy_from_slice(&h1.to_be_bytes());
+    out[8..12].copy_from_slice(&h2.to_be_bytes());
+    out[12..16].copy_from_slice(&h3.to_be_bytes());
+    out[16..20].copy_from_slice(&h4.to_be_bytes());
+    out
+}
+
+pub(crate) fn build_update_check_mpp_bytes(release_tag: &str) -> Result<Vec<u8>, String> {
+    use std::io::{Cursor, Read, Write};
+
+    if release_tag.len() > UPDATE_CHECK_TAG_MAX_VALUE
+        || !release_tag
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    {
+        return Err(format!("Invalid update notifier tag: {}", release_tag));
+    }
+
+    let mut replacement = Vec::with_capacity(UPDATE_CHECK_TAG_PLACEHOLDER.len());
+    replacement.extend_from_slice(UPDATE_CHECK_TAG_PREFIX);
+    replacement.extend_from_slice(release_tag.as_bytes());
+    while replacement.len() < UPDATE_CHECK_TAG_PLACEHOLDER.len() {
+        replacement.push(b'~');
+    }
+
+    let cursor = Cursor::new(EMBEDDED_UPDATE_CHECK_MPP);
+    let mut zin = zip::ZipArchive::new(cursor)
+        .map_err(|e| format!("Invalid embedded update-check bundle: {}", e))?;
+    let mut out_buf = Cursor::new(Vec::with_capacity(EMBEDDED_UPDATE_CHECK_MPP.len() + 256));
+    {
+        let mut zout = zip::ZipWriter::new(&mut out_buf);
+        let mut replaced = false;
+        for i in 0..zin.len() {
+            let mut entry = zin
+                .by_index(i)
+                .map_err(|e| format!("Failed reading update-check entry: {}", e))?;
+            let name = entry
+                .name()
+                .map_err(|e| format!("Invalid update-check entry name: {}", e))?
+                .into_owned();
+            let options = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated);
+            if entry.is_dir() {
+                zout.add_directory(name, options)
+                    .map_err(|e| format!("Failed writing directory entry: {}", e))?;
+                continue;
+            }
+            let mut data = Vec::with_capacity(entry.size() as usize);
+            entry
+                .read_to_end(&mut data)
+                .map_err(|e| format!("Failed extracting {}: {}", name, e))?;
+            if name == "extensions/jhc.mpe" {
+                if data.len() < 32 || !data.starts_with(b"dex\n") {
+                    return Err("Embedded extensions/jhc.mpe is not a valid DEX file".to_string());
+                }
+                let matches: Vec<usize> = data
+                    .windows(UPDATE_CHECK_TAG_PLACEHOLDER.len())
+                    .enumerate()
+                    .filter_map(|(idx, w)| (w == UPDATE_CHECK_TAG_PLACEHOLDER).then_some(idx))
+                    .collect();
+                if matches.len() != 1 {
+                    return Err(format!(
+                        "Expected 1 release-tag slot in update-check DEX, found {}",
+                        matches.len()
+                    ));
+                }
+                let pos = matches[0];
+                data[pos..pos + replacement.len()].copy_from_slice(&replacement);
+                let sig = sha1_digest(&data[32..]);
+                data[12..32].copy_from_slice(&sig);
+                let csum = adler32(&data[12..]);
+                data[8..12].copy_from_slice(&csum.to_le_bytes());
+                replaced = true;
+            }
+            zout.start_file(name, options)
+                .map_err(|e| format!("Failed writing update-check entry: {}", e))?;
+            zout.write_all(&data)
+                .map_err(|e| format!("Failed writing update-check payload: {}", e))?;
+        }
+        if !replaced {
+            return Err("Missing extensions/jhc.mpe inside update-check.mpp".to_string());
+        }
+        zout.finish()
+            .map_err(|e| format!("Failed finalizing update-check.mpp: {}", e))?;
+    }
+    Ok(out_buf.into_inner())
+}
+
+async fn prepare_update_check_addon(
+    state: &AppState,
+    req: &PatchRequest,
+    build_dir: &Path,
+) -> Result<(PathBuf, String), String> {
+    let raw_tag = req
+        .morphe_engine_options
+        .as_ref()
+        .and_then(|o| o.update_notifier_tag.as_deref());
+    let release_tag = normalize_update_notifier_tag(&req.target_version, raw_tag);
+    let mpp_bytes = build_update_check_mpp_bytes(&release_tag)?;
+    let addon_path = build_dir.join("update-check.mpp");
+    tokio::fs::write(&addon_path, mpp_bytes)
+        .await
+        .map_err(|e| format!("Failed to prepare GitHub Update Notification bundle: {}", e))?;
+    validate_downloaded_patch_bundle(&addon_path).await?;
+    state.log(format!(
+        "🔔 Including GitHub Update Notifier (j-hc Update Check · tag {})",
+        release_tag
+    ));
+    Ok((addon_path, release_tag))
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -593,7 +809,7 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
     }
 
     let engine_result = if let Some(bin) = reseam_bin.as_deref() {
-        crate::reseam_runner::execute_reseam_patch(
+        let res = crate::reseam_runner::execute_reseam_patch(
             state,
             bin,
             req,
@@ -603,7 +819,20 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
             &workspace_root,
             &tmp_dir,
         )
-        .await
+        .await;
+        if res.is_ok() && should_include_update_notifier(req, true) {
+            apply_update_notifier_postpass(
+                state,
+                req,
+                &workspace_root,
+                &build_dir,
+                &tmp_dir,
+                &output_apk,
+            )
+            .await
+        } else {
+            res
+        }
     } else if let Some((java_bin, cli_jar)) = morphe_runtime {
         execute_morphe_patch(
             state,
@@ -891,12 +1120,7 @@ async fn execute_morphe_patch(
 
     let include_update_addon = should_include_update_notifier(req, false);
     let addon_mpp_path = if include_update_addon {
-        let addon_path = build_dir.join("update-check.mpp");
-        tokio::fs::write(&addon_path, EMBEDDED_UPDATE_CHECK_MPP)
-            .await
-            .map_err(|e| format!("Failed to prepare GitHub Update Notification bundle: {}", e))?;
-        validate_downloaded_patch_bundle(&addon_path).await?;
-        state.log("🔔 Including GitHub Update Notification add-on (j-hc Update Check)".to_string());
+        let (addon_path, _) = prepare_update_check_addon(state, req, &build_dir).await?;
         Some(addon_path)
     } else {
         None
@@ -1064,6 +1288,152 @@ async fn execute_morphe_patch(
             }
         }
     }
+    Ok(())
+}
+
+async fn apply_update_notifier_postpass(
+    state: &AppState,
+    req: &PatchRequest,
+    workspace_root: &Path,
+    build_dir: &Path,
+    tmp_dir: &Path,
+    target_apk: &Path,
+) -> Result<(), String> {
+    state.log("🔔 Applying GitHub Update Notifier post-pass via Morphe CLI...");
+    crate::jre::ensure_jre_installed(state, None, Some(workspace_root))
+        .await
+        .map_err(|e| crate::dependencies::error("java", "java_unavailable", e))?;
+    let java_bin = get_java_binary_in(&state.modpath, Some(workspace_root)).ok_or_else(|| {
+        crate::dependencies::error(
+            "java",
+            "java_unavailable",
+            "Java runtime not found for GitHub Update Notifier post-pass",
+        )
+    })?;
+    let cli_jar = build_dir.join("morphe-cli.jar");
+    crate::dependencies::ensure_cli(state, &java_bin, &cli_jar)
+        .await
+        .map_err(|e| crate::dependencies::error("cli", "cli_unavailable", e))?;
+
+    let (addon_path, _) = prepare_update_check_addon(state, req, build_dir).await?;
+    let uc_work = tmp_dir.join("uc-work");
+    let uc_out = tmp_dir.join("uc-out.apk");
+    let _ = tokio::fs::create_dir_all(&uc_work).await;
+    let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
+
+    let mut args = vec![
+        format!("-Djava.io.tmpdir={}", uc_work.display()),
+        "-jar".to_string(),
+        cli_jar.to_string_lossy().to_string(),
+        "patch".to_string(),
+        "--exclusive".to_string(),
+        "-f".to_string(),
+        "-t".to_string(),
+        uc_work.to_string_lossy().to_string(),
+    ];
+    if engine_opts.unsigned {
+        args.push("--unsigned".to_string());
+    } else {
+        let keystore_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
+        if keystore_mode == "custom" {
+            if let Some(custom_path) = &engine_opts.custom_keystore_path {
+                let p = custom_path.trim();
+                if !p.is_empty() {
+                    if !Path::new(p).exists() {
+                        return Err(format!("Custom keystore file not found: {}", p));
+                    }
+                    args.push(format!("--keystore={}", p));
+                    if let Some(pass) = &engine_opts.keystore_password {
+                        if !pass.is_empty() {
+                            args.push(format!("--keystore-password={}", pass));
+                        }
+                    }
+                    if let Some(alias) = &engine_opts.keystore_alias {
+                        if !alias.is_empty() {
+                            args.push(format!("--keystore-entry-alias={}", alias));
+                        }
+                    }
+                    if let Some(epass) = &engine_opts.keystore_entry_password {
+                        if !epass.is_empty() {
+                            args.push(format!("--keystore-entry-password={}", epass));
+                        }
+                    }
+                }
+            }
+        } else {
+            let persistent_keystore = resolve_persistent_keystore(state, workspace_root).await;
+            if persistent_keystore.exists() {
+                args.push(format!("--keystore={}", persistent_keystore.display()));
+            }
+        }
+        if let Some(signer) = &engine_opts.signer_name {
+            let s = signer.trim();
+            if !s.is_empty() {
+                args.push(format!("--signer={}", s));
+            }
+        }
+    }
+
+    args.push("-o".to_string());
+    args.push(uc_out.to_string_lossy().to_string());
+    args.push("-p".to_string());
+    args.push(addon_path.to_string_lossy().to_string());
+    args.push("-e".to_string());
+    args.push("j-hc Update Check".to_string());
+    args.push(target_apk.to_string_lossy().to_string());
+
+    let mut child = crate::dependencies::java_command(&java_bin)
+        .args(&args)
+        .current_dir(&uc_work)
+        .env("TMPDIR", &uc_work)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn update notifier post-pass: {}", e))?;
+
+    let stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
+    let stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
+    let state_out = state.clone();
+    let stdout_task = tokio::spawn(async move {
+        let mut reader = BufReader::new(stdout).lines();
+        while let Ok(Some(line)) = reader.next_line().await {
+            state_out.log(line);
+        }
+    });
+    let state_err = state.clone();
+    let stderr_task = tokio::spawn(async move {
+        let mut reader = BufReader::new(stderr).lines();
+        while let Ok(Some(line)) = reader.next_line().await {
+            state_err.log(format!("⚠️ {}", line));
+        }
+    });
+
+    let wait_res = tokio::time::timeout(std::time::Duration::from_secs(5 * 60), child.wait()).await;
+    let status = match wait_res {
+        Ok(res) => res.map_err(|e| format!("Update notifier post-pass error: {}", e))?,
+        Err(_) => {
+            let _ = child.kill().await;
+            let _ = stdout_task.await;
+            let _ = stderr_task.await;
+            return Err("GitHub Update Notifier post-pass timed out after 5 minutes.".to_string());
+        }
+    };
+    let _ = stdout_task.await;
+    let _ = stderr_task.await;
+
+    if !status.success() {
+        return Err(format!(
+            "GitHub Update Notifier post-pass exited with code: {:?}",
+            status.code()
+        ));
+    }
+    if !uc_out.is_file() {
+        return Err("GitHub Update Notifier post-pass did not produce an APK.".to_string());
+    }
+    move_file_safe(&uc_out, target_apk)
+        .await
+        .map_err(|e| format!("Failed to finalize APK with Update Notifier: {}", e))?;
+    let _ = tokio::fs::remove_dir_all(&uc_work).await;
     Ok(())
 }
 
@@ -1310,6 +1680,70 @@ mod config_fingerprint_tests {
                 "-e",
                 "j-hc Update Check",
             ]
+        );
+    }
+
+    #[test]
+    fn sha1_matches_fips_vectors() {
+        let hex = |bytes: [u8; 20]| bytes.iter().map(|b| format!("{:02x}", b)).collect::<String>();
+        assert_eq!(
+            hex(super::sha1_digest(b"")),
+            "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        );
+        assert_eq!(
+            hex(super::sha1_digest(b"abc")),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+    }
+
+    #[test]
+    fn update_notifier_works_for_both_engines_nonroot_only_and_patches_dex_tag() {
+        let mut req = request();
+        req.is_root = false;
+        req.morphe_engine_options = Some(super::MorpheEngineOptions {
+            include_update_notifier: true,
+            update_notifier_tag: Some("R1".into()),
+            ..Default::default()
+        });
+        assert!(super::should_include_update_notifier(&req, false));
+        assert!(super::should_include_update_notifier(&req, true));
+
+        req.is_root = true;
+        assert!(!super::should_include_update_notifier(&req, false));
+        assert!(!super::should_include_update_notifier(&req, true));
+
+        assert_eq!(
+            super::normalize_update_notifier_tag("21.45.90", None),
+            "v21.45.90"
+        );
+        assert_eq!(
+            super::normalize_update_notifier_tag("21.45.90", Some("R1")),
+            "v21.45.90-R1"
+        );
+        assert_eq!(
+            super::normalize_update_notifier_tag("21.45.90", Some("-r2")),
+            "v21.45.90-R2"
+        );
+        assert_eq!(
+            super::normalize_update_notifier_tag("21.45.90", Some("v21.45.90-R5")),
+            "v21.45.90-R5"
+        );
+
+        let patched = super::build_update_check_mpp_bytes("v21.45.90-R1").expect("patch mpp");
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(patched)).unwrap();
+        let mut dex = Vec::new();
+        std::io::Read::read_to_end(&mut zip.by_name("extensions/jhc.mpe").unwrap(), &mut dex)
+            .unwrap();
+        assert!(dex
+            .windows(32)
+            .any(|w| w == b"__RVXTAG:v21.45.90-R1~~~~~~~~~~~"));
+        assert!(!dex
+            .windows(32)
+            .any(|w| w == super::UPDATE_CHECK_TAG_PLACEHOLDER));
+        assert_eq!(&dex[12..32], &super::sha1_digest(&dex[32..]));
+        assert_eq!(
+            u32::from_le_bytes([dex[8], dex[9], dex[10], dex[11]]),
+            super::adler32(&dex[12..])
         );
     }
 }

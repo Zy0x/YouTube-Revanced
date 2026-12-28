@@ -703,8 +703,8 @@ function createLocalPatchPayload() {
       disable_purge: STATE.morpheEngineOptions?.disablePurge === true,
       secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null,
       include_update_notifier: STATE.targetMode === 'non-root'
-        && bundleFormat === 'morphe'
-        && STATE.morpheEngineOptions?.includeUpdateNotifier === true
+        && STATE.morpheEngineOptions?.includeUpdateNotifier === true,
+      update_notifier_tag: (STATE.morpheEngineOptions?.updateNotifierTag || '').trim() || null
     }
   };
 }

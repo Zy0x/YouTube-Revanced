@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.31
+   Version: 2.2.32
    ========================================================================== */
 
 /* ==========================================================================
@@ -11705,7 +11705,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.31</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.32</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -12384,6 +12384,7 @@ const STATE = {
         executionPolicyVersion: 2,
         disablePurge: saved.disablePurge === true,
         includeUpdateNotifier: saved.includeUpdateNotifier === true,
+        updateNotifierTag: typeof saved.updateNotifierTag === 'string' ? saved.updateNotifierTag.trim() : '',
       };
     } catch (_) {
       return {
@@ -12401,6 +12402,7 @@ const STATE = {
         executionPolicyVersion: 2,
         disablePurge: false,
         includeUpdateNotifier: false,
+        updateNotifierTag: '',
       };
     }
   })(),
@@ -17946,8 +17948,8 @@ function createLocalPatchPayload() {
       disable_purge: STATE.morpheEngineOptions?.disablePurge === true,
       secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null,
       include_update_notifier: STATE.targetMode === 'non-root'
-        && bundleFormat === 'morphe'
-        && STATE.morpheEngineOptions?.includeUpdateNotifier === true
+        && STATE.morpheEngineOptions?.includeUpdateNotifier === true,
+      update_notifier_tag: (STATE.morpheEngineOptions?.updateNotifierTag || '').trim() || null
     }
   };
 }
@@ -21166,6 +21168,7 @@ async function refreshWizardStep() {
     options: { ...STATE.selectedOptions },
     optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
     includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
+    updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -21239,6 +21242,7 @@ async function refreshWizardStep() {
         STATE.selectedOptionsByPatch = nextByPatch;
         if (STATE.morpheEngineOptions) {
           STATE.morpheEngineOptions.includeUpdateNotifier = snapshot.includeUpdateNotifier;
+          STATE.morpheEngineOptions.updateNotifierTag = snapshot.updateNotifierTag || '';
         }
         STATE.targetMode = snapshot.targetMode;
       }
@@ -22410,7 +22414,8 @@ const DEFAULT_ENGINE_OPTIONS = {
   force: false,
   disablePurge: false,
   secondaryBundlePath: '',
-  includeUpdateNotifier: false
+  includeUpdateNotifier: false,
+  updateNotifierTag: ''
 };
 
 function saveMorpheEngineOptions() {
@@ -22445,7 +22450,7 @@ function hasCustomEngineOptions(opts) {
   if (archs.length !== 1 || archs[0] !== 'arm64-v8a') return true;
   if (!isReseam && (o.bytecodeMode || 'STRIP_FAST') !== 'STRIP_FAST') return true;
   if (Boolean(o.continueOnError) || Boolean(o.force) || Boolean(o.disablePurge)) return true;
-  if (STATE.targetMode === 'non-root' && !isReseam && Boolean(o.includeUpdateNotifier)) return true;
+  if (STATE.targetMode === 'non-root' && Boolean(o.includeUpdateNotifier)) return true;
   if (!isReseam && Boolean((o.secondaryBundlePath || '').trim())) return true;
   return false;
 }
@@ -22481,10 +22486,9 @@ function getMorpheEngineSummaryText() {
     parts.push('All architectures');
   }
 
-  if (!isReseamEngineActive()) {
-    if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
-      parts.push('GitHub Update Notifier');
-    }
+  if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
+    const tag = String(opts.updateNotifierTag || '').trim();
+    parts.push(tag ? `GitHub Update Notifier (${tag})` : 'GitHub Update Notifier');
   }
 
   return parts.join(' • ');
@@ -22637,25 +22641,27 @@ function renderMorpheEnginePanel(container) {
           <p class="engine-subtext">Automatically check Non-root release updates via Atom/CDN (avoids GitHub rate limits).</p>
         </div>
         <div class="engine-group-card">
-          ${!isReseam ? `
           <div class="engine-list-row engine-toggle-row">
             <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
               <div class="engine-radio-title-row">
                 <strong>Include GitHub Update Notifier</strong>
-                <span class="engine-inline-pill">Optional</span>
+                <span class="engine-inline-pill">All engines</span>
               </div>
-              <small>Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.</small>
+              <small>${isReseam
+                ? `Runs an automatic ~8s Morphe post-pass for ${escapeHtml(STATE.currentApp?.name || 'this app')} using the same signing keystore (also signs with APK v2).`
+                : `Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.`}</small>
             </label>
             <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
           </div>
-          ` : `
+          ${opts.includeUpdateNotifier ? `
           <div class="engine-list-row">
-            <div class="engine-row-copy">
-              <strong>Morphe sources (.mpp) only</strong>
-              <small>GitHub Update Notifications add-on does not support Reseam (.reseam) bundles yet.</small>
-            </div>
+            <label class="engine-row-copy" for="inputEngineUpdateTag" style="width:100%;">
+              <strong>Release revision / tag (optional)</strong>
+              <small>Leave blank to use v${escapeHtml(STATE.currentVersion || 'version')}, or enter e.g. <code>R1</code> or <code>v21.45.90-R1</code>.</small>
+              <input type="text" id="inputEngineUpdateTag" class="morphe-input" maxlength="23" placeholder="Auto (e.g. R1)" value="${escapeHtml(opts.updateNotifierTag || '')}" style="margin-top:8px;min-height:44px;">
+            </label>
           </div>
-          `}
+          ` : ''}
         </div>
       </section>
       ` : ''}
@@ -22861,10 +22867,20 @@ function bindMorpheEngineEvents(container) {
       STATE.morpheEngineOptions.includeUpdateNotifier = toggleUpdateNotifier.checked;
       saveMorpheEngineOptions();
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
-      refreshEngineSummaryUi(container);
+      renderMorpheEnginePanel(container);
       notifyEngineToast(toggleUpdateNotifier.checked
         ? `GitHub Update Notifications enabled for ${STATE.currentApp?.name || 'this app'}.`
         : 'GitHub Update Notifier disabled.');
+    };
+  }
+
+  const inputUpdateTag = document.getElementById('inputEngineUpdateTag');
+  if (inputUpdateTag) {
+    inputUpdateTag.oninput = (e) => {
+      STATE.morpheEngineOptions.updateNotifierTag = e.target.value.trim();
+      saveMorpheEngineOptions();
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      refreshEngineSummaryUi(container);
     };
   }
 
@@ -23611,6 +23627,7 @@ function savePatchSelectionDraft() {
       optionsByPatch,
       activePreset: STATE.activePreset || '',
       includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
+      updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
       updatedAt: Date.now()
     };
     const serialized = JSON.stringify(payload);
@@ -23653,6 +23670,9 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     }
     if (typeof draft.includeUpdateNotifier === 'boolean' && STATE.morpheEngineOptions) {
       STATE.morpheEngineOptions.includeUpdateNotifier = draft.includeUpdateNotifier;
+    }
+    if (typeof draft.updateNotifierTag === 'string' && STATE.morpheEngineOptions) {
+      STATE.morpheEngineOptions.updateNotifierTag = draft.updateNotifierTag.trim();
     }
     STATE.activePreset = '';
     if (typeof adjustMicrogForMode === 'function') adjustMicrogForMode(STATE.targetMode);
@@ -24143,7 +24163,8 @@ function applySavedAppConfig(config) {
       ...STATE.morpheEngineOptions, ...engine, executionPolicyVersion: 2,
       continueOnError: engine.executionPolicyVersion === 2 && engine.continueOnError === true,
       force: engine.executionPolicyVersion === 2 && engine.force === true,
-      includeUpdateNotifier: engine.includeUpdateNotifier === true
+      includeUpdateNotifier: engine.includeUpdateNotifier === true,
+      updateNotifierTag: typeof engine.updateNotifierTag === 'string' ? engine.updateNotifierTag.trim() : ''
     };
   }
   syncAllSummaries();

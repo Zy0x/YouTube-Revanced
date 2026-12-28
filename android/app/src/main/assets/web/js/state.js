@@ -88,6 +88,7 @@ const STATE = {
         executionPolicyVersion: 2,
         disablePurge: saved.disablePurge === true,
         includeUpdateNotifier: saved.includeUpdateNotifier === true,
+        updateNotifierTag: typeof saved.updateNotifierTag === 'string' ? saved.updateNotifierTag.trim() : '',
       };
     } catch (_) {
       return {
@@ -105,6 +106,7 @@ const STATE = {
         executionPolicyVersion: 2,
         disablePurge: false,
         includeUpdateNotifier: false,
+        updateNotifierTag: '',
       };
     }
   })(),

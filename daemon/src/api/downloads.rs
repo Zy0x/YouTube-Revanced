@@ -184,33 +184,35 @@ pub(crate) async fn create_download_plan(
         && crate::patcher::verify_file_sha256(&bundle_path, request.patch_bundle_sha256.as_deref())
             .await
             .is_ok();
-    let cli_path = if is_reseam {
+    let include_notifier = crate::patcher::should_include_update_notifier(&request, is_reseam);
+    let needs_morphe_runtime = !is_reseam || include_notifier;
+    let cli_path = if needs_morphe_runtime {
+        cache.join("morphe-cli.jar")
+    } else {
         reseam_bin
             .clone()
             .unwrap_or_else(|| state.modpath.join("bin/reseam"))
-    } else {
-        cache.join("morphe-cli.jar")
     };
-    let cli_cached = if is_reseam {
+    let cli_cached = if needs_morphe_runtime {
+        crate::dependencies::cli_valid(&cli_path).await.is_ok()
+    } else {
         match reseam_bin.as_deref() {
             Some(bin) => crate::reseam_runner::probe_reseam(bin).await.is_ok(),
             None => false,
         }
-    } else {
-        crate::dependencies::cli_valid(&cli_path).await.is_ok()
     };
-    let java = if is_reseam {
-        None
-    } else {
+    let java = if needs_morphe_runtime {
         get_java_binary_in(&state.modpath, Some(&workspace))
-    };
-    let jre_cached = if is_reseam {
-        true
     } else {
+        None
+    };
+    let jre_cached = if needs_morphe_runtime {
         match java.as_ref() {
             Some(java) => crate::dependencies::probe_java(java).await.is_ok(),
             None => false,
         }
+    } else {
+        true
     };
     let app_alias = request.package_name.as_str();
     let stock_mode = if request.stock_mode.as_deref() == Some("custom") {
@@ -289,7 +291,7 @@ pub(crate) async fn create_download_plan(
             }
         },
         async {
-            if is_reseam {
+            if !needs_morphe_runtime {
                 tokio::fs::metadata(&cli_path).await.ok().map(|m| m.len())
             } else if cli_cached {
                 tokio::fs::metadata(&cli_path).await.ok().map(|m| m.len())
@@ -298,7 +300,7 @@ pub(crate) async fn create_download_plan(
             }
         },
         async {
-            if is_reseam || jre_cached {
+            if !needs_morphe_runtime || jre_cached {
                 None
             } else {
                 remote_content_length(&state.client, crate::jre::JRE_DOWNLOAD_URL).await
@@ -385,10 +387,14 @@ pub(crate) async fn create_download_plan(
             &bundle_path,
             !bundle_cached,
         ),
-        if crate::patcher::should_include_update_notifier(&request, is_reseam) {
+        if include_notifier {
             item(
                 "update-notifier",
-                "GitHub Update Notifier (Non-root)",
+                if is_reseam {
+                    "GitHub Update Notifier (Non-root post-pass)"
+                } else {
+                    "GitHub Update Notifier (Non-root)"
+                },
                 "ready",
                 Some(0),
                 Some(crate::patcher::EMBEDDED_UPDATE_CHECK_MPP.len() as u64),
@@ -406,12 +412,14 @@ pub(crate) async fn create_download_plan(
         },
         item(
             "cli",
-            if is_reseam {
+            if is_reseam && include_notifier {
+                "Morphe Update-Check Helper"
+            } else if is_reseam {
                 "Reseam Native Engine"
             } else {
                 "Morphe Engine"
             },
-            if is_reseam {
+            if !needs_morphe_runtime {
                 if cli_cached {
                     "ready"
                 } else {
@@ -422,33 +430,33 @@ pub(crate) async fn create_download_plan(
             } else {
                 "download"
             },
-            if is_reseam || cli_cached {
+            if !needs_morphe_runtime || cli_cached {
                 Some(0)
             } else {
                 cli_size
             },
             if cli_cached { cli_size } else { None },
             &cli_path,
-            !is_reseam && !cli_cached,
+            needs_morphe_runtime && !cli_cached,
         ),
         item(
             "jre",
             "Java Runtime",
-            if is_reseam {
+            if !needs_morphe_runtime {
                 "not-needed"
             } else if jre_cached {
                 "ready"
             } else {
                 "download"
             },
-            if is_reseam || jre_cached {
+            if !needs_morphe_runtime || jre_cached {
                 Some(0)
             } else {
                 jre_size
             },
-            if is_reseam { None } else { jre_stored_size },
+            if !needs_morphe_runtime { None } else { jre_stored_size },
             &jre_home,
-            !is_reseam && !jre_cached,
+            needs_morphe_runtime && !jre_cached,
         ),
         item(
             "apk",

@@ -2,6 +2,12 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.32 (2026-12-29)
+- **Universal Cross-Engine GitHub Update Notifier & Dynamic DEX-Safe Release Tagging:**
+  - **Works on Both Morphe & Reseam (Non-root):** Extended the optional `GitHub Update Notifier` (`j-hc Update Check`) beyond `.mpp`-only builds. When enabled with Reseam in Non-root mode, the daemon automatically runs a lightweight ~8-second Morphe post-pass (`--exclusive -f`) using the same signing keystore (preserving/applying APK v2 signatures and consistent upgrade keys).
+  - **Dynamic Release Revision / Tag (Zero On-Device Compiler Needed):** Converted `update-check.mpp` to use a fixed 32-byte DEX-safe tag slot (`__RVXTAG:~~~~~~~~~~~~~~~~~~~~~~~`). At build time, the Rust daemon validates and writes the release tag (e.g. `v21.45.90` or `v21.45.90-R1`) directly into `extensions/jhc.mpe` and recomputes DEX SHA-1 & Adler-32 headers — no `javac`/`d8` required on Android.
+  - **Optional Tag Input & Preflight Readiness:** Added a `Release revision / tag (optional)` input (`maxlength="23"`, `>=44px` touch target) in Step 6 across all engines and updated dependency preflight planning to report `Morphe Update-Check Helper` and `Java Runtime` when Reseam runs with Update Notifier enabled.
+
 ## v2.2.31 (2026-12-27)
 - **Morphe Desktop v2.8.0 Upgrade & Cross-Mode Keystore Ownership Fix:**
   - **Morphe CLI v2.8.0 (SHA-256 Pinned):** Upgraded the default Morphe patching engine from `v2.7.0` to `v2.8.0` with its official pinned release digest, automatically refreshing older cached engines on the next check.

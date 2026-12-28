@@ -22,7 +22,8 @@ const DEFAULT_ENGINE_OPTIONS = {
   force: false,
   disablePurge: false,
   secondaryBundlePath: '',
-  includeUpdateNotifier: false
+  includeUpdateNotifier: false,
+  updateNotifierTag: ''
 };
 
 function saveMorpheEngineOptions() {
@@ -57,7 +58,7 @@ function hasCustomEngineOptions(opts) {
   if (archs.length !== 1 || archs[0] !== 'arm64-v8a') return true;
   if (!isReseam && (o.bytecodeMode || 'STRIP_FAST') !== 'STRIP_FAST') return true;
   if (Boolean(o.continueOnError) || Boolean(o.force) || Boolean(o.disablePurge)) return true;
-  if (STATE.targetMode === 'non-root' && !isReseam && Boolean(o.includeUpdateNotifier)) return true;
+  if (STATE.targetMode === 'non-root' && Boolean(o.includeUpdateNotifier)) return true;
   if (!isReseam && Boolean((o.secondaryBundlePath || '').trim())) return true;
   return false;
 }
@@ -93,10 +94,9 @@ function getMorpheEngineSummaryText() {
     parts.push('All architectures');
   }
 
-  if (!isReseamEngineActive()) {
-    if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
-      parts.push('GitHub Update Notifier');
-    }
+  if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
+    const tag = String(opts.updateNotifierTag || '').trim();
+    parts.push(tag ? `GitHub Update Notifier (${tag})` : 'GitHub Update Notifier');
   }
 
   return parts.join(' • ');
@@ -249,25 +249,27 @@ function renderMorpheEnginePanel(container) {
           <p class="engine-subtext">Automatically check Non-root release updates via Atom/CDN (avoids GitHub rate limits).</p>
         </div>
         <div class="engine-group-card">
-          ${!isReseam ? `
           <div class="engine-list-row engine-toggle-row">
             <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
               <div class="engine-radio-title-row">
                 <strong>Include GitHub Update Notifier</strong>
-                <span class="engine-inline-pill">Optional</span>
+                <span class="engine-inline-pill">All engines</span>
               </div>
-              <small>Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.</small>
+              <small>${isReseam
+                ? `Runs an automatic ~8s Morphe post-pass for ${escapeHtml(STATE.currentApp?.name || 'this app')} using the same signing keystore (also signs with APK v2).`
+                : `Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.`}</small>
             </label>
             <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
           </div>
-          ` : `
+          ${opts.includeUpdateNotifier ? `
           <div class="engine-list-row">
-            <div class="engine-row-copy">
-              <strong>Morphe sources (.mpp) only</strong>
-              <small>GitHub Update Notifications add-on does not support Reseam (.reseam) bundles yet.</small>
-            </div>
+            <label class="engine-row-copy" for="inputEngineUpdateTag" style="width:100%;">
+              <strong>Release revision / tag (optional)</strong>
+              <small>Leave blank to use v${escapeHtml(STATE.currentVersion || 'version')}, or enter e.g. <code>R1</code> or <code>v21.45.90-R1</code>.</small>
+              <input type="text" id="inputEngineUpdateTag" class="morphe-input" maxlength="23" placeholder="Auto (e.g. R1)" value="${escapeHtml(opts.updateNotifierTag || '')}" style="margin-top:8px;min-height:44px;">
+            </label>
           </div>
-          `}
+          ` : ''}
         </div>
       </section>
       ` : ''}
@@ -473,10 +475,20 @@ function bindMorpheEngineEvents(container) {
       STATE.morpheEngineOptions.includeUpdateNotifier = toggleUpdateNotifier.checked;
       saveMorpheEngineOptions();
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
-      refreshEngineSummaryUi(container);
+      renderMorpheEnginePanel(container);
       notifyEngineToast(toggleUpdateNotifier.checked
         ? `GitHub Update Notifications enabled for ${STATE.currentApp?.name || 'this app'}.`
         : 'GitHub Update Notifier disabled.');
+    };
+  }
+
+  const inputUpdateTag = document.getElementById('inputEngineUpdateTag');
+  if (inputUpdateTag) {
+    inputUpdateTag.oninput = (e) => {
+      STATE.morpheEngineOptions.updateNotifierTag = e.target.value.trim();
+      saveMorpheEngineOptions();
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      refreshEngineSummaryUi(container);
     };
   }
 

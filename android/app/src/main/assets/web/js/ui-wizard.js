@@ -315,6 +315,7 @@ async function refreshWizardStep() {
     options: { ...STATE.selectedOptions },
     optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
     includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
+    updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -388,6 +389,7 @@ async function refreshWizardStep() {
         STATE.selectedOptionsByPatch = nextByPatch;
         if (STATE.morpheEngineOptions) {
           STATE.morpheEngineOptions.includeUpdateNotifier = snapshot.includeUpdateNotifier;
+          STATE.morpheEngineOptions.updateNotifierTag = snapshot.updateNotifierTag || '';
         }
         STATE.targetMode = snapshot.targetMode;
       }
