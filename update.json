@@ -1,9 +1,9 @@
 {
-  "version": "v21.45.90-R1",
+  "version": "v21.45.90",
   "versionCode": 20261229,
   "zipUrl": "https://github.com/Zy0x/YouTube-Revanced/releases/download/v21.45.90-R1/YouTube-RVext-v21.45.90-R1.zip",
   "changelog": "https://raw.githubusercontent.com/Zy0x/YouTube-Revanced/main/changelog.md",
-  "releaseType": "stable",
+  "releaseType": "beta",
   "tagName": "v21.45.90-R1",
   "patchVersion": "5.0.0",
   "htmlUrl": "https://github.com/Zy0x/YouTube-Revanced/releases/tag/v21.45.90-R1",
