@@ -1,5 +1,5 @@
 === Release: YouTube RVext v21.45.90-R1 (2026-12-29) ===
-Non-Root Asset  : YouTube-RVext-v21.45.90-NonRoot.apk (242,678,570 B)
+Non-Root Asset  : YouTube-RVext-v21.45.90-R1-NonRoot.apk (242,678,570 B)
 Non-Root SHA256 : ab0c5d6d10f1aeb41b6322ca446b644db2b773f890f7e2b77733a0078d8d68c1
 Non-Root Note   : Post-pass via Morphe Desktop v2.8.0 applied 'j-hc Update Check' (tag v21.45.90-R1); APK Signature Scheme v2 verified (same release cert).
 Root Module     : YouTube-RVext-v21.45.90-R1.zip (457,587,630 B)
