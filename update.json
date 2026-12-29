@@ -9,8 +9,8 @@
   "htmlUrl": "https://github.com/Zy0x/YouTube-Revanced/releases/tag/v21.45.90-R1",
   "nonrootApks": [
     {
-      "name": "YouTube-RVext-v21.45.90-NonRoot.apk",
-      "url": "https://github.com/Zy0x/YouTube-Revanced/releases/download/v21.45.90-R1/YouTube-RVext-v21.45.90-NonRoot.apk"
+      "name": "YouTube-RVext-v21.45.90-R1-NonRoot.apk",
+      "url": "https://github.com/Zy0x/YouTube-Revanced/releases/download/v21.45.90-R1/YouTube-RVext-v21.45.90-R1-NonRoot.apk"
     }
   ]
 }
