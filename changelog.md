@@ -1,3 +1,25 @@
+## v21.45.90-R1 (2026-12-29)
+
+### Update
+- Built with **RVext Patcher** (**Reseam** native engine + **Morphe v2.8.0** update-check post-pass)
+- Revision **`R1`** rebuild for YouTube **`v21.45.90`** (`versionCode 20261229`)
+- Upgraded to **[Anddea Patches v5.0.0](https://github.com/anddea/revanced-patches/releases/tag/v5.0.0)** (**Stable**, `.reseam` — upgraded from `v5.0.0-dev.2`)
+- **Universal 4-ABI support:** Preserves complete native libraries across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` to resolve 32-bit ARMv7 installation failures (e.g., One UI) — fixes **[Issue #3](https://github.com/Zy0x/YouTube-Revanced/issues/3)**
+- **Non-Root (`YouTube-RVext-v21.45.90-R1-NonRoot.apk`):**
+  - Added **`WebView sign-in`**, allowing you to sign in directly via WebView **without requiring GmsCore** (while keeping **GmsCore support** included so you can use whichever sign-in method works best on your device).
+  - Included in-app **`GitHub Update Notifier`** (`j-hc Update Check`, tagged `v21.45.90-R1`) using `update.json` CDN & `releases.atom` to avoid GitHub API rate limits and accurately detect `-R1` → `-R2` revision updates.
+  - Signed with **APK Signature Scheme v2** using the persistent release keystore (identical to all previous releases for seamless in-place updates), and aligned for 4B & 16KB page sizes.
+- **Root (`YouTube-RVext-v21.45.90-R1.zip`):**
+  - No change on module, just rebuild for upgrade patch to Latest **[Anddea Patches v5.0.0](https://github.com/anddea/revanced-patches/releases/tag/v5.0.0)**
+
+### Notes & Fixes
+- **`WebView sign-in` (No GmsCore required):** You can now use YouTube Non-Root and sign in through the built-in WebView without installing GmsCore. **Security notice:** per upstream patch guidance, be aware that apps sharing the same signing certificate may access WebView session data; if you prefer isolated auth, keep using **GmsCore** (still support).
+- **In-place upgrade compatible:** Non-Root builds share the exact same release signing certificate as all prior releases — update directly without uninstalling.
+- **Root module note:** `Override certificate pinning` is enabled for debugging/network compatibility on this build; keep this in mind if you require strict default TLS pinning. A few legacy sub-features targeting older YouTube versions (`<=21.04`) are safely skipped on `v21.45.90`.
+- **Settings backup (`Anddea v5.0.0+`):** Settings export/import uses `.json` format instead of legacy `.txt`.
+- **Non-Root playback/seek error:** Disable **PoToken Provider** under **RVX → Misc** and spoof video stream to another client.
+- More fixes: read the **[README](https://github.com/Zy0x/YouTube-Revanced/tree/main#%EF%B8%8F-fix--problem)**.
+
 ﻿## v21.45.90-R1 (2026-12-29)
 
 ### Update
