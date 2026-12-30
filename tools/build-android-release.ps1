@@ -12,23 +12,64 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
-if (-not $AndroidSdk) { $AndroidSdk = $env:ANDROID_HOME }
+$sharedManifestPath = 'E:\Data\GitHub\Shared\AndroidToolchain\toolchain.json'
+$sharedTc = $null
+$sharedBp = $null
+if (Test-Path -LiteralPath $sharedManifestPath) {
+    $sharedManifest = Get-Content -LiteralPath $sharedManifestPath -Raw | ConvertFrom-Json
+    $sharedTc = $sharedManifest.toolchain
+    $sharedBp = $sharedManifest.buildProfile
+}
+
+if (-not $PSBoundParameters.ContainsKey('AndroidSdk')) {
+    $AndroidSdk = if ($sharedTc -and $sharedTc.androidSdkDir) { $sharedTc.androidSdkDir } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }
+}
 if (-not $AndroidSdk) { throw 'Set ANDROID_SDK_ROOT or pass -AndroidSdk.' }
 $toolchains = Split-Path $AndroidSdk -Parent
-if (-not $JavaHome) {
-    $jdk25 = Join-Path $toolchains 'jdk-25'
-    $JavaHome = if (Test-Path -LiteralPath (Join-Path $jdk25 'bin/java.exe')) { $jdk25 } else { Join-Path $toolchains 'jdk-17' }
+if (-not $PSBoundParameters.ContainsKey('JavaHome')) {
+    $preferredJdk = if ($sharedTc -and $sharedTc.jdkDir -and (Test-Path -LiteralPath (Join-Path $sharedTc.jdkDir 'bin/java.exe'))) {
+        $sharedTc.jdkDir
+    } else {
+        $jdk25 = Join-Path $toolchains 'jdk-25'
+        if (Test-Path -LiteralPath (Join-Path $jdk25 'bin/java.exe')) { $jdk25 } else { Join-Path $toolchains 'jdk-17' }
+    }
+    $JavaHome = $preferredJdk
 }
 if (-not $GradleExecutable) {
-    $sharedGradle994 = Get-ChildItem 'F:\Dev\build-cache\gradle\wrapper\dists\gradle-9.9.4-bin' -Filter 'gradle.bat' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    $gradleVer = if ($sharedTc -and $sharedTc.gradleVersion) { $sharedTc.gradleVersion } else { '9.9.4' }
+    $gradleCacheBase = if ($sharedTc -and $sharedTc.gradleCacheDir) { $sharedTc.gradleCacheDir } else { 'F:\Dev\build-cache\gradle' }
+    $sharedGradleDist = Get-ChildItem (Join-Path $gradleCacheBase "wrapper\dists\gradle-$gradleVer-bin") -Filter 'gradle.bat' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
     $installedGradle = Get-Command gradle -ErrorAction SilentlyContinue
-    $GradleExecutable = if ($sharedGradle994) { $sharedGradle994.FullName } elseif ($installedGradle) { $installedGradle.Source } else { Join-Path $toolchains 'gradle-8.7/bin/gradle.bat' }
+    $GradleExecutable = if ($sharedGradleDist) { $sharedGradleDist.FullName } elseif ($installedGradle) { $installedGradle.Source } else { Join-Path $toolchains 'gradle-8.7/bin/gradle.bat' }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin/java.exe'))) { throw "JDK was not found at $JavaHome." }
 if (-not (Test-Path -LiteralPath $GradleExecutable)) { throw 'Gradle was not found; pass -GradleExecutable.' }
+
+# Guard against stale user-level env vars leaking to F:\AutoGram (Rules 17/20/21)
+$gradleCacheDir = if ($sharedTc -and $sharedTc.gradleCacheDir) { $sharedTc.gradleCacheDir } else { 'F:\Dev\build-cache\gradle' }
+$androidUserHome = if ($sharedTc -and $sharedTc.androidUserHome) { $sharedTc.androidUserHome } else { 'F:\Dev\build-cache\android-user-home' }
+$tempRoot = if ($sharedTc -and $sharedTc.tempRoot) { $sharedTc.tempRoot } else { 'F:\Dev\temp' }
+$projectTempDir = Join-Path $tempRoot 'YouTubeRevanced\gradle-tmp'
+$launcherXmxMb = if ($sharedBp -and $sharedBp.launcherXmxMb) { [int]$sharedBp.launcherXmxMb } else { 1024 }
+New-Item -ItemType Directory -Force -Path $gradleCacheDir, $androidUserHome, $projectTempDir | Out-Null
+
 $env:JAVA_HOME = $JavaHome
 $env:ANDROID_SDK_ROOT = $AndroidSdk
 $env:ANDROID_HOME = $AndroidSdk
+$env:GRADLE_USER_HOME = $gradleCacheDir
+$env:ANDROID_USER_HOME = $androidUserHome
+$env:ANDROID_AVD_HOME = Join-Path $androidUserHome 'avd'
+$env:GRADLE_OPTS = "-Djava.io.tmpdir=$projectTempDir -Xmx${launcherXmxMb}m -XX:+UseG1GC"
+if ($env:RUSTUP_HOME -match 'F:[\\/]AutoGram') { Remove-Item Env:RUSTUP_HOME -ErrorAction SilentlyContinue }
+if ($env:CARGO_HOME -match 'F:[\\/]AutoGram') { Remove-Item Env:CARGO_HOME -ErrorAction SilentlyContinue }
+
+# Rule 21: BelowNormal priority & adaptive worker count
+try { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch {}
+$twoWorkersMinRamGb = if ($sharedBp -and $sharedBp.adaptiveTwoWorkersMinFreeRamGb) { [double]$sharedBp.adaptiveTwoWorkersMinFreeRamGb } else { 5.0 }
+$maxWorkersCap = if ($sharedBp -and $sharedBp.maxWorkersCap) { [int]$sharedBp.maxWorkersCap } else { 2 }
+$freeRamGb = [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 2)
+$javaCount = @(Get-Process -Name java -ErrorAction SilentlyContinue).Count
+$gradleWorkers = if ($freeRamGb -ge $twoWorkersMinRamGb -and $javaCount -le 2) { $maxWorkersCap } else { 1 }
 $versionMatch = [regex]::Match((Get-Content (Join-Path $projectRoot 'android/app/build.gradle') -Raw), 'versionName\s+"([^"]+)"')
 if (-not $versionMatch.Success) { throw 'Android versionName was not found.' }
 $version = $versionMatch.Groups[1].Value
@@ -51,20 +92,21 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$Executable failed with exit code $LASTEXITCODE" }
 }
 
-# Prefer the shared toolchain signing directory so builds across Windows accounts use
-# the same persistent release key. Never regenerate an existing key or commit secrets.
+# Prefer the centralized E:\Data\GitHub\_Signing directory (Rule 17) so builds across
+# Windows accounts use the same persistent release key. Never regenerate an existing key or commit secrets.
+$centralSigningDirectory = 'E:\Data\GitHub\_Signing\rvx-patcher'
 $sharedSigningDirectory = Join-Path $toolchains 'signing/rvx-patcher'
 $userSigningDirectory = Join-Path $env:USERPROFILE '.android/rvx-patcher'
 $signingDirectory = if ($env:RVX_SIGNING_DIR) {
     $env:RVX_SIGNING_DIR
+} elseif (Test-Path -LiteralPath (Join-Path $centralSigningDirectory 'release.p12')) {
+    $centralSigningDirectory
 } elseif (Test-Path -LiteralPath (Join-Path $sharedSigningDirectory 'release.p12')) {
     $sharedSigningDirectory
 } elseif (Test-Path -LiteralPath (Join-Path $userSigningDirectory 'release.p12')) {
     $userSigningDirectory
-} elseif (Test-Path -LiteralPath $toolchains) {
-    $sharedSigningDirectory
 } else {
-    $userSigningDirectory
+    $centralSigningDirectory
 }
 $keystore = Join-Path $signingDirectory 'release.p12'
 $signingProperties = Join-Path $signingDirectory 'signing.properties'
@@ -181,20 +223,20 @@ try {
     $artifacts = @()
     Push-Location (Join-Path $projectRoot 'android')
     try {
-        Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=arm64-v8a', '--no-daemon', '--console=plain')
+        Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=arm64-v8a', '--no-daemon', "--max-workers=$gradleWorkers", '--console=plain')
         $releaseApk = Join-Path $releaseDirectory "RVext-Patcher-$version-release.apk"
         Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $releaseApk -Force
         Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $releaseApk)
         $artifacts += $releaseApk
         if ($IncludeDeviceTestVariant) {
-            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=arm64-v8a', '-PrvxApplicationId=com.rvext.patcher.qa', '-PrvxAppLabel=RVext Patcher Uji', '-PrvxPreferRoot=false', '--no-daemon', '--console=plain')
+            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=arm64-v8a', '-PrvxApplicationId=com.rvext.patcher.qa', '-PrvxAppLabel=RVext Patcher Uji', '-PrvxPreferRoot=false', '--no-daemon', "--max-workers=$gradleWorkers", '--console=plain')
             $testApk = Join-Path $releaseDirectory "RVext-Patcher-$version-infinix-test-release.apk"
             Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $testApk -Force
             Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $testApk)
             $artifacts += $testApk
         }
         if ($IncludeEmulatorVariant) {
-            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=x86_64', '-PrvxPreferRoot=true', '--no-daemon', '--console=plain')
+            Invoke-Checked $GradleExecutable @(':app:assembleRelease', '-PrvxAbis=x86_64', '-PrvxPreferRoot=true', '--no-daemon', "--max-workers=$gradleWorkers", '--console=plain')
             $emuApk = Join-Path $releaseDirectory "RVext-Patcher-$version-emulator-x86_64-release.apk"
             Copy-Item -LiteralPath 'app/build/outputs/apk/release/app-release.apk' -Destination $emuApk -Force
             Invoke-Checked $apkSigner @('verify', '--verbose', '--print-certs', $emuApk)
