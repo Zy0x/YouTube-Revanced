@@ -3109,7 +3109,7 @@ test('v2.2.29 Morphe CLI per-patch -O ordering, update-check bundle isolation, a
   assert.match(morpheJs, /morphe_options:\s*bundleFormat !== 'reseam' \? morpheOptions : null/);
 
   const indexHtml = read('web/index.html');
-  assert.match(indexHtml, /btnWizardOpenDashboard[\s\S]*?▤[\s\S]*?Open Dashboard/);
+  assert.match(indexHtml, /btnWizardOpenDashboard[\s\S]*?▤[\s\S]*?Home/);
 
   const m3Css = read('web/css/material3.css');
   assert.match(m3Css, /#wizardStep5 \.preset-pill-btn \{ padding-left: 5px; padding-right: 5px; font-size: 11px; \}/);
@@ -3648,12 +3648,12 @@ test('v2.2.35 live-device critical fixes: stale root daemon, local Source Detail
   assert.doesNotMatch(patchRs, /Payload JSON modul tidak valid/);
   assert.doesNotMatch(storageRs, /Lokasi tersimpan/);
 
-  // 6) Version synced to 2.2.36 (updated from 2.2.35 on patch bump)
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.36</);
-  assert.match(styleCss, /Version:\s*2\.2\.36/);
-  assert.match(swJs, /rvx-shell-v2\.2\.36/);
-  assert.match(read('daemon/Cargo.toml'), /version = "2\.2\.36"/);
-  assert.match(read('android/app/build.gradle'), /versionName "2\.2\.36"/);
+  // 6) Version synced to 2.2.38 (updated from 2.2.35 on patch bump)
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.38</);
+  assert.match(styleCss, /Version:\s*2\.2\.38/);
+  assert.match(swJs, /rvx-shell-v2\.2\.38/);
+  assert.match(read('daemon/Cargo.toml'), /version = "2\.2\.38"/);
+  assert.match(read('android/app/build.gradle'), /versionName "2\.2\.38"/);
 });
 
 test('v2.2.36 atomic web swap, stable Step 2 order, 360dp version wrap, safe hydration & final English strings', () => {
@@ -3764,4 +3764,70 @@ test('v2.2.36 atomic web swap, stable Step 2 order, 360dp version wrap, safe hyd
   assert.match(apiJs, /Connects automatically on this device\. No pairing code needed\./);
   assert.match(m3Css, /#screenHome \.doctor-subtitle/);
   assert.match(m3Css, /#infoModal \.morphe-sheet-card,\s*#settingsModal \.morphe-sheet-card/);
+});
+
+test('v2.2.37 light-mode splash bars, Step 1 Back to Home, hydration indicator, fallback stamp safety & landscape/contrast fixes', () => {
+  const mainActivity = read('android/app/src/main/java/com/rvext/patcher/MainActivity.kt');
+  const daemonManager = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  const uiNav = read('web/js/ui-navigation.js');
+  const indexHtml = read('web/index.html');
+  const m3Css = read('web/css/material3.css');
+
+  // 1) MainActivity applies light/dark system bar icons during splash setupLayout()
+  assert.match(mainActivity, /private fun applySystemBars\(color:\s*Int,\s*useDarkIcons:\s*Boolean\)/);
+  assert.match(mainActivity, /applySystemBars\(initialBg,\s*initialLightBg\)/);
+  assert.match(mainActivity, /applySystemBars\(Color\.parseColor\(color\),\s*useDarkIcons\)/);
+
+  // 2) DaemonManager fallback copy writes .web-assets-stamp ONLY after copy succeeds
+  assert.match(daemonManager, /File\(webDir,\s*"\.web-assets-stamp"\)\.delete\(\)[\s\S]*val copied = tmpDir\.copyRecursively\(webDir,\s*overwrite = true\)/);
+  assert.match(daemonManager, /if \(copied && File\(webDir,\s*"index\.html"\)\.isFile\) \{\s*File\(webDir,\s*"\.web-assets-stamp"\)\.writeText\(expectedStamp\)/);
+
+  // 3) Step 1 Back gesture returns returning users to Home, exits only during first-time setup
+  const switched = [];
+  const navSandbox = {
+    window: { addEventListener() {} },
+    STATE: { activeScreen: 'wizard', wizardStep: 1, setupCompleted: true, uiMode: 'morphe' },
+    document: {
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      addEventListener() {}
+    },
+    switchScreen: s => switched.push(s),
+    syncPwaHistory: () => {},
+    history: { state: null, pushState() {}, replaceState() {} },
+    location: { hash: '' },
+    addEventListener() {},
+    requestAnimationFrame: fn => fn()
+  };
+  vm.createContext(navSandbox);
+  vm.runInContext(uiNav, navSandbox);
+  assert.equal(navSandbox.window.RVXHandleBackGesture(), true);
+  assert.deepEqual(switched, ['home']);
+  navSandbox.STATE.setupCompleted = false;
+  assert.equal(navSandbox.window.RVXHandleBackGesture(), false);
+
+  // 4) Simplified wizard header menu labels
+  assert.match(indexHtml, /id="btnWizardOpenDashboard"[^>]*>.*<span>Home<\/span>/);
+  assert.match(indexHtml, /id="btnWizardToggleUi"[^>]*>.*<span>Terminal view<\/span>/);
+  assert.match(indexHtml, /id="btnDownloadSingleHtml"[^>]*>.*<span>Export offline WebUI<\/span>/);
+  assert.match(indexHtml, /id="btnWizardInfo"[^>]*>.*<span>App info<\/span>/);
+
+  // 5) Hydration loading pill, landscape Home compaction, Light Settings contrast & Sort chevron
+  assert.match(m3Css, /#wizardStep2\.is-hydrating-saved::after\s*\{[^}]*Loading saved configuration/);
+  assert.match(m3Css, /#screenHome \.home-heading\s*\{\s*display:\s*none !important;/);
+  assert.match(m3Css, /#settingsModal \.runtime-summary-panel small\s*\{\s*color:\s*var\(--rvx-ink-2\);/);
+  assert.match(m3Css, /html\[data-rvx-theme="light"\] #settingsModal \.settings-group-title/);
+  assert.match(m3Css, /\.wizard-source-sort select\s*\{[^}]*appearance:\s*none/);
+  assert.match(m3Css, /html\[data-rvx-theme="light"\] \.wizard-source-sort select/);
+});
+
+test('v2.2.38 process-scoped DaemonManager prevents web.tmp races and port 8089 origin switches on Activity recreation', () => {
+  const daemonManager = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  const companionBlock = daemonManager.match(/companion object\s*\{([\s\S]*?)\n    \}/);
+  assert.ok(companionBlock, 'companion object missing in DaemonManager.kt');
+  assert.match(companionBlock[1], /private val startMutex = Mutex\(\)/);
+  assert.match(companionBlock[1], /@Volatile private var process: Process\? = null/);
+  assert.match(companionBlock[1], /@Volatile private var sharedReseamHostServer: ReseamHostServer\? = null/);
+  assert.match(companionBlock[1], /@Volatile private var sharedVerifiedRootAccess: Boolean = false/);
+  assert.match(companionBlock[1], /@Volatile private var sharedActivePort: Int = -1/);
 });

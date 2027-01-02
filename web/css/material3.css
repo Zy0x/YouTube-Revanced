@@ -1242,37 +1242,42 @@ button, a, label, [role="button"], [role="tab"], [role="radio"], [role="checkbox
   .wizard-nav-dock:not(.wizard-nav-dock-review) {
     padding: 4px 8px max(6px, env(safe-area-inset-bottom, 6px)) !important;
   }
-  /* Compact Home screen chrome so apps remain visible & scrollable in landscape */
+  /* Compact Home screen chrome so search + filter bar stay fully visible in landscape */
   #screenHome .dashboard-top-nav {
     min-height: 44px !important;
-    padding: 4px 12px !important;
+    padding: 0 12px !important;
   }
   #screenHome .system-doctor-card {
-    margin: 4px 12px 6px !important;
+    margin: 2px 12px 4px !important;
   }
   #screenHome .doctor-summary {
-    padding: 8px 12px !important;
+    padding: 4px 12px !important;
     min-height: 44px !important;
   }
   #screenHome .doctor-subtitle {
     display: none !important;
   }
   #screenHome .morphe-home-center {
-    padding: 4px 12px 72px !important;
-    gap: 8px !important;
+    padding: 2px 12px 64px !important;
+    gap: 6px !important;
   }
   #screenHome .home-heading {
-    margin: 0 !important;
-  }
-  #screenHome .morphe-home-greeting {
-    font-size: 18px !important;
-    line-height: 1.2 !important;
-  }
-  #screenHome .home-subtitle {
     display: none !important;
   }
+  #screenHome .wizard-app-search-wrap {
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+  #screenHome .home-filter-row {
+    margin: 0 !important;
+    min-height: 44px !important;
+  }
+  #screenHome .home-filter-pill {
+    min-height: 44px !important;
+    padding: 0 12px !important;
+  }
   #screenHome .morphe-bottom-dock {
-    padding: 6px 12px max(6px, env(safe-area-inset-bottom, 6px)) !important;
+    padding: 4px 12px max(4px, env(safe-area-inset-bottom, 4px)) !important;
   }
   #screenHome .morphe-bottom-dock .morphe-pill-btn {
     min-height: 44px !important;
@@ -1912,4 +1917,56 @@ html[data-rvx-theme="light"] #screenHome .morphe-bottom-dock {
 #settingsModal .modal-footer {
   padding-top: 12px;
   border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+}
+
+/* ==========================================================================
+   v2.2.37 — Hydration feedback, Light-mode Settings contrast & Select chevron
+   ========================================================================== */
+#wizardStep2.is-hydrating-saved {
+  position: relative;
+  min-height: 240px;
+  pointer-events: none;
+  opacity: 1;
+}
+#wizardStep2.is-hydrating-saved > * {
+  opacity: 0.22;
+}
+#wizardStep2.is-hydrating-saved::after {
+  content: "Loading saved configuration…";
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--m3-surface-container-highest, var(--rvx-panel));
+  color: var(--rvx-ink);
+  border: 1px solid color-mix(in srgb, var(--m3-outline-variant) 65%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+#settingsModal .runtime-summary-panel {
+  border-color: color-mix(in srgb, var(--m3-outline-variant) 65%, transparent);
+  background: color-mix(in srgb, var(--m3-surface-container-high) 45%, transparent);
+}
+#settingsModal .runtime-summary-panel small {
+  color: var(--rvx-ink-2);
+}
+html[data-rvx-theme="light"] #settingsModal .settings-group-title {
+  color: #4d453d;
+}
+.wizard-source-sort select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 30px 0 12px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d6cfc7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+}
+html[data-rvx-theme="light"] .wizard-source-sort select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23473f37' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }

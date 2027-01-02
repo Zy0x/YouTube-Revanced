@@ -23,15 +23,36 @@ class DaemonManager(private val context: Context) {
     companion object {
         private const val TAG = "RVX-Daemon"
         const val DEFAULT_PORT = 8088
+        private val startMutex = Mutex()
+        @Volatile private var process: Process? = null
+        @Volatile private var sharedReseamHostServer: ReseamHostServer? = null
+        @Volatile private var restartInProgress: Boolean = false
+        @Volatile private var sharedVerifiedRootAccess: Boolean = false
+        @Volatile private var sharedActivePort: Int = -1
     }
 
-    private var process: Process? = null
-    private val startMutex = Mutex()
-    private val reseamHostServer by lazy { ReseamHostServer(context.applicationContext) }
-    @Volatile private var restartInProgress: Boolean = false
-    @Volatile var hasVerifiedRootAccess: Boolean = false
-        private set
-    @Volatile private var activePort: Int = if (context.packageName.endsWith(".qa")) 8098 else DEFAULT_PORT
+    private fun getReseamHostServer(): ReseamHostServer {
+        val existing = sharedReseamHostServer
+        if (existing != null) return existing
+        return synchronized(DaemonManager::class.java) {
+            sharedReseamHostServer ?: ReseamHostServer(context.applicationContext).also {
+                sharedReseamHostServer = it
+            }
+        }
+    }
+
+    var hasVerifiedRootAccess: Boolean
+        get() = sharedVerifiedRootAccess
+        private set(value) { sharedVerifiedRootAccess = value }
+
+    private var activePort: Int
+        get() = if (sharedActivePort > 0) sharedActivePort else {
+            val defaultPort = if (context.packageName.endsWith(".qa")) 8098 else DEFAULT_PORT
+            sharedActivePort = defaultPort
+            defaultPort
+        }
+        set(value) { sharedActivePort = value }
+
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(1500, TimeUnit.MILLISECONDS)
         .readTimeout(1500, TimeUnit.MILLISECONDS)
@@ -206,7 +227,7 @@ class DaemonManager(private val context: Context) {
                 return@withContext false
             }
 
-            val (reseamHostUrl, reseamHostToken) = reseamHostServer.ensureStarted()
+            val (reseamHostUrl, reseamHostToken) = getReseamHostServer().ensureStarted()
             val workingDir = context.filesDir
             val builder = ProcessBuilder(
                 daemonFile.absolutePath,
@@ -355,7 +376,6 @@ class DaemonManager(private val context: Context) {
             tmpDir.mkdirs()
             copyAssetTree("web", tmpDir)
             if (File(tmpDir, "index.html").isFile) {
-                File(tmpDir, ".web-assets-stamp").writeText(expectedStamp)
                 val backupDir = File(context.filesDir, "web.old")
                 if (backupDir.exists()) {
                     backupDir.deleteRecursively()
@@ -363,6 +383,7 @@ class DaemonManager(private val context: Context) {
                 val hadExisting = webDir.exists()
                 val movedToBackup = hadExisting && webDir.renameTo(backupDir)
                 if (movedToBackup || !hadExisting) {
+                    File(tmpDir, ".web-assets-stamp").writeText(expectedStamp)
                     if (tmpDir.renameTo(webDir)) {
                         if (backupDir.exists()) backupDir.deleteRecursively()
                     } else {
@@ -371,19 +392,27 @@ class DaemonManager(private val context: Context) {
                             // Existing web dir restored cleanly; keep old assets rather than leaving a gap.
                             tmpDir.deleteRecursively()
                         } else {
-                            // Fallback copy if rename fails across filesystem boundaries
+                            // Fallback copy if rename fails across filesystem boundaries;
+                            // write stamp ONLY after copy succeeds so a partial write forces retry next launch.
+                            File(tmpDir, ".web-assets-stamp").delete()
                             webDir.mkdirs()
-                            tmpDir.copyRecursively(webDir, overwrite = true)
-                            tmpDir.deleteRecursively()
-                            if (File(webDir, "index.html").isFile && backupDir.exists()) {
-                                backupDir.deleteRecursively()
+                            File(webDir, ".web-assets-stamp").delete()
+                            val copied = tmpDir.copyRecursively(webDir, overwrite = true)
+                            if (copied && File(webDir, "index.html").isFile) {
+                                File(webDir, ".web-assets-stamp").writeText(expectedStamp)
+                                if (backupDir.exists()) backupDir.deleteRecursively()
                             }
+                            tmpDir.deleteRecursively()
                         }
                     }
                 } else {
                     Log.w(TAG, "Could not stage existing web directory as web.old; copying in place")
                     webDir.mkdirs()
-                    tmpDir.copyRecursively(webDir, overwrite = true)
+                    File(webDir, ".web-assets-stamp").delete()
+                    val copied = tmpDir.copyRecursively(webDir, overwrite = true)
+                    if (copied && File(webDir, "index.html").isFile) {
+                        File(webDir, ".web-assets-stamp").writeText(expectedStamp)
+                    }
                     tmpDir.deleteRecursively()
                 }
             } else {
@@ -454,7 +483,8 @@ class DaemonManager(private val context: Context) {
             }
             process = null
             if (stopHostBridge) {
-                try { reseamHostServer.stop() } catch (_: Exception) {}
+                try { sharedReseamHostServer?.stop() } catch (_: Exception) {}
+                sharedReseamHostServer = null
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error stopping daemon", e)

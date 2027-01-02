@@ -2,6 +2,18 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.38 (2027-01-02)
+- **Process-Scoped Daemon Lifecycle Fix (Prevents Port 8089 Origin Switch & Asset Races):**
+  - **Shared `DaemonManager` State (`DaemonManager.kt`):** Moved `startMutex`, `process`, `sharedReseamHostServer`, `restartInProgress`, `sharedVerifiedRootAccess`, and `sharedActivePort` into `companion object` so Activity recreations (rotation or Light/Dark mode changes) no longer race `extractWebAssets()` on `web.tmp` or falsely restart the healthy daemon on `127.0.0.1:8088` onto `127.0.0.1:8089` (which caused saved WebView configurations to appear missing/stale).
+
+## v2.2.37 (2027-01-02)
+- **Light Mode & Navigation Polish, Splash Icon Contrast, Stamp Safety & Landscape Layout:**
+  - **Light-Mode Splash System Bars (`MainActivity.kt`):** Extracted `applySystemBars(color, useDarkIcons)` and invoked it during `setupLayout()` so Light-mode cold launches and theme-switch recreations use dark status/navigation bar icons instead of invisible white icons on cream backgrounds.
+  - **Step 1 Back Button Returns Returning Users to Home (`web/js/ui-navigation.js`):** Fixed `RVXHandleBackGesture()` so pressing Android Back on Step 1 returns returning users (`STATE.setupCompleted === true`) straight to Home instead of showing `"Press back again to exit"` over the bottom dock.
+  - **Configured-App Hydration Indicator & Cleaner Menu Labels:** Added a centered `Loading saved configuration…` pill on `#wizardStep2.is-hydrating-saved` so opening a configured app never shows a blank screen, and simplified wizard menu copy (`Home`, `Terminal view`, `Export offline WebUI`, `App info`) to match Home.
+  - **Landscape Home & Light-Mode `Settings` Contrast:** Tightened short-height landscape Home spacing (preserving 44px minimum touch targets) so `Search apps…` and the full `All | Configured · N | N apps` filter bar sit cleanly above the dock; fixed `Settings` `.runtime-summary-panel` and section header contrast in Light mode; added a crisp custom SVG chevron on Step 2's `Sort` selector for both themes.
+  - **Fallback Stamp Safety (`DaemonManager.kt`):** In `extractWebAssets()` fallback copy branches, `.web-assets-stamp` is now deleted before copying and written only after copying completes so a partial write can never prevent re-extraction on the next launch.
+
 ## v2.2.36 (2027-01-02)
 - **Full Audit Follow-Up: Atomic Asset Swaps, Stable Source Ordering, Safe Configured-App Hydration & Simpler UX:**
   - **Atomic Web Asset Swap (`DaemonManager.kt`):** Staged existing `web/` as `web.old` before renaming `web.tmp` into place, restoring `web.old` automatically if `renameTo` fails instead of deleting `web/` first.

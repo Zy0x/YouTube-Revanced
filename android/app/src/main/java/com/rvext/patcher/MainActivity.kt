@@ -420,6 +420,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun applySystemBars(color: Int, useDarkIcons: Boolean) {
+        window.statusBarColor = color
+        window.navigationBarColor = color
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
+        val currentFlags = window.decorView.systemUiVisibility
+        window.decorView.systemUiVisibility = if (useDarkIcons) {
+            currentFlags or lightFlags
+        } else {
+            currentFlags and lightFlags.inv()
+        }
+    }
+
     private fun setupLayout() {
         val uiPrefs = getSharedPreferences("ui-prefs", MODE_PRIVATE)
         val savedThemeColor = uiPrefs.getString("surface_color", null)
@@ -435,8 +452,7 @@ class MainActivity : AppCompatActivity() {
         val initialLightBg = (Color.red(initialBg) * 0.299 + Color.green(initialBg) * 0.587 + Color.blue(initialBg) * 0.114) > 150
         val splashInk = if (initialLightBg) Color.parseColor("#211D19") else getColor(R.color.white)
         val splashSubInk = if (initialLightBg) Color.parseColor("#5C534A") else getColor(R.color.on_surface_variant)
-        window.statusBarColor = initialBg
-        window.navigationBarColor = initialBg
+        applySystemBars(initialBg, initialLightBg)
 
         val root = android.widget.FrameLayout(this).apply {
             setBackgroundColor(initialBg)
@@ -748,21 +764,7 @@ class MainActivity : AppCompatActivity() {
                 .putString("surface_color", color)
                 .apply()
             runOnUiThread {
-                val surface = Color.parseColor(color)
-                window.statusBarColor = surface
-                window.navigationBarColor = surface
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isStatusBarContrastEnforced = false
-                    window.isNavigationBarContrastEnforced = false
-                }
-                val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
-                val currentFlags = window.decorView.systemUiVisibility
-                window.decorView.systemUiVisibility = if (useDarkIcons) {
-                    currentFlags or lightFlags
-                } else {
-                    currentFlags and lightFlags.inv()
-                }
+                applySystemBars(Color.parseColor(color), useDarkIcons)
             }
         }
 

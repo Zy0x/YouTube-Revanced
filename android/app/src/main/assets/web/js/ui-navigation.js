@@ -341,7 +341,12 @@ window.RVXHandleBackGesture = function() {
       syncPwaHistory();
       return true;
     }
-    // Already on Step 1: Root reached
+    if (STATE.setupCompleted && typeof switchScreen === 'function') {
+      switchScreen('home');
+      syncPwaHistory();
+      return true;
+    }
+    // First-time setup Step 1: Root reached
     return false;
   }
 
