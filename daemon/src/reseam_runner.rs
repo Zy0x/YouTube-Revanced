@@ -152,6 +152,17 @@ pub(crate) async fn validate_reseam_bundle(
         validate_sha256(key)
             .map_err(|_| "Reseam public key must be 64 hexadecimal characters".to_string())?;
     }
+    if reseam_bin.is_none() {
+        let mut header = [0u8; 4];
+        let mut f = std::fs::File::open(path)
+            .map_err(|e| format!("Unable to read .reseam bundle: {}", e))?;
+        use std::io::Read;
+        f.read_exact(&mut header)
+            .map_err(|_| "The .reseam bundle file is truncated or corrupted".to_string())?;
+        if header != [0x50, 0x4b, 0x03, 0x04] {
+            return Err("Invalid .reseam bundle format (missing archive header)".to_string());
+        }
+    }
     if let Some(bin) = reseam_bin {
         let mut cmd = reseam_command(bin);
         cmd.arg("bundle").arg("list").arg("--json").arg(path);
@@ -519,11 +530,21 @@ pub(crate) fn build_android_host_payload(
     };
 
     let abis = normalize_target_abis(&engine_opts.strip_libs);
+    let local_bundle_paths: Vec<String> = if req
+        .patch_bundle_url
+        .as_deref()
+        .is_some_and(|u| crate::patcher_io::parse_local_bundle_id(u).is_some())
+    {
+        vec![bundle_path.to_string_lossy().to_string()]
+    } else {
+        Vec::new()
+    };
 
     serde_json::json!({
         "apkPath": stock_apk.to_string_lossy().to_string(),
         "splitPaths": split_paths,
         "bundlePaths": bundle_paths,
+        "localBundlePaths": local_bundle_paths,
         "trustKeys": trust_keys,
         "preset": preset,
         "enablePatches": enable_patches,
@@ -544,6 +565,126 @@ pub(crate) fn build_android_host_payload(
     })
 }
 
+pub(crate) async fn resign_apk_via_android_host(
+    state: &AppState,
+    req: &PatchRequest,
+    workspace_root: &Path,
+    apk_path: &Path,
+) -> Result<(), String> {
+    let host_url = std::env::var("RVX_RESEAM_ANDROID_HOST_URL")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let host_token = std::env::var("RVX_RESEAM_ANDROID_HOST_TOKEN")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    if host_url.is_empty() || host_token.is_empty() {
+        return Err(
+            "Compatibility dialog patch requires the RVext Patcher app signing service (or Unsigned mode)."
+                .to_string(),
+        );
+    }
+
+    let engine_opts = req.morphe_engine_options.clone().unwrap_or_default();
+    let ks_mode = engine_opts.keystore_mode.as_deref().unwrap_or("persistent");
+    let mut keystore_path = String::new();
+    let mut keystore_password = String::new();
+    let mut keystore_alias = String::new();
+    let mut keystore_entry_password = String::new();
+    let mut signing_key_path = String::new();
+    let mut signing_cert_path = String::new();
+
+    if ks_mode == "custom" {
+        if let Some(custom_path) = &engine_opts.custom_keystore_path {
+            let trimmed = custom_path.trim();
+            if !trimmed.is_empty() {
+                keystore_path = trimmed.to_string();
+                keystore_password = engine_opts.keystore_password.clone().unwrap_or_default();
+                keystore_alias = engine_opts.keystore_alias.clone().unwrap_or_default();
+                keystore_entry_password = engine_opts
+                    .keystore_entry_password
+                    .clone()
+                    .unwrap_or_default();
+            }
+        }
+    } else if ks_mode != "ephemeral" {
+        if let Some(ks) =
+            crate::patcher::resolve_existing_or_imported_morphe_keystore(state, workspace_root)
+                .await
+        {
+            ensure_private_file_for_app(&ks, &state.modpath);
+            keystore_path = ks.to_string_lossy().to_string();
+        } else {
+            let (pk8, der) = resolve_persistent_reseam_identity(state, workspace_root).await;
+            if pk8.is_file() && der.is_file() {
+                ensure_private_file_for_app(&pk8, &state.modpath);
+                ensure_private_file_for_app(&der, &state.modpath);
+                signing_key_path = pk8.to_string_lossy().to_string();
+                signing_cert_path = der.to_string_lossy().to_string();
+            }
+        }
+    }
+
+    ensure_world_readable_file(apk_path);
+    let payload = serde_json::json!({
+        "apkPath": apk_path.to_string_lossy().to_string(),
+        "outputPath": apk_path.to_string_lossy().to_string(),
+        "ephemeral": ks_mode == "ephemeral",
+        "keystorePath": keystore_path,
+        "keystorePassword": keystore_password,
+        "keystoreAlias": keystore_alias,
+        "keystoreEntryPassword": keystore_entry_password,
+        "signingKeyPath": signing_key_path,
+        "signingCertPath": signing_cert_path,
+    });
+    let resign_client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(10 * 60))
+        .build()
+        .map_err(|e| format!("Failed to initialize APK signing client: {}", e))?;
+    let endpoint = format!("{}/apk/resign", host_url.trim_end_matches('/'));
+    let resp = resign_client
+        .post(&endpoint)
+        .header("X-RVX-Host-Token", host_token)
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("Failed contacting Android signing service: {}", e))?;
+    let status = resp.status();
+    let raw_body = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed reading signing service response: {}", e))?;
+    let body: serde_json::Value = serde_json::from_str(&raw_body).unwrap_or_default();
+    if !status.is_success() {
+        let msg = body
+            .get("error")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| {
+                let t = raw_body.trim();
+                if t.is_empty() {
+                    "APK re-signing failed"
+                } else {
+                    t
+                }
+            });
+        return Err(msg.to_string());
+    }
+    if let Some(msg) = body.get("message").and_then(|v| v.as_str()) {
+        state.log(msg.to_string());
+    }
+    if let Some(produced_path) = body.get("outputPath").and_then(|v| v.as_str()) {
+        let produced = Path::new(produced_path);
+        if !produced_path.is_empty() && produced != apk_path && produced.is_file() {
+            tokio::fs::copy(produced, apk_path)
+                .await
+                .map_err(|e| format!("Failed copying re-signed APK: {}", e))?;
+            let _ = tokio::fs::remove_file(produced).await;
+        }
+    }
+    Ok(())
+}
+
 fn phase_progress_pct(phase: &str) -> u8 {
     match phase {
         "OPEN_APK" => 42,
@@ -559,7 +700,7 @@ fn phase_progress_pct(phase: &str) -> u8 {
 }
 
 #[cfg(unix)]
-fn ensure_world_readable_file(path: &Path) {
+pub(crate) fn ensure_world_readable_file(path: &Path) {
     use std::os::unix::fs::PermissionsExt;
     if let Ok(meta) = std::fs::metadata(path) {
         let mode = meta.permissions().mode();
@@ -570,7 +711,7 @@ fn ensure_world_readable_file(path: &Path) {
 }
 
 #[cfg(not(unix))]
-fn ensure_world_readable_file(_path: &Path) {}
+pub(crate) fn ensure_world_readable_file(_path: &Path) {}
 
 #[cfg(unix)]
 pub(crate) fn ensure_app_owned_path(path: &Path, owner_ref: &Path, mode: u32) {

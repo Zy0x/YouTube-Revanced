@@ -149,17 +149,35 @@ pub(crate) async fn create_download_plan(
                 .into_response()
         }
     };
+    let is_local_bundle = crate::patcher_io::parse_local_bundle_id(bundle_url).is_some();
     let is_reseam = crate::reseam_runner::uses_reseam(&request, bundle_url);
     let bundle_name = if is_reseam {
         "patches.reseam"
     } else {
         "patches.mpp"
     };
-    let bundle_path = cache.join(bundle_name);
+    let bundle_path = if is_local_bundle {
+        match crate::patcher_io::local_bundle_path(&cache, bundle_url) {
+            Ok(p) => p,
+            Err(error) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"error": error, "code": "invalid_local_bundle"})),
+                )
+                    .into_response();
+            }
+        }
+    } else {
+        cache.join(bundle_name)
+    };
     let bundle_marker = cache.join(format!("{}.url", bundle_name));
-    let cached_bundle_url = tokio::fs::read_to_string(&bundle_marker)
-        .await
-        .unwrap_or_default();
+    let cached_bundle_url = if is_local_bundle {
+        bundle_url.to_string()
+    } else {
+        tokio::fs::read_to_string(&bundle_marker)
+            .await
+            .unwrap_or_default()
+    };
     let reseam_bin = if is_reseam {
         crate::reseam_runner::resolve_reseam_binary(&state)
     } else {
@@ -178,6 +196,13 @@ pub(crate) async fn create_download_plan(
             .await
             .is_ok()
     };
+    if is_local_bundle && (!bundle_path.is_file() || !bundle_structure_ok) {
+        return (
+            StatusCode::PRECONDITION_FAILED,
+            Json(json!({"error": "Local patch bundle is missing or corrupted. Re-pick the .mpp / .reseam file.", "code": "bundle_unavailable"})),
+        )
+            .into_response();
+    }
     let bundle_cached = bundle_path.is_file()
         && cached_bundle_url.trim() == bundle_url
         && bundle_structure_ok
@@ -283,6 +308,8 @@ pub(crate) async fn create_download_plan(
                     .await
                     .ok()
                     .map(|m| m.len())
+            } else if is_local_bundle {
+                request.patch_bundle_size.filter(|&n| n > 0)
             } else {
                 match remote_content_length(&state.client, bundle_url).await {
                     Some(size) => Some(size),

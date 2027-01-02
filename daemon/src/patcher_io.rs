@@ -1,11 +1,55 @@
 use crate::state::AppState;
 use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+pub(crate) const LOCAL_BUNDLE_SCHEME: &str = "rvx-local://";
+
+pub(crate) fn parse_local_bundle_id(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    let rest = trimmed.strip_prefix(LOCAL_BUNDLE_SCHEME)?;
+    if rest.is_empty()
+        || rest.contains('/')
+        || rest.contains('\\')
+        || rest.contains("..")
+        || rest.contains('?')
+        || rest.contains('#')
+    {
+        return None;
+    }
+    let (stem, ext) = rest.rsplit_once('.')?;
+    if !matches!(ext, "mpp" | "reseam") {
+        return None;
+    }
+    if !(8..=64).contains(&stem.len())
+        || !stem
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+    {
+        return None;
+    }
+    Some(format!("{stem}.{ext}"))
+}
+
+pub(crate) fn local_bundles_dir(cache_dir: &Path) -> PathBuf {
+    cache_dir.join("local-bundles")
+}
+
+pub(crate) fn local_bundle_path(cache_dir: &Path, bundle_url: &str) -> Result<PathBuf, String> {
+    let file_name = parse_local_bundle_id(bundle_url)
+        .ok_or_else(|| format!("Invalid local patch bundle reference: {}", bundle_url))?;
+    Ok(local_bundles_dir(cache_dir).join(file_name))
+}
+
 pub(crate) fn validate_patch_bundle_url(url: &str) -> Result<(), String> {
-    let normalized = url.trim().to_ascii_lowercase();
+    let trimmed = url.trim();
+    if trimmed.starts_with(LOCAL_BUNDLE_SCHEME) {
+        return parse_local_bundle_id(trimmed)
+            .map(|_| ())
+            .ok_or_else(|| format!("Invalid local patch bundle reference: {}", url));
+    }
+    let normalized = trimmed.to_ascii_lowercase();
     let path = normalized.split(['?', '#']).next().unwrap_or_default();
 
     if !(normalized.starts_with("https://") || normalized.starts_with("http://")) {

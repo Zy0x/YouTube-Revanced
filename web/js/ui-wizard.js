@@ -41,6 +41,7 @@ function resetWizardSelections() {
   STATE.forceRedownloadStock = false;
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
+    STATE.morpheEngineOptions.hideCompatDialog = false;
   }
 }
 
@@ -316,6 +317,7 @@ async function refreshWizardStep() {
     optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
     includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
     updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
+    hideCompatDialog: Boolean(STATE.morpheEngineOptions?.hideCompatDialog),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -390,6 +392,7 @@ async function refreshWizardStep() {
         if (STATE.morpheEngineOptions) {
           STATE.morpheEngineOptions.includeUpdateNotifier = snapshot.includeUpdateNotifier;
           STATE.morpheEngineOptions.updateNotifierTag = snapshot.updateNotifierTag || '';
+          STATE.morpheEngineOptions.hideCompatDialog = snapshot.hideCompatDialog;
         }
         STATE.targetMode = snapshot.targetMode;
       }

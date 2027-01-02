@@ -165,7 +165,8 @@ function applySavedAppConfig(config) {
       continueOnError: engine.executionPolicyVersion === 2 && engine.continueOnError === true,
       force: engine.executionPolicyVersion === 2 && engine.force === true,
       includeUpdateNotifier: engine.includeUpdateNotifier === true,
-      updateNotifierTag: typeof engine.updateNotifierTag === 'string' ? engine.updateNotifierTag.trim() : ''
+      updateNotifierTag: typeof engine.updateNotifierTag === 'string' ? engine.updateNotifierTag.trim() : '',
+      hideCompatDialog: engine.hideCompatDialog === true
     };
   }
   syncAllSummaries();

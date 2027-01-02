@@ -99,6 +99,7 @@ function savePatchSelectionDraft() {
       activePreset: STATE.activePreset || '',
       includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
       updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
+      hideCompatDialog: Boolean(STATE.morpheEngineOptions?.hideCompatDialog),
       updatedAt: Date.now()
     };
     const serialized = JSON.stringify(payload);
@@ -144,6 +145,9 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     }
     if (typeof draft.updateNotifierTag === 'string' && STATE.morpheEngineOptions) {
       STATE.morpheEngineOptions.updateNotifierTag = draft.updateNotifierTag.trim();
+    }
+    if (typeof draft.hideCompatDialog === 'boolean' && STATE.morpheEngineOptions) {
+      STATE.morpheEngineOptions.hideCompatDialog = draft.hideCompatDialog;
     }
     STATE.activePreset = '';
     if (typeof adjustMicrogForMode === 'function') adjustMicrogForMode(STATE.targetMode);

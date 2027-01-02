@@ -89,6 +89,7 @@ const STATE = {
         disablePurge: saved.disablePurge === true,
         includeUpdateNotifier: saved.includeUpdateNotifier === true,
         updateNotifierTag: typeof saved.updateNotifierTag === 'string' ? saved.updateNotifierTag.trim() : '',
+        hideCompatDialog: saved.hideCompatDialog === true,
       };
     } catch (_) {
       return {
@@ -107,6 +108,7 @@ const STATE = {
         disablePurge: false,
         includeUpdateNotifier: false,
         updateNotifierTag: '',
+        hideCompatDialog: false,
       };
     }
   })(),
@@ -556,9 +558,342 @@ function addCustomSource(source) {
   return newSource;
 }
 
+const SOURCE_LOCAL_BUNDLES_KEY = 'rvx_source_local_bundles';
+
+function loadSourceLocalBundlesMap() {
+  try {
+    const raw = RVX_STORAGE.local.getItem(SOURCE_LOCAL_BUNDLES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveSourceLocalBundlesMap(map) {
+  try {
+    RVX_STORAGE.local.setItem(SOURCE_LOCAL_BUNDLES_KEY, JSON.stringify(map && typeof map === 'object' ? map : {}));
+  } catch (_) {}
+}
+
+function getLocalBundlesForSource(sourceId) {
+  if (!sourceId) return [];
+  const map = loadSourceLocalBundlesMap();
+  const list = map[sourceId];
+  return Array.isArray(list) ? list.filter(entry => entry && entry.id && entry.bundleUrl) : [];
+}
+
+function isLocalBundleUrlReferenced(bundleUrl) {
+  const target = String(bundleUrl || '').trim();
+  if (!target) return false;
+  if ((STATE.sources || []).some(src => src?.isLocalBundle && src.bundleUrl === target)) return true;
+  const map = loadSourceLocalBundlesMap();
+  return Object.values(map).some(list =>
+    Array.isArray(list) && list.some(entry => entry?.bundleUrl === target)
+  );
+}
+
+function buildPerSourceLocalRelease(entry) {
+  const id = String(entry?.id || '').trim();
+  const url = String(entry?.bundleUrl || '').trim();
+  const format = String(entry?.format || '').toLowerCase() === 'reseam' || url.toLowerCase().endsWith('.reseam')
+    ? 'reseam'
+    : 'morphe';
+  const fileName = String(entry?.fileName || (format === 'reseam' ? 'patches.reseam' : 'patches.mpp')).trim();
+  const size = Number(entry?.size || 0) || 0;
+  const sha256 = String(entry?.sha256 || '').trim();
+  const publicKey = String(entry?.publicKey || '').trim();
+  const tag = String(entry?.tag || `local:${id}`).trim();
+  const displayName = String(entry?.name || fileName).trim();
+  return {
+    tag_name: tag,
+    name: displayName,
+    prerelease: false,
+    draft: false,
+    isLocalBundle: true,
+    localBundleId: id,
+    localBundleFileName: fileName,
+    localBundleFormat: format,
+    localBundleSha256: sha256,
+    localBundleInspected: entry?.inspected !== false,
+    localBundlePatchCount: Number(entry?.patchCount || 0) || 0,
+    bundleVersion: String(entry?.bundleVersion || '').trim(),
+    reseamPublicKey: publicKey,
+    published_at: entry?.importedAt || new Date().toISOString(),
+    assets: url ? [{ name: fileName, browser_download_url: url, size }] : [],
+    capabilities: {
+      nativeMpp: {
+        available: Boolean(url),
+        url,
+        sha256,
+        size,
+        publicKey
+      }
+    }
+  };
+}
+
+function mergeLocalReleasesForSource(sourceId, releases) {
+  const remote = Array.isArray(releases) ? releases.filter(rel => rel && !rel.isLocalBundle) : [];
+  const locals = getLocalBundlesForSource(sourceId).map(buildPerSourceLocalRelease);
+  const seen = new Set(locals.map(rel => rel.tag_name));
+  return [...locals, ...remote.filter(rel => !seen.has(rel.tag_name))];
+}
+
+function attachLocalBundleToSource(sourceId, info) {
+  if (!sourceId || !info?.bundleUrl) return null;
+  const source = (STATE.sources || []).find(s => s.id === sourceId);
+  if (!source) return null;
+  const id = String(info.id || Date.now().toString(36)).replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 64);
+  if (!id) return null;
+  const format = String(info.format || '').toLowerCase() === 'reseam' || String(info.bundleUrl).toLowerCase().endsWith('.reseam')
+    ? 'reseam'
+    : 'morphe';
+  const fileName = String(info.fileName || (format === 'reseam' ? 'patches.reseam' : 'patches.mpp')).trim();
+  const displayName = String(info.name || fileName.replace(/\.(mpp|reseam)$/i, '') || 'Local bundle').trim().slice(0, 48);
+  const patches = Array.isArray(info.patches) ? info.patches : [];
+  const inspected = Boolean(info.inspected) && patches.length > 0;
+  const entry = {
+    id,
+    tag: `local:${id}`,
+    bundleUrl: String(info.bundleUrl).trim(),
+    format,
+    name: displayName,
+    fileName,
+    size: Number(info.size || 0) || 0,
+    sha256: String(info.sha256 || '').trim(),
+    publicKey: String(info.publicKey || '').trim(),
+    bundleVersion: String(info.bundleVersion || '').trim(),
+    importedAt: new Date().toISOString(),
+    inspected,
+    patchCount: patches.length
+  };
+
+  const map = loadSourceLocalBundlesMap();
+  const list = Array.isArray(map[sourceId]) ? map[sourceId].filter(item => item && item.id !== id && item.bundleUrl !== entry.bundleUrl) : [];
+  list.unshift(entry);
+  map[sourceId] = list;
+  saveSourceLocalBundlesMap(map);
+
+  STATE.sourceReleases[sourceId] = mergeLocalReleasesForSource(sourceId, STATE.sourceReleases[sourceId] || []);
+  if (STATE.currentSource === sourceId) {
+    STATE.patchReleases = STATE.sourceReleases[sourceId];
+  }
+
+  if (inspected) {
+    const normalized = typeof normalizeManifestPatch === 'function'
+      ? patches.filter(p => p && p.hidden !== true).map(normalizeManifestPatch)
+      : patches.filter(p => p && p.hidden !== true);
+    const cacheKey = `local:${entry.bundleUrl}`;
+    const storageKey = `${sourceId}::${cacheKey}`;
+    if (typeof readPersistedManifestCache === 'function' && typeof writePersistedManifestCache === 'function') {
+      const mc = readPersistedManifestCache();
+      mc[storageKey] = {
+        sourceId,
+        cacheKey,
+        sourceTag: entry.tag,
+        dataOrigin: 'local-bundle',
+        reseamPublicKey: entry.publicKey || '',
+        fetchedAt: Date.now(),
+        patches: normalized
+      };
+      writePersistedManifestCache(mc);
+    }
+    if (STATE.currentSource === sourceId && STATE.patchTag === entry.tag) {
+      STATE.sourceManifestCache[sourceId] = normalized;
+      STATE.sourceManifestCacheKey[sourceId] = cacheKey;
+      STATE.sourceManifestStatus[sourceId] = {
+        status: 'ready',
+        packageNames: typeof extractSupportedApps === 'function'
+          ? new Set(extractSupportedApps(normalized).map(app => app.packageName))
+          : new Set(),
+        loading: false,
+        sourceTag: entry.tag,
+        dataOrigin: 'local-bundle'
+      };
+    }
+  }
+  return entry;
+}
+
+function removeLocalBundleFromSource(sourceId, bundleId) {
+  if (!sourceId || !bundleId) return null;
+  const map = loadSourceLocalBundlesMap();
+  const list = Array.isArray(map[sourceId]) ? map[sourceId] : [];
+  const removed = list.find(item => item && (item.id === bundleId || item.tag === bundleId)) || null;
+  if (!removed) return null;
+  const remaining = list.filter(item => item && item.id !== removed.id);
+  if (remaining.length > 0) map[sourceId] = remaining;
+  else delete map[sourceId];
+  saveSourceLocalBundlesMap(map);
+
+  const existing = Array.isArray(STATE.sourceReleases[sourceId]) ? STATE.sourceReleases[sourceId] : [];
+  STATE.sourceReleases[sourceId] = existing.filter(rel => rel && rel.tag_name !== removed.tag && rel.localBundleId !== removed.id);
+  if (STATE.currentSource === sourceId) {
+    STATE.patchReleases = STATE.sourceReleases[sourceId];
+    if (STATE.patchTag === removed.tag) {
+      STATE.patchTag = '';
+      STATE.selectedRelease = null;
+      STATE.patches = [];
+      STATE.allManifestPatches = [];
+      STATE.selectedPatches.clear();
+    }
+  }
+  const cacheKey = `local:${removed.bundleUrl}`;
+  if (STATE.sourceManifestCacheKey[sourceId] === cacheKey) {
+    delete STATE.sourceManifestCache[sourceId];
+    delete STATE.sourceManifestCacheKey[sourceId];
+  }
+  if (typeof readPersistedManifestCache === 'function' && typeof writePersistedManifestCache === 'function') {
+    const mc = readPersistedManifestCache();
+    delete mc[`${sourceId}::${cacheKey}`];
+    writePersistedManifestCache(mc);
+  }
+  return removed;
+}
+
+function buildLocalBundleRelease(source) {
+  const url = String(source?.bundleUrl || '').trim();
+  const fileName = String(source?.fileName || (source?.bundleFormat === 'reseam' ? 'patches.reseam' : 'patches.mpp'));
+  const size = Number(source?.bundleSize || 0) || 0;
+  const sha256 = String(source?.sha256 || '').trim();
+  const publicKey = String(source?.reseamPublicKey || '').trim();
+  return {
+    tag_name: 'local',
+    name: source?.name ? `${source.name} (local)` : 'Local bundle',
+    prerelease: false,
+    draft: false,
+    isLocalBundle: true,
+    localBundleSha256: sha256,
+    localBundleFileName: fileName,
+    localBundleFormat: source?.bundleFormat || (url.toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe'),
+    bundleVersion: String(source?.bundleVersion || '').trim(),
+    reseamPublicKey: publicKey,
+    published_at: source?.importedAt || new Date().toISOString(),
+    assets: url ? [{ name: fileName, browser_download_url: url, size }] : [],
+    capabilities: {
+      nativeMpp: {
+        available: Boolean(url),
+        url,
+        sha256,
+        size,
+        publicKey
+      }
+    }
+  };
+}
+
+function addLocalBundleSource(info) {
+  if (!info?.bundleUrl) return null;
+  const id = `local_${String(info.id || Date.now().toString(36)).replace(/[^a-z0-9_-]/gi, '').toLowerCase()}`.slice(0, 48);
+  const name = String(info.name || info.fileName || 'Local Bundle').trim().slice(0, 48);
+  const format = String(info.format || '').toLowerCase() === 'reseam' ? 'reseam' : 'morphe';
+  const fileName = String(info.fileName || (format === 'reseam' ? 'patches.reseam' : 'patches.mpp')).trim();
+  const size = Number(info.size || 0) || 0;
+  const sha256 = String(info.sha256 || '').trim();
+  const publicKey = String(info.publicKey || '').trim();
+  const bundleVersion = String(info.bundleVersion || '').trim();
+  const importedAt = new Date().toISOString();
+
+  const newSource = {
+    id,
+    name,
+    repository: '',
+    manifestUrl: '',
+    isLocalBundle: true,
+    bundleUrl: String(info.bundleUrl).trim(),
+    bundleFormat: format,
+    bundleSize: size,
+    sha256,
+    reseamPublicKey: publicKey,
+    bundleVersion,
+    fileName,
+    importedAt,
+    bundleAssetPattern: format === 'reseam' ? '*.reseam' : '*.mpp',
+    bundleStatus: 'ready',
+    defaultReleaseType: 'local',
+    isDefault: false,
+    isPreinstalled: false,
+    badge: 'Local',
+    avatarText: name.charAt(0).toUpperCase() || 'L',
+    avatarColor: '#10B981',
+    avatarGradient: 'linear-gradient(135deg, #10B981 0%, #047857 100%)',
+    description: `Local file: ${fileName}`
+  };
+
+  const existingIdx = STATE.sources.findIndex(s => s.id === id);
+  if (existingIdx !== -1) {
+    STATE.sources[existingIdx] = newSource;
+  } else {
+    STATE.sources.push(newSource);
+  }
+  const rel = buildLocalBundleRelease(newSource);
+  STATE.sourceReleases[id] = [rel];
+
+  if (Array.isArray(info.patches) && info.patches.length > 0) {
+    const normalized = typeof normalizeManifestPatch === 'function'
+      ? info.patches.map(normalizeManifestPatch)
+      : info.patches;
+    const packageNames = typeof extractSupportedApps === 'function'
+      ? new Set(extractSupportedApps(normalized).map(app => app.packageName))
+      : new Set();
+    const cacheKey = `local:${newSource.bundleUrl}`;
+    STATE.sourceManifestCache[id] = normalized;
+    STATE.sourceManifestCacheKey[id] = cacheKey;
+    STATE.sourceManifestStatus[id] = {
+      status: 'ready',
+      packageNames,
+      loading: false,
+      sourceTag: 'local',
+      dataOrigin: 'local-bundle'
+    };
+    if (typeof readPersistedManifestCache === 'function' && typeof writePersistedManifestCache === 'function') {
+      const mc = readPersistedManifestCache();
+      mc[`${id}::${cacheKey}`] = {
+        sourceId: id,
+        cacheKey,
+        sourceTag: 'local',
+        dataOrigin: 'local-bundle',
+        reseamPublicKey: publicKey,
+        fetchedAt: Date.now(),
+        patches: normalized
+      };
+      writePersistedManifestCache(mc);
+    }
+  } else {
+    delete STATE.sourceManifestCache[id];
+    delete STATE.sourceManifestCacheKey[id];
+    STATE.sourceManifestStatus[id] = {
+      status: 'unverified',
+      packageNames: new Set(),
+      loading: false,
+      error: info.message || 'Patch metadata not inspected yet.'
+    };
+  }
+
+  savePersistedSources(STATE.sources);
+  STATE.availableApps = getAllSupportedApps();
+  return newSource;
+}
+
+let pendingOrphanedLocalBundleUrls = [];
+
+function drainOrphanedLocalBundleUrls() {
+  const out = Array.from(new Set(pendingOrphanedLocalBundleUrls.filter(u => u && !isLocalBundleUrlReferenced(u))));
+  pendingOrphanedLocalBundleUrls = [];
+  return out;
+}
+
 function deleteCustomSource(sourceId) {
   const idx = STATE.sources.findIndex(s => s.id === sourceId);
   if (idx === -1) return false;
+  const target = STATE.sources[idx];
+  const candidateUrls = [];
+  if (target?.isLocalBundle && target.bundleUrl) candidateUrls.push(target.bundleUrl);
+  const lbMapBefore = loadSourceLocalBundlesMap();
+  if (Array.isArray(lbMapBefore[sourceId])) {
+    lbMapBefore[sourceId].forEach(item => { if (item?.bundleUrl) candidateUrls.push(item.bundleUrl); });
+  }
 
   STATE.sources.splice(idx, 1);
   delete STATE.sourceManifestCache[sourceId];
@@ -576,11 +911,26 @@ function deleteCustomSource(sourceId) {
     STATE.patchTag = '';
     RVX_STORAGE.local.removeItem('rvx_active_source');
   }
+  const lbMap = loadSourceLocalBundlesMap();
+  if (Object.prototype.hasOwnProperty.call(lbMap, sourceId)) {
+    delete lbMap[sourceId];
+    saveSourceLocalBundlesMap(lbMap);
+  }
+  candidateUrls.forEach(url => {
+    if (!isLocalBundleUrlReferenced(url)) pendingOrphanedLocalBundleUrls.push(url);
+  });
   STATE.availableApps = getAllSupportedApps();
   return true;
 }
 
 function resetSourcesToDefault() {
+  const candidateUrls = [];
+  (STATE.sources || []).forEach(src => {
+    if (src?.isLocalBundle && src.bundleUrl) candidateUrls.push(src.bundleUrl);
+  });
+  Object.values(loadSourceLocalBundlesMap()).forEach(list => {
+    if (Array.isArray(list)) list.forEach(item => { if (item?.bundleUrl) candidateUrls.push(item.bundleUrl); });
+  });
   const installed = STATE.sources.filter(source => source.isPreinstalled || source.isDefault);
   const restored = installed.length ? installed : JSON.parse(JSON.stringify(DEFAULT_SOURCES));
   const restoredIds = new Set(restored.map(source => source.id));
@@ -590,8 +940,12 @@ function resetSourcesToDefault() {
       if (!restoredIds.has(id)) delete cache[id];
     });
   });
+  saveSourceLocalBundlesMap({});
   STATE.sources = restored;
   savePersistedSources(STATE.sources);
+  candidateUrls.forEach(url => {
+    if (!isLocalBundleUrlReferenced(url)) pendingOrphanedLocalBundleUrls.push(url);
+  });
   STATE.channelLoadToken += 1;
   STATE.channelLoading = false;
   STATE.currentSource = null;

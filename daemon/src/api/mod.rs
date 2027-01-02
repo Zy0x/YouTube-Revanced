@@ -1,4 +1,5 @@
 mod downloads;
+mod local_bundle;
 mod patch;
 mod previews;
 mod release_cache;
@@ -19,6 +20,7 @@ use axum::{
 use serde_json::json;
 
 use downloads::{create_download_plan, download_stock_apk, import_local_apk};
+use local_bundle::{delete_local_bundle, import_local_bundle, inspect_local_bundle};
 use patch::{
     export_zip, get_app_info, get_health, get_module_candidates, get_module_config,
     get_mount_status, get_status, get_youtube_info, install_jre, install_root, mount_apps,
@@ -49,6 +51,12 @@ pub fn router(state: AppState) -> Router {
             "/storage/upload-keystore",
             post(upload_custom_keystore).layer(DefaultBodyLimit::max(5 * 1024 * 1024)),
         )
+        .route(
+            "/sources/import-bundle",
+            post(import_local_bundle).layer(DefaultBodyLimit::max(128 * 1024 * 1024)),
+        )
+        .route("/sources/local-bundle/inspect", post(inspect_local_bundle))
+        .route("/sources/local-bundle/delete", post(delete_local_bundle))
         .route("/downloads/plan", post(create_download_plan))
         .route("/downloads/stock-apk", post(download_stock_apk))
         .route(

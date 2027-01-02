@@ -43,6 +43,10 @@ pub struct MorpheEngineOptions {
     pub include_update_notifier: bool,
     #[serde(default)]
     pub update_notifier_tag: Option<String>,
+    #[serde(default)]
+    pub hide_compat_dialog: bool,
+    #[serde(default)]
+    pub compat_target_sdk: Option<u32>,
 }
 
 pub(crate) fn should_include_update_notifier(req: &PatchRequest, _is_reseam: bool) -> bool {
@@ -51,6 +55,28 @@ pub(crate) fn should_include_update_notifier(req: &PatchRequest, _is_reseam: boo
             .morphe_engine_options
             .as_ref()
             .is_some_and(|opts| opts.include_update_notifier)
+}
+
+pub(crate) fn should_hide_compat_dialog(req: &PatchRequest) -> bool {
+    req.morphe_engine_options
+        .as_ref()
+        .is_some_and(|opts| opts.hide_compat_dialog)
+}
+
+pub(crate) fn resolve_compat_target_sdk(req: &PatchRequest) -> u32 {
+    let explicit = req
+        .morphe_engine_options
+        .as_ref()
+        .and_then(|opts| opts.compat_target_sdk);
+    if let Some(sdk) = explicit {
+        return sdk.clamp(26, 36);
+    }
+    if let Ok(raw) = std::env::var("RVX_DEVICE_SDK_INT") {
+        if let Ok(parsed) = raw.trim().parse::<u32>() {
+            return parsed.clamp(26, 36);
+        }
+    }
+    34
 }
 
 const UPDATE_CHECK_TAG_PREFIX: &[u8] = b"__RVXTAG:";
@@ -659,14 +685,21 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         (Some((java_bin, cli_jar)), None)
     };
 
+    let is_local_bundle = crate::patcher_io::parse_local_bundle_id(&bundle_url).is_some();
     let bundle_filename = if is_reseam {
         "patches.reseam"
     } else {
         "patches.mpp"
     };
-    let patch_bundle_path = build_dir.join(bundle_filename);
+    let patch_bundle_path = if is_local_bundle {
+        crate::patcher_io::local_bundle_path(&build_dir, &bundle_url)
+            .map_err(|e| crate::dependencies::error("bundle", "bundle_unavailable", e))?
+    } else {
+        build_dir.join(bundle_filename)
+    };
     state.log(format!(
-        "📦 Resolving {} patch bundle for source '{}'...",
+        "📦 Resolving {} {} patch bundle for source '{}'...",
+        if is_local_bundle { "local" } else { "remote" },
         if is_reseam { "Reseam" } else { "Morphe" },
         req.patch_source
     ));
@@ -681,87 +714,115 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         state.log("⚠️ Selected source did not provide a SHA-256; origin cannot be cryptographically verified.");
     }
 
-    let bundle_marker = build_dir.join(format!("{}.url", bundle_filename));
-    let cached_url = tokio::fs::read_to_string(&bundle_marker)
-        .await
-        .unwrap_or_default();
-    let cached_hash_valid =
-        verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref())
-            .await
-            .is_ok();
-    let structure_valid = if is_reseam {
-        crate::reseam_runner::validate_reseam_bundle(
-            reseam_bin.as_deref(),
-            &patch_bundle_path,
-            req.reseam_public_key.as_deref(),
-        )
-        .await
-        .is_ok()
-    } else {
-        validate_downloaded_patch_bundle(&patch_bundle_path)
-            .await
-            .is_ok()
-    };
-    let cache_valid = cached_url.trim() == bundle_url
-        && patch_bundle_path.exists()
-        && structure_valid
-        && cached_hash_valid;
-
-    if !cache_valid {
-        let mut failure = String::new();
-        for attempt in 0..2 {
-            crate::dependencies::status(
-                state,
-                "bundle",
-                if attempt == 0 {
-                    "downloading"
-                } else {
-                    "retrying"
-                },
-                "Preparing selected patch bundle and verifying integrity",
-            );
-            let result = async {
-                download_file(
-                    &state.client,
-                    &bundle_url,
-                    &patch_bundle_path,
-                    state,
-                    "bundle",
-                )
-                .await?;
-                if is_reseam {
-                    crate::reseam_runner::validate_reseam_bundle(
-                        reseam_bin.as_deref(),
-                        &patch_bundle_path,
-                        req.reseam_public_key.as_deref(),
-                    )
-                    .await?;
-                } else {
-                    validate_downloaded_patch_bundle(&patch_bundle_path).await?;
-                }
-                verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref()).await
-            }
-            .await;
-            match result {
-                Ok(()) => {
-                    failure.clear();
-                    break;
-                }
-                Err(error) => failure = error,
-            }
-        }
-        if !failure.is_empty() {
+    if is_local_bundle {
+        if !patch_bundle_path.is_file() {
             return Err(crate::dependencies::error(
                 "bundle",
                 "bundle_unavailable",
-                failure,
+                "Local patch bundle file is missing. Re-pick the .mpp / .reseam file.",
             ));
         }
-        tokio::fs::write(&bundle_marker, &bundle_url)
+        let structure_res = if is_reseam {
+            crate::reseam_runner::validate_reseam_bundle(
+                reseam_bin.as_deref(),
+                &patch_bundle_path,
+                req.reseam_public_key.as_deref(),
+            )
             .await
-            .map_err(|e| {
-                crate::dependencies::error("bundle", "bundle_cache_failed", e.to_string())
-            })?;
+        } else {
+            validate_downloaded_patch_bundle(&patch_bundle_path).await
+        };
+        if let Err(err) = structure_res {
+            return Err(crate::dependencies::error("bundle", "bundle_unavailable", err));
+        }
+        if let Err(err) =
+            verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref()).await
+        {
+            return Err(crate::dependencies::error("bundle", "bundle_unavailable", err));
+        }
+    } else {
+        let bundle_marker = build_dir.join(format!("{}.url", bundle_filename));
+        let cached_url = tokio::fs::read_to_string(&bundle_marker)
+            .await
+            .unwrap_or_default();
+        let cached_hash_valid =
+            verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref())
+                .await
+                .is_ok();
+        let structure_valid = if is_reseam {
+            crate::reseam_runner::validate_reseam_bundle(
+                reseam_bin.as_deref(),
+                &patch_bundle_path,
+                req.reseam_public_key.as_deref(),
+            )
+            .await
+            .is_ok()
+        } else {
+            validate_downloaded_patch_bundle(&patch_bundle_path)
+                .await
+                .is_ok()
+        };
+        let cache_valid = cached_url.trim() == bundle_url
+            && patch_bundle_path.exists()
+            && structure_valid
+            && cached_hash_valid;
+
+        if !cache_valid {
+            let mut failure = String::new();
+            for attempt in 0..2 {
+                crate::dependencies::status(
+                    state,
+                    "bundle",
+                    if attempt == 0 {
+                        "downloading"
+                    } else {
+                        "retrying"
+                    },
+                    "Preparing selected patch bundle and verifying integrity",
+                );
+                let result = async {
+                    download_file(
+                        &state.client,
+                        &bundle_url,
+                        &patch_bundle_path,
+                        state,
+                        "bundle",
+                    )
+                    .await?;
+                    if is_reseam {
+                        crate::reseam_runner::validate_reseam_bundle(
+                            reseam_bin.as_deref(),
+                            &patch_bundle_path,
+                            req.reseam_public_key.as_deref(),
+                        )
+                        .await?;
+                    } else {
+                        validate_downloaded_patch_bundle(&patch_bundle_path).await?;
+                    }
+                    verify_file_sha256(&patch_bundle_path, req.patch_bundle_sha256.as_deref()).await
+                }
+                .await;
+                match result {
+                    Ok(()) => {
+                        failure.clear();
+                        break;
+                    }
+                    Err(error) => failure = error,
+                }
+            }
+            if !failure.is_empty() {
+                return Err(crate::dependencies::error(
+                    "bundle",
+                    "bundle_unavailable",
+                    failure,
+                ));
+            }
+            tokio::fs::write(&bundle_marker, &bundle_url)
+                .await
+                .map_err(|e| {
+                    crate::dependencies::error("bundle", "bundle_cache_failed", e.to_string())
+                })?;
+        }
     }
     crate::dependencies::status(
         state,
@@ -854,6 +915,21 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         return Err(err);
     }
 
+    if should_hide_compat_dialog(req) {
+        if let Err(err) = apply_hide_compat_dialog_postpass(
+            state,
+            req,
+            &workspace_root,
+            &tmp_dir,
+            &output_apk,
+        )
+        .await
+        {
+            let _ = tokio::fs::remove_dir_all(&tmp_dir).await;
+            return Err(err);
+        }
+    }
+
     let candidate = output_apk.clone();
     let identity = tokio::task::spawn_blocking(move || crate::apk::inspect_apk(&candidate))
         .await
@@ -905,6 +981,8 @@ async fn run_pipeline(state: &AppState, req: &PatchRequest) -> Result<(), String
         "targetVersion": req.target_version,
         "mode": if req.is_root { "root" } else { "non-root" },
         "includeUpdateNotifier": should_include_update_notifier(req, is_reseam),
+        "hideCompatDialog": should_hide_compat_dialog(req),
+        "compatTargetSdk": should_hide_compat_dialog(req).then(|| resolve_compat_target_sdk(req)),
         "patchSource": req.patch_source,
         "patchTag": req.patch_tag,
         "patchBundleUrl": bundle_url,
@@ -1437,6 +1515,68 @@ async fn apply_update_notifier_postpass(
     Ok(())
 }
 
+async fn apply_hide_compat_dialog_postpass(
+    state: &AppState,
+    req: &PatchRequest,
+    workspace_root: &Path,
+    tmp_dir: &Path,
+    target_apk: &Path,
+) -> Result<(), String> {
+    let cap_sdk = resolve_compat_target_sdk(req);
+    state.log(format!(
+        "🛡️ Applying compatibility dialog patch (capping manifest SDK to API {})...",
+        cap_sdk
+    ));
+    let src_apk = target_apk.to_path_buf();
+    let patched_apk = tmp_dir.join("compat-sdk-patched.apk");
+    let patched_clone = patched_apk.clone();
+    let change = tokio::task::spawn_blocking(move || -> Result<crate::axml_compat::ManifestSdkChange, String> {
+        let manifest = crate::axml_compat::read_apk_manifest(&src_apk)?;
+        let (new_manifest, change) = crate::axml_compat::cap_android_manifest_sdk(&manifest, cap_sdk)?;
+        if !change.modified {
+            return Ok(change);
+        }
+        crate::axml_compat::rewrite_apk_manifest_preserving_alignment(
+            &src_apk,
+            &patched_clone,
+            &new_manifest,
+        )?;
+        Ok(change)
+    })
+    .await
+    .map_err(|e| format!("Compatibility dialog patch task failed: {}", e))??;
+
+    if !change.modified {
+        state.log(format!(
+            "ℹ️ Compatibility dialog patch: manifest SDK already <= API {}; APK unchanged.",
+            change.effective_cap
+        ));
+        return Ok(());
+    }
+
+    let is_unsigned = req
+        .morphe_engine_options
+        .as_ref()
+        .is_some_and(|o| o.unsigned || o.keystore_mode.as_deref() == Some("unsigned"));
+    if !is_unsigned {
+        crate::reseam_runner::resign_apk_via_android_host(state, req, workspace_root, &patched_apk)
+            .await?;
+    }
+
+    move_file_safe(&patched_apk, target_apk)
+        .await
+        .map_err(|e| format!("Failed to finalize compatibility-patched APK: {}", e))?;
+    state.log(format!(
+        "✓ Compatibility dialog patch applied (targetSdk {:?} -> {:?}, compileSdk {:?} -> {:?}, codename_rel={}).",
+        change.original_target_sdk,
+        change.new_target_sdk,
+        change.original_compile_sdk,
+        change.new_compile_sdk,
+        change.codename_updated
+    ));
+    Ok(())
+}
+
 async fn resolve_request_locations(
     state: &AppState,
     req: &PatchRequest,
@@ -1745,5 +1885,26 @@ mod config_fingerprint_tests {
             u32::from_le_bytes([dex[8], dex[9], dex[10], dex[11]]),
             super::adler32(&dex[12..])
         );
+    }
+
+    #[test]
+    fn hide_compat_dialog_defaults_off_and_clamps_sdk() {
+        let mut req = request();
+        assert!(!super::should_hide_compat_dialog(&req));
+        assert_eq!(super::resolve_compat_target_sdk(&req), 34);
+
+        req.morphe_engine_options = Some(super::MorpheEngineOptions {
+            hide_compat_dialog: true,
+            compat_target_sdk: Some(40),
+            ..Default::default()
+        });
+        assert!(super::should_hide_compat_dialog(&req));
+        assert_eq!(super::resolve_compat_target_sdk(&req), 36);
+
+        req.morphe_engine_options.as_mut().unwrap().compat_target_sdk = Some(20);
+        assert_eq!(super::resolve_compat_target_sdk(&req), 26);
+
+        req.morphe_engine_options.as_mut().unwrap().compat_target_sdk = Some(34);
+        assert_eq!(super::resolve_compat_target_sdk(&req), 34);
     }
 }

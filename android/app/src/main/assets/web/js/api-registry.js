@@ -616,6 +616,37 @@ function sourceReleaseManifestUrl(sourceConfig, tag = STATE.patchTag) {
 const inFlightManifestRequests = new Map();
 
 function resolveSourceManifestDescriptor(sourceConfig, requestedTag = STATE.patchTag) {
+  const tagText = String(requestedTag || '').trim();
+  if (tagText.startsWith('local:') && sourceConfig?.id) {
+    const localEntries = typeof getLocalBundlesForSource === 'function'
+      ? getLocalBundlesForSource(sourceConfig.id)
+      : [];
+    const matchedLocal = localEntries.find(item => item.tag === tagText || `local:${item.id}` === tagText);
+    const matchedRel = (STATE.sourceReleases[sourceConfig.id] || []).find(rel => rel?.tag_name === tagText && rel?.isLocalBundle);
+    const localUrl = matchedLocal?.bundleUrl || matchedRel?.assets?.[0]?.browser_download_url || '';
+    if (localUrl) {
+      return {
+        sourceId: sourceConfig.id,
+        registryBundleId: '',
+        resolvedTag: tagText,
+        releaseManifestUrl: '',
+        localBundleUrl: localUrl,
+        cacheKey: `local:${localUrl}`,
+        storageKey: `${sourceConfig.id}::local:${localUrl}`
+      };
+    }
+  }
+  if (sourceConfig?.isLocalBundle && sourceConfig.bundleUrl) {
+    return {
+      sourceId: sourceConfig.id,
+      registryBundleId: '',
+      resolvedTag: 'local',
+      releaseManifestUrl: '',
+      localBundleUrl: sourceConfig.bundleUrl,
+      cacheKey: `local:${sourceConfig.bundleUrl}`,
+      storageKey: `${sourceConfig.id}::local:${sourceConfig.bundleUrl}`
+    };
+  }
   const registryBundleId = resolveSourceRegistryBundleId(sourceConfig, requestedTag);
   const resolvedTag = resolveSourceReleaseTag(sourceConfig, requestedTag);
   const releaseManifestUrl = sourceReleaseManifestUrl(sourceConfig, requestedTag);
@@ -651,7 +682,10 @@ function commitResolvedManifest(sourceConfig, desc, patches, requestedTag, sourc
   const { sourceId, cacheKey } = desc;
   const normalized = attachReseamMetadata(patches, patches._reseamBundle?.publicKey || '');
   if (normalized._reseamBundle?.publicKey) {
-    sourceConfig.reseamPublicKey = normalized._reseamBundle.publicKey;
+    // Never overwrite an upstream source's pinned public key with a per-source local override bundle's key.
+    if (!desc.localBundleUrl || sourceConfig.isLocalBundle) {
+      sourceConfig.reseamPublicKey = normalized._reseamBundle.publicKey;
+    }
     const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
     if (matchedRelease) matchedRelease.reseamPublicKey = normalized._reseamBundle.publicKey;
   }
@@ -705,6 +739,44 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     : { status: 'loading', packageNames: new Set(), loading: true };
   const work = (async () => {
   try {
+    const targetLocalBundleUrl = desc.localBundleUrl || (sourceConfig?.isLocalBundle ? sourceConfig.bundleUrl : '');
+    if (targetLocalBundleUrl) {
+      if (!STATE.daemonOnline) {
+        throw new Error('Local bundle inspection requires the local device daemon.');
+      }
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/sources/local-bundle/inspect`, {
+        method: 'POST',
+        headers: { ...daemonAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bundleUrl: targetLocalBundleUrl, ensureRuntime: false, force: Boolean(force) })
+      });
+      const inspectData = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(inspectData.error || `HTTP ${res.status}`);
+      if (!inspectData.inspected || !Array.isArray(inspectData.patches) || !inspectData.patches.length) {
+        throw new Error(inspectData.message || 'Prepare the engine runtime to inspect this local bundle.');
+      }
+      const localPatches = inspectData.patches.filter(p => p && p.hidden !== true).map(normalizeManifestPatch);
+      const localPubKey = String(inspectData.publicKey || '').trim();
+      if (localPubKey) {
+        Object.defineProperty(localPatches, '_reseamBundle', {
+          value: { publicKey: localPubKey, downloadUrl: targetLocalBundleUrl },
+          enumerable: false
+        });
+      }
+      if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
+      const committed = commitResolvedManifest(sourceConfig, desc, localPatches, requestedTag, resolvedTag || 'local', 'local-bundle', 'ready');
+      const mc = typeof readPersistedManifestCache === 'function' ? readPersistedManifestCache() : {};
+      mc[storageKey] = {
+        sourceId,
+        cacheKey,
+        sourceTag: resolvedTag || 'local',
+        dataOrigin: 'local-bundle',
+        reseamPublicKey: localPubKey,
+        fetchedAt: Date.now(),
+        patches: committed
+      };
+      if (typeof writePersistedManifestCache === 'function') writePersistedManifestCache(mc);
+      return committed;
+    }
     let data = null;
     let dataOrigin = '';
     const validators = persisted?.sourceUrl
@@ -767,6 +839,11 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     return patches;
   } catch (error) {
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
+    const isBackgroundLocalOverride = Boolean(desc.localBundleUrl && !sourceConfig.isLocalBundle && requestedTag !== STATE.patchTag);
+    if (isBackgroundLocalOverride) {
+      STATE.sourceManifestStatus[sourceId] = previousStatus || { status: 'idle', packageNames: new Set(), loading: false };
+      return null;
+    }
     delete STATE.sourceManifestCache[sourceId];
     delete STATE.sourceManifestCacheKey[sourceId];
     STATE.sourceManifestStatus[sourceId] = previousStatus?.status === 'ready'
@@ -941,6 +1018,9 @@ function assetMatchesBundlePattern(assetName, pattern) {
 
 function sourceReleaseBundleAsset(sourceConfig, release) {
   if (!release || !Array.isArray(release.assets)) return null;
+  if (release.isLocalBundle && release.assets[0]?.browser_download_url) {
+    return release.assets[0];
+  }
   const patterns = sourceBundlePatterns(sourceConfig).filter(isSupportedBundlePattern);
   for (const pattern of patterns) {
     const found = release.assets.find(asset => assetMatchesBundlePattern(asset?.name, pattern));
@@ -954,6 +1034,10 @@ function getReleaseEngineFormat(sourceConfig = null, release = null) {
   const targetRelease = release || STATE.selectedRelease || (typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(source, STATE.patchTag) : null);
   const asset = sourceReleaseBundleAsset(source, targetRelease);
   const url = String(asset?.browser_download_url || source?.bundleUrl || '').toLowerCase().split(/[?#]/, 1)[0];
+  if (targetRelease?.isLocalBundle) {
+    if (url.endsWith('.reseam') || String(targetRelease.localBundleFormat || '').toLowerCase() === 'reseam') return 'reseam';
+    return 'morphe';
+  }
   if (url.endsWith('.reseam') || targetRelease?.reseamPublicKey) return 'reseam';
   if (source?.bundleFormat === 'reseam' && !url.endsWith('.mpp')) return 'reseam';
   return 'morphe';
@@ -976,6 +1060,16 @@ function resolveSourceBundleUrl(sourceConfig, tag = 'latest') {
 
 function refreshSourceBundleAvailability(sourceConfig, tag = null) {
   if (!sourceConfig) return null;
+  if (sourceConfig.isLocalBundle && sourceConfig.bundleUrl) {
+    sourceConfig.bundleStatus = 'ready';
+    return sourceConfig.bundleUrl;
+  }
+  if (tag && String(tag).startsWith('local:')) {
+    const localUrl = resolveSourceBundleUrl(sourceConfig, tag);
+    sourceConfig.bundleUrl = localUrl;
+    sourceConfig.bundleStatus = localUrl ? 'ready' : 'missing';
+    return localUrl;
+  }
   const patterns = sourceBundlePatterns(sourceConfig);
   if (!patterns.some(isSupportedBundlePattern)) {
     sourceConfig.bundleStatus = 'unsupported';

@@ -2931,17 +2931,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.32</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.33</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.32'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.33'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.32/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.32/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.33/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.33/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3166,4 +3166,349 @@ test('v2.2.32 universal cross-engine GitHub Update Notifier and DEX-safe tag pat
   vm.createContext(sandbox);
   vm.runInContext(engineJs, sandbox);
   assert.match(sandbox.getMorpheEngineSummaryText(), /GitHub Update Notifier \(R1\)/);
+});
+
+test('v2.2.33 local .mpp/.reseam bundle picker end-to-end wiring and path safety', () => {
+  const html = read('web/index.html');
+  assert.match(html, /id="inputImportLocalBundleSheet"/);
+  assert.match(html, /id="inputWizImportLocalBundle"/);
+  assert.match(html, /id="btnWizInspectLocalBundle"/);
+  assert.match(html, /accept="\.mpp,\.reseam/);
+
+  const css = read('web/css/wizard-sources.css');
+  assert.match(css, /\.local-bundle-picker-btn\s*\{[^}]*min-height:\s*(4[4-9]|[5-9]\d)px/);
+
+  const mainKt = read('android/app/src/main/java/com/rvext/patcher/MainActivity.kt');
+  assert.match(mainKt, /it\.contains\("mpp",\s*ignoreCase\s*=\s*true\)/);
+  assert.match(mainKt, /it\.contains\("reseam",\s*ignoreCase\s*=\s*true\)/);
+
+  const apiMod = read('daemon/src/api/mod.rs');
+  assert.match(apiMod, /\/sources\/import-bundle/);
+  assert.match(apiMod, /\/sources\/local-bundle\/inspect/);
+
+  const patcherIo = read('daemon/src/patcher_io.rs');
+  assert.match(patcherIo, /LOCAL_BUNDLE_SCHEME:\s*&str\s*=\s*"rvx-local:\/\/"/);
+  assert.match(patcherIo, /fn parse_local_bundle_id/);
+
+  const patcherRs = read('daemon/src/patcher.rs');
+  assert.match(patcherRs, /is_local_bundle/);
+
+  const stateJs = read('web/js/state.js');
+  const storage = new Map();
+  const sandbox = {
+    window: { RVX_RUNTIME: { isRootWebUI: true } },
+    RVX_STORAGE: {
+      local: {
+        getItem: k => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => storage.set(k, String(v)),
+        removeItem: k => storage.delete(k)
+      }
+    },
+    DEFAULT_SOURCES: [],
+    extractSupportedApps: patches => {
+      const pkgs = new Set();
+      patches.forEach(p => (p.compatiblePackages || []).forEach(c => pkgs.add(c.packageName)));
+      return Array.from(pkgs).map(packageName => ({ packageName }));
+    },
+    getAllSupportedApps: () => [{ packageName: 'com.twitter.android' }],
+    readPersistedManifestCache: () => ({}),
+    writePersistedManifestCache: () => {},
+    console
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(stateJs, sandbox);
+  const src = sandbox.addLocalBundleSource({
+    id: 'patches-3-14-0-255180998631',
+    bundleUrl: 'rvx-local://patches-3-14-0-255180998631.mpp',
+    format: 'morphe',
+    name: 'Piko Fixed',
+    fileName: 'patches-3.14.0-dev.2-fixed.mpp',
+    size: 8061621,
+    sha256: '255180998631520a765e02afedf61ea77b701a8f054a627fba36ca94ce138d8b',
+    patches: [{ name: 'NewX: Remove ads', use: true, compatiblePackages: [{ packageName: 'com.twitter.android', versions: ['12.54.3-prod.01'] }] }]
+  });
+  assert.equal(src.isLocalBundle, true);
+  assert.equal(src.bundleStatus, 'ready');
+  assert.equal(src.badge, 'Local');
+  const stateObj = vm.runInContext('STATE', sandbox);
+  assert.equal(stateObj.sourceReleases[src.id][0].tag_name, 'local');
+  assert.equal(stateObj.sourceReleases[src.id][0].assets[0].browser_download_url, src.bundleUrl);
+  assert.equal(stateObj.sourceManifestStatus[src.id].status, 'ready');
+  assert.equal(stateObj.sourceManifestStatus[src.id].packageNames.has('com.twitter.android'), true);
+});
+
+test('v2.2.33 per-source local bundle override and optional hideCompatDialog (default off)', () => {
+  const html = read('web/index.html');
+  assert.match(html, /id="tagLocalBundleBar"/);
+  assert.match(html, /id="inputTagImportLocalBundle"/);
+  assert.match(html, /id="btnTagInspectLocalBundle"/);
+  assert.match(html, /id="wizardSourceDetailsLocalCard"/);
+  assert.match(html, /id="inputDetailsImportLocalBundle"/);
+  assert.match(html, /id="btnDetailsInspectLocalBundle"/);
+
+  const css = read('web/css/wizard-sources.css');
+  assert.match(css, /\.btn-tag-remove-local\s*\{[^}]*min-height:\s*(4[4-9]|[5-9]\d)px/);
+  assert.match(css, /\.btn-tag-remove-local\s*\{[^}]*min-width:\s*(4[4-9]|[5-9]\d)px/);
+
+  const apiMod = read('daemon/src/api/mod.rs');
+  assert.match(apiMod, /\/sources\/local-bundle\/delete/);
+
+  const localRs = read('daemon/src/api/local_bundle.rs');
+  assert.match(localRs, /val\s*\.get\("patches"\)/);
+  assert.match(localRs, /java_command\(&java_bin\)/);
+
+  const axmlRs = read('daemon/src/axml_compat.rs');
+  assert.match(axmlRs, /fn cap_android_manifest_sdk/);
+  assert.match(axmlRs, /fn rewrite_apk_manifest_preserving_alignment/);
+  assert.match(axmlRs, /16384/);
+
+  const patcherRs = read('daemon/src/patcher.rs');
+  assert.match(patcherRs, /pub hide_compat_dialog: bool/);
+  assert.match(patcherRs, /fn should_hide_compat_dialog/);
+  assert.match(patcherRs, /apply_hide_compat_dialog_postpass/);
+
+  const daemonKt = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  assert.match(daemonKt, /RVX_DEVICE_SDK_INT/);
+
+  const hostKt = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+  assert.match(hostKt, /path == "\/apk\/resign"/);
+  assert.match(hostKt, /localBundleFileNames/);
+
+  const morpheJs = read('web/js/ui-morphe.js');
+  assert.match(morpheJs, /hide_compat_dialog:\s*STATE\.morpheEngineOptions\?\.hideCompatDialog === true/);
+  assert.match(morpheJs, /const isLocalRelease =/);
+
+  const stateJs = read('web/js/state.js');
+  const registryJs = read('web/js/api-registry.js');
+  const storage = new Map();
+  let persistedManifests = {};
+  const sandbox = {
+    window: { RVX_RUNTIME: { isRootWebUI: true } },
+    RVX_STORAGE: {
+      local: {
+        getItem: k => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => storage.set(k, String(v)),
+        removeItem: k => storage.delete(k)
+      }
+    },
+    extractSupportedApps: patches => {
+      const pkgs = new Set();
+      patches.forEach(p => (p.compatiblePackages || []).forEach(c => pkgs.add(c.packageName)));
+      return Array.from(pkgs).map(packageName => ({ packageName }));
+    },
+    getAllSupportedApps: () => [{ packageName: 'com.google.android.youtube' }],
+    readPersistedManifestCache: () => persistedManifests,
+    writePersistedManifestCache: v => { persistedManifests = v; },
+    console
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(stateJs, sandbox);
+  vm.runInContext(registryJs, sandbox);
+  const stateObj = vm.runInContext('STATE', sandbox);
+  assert.equal(stateObj.morpheEngineOptions.hideCompatDialog, false);
+
+  stateObj.sources = [{
+    id: 'anddea',
+    name: 'Anddea Patches',
+    repository: 'anddea/revanced-patches',
+    bundleAssetPattern: '*.reseam,*.mpp',
+    reseamPublicKey: 'a'.repeat(64),
+    isPreinstalled: true,
+    isDefault: true
+  }];
+  stateObj.sourceReleases.anddea = [{
+    tag_name: 'v5.0.0-dev.1',
+    prerelease: true,
+    draft: false,
+    assets: [{ name: 'rvx-patches.reseam', browser_download_url: 'https://example.invalid/rvx.reseam' }]
+  }];
+  const entry = sandbox.attachLocalBundleToSource('anddea', {
+    id: 'anddea-2151-abcdef123456',
+    bundleUrl: 'rvx-local://anddea-2151-abcdef123456.reseam',
+    format: 'reseam',
+    name: 'Anddea 21.51.370',
+    fileName: 'anddea-21.51.370.reseam',
+    size: 28000000,
+    sha256: 'b'.repeat(64),
+    publicKey: 'c'.repeat(64),
+    inspected: true,
+    patches: [{
+      id: 'app.morphe.patches.youtube.ads.hideAds',
+      name: 'Hide ads',
+      hidden: false,
+      enabled_by_default: true,
+      compatibility: { kind: 'packages', packages: [{ package: 'com.google.android.youtube', versions: ['21.51.370'] }] }
+    }]
+  });
+  assert.equal(entry.tag, 'local:anddea-2151-abcdef123456');
+  assert.equal(stateObj.sourceReleases.anddea.length, 2);
+  assert.equal(stateObj.sourceReleases.anddea[0].tag_name, entry.tag);
+  assert.equal(stateObj.sourceReleases.anddea[0].isLocalBundle, true);
+  assert.equal(stateObj.sourceReleases.anddea[0].reseamPublicKey, 'c'.repeat(64));
+  assert.equal(stateObj.sourceReleases.anddea[1].tag_name, 'v5.0.0-dev.1');
+
+  const desc = sandbox.resolveSourceManifestDescriptor(stateObj.sources[0], entry.tag);
+  assert.equal(desc.localBundleUrl, entry.bundleUrl);
+  assert.equal(desc.releaseManifestUrl, '');
+  const asset = sandbox.sourceReleaseBundleAsset(stateObj.sources[0], stateObj.sourceReleases.anddea[0]);
+  assert.equal(asset.browser_download_url, entry.bundleUrl);
+  assert.equal(sandbox.getReleaseEngineFormat(stateObj.sources[0], stateObj.sourceReleases.anddea[0]), 'reseam');
+  assert.equal(sandbox.refreshSourceBundleAvailability(stateObj.sources[0], entry.tag), entry.bundleUrl);
+  assert.equal(sandbox.isLocalBundleUrlReferenced(entry.bundleUrl), true);
+
+  // Removing reverts cleanly without deleting upstream releases.
+  const removed = sandbox.removeLocalBundleFromSource('anddea', entry.id);
+  assert.equal(removed.id, entry.id);
+  assert.equal(sandbox.getLocalBundlesForSource('anddea').length, 0);
+  assert.equal(sandbox.isLocalBundleUrlReferenced(entry.bundleUrl), false);
+  assert.equal(stateObj.sourceReleases.anddea.length, 1);
+  assert.equal(stateObj.sourceReleases.anddea[0].tag_name, 'v5.0.0-dev.1');
+
+  // Verify Engine Options toggle summary (default off -> on).
+  const engineJs = read('web/js/ui-morphe-engine.js');
+  const engBox = {
+    STATE: { targetMode: 'non-root', morpheEngineOptions: { keystoreMode: 'persistent', stripLibs: false, selectedArchs: ['arm64-v8a'], includeUpdateNotifier: false, hideCompatDialog: false } },
+    getActivePatchEngine: () => 'reseam',
+    escapeHtml: s => String(s ?? ''),
+    RVX_STORAGE: { local: { setItem: () => {} } },
+    syncAllSummaries: () => {},
+    document: { getElementById: () => null },
+    console
+  };
+  vm.createContext(engBox);
+  vm.runInContext(engineJs, engBox);
+  assert.doesNotMatch(engBox.getMorpheEngineSummaryText(), /Hide compat dialog/);
+  engBox.STATE.morpheEngineOptions.hideCompatDialog = true;
+  assert.match(engBox.getMorpheEngineSummaryText(), /Hide compat dialog/);
+  assert.equal(engBox.hasCustomEngineOptions(engBox.STATE.morpheEngineOptions), true);
+});
+
+test('v2.2.33 review regressions: local override key isolation, prefetch cache guard, orphan cleanup, and resign safety', async () => {
+  const stateJs = read('web/js/state.js');
+  const registryJs = read('web/js/api-registry.js');
+  const wizardSourcesJs = read('web/js/ui-wizard-sources.js');
+  const sourceDetailsJs = read('web/js/ui-source-details.js');
+  const reseamRs = read('daemon/src/reseam_runner.rs');
+  const hostKt = read('android/app/src/main/java/com/rvext/patcher/ReseamHostServer.kt');
+
+  assert.match(wizardSourcesJs, /if \(release\?\.isLocalBundle && !ready\)/);
+  assert.match(wizardSourcesJs, /btn-tag-inspect-local/);
+  assert.match(sourceDetailsJs, /renderStep2ChannelSection/);
+  assert.match(reseamRs, /ensure_private_file_for_app\(&ks,/);
+  assert.match(reseamRs, /"ephemeral":\s*ks_mode == "ephemeral"/);
+  assert.match(reseamRs, /timeout\(Duration::from_secs\(10 \* 60\)\)/);
+  assert.match(hostKt, /Compatibility dialog patch cannot re-sign with Ephemeral keystore mode/);
+
+  const storage = new Map();
+  let persistedManifests = {};
+  const sandbox = {
+    window: { RVX_RUNTIME: { isRootWebUI: true } },
+    RVX_STORAGE: {
+      local: {
+        getItem: k => (storage.has(k) ? storage.get(k) : null),
+        setItem: (k, v) => storage.set(k, String(v)),
+        removeItem: k => storage.delete(k)
+      }
+    },
+    DEFAULT_SOURCES: [],
+    daemonAuthHeaders: () => ({}),
+    extractSupportedApps: patches => {
+      const pkgs = new Set();
+      patches.forEach(p => (p.compatiblePackages || []).forEach(c => pkgs.add(c.packageName)));
+      return Array.from(pkgs).map(packageName => ({ packageName }));
+    },
+    getAllSupportedApps: () => [{ packageName: 'com.google.android.youtube' }],
+    readPersistedManifestCache: () => persistedManifests,
+    writePersistedManifestCache: v => { persistedManifests = v; },
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ inspected: false, patches: [], message: 'Java runtime not ready' })
+    }),
+    console
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(stateJs, sandbox);
+  vm.runInContext(registryJs, sandbox);
+  const stateObj = vm.runInContext('STATE', sandbox);
+  stateObj.daemonOnline = true;
+  stateObj.daemonUrl = '';
+  stateObj.sources = [{
+    id: 'anddea',
+    name: 'Anddea Patches',
+    repository: 'anddea/revanced-patches',
+    bundleAssetPattern: '*.reseam,*.mpp',
+    reseamPublicKey: 'a'.repeat(64),
+    isPreinstalled: true,
+    isDefault: true
+  }];
+  stateObj.patchTag = 'v5.0.0-dev.1';
+  stateObj.sourceReleases.anddea = [{
+    tag_name: 'v5.0.0-dev.1',
+    prerelease: true,
+    draft: false,
+    assets: [{ name: 'rvx-patches.reseam', browser_download_url: 'https://example.invalid/rvx.reseam' }]
+  }];
+  const upstreamPatches = [{ name: 'Upstream patch', use: true }];
+  stateObj.sourceManifestCache.anddea = upstreamPatches;
+  stateObj.sourceManifestCacheKey.anddea = 'release:anddea/revanced-patches@v5.0.0-dev.1';
+  stateObj.sourceManifestStatus.anddea = { status: 'ready', packageNames: new Set(['com.google.android.youtube']), loading: false };
+
+  // 1) Local override reseamPublicKey must NOT overwrite upstream sourceConfig.reseamPublicKey.
+  const localEntry = sandbox.attachLocalBundleToSource('anddea', {
+    id: 'anddea-custom-1234567890ab',
+    bundleUrl: 'rvx-local://anddea-custom-1234567890ab.reseam',
+    format: 'reseam',
+    name: 'Anddea Local',
+    fileName: 'anddea-custom.reseam',
+    size: 1000,
+    sha256: 'b'.repeat(64),
+    publicKey: 'c'.repeat(64),
+    inspected: true,
+    patches: [{ id: 'p1', name: 'Local patch', hidden: false, enabled_by_default: true }]
+  });
+  const localDesc = sandbox.resolveSourceManifestDescriptor(stateObj.sources[0], localEntry.tag);
+  const localArr = [{ name: 'Local patch', use: true }];
+  Object.defineProperty(localArr, '_reseamBundle', { value: { publicKey: 'c'.repeat(64) }, enumerable: false });
+  sandbox.commitResolvedManifest(stateObj.sources[0], localDesc, localArr, localEntry.tag, localEntry.tag, 'local-bundle', 'ready');
+  assert.equal(stateObj.sources[0].reseamPublicKey, 'a'.repeat(64));
+
+  // 2) Failed background prefetch of an uninspected local override must NOT wipe upstream cache.
+  stateObj.sourceManifestCache.anddea = upstreamPatches;
+  stateObj.sourceManifestCacheKey.anddea = 'release:anddea/revanced-patches@v5.0.0-dev.1';
+  stateObj.sourceManifestStatus.anddea = { status: 'ready', packageNames: new Set(['com.google.android.youtube']), loading: false };
+  const uninspected = sandbox.attachLocalBundleToSource('anddea', {
+    id: 'local-mpp-abcdef123456',
+    bundleUrl: 'rvx-local://local-mpp-abcdef123456.mpp',
+    format: 'morphe',
+    name: 'Local MPP',
+    fileName: 'local.mpp',
+    size: 1000,
+    sha256: 'd'.repeat(64),
+    inspected: false,
+    patches: []
+  });
+  const res = await sandbox.loadSourceManifest(stateObj.sources[0], true, uninspected.tag);
+  assert.equal(res, null);
+  assert.equal(stateObj.sourceManifestCache.anddea, upstreamPatches);
+  assert.equal(stateObj.sourceManifestStatus.anddea.status, 'ready');
+
+  // 3) Standalone local source preserves publicKey & bundleVersion and queues orphan cleanup on delete.
+  const standalone = sandbox.addLocalBundleSource({
+    id: 'solo-bundle-112233445566',
+    bundleUrl: 'rvx-local://solo-bundle-112233445566.reseam',
+    format: 'reseam',
+    name: 'Solo Reseam',
+    fileName: 'solo.reseam',
+    size: 2000,
+    sha256: 'e'.repeat(64),
+    publicKey: 'f'.repeat(64),
+    bundleVersion: '5.0.0',
+    patches: [{ name: 'Solo patch', use: true }]
+  });
+  assert.equal(standalone.reseamPublicKey, 'f'.repeat(64));
+  assert.equal(standalone.bundleVersion, '5.0.0');
+  assert.equal(stateObj.sourceReleases[standalone.id][0].reseamPublicKey, 'f'.repeat(64));
+  sandbox.deleteCustomSource(standalone.id);
+  assert.deepEqual(Array.from(sandbox.drainOrphanedLocalBundleUrls()), ['rvx-local://solo-bundle-112233445566.reseam']);
 });

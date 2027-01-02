@@ -2,6 +2,13 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.33 (2027-01-02)
+- **Per-Source Local Patch Bundle Overrides & Standalone Local Sources:**
+  - **Attach Local `.mpp` / `.reseam` Bundles Per Source:** Attach custom or self-built patch bundles directly onto any existing source (e.g., Anddea Patches) or add standalone local sources, with patch/option/version lists parsed directly from the local bundle, isolated local key pinning that preserves upstream keys, and one-tap revert/cleanup when removing overrides or custom sources.
+  - **Accurate Morphe CLI v2.8+ Parsing & Runtime Retry:** Fixed parser handling for the first `INFO: Name:` line, `Possible values:` presets, multiline option descriptions, and `Version codes:` subsections. Uninspected local bundles now stay in the Releases modal with a clear `Load patches` action (`>=44px` touch target) instead of advancing with an empty patch list or overwriting cached upstream manifests.
+- **Optional Android Compatibility Dialog Adjustment (Default Off):**
+  - **Opt-In Manifest SDK Cap:** Added an optional `hideCompatDialog` patcher toggle (default OFF) that caps `targetSdkVersion` / `compileSdkVersion` to avoid Android's first-launch compatibility dialog on preview-SDK target APKs (e.g., `targetSdk 37` on Android 14), followed by 16 KB-aligned repackaging and re-signing with clear feedback when re-signing is unavailable in Ephemeral keystore mode.
+
 ## v2.2.32 (2026-12-29)
 - **Universal Cross-Engine GitHub Update Notifier & Dynamic DEX-Safe Release Tagging:**
   - **Works on Both Morphe & Reseam (Non-root):** Extended the optional `GitHub Update Notifier` (`j-hc Update Check`) beyond `.mpp`-only builds. When enabled with Reseam in Non-root mode, the daemon automatically runs a lightweight ~8-second Morphe post-pass (`--exclusive -f`) using the same signing keystore (preserving/applying APK v2 signatures and consistent upgrade keys).

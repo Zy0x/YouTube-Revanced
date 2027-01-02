@@ -212,13 +212,14 @@ class DaemonManager(private val context: Context) {
             builder.environment()["TMPDIR"] = context.cacheDir.absolutePath
             builder.environment()["RVX_RESEAM_ANDROID_HOST_URL"] = reseamHostUrl
             builder.environment()["RVX_RESEAM_ANDROID_HOST_TOKEN"] = reseamHostToken
+            builder.environment()["RVX_DEVICE_SDK_INT"] = android.os.Build.VERSION.SDK_INT.toString()
             builder.redirectErrorStream(true)
 
             val proc = if (workingSu != null) {
                 Log.i(TAG, "Root available (${workingSu.first}, mountMaster=${workingSu.second}). Spawning daemon via root shell.")
                 val modPath = workingDir.absolutePath
                 healAppDirOwnershipIfRoot(workingSu, modPath)
-                val suCmd = "export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
+                val suCmd = "export LD_LIBRARY_PATH=\"${context.applicationInfo.nativeLibraryDir}:/system/lib64\"; export RVX_NATIVE_LIBDIR=\"${context.applicationInfo.nativeLibraryDir}\"; export MODPATH=\"$modPath\"; export HOME=\"$modPath\"; export TMPDIR=\"${context.cacheDir.absolutePath}\"; export RVX_STANDALONE_APP=1; export RVX_APP_PACKAGE=\"${context.packageName}\"; export RVX_RESEAM_ANDROID_HOST_URL=\"$reseamHostUrl\"; export RVX_RESEAM_ANDROID_HOST_TOKEN=\"$reseamHostToken\"; export RVX_DEVICE_SDK_INT=\"${android.os.Build.VERSION.SDK_INT}\"; exec \"${daemonFile.absolutePath}\" --modpath \"$modPath\" server --port $activePort"
                 val suArgs = if (workingSu.second) arrayOf(workingSu.first, "-M", "-c", suCmd) else arrayOf(workingSu.first, "-c", suCmd)
                 ProcessBuilder(*suArgs)
                     .directory(workingDir)

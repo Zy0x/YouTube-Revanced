@@ -11,6 +11,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 mod api;
 mod apk;
 mod apkmirror;
+mod axml_compat;
 mod cli;
 mod dependencies;
 mod embedded;

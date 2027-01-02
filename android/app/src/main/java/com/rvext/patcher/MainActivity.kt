@@ -641,6 +641,8 @@ class MainActivity : AppCompatActivity() {
                         it.contains("apkm", ignoreCase = true) ||
                         it.contains("apks", ignoreCase = true) ||
                         it.contains("keystore", ignoreCase = true) ||
+                        it.contains("mpp", ignoreCase = true) ||
+                        it.contains("reseam", ignoreCase = true) ||
                         it.contains("android.package-archive", ignoreCase = true)
                 }
                 val intent = if (needsWildcard) {

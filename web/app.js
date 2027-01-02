@@ -220,9 +220,34 @@ function initEventListeners() {
     }
   });
 
+  document.getElementById('inputImportLocalBundleSheet')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const nameInput = document.getElementById('inputCustomSourceName');
+    const statusEl = document.getElementById('localBundleSheetStatus');
+    const labelEl = document.querySelector('#btnImportLocalBundleSheet span');
+    await handleLocalBundleImport(file, {
+      displayName: nameInput?.value.trim() || '',
+      statusEl,
+      buttonLabelEl: labelEl,
+      onImported: async added => {
+        if (nameInput) nameInput.value = '';
+        renderSourceCards();
+        await selectPatchSource(added.id);
+        if (STATE.sourceManifestStatus[added.id]?.status === 'ready') {
+          document.getElementById('addSourceFormContainer')?.classList.add('hidden');
+        }
+      }
+    });
+  });
+
   document.getElementById('btnResetSourcesDefault')?.addEventListener('click', async () => {
     if (confirm('Reset all patch sources back to default factory settings?')) {
       resetSourcesToDefault();
+      if (typeof cleanupOrphanedLocalBundlesOnDaemon === 'function') {
+        await cleanupOrphanedLocalBundlesOnDaemon();
+      }
       renderSourceCards();
       await selectPatchSource('anddea');
     }

@@ -106,13 +106,13 @@ function renderActiveSourceDetails() {
   if (!activeSrc) return;
 
   const shortTitle = getSourceDisplayName(activeSrc.id);
-  const repo = activeSrc.repository || activeSrc.manifestUrl || '';
+  const repo = activeSrc.repository || (activeSrc.isLocalBundle ? (activeSrc.fileName || 'Local bundle') : (activeSrc.manifestUrl || ''));
   const avatar = activeSrc.avatarText || shortTitle.charAt(0).toUpperCase() || 'P';
   const avatarBg = activeSrc.avatarColor || '#3182CE';
   const isPre = activeSrc.isPreinstalled !== false;
   const patchesCount = STATE.patches.length || STATE.allManifestPatches.length || 0;
   const appsCount = STATE.availableApps.length || 1;
-  const activeTag = STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest');
+  const activeTag = activeSrc.isLocalBundle ? 'local' : (STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest'));
   const browserUrl = activeSrc.repository
     ? `https://github.com/${activeSrc.repository}`
     : (activeSrc.manifestUrl || '#');
@@ -126,7 +126,7 @@ function renderActiveSourceDetails() {
       <div class="source-active-meta">
         <div class="source-active-title">${escapeHtml(activeSrc.name || shortTitle)}</div>
         <div class="source-active-tags">
-          <span class="source-badge ${isPre ? '' : 'source-badge-custom'}">${isPre ? 'Pre-installed' : 'Custom'}</span>
+          <span class="source-badge ${isPre ? '' : 'source-badge-custom'}">${isPre ? 'Pre-installed' : (activeSrc.isLocalBundle ? 'Local' : 'Custom')}</span>
           <span class="source-active-repo">${escapeHtml(repo)}</span>
         </div>
       </div>
@@ -170,10 +170,10 @@ function renderActiveSourceDetails() {
 
     <!-- Actions Row -->
     <div class="source-active-actions">
-      <a href="${browserUrl}" target="_blank" rel="noopener noreferrer" class="morphe-pill-btn morphe-pill-outline btn-block" style="flex: 1;">
+      ${activeSrc.isLocalBundle ? '' : `<a href="${browserUrl}" target="_blank" rel="noopener noreferrer" class="morphe-pill-btn morphe-pill-outline btn-block" style="flex: 1;">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         <span>Open in browser</span>
-      </a>
+      </a>`}
       <button type="button" id="btnRefreshActiveSource" class="icon-circle-btn" title="Refresh source manifest" aria-label="Refresh manifest">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
       </button>
@@ -560,11 +560,14 @@ function createLocalPatchPayload() {
   const bundleFormat = typeof getReleaseEngineFormat === 'function'
     ? getReleaseEngineFormat(activeSourceObj, activeRelease)
     : (String(bundleUrl || '').toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe');
-  const reseamPublicKey = activeRelease?.reseamPublicKey
-    || activeSourceObj?.reseamPublicKey
-    || nativeMpp?.publicKey
-    || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
-    || null;
+  const isLocalRelease = Boolean(activeRelease?.isLocalBundle || String(bundleUrl || '').startsWith('rvx-local://'));
+  const reseamPublicKey = isLocalRelease
+    ? (activeRelease?.reseamPublicKey || nativeMpp?.publicKey || null)
+    : (activeRelease?.reseamPublicKey
+      || activeSourceObj?.reseamPublicKey
+      || nativeMpp?.publicKey
+      || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
+      || null);
   const packageName = STATE.currentApp?.packageName;
   const stockMode = STATE.stockApkMode === 'custom' ? 'custom' : 'auto';
   const customMatch = stockMode === 'custom'
@@ -655,7 +658,7 @@ function createLocalPatchPayload() {
     stock_mode: stockMode,
     force_redownload_stock: forceRedownloadStock,
     target_version: STATE.currentVersion,
-    patch_source: activeSourceObj?.repository || STATE.currentSource,
+    patch_source: activeSourceObj?.repository || (activeSourceObj?.isLocalBundle ? (activeSourceObj.name || activeSourceObj.id) : STATE.currentSource),
     patch_tag: STATE.patchTag,
     bundle_format: bundleFormat,
     reseam_public_key: reseamPublicKey,
@@ -704,7 +707,9 @@ function createLocalPatchPayload() {
       secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null,
       include_update_notifier: STATE.targetMode === 'non-root'
         && STATE.morpheEngineOptions?.includeUpdateNotifier === true,
-      update_notifier_tag: (STATE.morpheEngineOptions?.updateNotifierTag || '').trim() || null
+      update_notifier_tag: (STATE.morpheEngineOptions?.updateNotifierTag || '').trim() || null,
+      hide_compat_dialog: STATE.morpheEngineOptions?.hideCompatDialog === true,
+      compat_target_sdk: null
     }
   };
 }

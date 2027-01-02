@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.32
+   Version: 2.2.33
    ========================================================================== */
 
 /* ==========================================================================
@@ -2858,6 +2858,158 @@ select option {
   background: rgba(240, 120, 102, 0.18);
   border-color: rgba(240, 120, 102, 0.45);
   color: var(--rvx-ink-2);
+}
+
+.local-bundle-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--rvx-muted, var(--rvx-accent));
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.local-bundle-divider::before,
+.local-bundle-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--rvx-line, rgba(255, 255, 255, 0.12));
+}
+
+.local-bundle-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 14px;
+  cursor: pointer;
+  text-align: center;
+  user-select: none;
+}
+
+.local-bundle-inspect-btn {
+  margin-top: 8px;
+  min-height: 44px;
+}
+
+.local-bundle-status {
+  display: block;
+  margin-top: 6px;
+  min-height: 16px;
+}
+
+.tag-local-bundle-bar {
+  padding: 10px 14px 4px;
+  border-bottom: 1px solid var(--rvx-line, rgba(255, 255, 255, 0.08));
+}
+
+.tag-local-bundle-bar .local-bundle-status:empty {
+  display: none;
+  min-height: 0;
+  margin-top: 0;
+}
+
+.tag-local-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.btn-tag-inspect-local {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rvx-accent, #7dd3fc);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(125, 211, 252, 0.1);
+  flex-shrink: 0;
+}
+
+.btn-tag-remove-local {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--morphe-coral, #E46962);
+  border: 1px solid rgba(228, 105, 98, 0.35);
+  background: rgba(228, 105, 98, 0.08);
+  flex-shrink: 0;
+}
+
+.btn-tag-remove-local.is-confirming {
+  color: #fff;
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.source-details-local-card {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--rvx-line, rgba(255, 255, 255, 0.1));
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.source-details-local-card .local-bundle-picker-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+
+.source-local-override-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.source-local-override-list:empty {
+  display: none;
+  margin-top: 0;
+}
+
+.source-local-override-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.source-local-override-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.source-local-override-meta strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-local-override-meta small {
+  font-size: 11px;
+  color: var(--rvx-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modal-subtitle {
@@ -11705,7 +11857,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.32</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.33</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -11745,6 +11897,13 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
        </select>
       </div>
       <div class="form-actions"><button class="morphe-pill-btn morphe-pill-sky btn-block" id="btnSaveCustomSource" type="button">Add and activate source</button></div>
+      <div class="local-bundle-divider"><span>or use a file on this device</span></div>
+      <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnImportLocalBundleSheet">
+       <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+       <span>Pick local bundle (.mpp / .reseam)</span>
+       <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputImportLocalBundleSheet" type="file"/>
+      </label>
+      <small class="local-bundle-status morphe-muted-hint" id="localBundleSheetStatus" role="status" aria-live="polite"></small>
      </div>
      <div aria-label="Select patch source" class="morphe-sources-list" id="sourceCardsGrid" role="radiogroup"> </div>
      <div class="morphe-source-card-active" id="activeSourceDetailsBox"> </div>
@@ -11862,6 +12021,16 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
          <input autocomplete="url" class="morphe-input" id="inputWizSourceRepo" placeholder="owner/repo or patches-list.json URL" type="text"/>
          <small>The repository must provide supported releases and patch bundles to be selectable.</small>
         </div>
+        <div class="local-bundle-divider"><span>or use a file on this device</span></div>
+        <div class="form-group">
+         <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnWizImportLocalBundle">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <span>Pick local bundle (.mpp / .reseam)</span>
+          <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputWizImportLocalBundle" type="file"/>
+         </label>
+         <small>Import a downloaded .mpp or .reseam file directly from storage. Verified with SHA-256 before patching.</small>
+         <button class="morphe-pill-btn morphe-pill-sky btn-block hidden local-bundle-inspect-btn" id="btnWizInspectLocalBundle" type="button">Load patch list (prepare runtime)</button>
+        </div>
        </div>
        <p class="wizard-add-source-status" id="wizardAddSourceStatus" role="status" aria-live="polite"></p>
       </section>
@@ -11886,6 +12055,18 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      <div class="source-details-panel" id="wizardSourceDetailsSummaryPanel" role="tabpanel" aria-labelledby="btnSourceDetailsTabSummary">
       <div class="source-details-section hidden" id="wizardSourceDetailsDescWrap"><p class="source-details-desc" id="wizardSourceDetailsDesc"></p></div>
       <div class="source-details-compat-card" id="wizardSourceDetailsCompatCard"><div class="source-details-card-head"><strong id="wizardSourceDetailsCompatTitle">App compatibility</strong><span class="source-details-compat-pill" id="wizardSourceDetailsCompatPill">Checking…</span></div><p class="source-details-compat-note" id="wizardSourceDetailsCompatNote">Loading patch count and recommended APK versions…</p></div>
+      <div class="source-details-local-card" id="wizardSourceDetailsLocalCard">
+       <div class="source-details-card-head"><strong>Local patch bundle override</strong><span class="source-details-compat-pill" id="wizardSourceDetailsLocalCount">None</span></div>
+       <p class="source-details-compat-note">Load your own <code>.mpp</code> or <code>.reseam</code> build directly under this source without replacing upstream releases.</p>
+       <div class="source-local-override-list" id="wizardSourceDetailsLocalList"></div>
+       <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnDetailsImportLocalBundle">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        <span>Load local bundle (.mpp / .reseam)</span>
+        <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputDetailsImportLocalBundle" type="file"/>
+       </label>
+       <button class="morphe-pill-btn morphe-pill-sky btn-block hidden local-bundle-inspect-btn" id="btnDetailsInspectLocalBundle" type="button">Load patch list (prepare runtime)</button>
+       <small class="morphe-muted-hint local-bundle-status" id="detailsLocalBundleStatus" role="status" aria-live="polite"></small>
+      </div>
       <div class="source-details-section"><div class="source-details-section-head"><span>Release Status</span><small>Tap a card to view its version notes</small></div><div class="source-details-release-grid" id="wizardSourceDetailsReleaseGrid"><button class="source-details-release-card" data-channel="stable" id="btnDetailsChannelStable" type="button"><div class="source-details-release-top"><span>Latest stable</span><span class="source-details-ch-badge is-stable">Stable</span></div><strong id="wizardSourceDetailsStableTag">—</strong><small id="wizardSourceDetailsStableDate">Loading…</small></button><button class="source-details-release-card" data-channel="dev" id="btnDetailsChannelDev" type="button"><div class="source-details-release-top"><span>Pre-release / Dev</span><span class="source-details-ch-badge is-dev">Dev</span></div><strong id="wizardSourceDetailsDevTag">—</strong><small id="wizardSourceDetailsDevDate">Loading…</small></button></div></div>
       <div class="source-details-section"><div class="source-details-section-head"><div class="source-details-notes-title"><span>Release Notes</span><span class="source-details-notes-badge" id="wizardSourceDetailsNotesBadge">—</span></div><div class="source-details-notes-switch" role="group" aria-label="Select release notes channel"><button class="source-details-notes-btn active" data-channel="stable" id="btnDetailsNotesStable" type="button">Stable</button><button class="source-details-notes-btn" data-channel="dev" id="btnDetailsNotesDev" type="button">Dev</button></div></div><div class="source-details-notes-card"><div class="source-details-notes-meta" id="wizardSourceDetailsNotesMeta">Loading release notes…</div><div class="source-details-notes-body" id="wizardSourceDetailsNotesBody"></div><button class="source-details-notes-expand hidden" id="btnToggleDetailsNotes" type="button">Show full notes</button></div></div>
       <div class="source-details-quick-actions"><button class="source-details-action-btn" id="btnCopyWizardSourceUrl" type="button">Copy slug / URL</button><a class="source-details-action-btn is-primary hidden" id="linkWizardSourceReleases" rel="noopener noreferrer" target="_blank">Open GitHub Releases ↗</a></div>
@@ -11907,6 +12088,15 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
      </div>
     </div>
     <div class="modal-body tags-overlay-body">
+     <div class="tag-local-bundle-bar" id="tagLocalBundleBar">
+      <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnTagImportLocalBundle">
+       <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+       <span id="labelTagImportLocalBundle">Load local bundle (.mpp / .reseam)</span>
+       <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputTagImportLocalBundle" type="file"/>
+      </label>
+      <button class="morphe-pill-btn morphe-pill-sky btn-block hidden local-bundle-inspect-btn" id="btnTagInspectLocalBundle" type="button">Load patch list (prepare runtime)</button>
+      <small class="morphe-muted-hint local-bundle-status" id="tagLocalBundleStatus" role="status" aria-live="polite"></small>
+     </div>
      <div class="wizard-apps-stage"><div class="modal-tags-scroll-list wizard-release-scroll-body" id="modalTagsScrollBody"><div class="tag-search-field" id="wizardReleaseSearchAnchor"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg><input autocomplete="off" class="tag-search-input" id="inputSearchPatchTag" placeholder="Search version (e.g. 5.14)…" type="search"/><button aria-label="Clear search" class="wizard-search-clear-btn" hidden="" id="btnClearPatchTagSearch" title="Clear search" type="button">×</button></div><div aria-label="Release Version List" class="wizard-releases-list-grid" id="modalTagsList" role="radiogroup"> </div></div><button aria-hidden="true" aria-label="Back to top of release list" class="wizard-back-to-top-fab" id="btnWizardReleasesBackToTop" tabindex="-1" title="Back to top" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="tag-manual-accordion">
       <button class="tag-manual-toggle-btn" id="btnToggleManualTag" type="button"><span>Have a manual commit/tag? Enter it here</span> <span class="manual-toggle-arrow" id="manualToggleIcon">▾</span></button>
@@ -12385,6 +12575,7 @@ const STATE = {
         disablePurge: saved.disablePurge === true,
         includeUpdateNotifier: saved.includeUpdateNotifier === true,
         updateNotifierTag: typeof saved.updateNotifierTag === 'string' ? saved.updateNotifierTag.trim() : '',
+        hideCompatDialog: saved.hideCompatDialog === true,
       };
     } catch (_) {
       return {
@@ -12403,6 +12594,7 @@ const STATE = {
         disablePurge: false,
         includeUpdateNotifier: false,
         updateNotifierTag: '',
+        hideCompatDialog: false,
       };
     }
   })(),
@@ -12852,9 +13044,342 @@ function addCustomSource(source) {
   return newSource;
 }
 
+const SOURCE_LOCAL_BUNDLES_KEY = 'rvx_source_local_bundles';
+
+function loadSourceLocalBundlesMap() {
+  try {
+    const raw = RVX_STORAGE.local.getItem(SOURCE_LOCAL_BUNDLES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveSourceLocalBundlesMap(map) {
+  try {
+    RVX_STORAGE.local.setItem(SOURCE_LOCAL_BUNDLES_KEY, JSON.stringify(map && typeof map === 'object' ? map : {}));
+  } catch (_) {}
+}
+
+function getLocalBundlesForSource(sourceId) {
+  if (!sourceId) return [];
+  const map = loadSourceLocalBundlesMap();
+  const list = map[sourceId];
+  return Array.isArray(list) ? list.filter(entry => entry && entry.id && entry.bundleUrl) : [];
+}
+
+function isLocalBundleUrlReferenced(bundleUrl) {
+  const target = String(bundleUrl || '').trim();
+  if (!target) return false;
+  if ((STATE.sources || []).some(src => src?.isLocalBundle && src.bundleUrl === target)) return true;
+  const map = loadSourceLocalBundlesMap();
+  return Object.values(map).some(list =>
+    Array.isArray(list) && list.some(entry => entry?.bundleUrl === target)
+  );
+}
+
+function buildPerSourceLocalRelease(entry) {
+  const id = String(entry?.id || '').trim();
+  const url = String(entry?.bundleUrl || '').trim();
+  const format = String(entry?.format || '').toLowerCase() === 'reseam' || url.toLowerCase().endsWith('.reseam')
+    ? 'reseam'
+    : 'morphe';
+  const fileName = String(entry?.fileName || (format === 'reseam' ? 'patches.reseam' : 'patches.mpp')).trim();
+  const size = Number(entry?.size || 0) || 0;
+  const sha256 = String(entry?.sha256 || '').trim();
+  const publicKey = String(entry?.publicKey || '').trim();
+  const tag = String(entry?.tag || `local:${id}`).trim();
+  const displayName = String(entry?.name || fileName).trim();
+  return {
+    tag_name: tag,
+    name: displayName,
+    prerelease: false,
+    draft: false,
+    isLocalBundle: true,
+    localBundleId: id,
+    localBundleFileName: fileName,
+    localBundleFormat: format,
+    localBundleSha256: sha256,
+    localBundleInspected: entry?.inspected !== false,
+    localBundlePatchCount: Number(entry?.patchCount || 0) || 0,
+    bundleVersion: String(entry?.bundleVersion || '').trim(),
+    reseamPublicKey: publicKey,
+    published_at: entry?.importedAt || new Date().toISOString(),
+    assets: url ? [{ name: fileName, browser_download_url: url, size }] : [],
+    capabilities: {
+      nativeMpp: {
+        available: Boolean(url),
+        url,
+        sha256,
+        size,
+        publicKey
+      }
+    }
+  };
+}
+
+function mergeLocalReleasesForSource(sourceId, releases) {
+  const remote = Array.isArray(releases) ? releases.filter(rel => rel && !rel.isLocalBundle) : [];
+  const locals = getLocalBundlesForSource(sourceId).map(buildPerSourceLocalRelease);
+  const seen = new Set(locals.map(rel => rel.tag_name));
+  return [...locals, ...remote.filter(rel => !seen.has(rel.tag_name))];
+}
+
+function attachLocalBundleToSource(sourceId, info) {
+  if (!sourceId || !info?.bundleUrl) return null;
+  const source = (STATE.sources || []).find(s => s.id === sourceId);
+  if (!source) return null;
+  const id = String(info.id || Date.now().toString(36)).replace(/[^a-z0-9_-]/gi, '').toLowerCase().slice(0, 64);
+  if (!id) return null;
+  const format = String(info.format || '').toLowerCase() === 'reseam' || String(info.bundleUrl).toLowerCase().endsWith('.reseam')
+    ? 'reseam'
+    : 'morphe';
+  const fileName = String(info.fileName || (format === 'reseam' ? 'patches.reseam' : 'patches.mpp')).trim();
+  const displayName = String(info.name || fileName.replace(/\.(mpp|reseam)$/i, '') || 'Local bundle').trim().slice(0, 48);
+  const patches = Array.isArray(info.patches) ? info.patches : [];
+  const inspected = Boolean(info.inspected) && patches.length > 0;
+  const entry = {
+    id,
+    tag: `local:${id}`,
+    bundleUrl: String(info.bundleUrl).trim(),
+    format,
+    name: displayName,
+    fileName,
+    size: Number(info.size || 0) || 0,
+    sha256: String(info.sha256 || '').trim(),
+    publicKey: String(info.publicKey || '').trim(),
+    bundleVersion: String(info.bundleVersion || '').trim(),
+    importedAt: new Date().toISOString(),
+    inspected,
+    patchCount: patches.length
+  };
+
+  const map = loadSourceLocalBundlesMap();
+  const list = Array.isArray(map[sourceId]) ? map[sourceId].filter(item => item && item.id !== id && item.bundleUrl !== entry.bundleUrl) : [];
+  list.unshift(entry);
+  map[sourceId] = list;
+  saveSourceLocalBundlesMap(map);
+
+  STATE.sourceReleases[sourceId] = mergeLocalReleasesForSource(sourceId, STATE.sourceReleases[sourceId] || []);
+  if (STATE.currentSource === sourceId) {
+    STATE.patchReleases = STATE.sourceReleases[sourceId];
+  }
+
+  if (inspected) {
+    const normalized = typeof normalizeManifestPatch === 'function'
+      ? patches.filter(p => p && p.hidden !== true).map(normalizeManifestPatch)
+      : patches.filter(p => p && p.hidden !== true);
+    const cacheKey = `local:${entry.bundleUrl}`;
+    const storageKey = `${sourceId}::${cacheKey}`;
+    if (typeof readPersistedManifestCache === 'function' && typeof writePersistedManifestCache === 'function') {
+      const mc = readPersistedManifestCache();
+      mc[storageKey] = {
+        sourceId,
+        cacheKey,
+        sourceTag: entry.tag,
+        dataOrigin: 'local-bundle',
+        reseamPublicKey: entry.publicKey || '',
+        fetchedAt: Date.now(),
+        patches: normalized
+      };
+      writePersistedManifestCache(mc);
+    }
+    if (STATE.currentSource === sourceId && STATE.patchTag === entry.tag) {
+      STATE.sourceManifestCache[sourceId] = normalized;
+      STATE.sourceManifestCacheKey[sourceId] = cacheKey;
+      STATE.sourceManifestStatus[sourceId] = {
+        status: 'ready',
+        packageNames: typeof extractSupportedApps === 'function'
+          ? new Set(extractSupportedApps(normalized).map(app => app.packageName))
+          : new Set(),
+        loading: false,
+        sourceTag: entry.tag,
+        dataOrigin: 'local-bundle'
+      };
+    }
+  }
+  return entry;
+}
+
+function removeLocalBundleFromSource(sourceId, bundleId) {
+  if (!sourceId || !bundleId) return null;
+  const map = loadSourceLocalBundlesMap();
+  const list = Array.isArray(map[sourceId]) ? map[sourceId] : [];
+  const removed = list.find(item => item && (item.id === bundleId || item.tag === bundleId)) || null;
+  if (!removed) return null;
+  const remaining = list.filter(item => item && item.id !== removed.id);
+  if (remaining.length > 0) map[sourceId] = remaining;
+  else delete map[sourceId];
+  saveSourceLocalBundlesMap(map);
+
+  const existing = Array.isArray(STATE.sourceReleases[sourceId]) ? STATE.sourceReleases[sourceId] : [];
+  STATE.sourceReleases[sourceId] = existing.filter(rel => rel && rel.tag_name !== removed.tag && rel.localBundleId !== removed.id);
+  if (STATE.currentSource === sourceId) {
+    STATE.patchReleases = STATE.sourceReleases[sourceId];
+    if (STATE.patchTag === removed.tag) {
+      STATE.patchTag = '';
+      STATE.selectedRelease = null;
+      STATE.patches = [];
+      STATE.allManifestPatches = [];
+      STATE.selectedPatches.clear();
+    }
+  }
+  const cacheKey = `local:${removed.bundleUrl}`;
+  if (STATE.sourceManifestCacheKey[sourceId] === cacheKey) {
+    delete STATE.sourceManifestCache[sourceId];
+    delete STATE.sourceManifestCacheKey[sourceId];
+  }
+  if (typeof readPersistedManifestCache === 'function' && typeof writePersistedManifestCache === 'function') {
+    const mc = readPersistedManifestCache();
+    delete mc[`${sourceId}::${cacheKey}`];
+    writePersistedManifestCache(mc);
+  }
+  return removed;
+}
+
+function buildLocalBundleRelease(source) {
+  const url = String(source?.bundleUrl || '').trim();
+  const fileName = String(source?.fileName || (source?.bundleFormat === 'reseam' ? 'patches.reseam' : 'patches.mpp'));
+  const size = Number(source?.bundleSize || 0) || 0;
+  const sha256 = String(source?.sha256 || '').trim();
+  const publicKey = String(source?.reseamPublicKey || '').trim();
+  return {
+    tag_name: 'local',
+    name: source?.name ? `${source.name} (local)` : 'Local bundle',
+    prerelease: false,
+    draft: false,
+    isLocalBundle: true,
+    localBundleSha256: sha256,
+    localBundleFileName: fileName,
+    localBundleFormat: source?.bundleFormat || (url.toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe'),
+    bundleVersion: String(source?.bundleVersion || '').trim(),
+    reseamPublicKey: publicKey,
+    published_at: source?.importedAt || new Date().toISOString(),
+    assets: url ? [{ name: fileName, browser_download_url: url, size }] : [],
+    capabilities: {
+      nativeMpp: {
+        available: Boolean(url),
+        url,
+        sha256,
+        size,
+        publicKey
+      }
+    }
+  };
+}
+
+function addLocalBundleSource(info) {
+  if (!info?.bundleUrl) return null;
+  const id = `local_${String(info.id || Date.now().toString(36)).replace(/[^a-z0-9_-]/gi, '').toLowerCase()}`.slice(0, 48);
+  const name = String(info.name || info.fileName || 'Local Bundle').trim().slice(0, 48);
+  const format = String(info.format || '').toLowerCase() === 'reseam' ? 'reseam' : 'morphe';
+  const fileName = String(info.fileName || (format === 'reseam' ? 'patches.reseam' : 'patches.mpp')).trim();
+  const size = Number(info.size || 0) || 0;
+  const sha256 = String(info.sha256 || '').trim();
+  const publicKey = String(info.publicKey || '').trim();
+  const bundleVersion = String(info.bundleVersion || '').trim();
+  const importedAt = new Date().toISOString();
+
+  const newSource = {
+    id,
+    name,
+    repository: '',
+    manifestUrl: '',
+    isLocalBundle: true,
+    bundleUrl: String(info.bundleUrl).trim(),
+    bundleFormat: format,
+    bundleSize: size,
+    sha256,
+    reseamPublicKey: publicKey,
+    bundleVersion,
+    fileName,
+    importedAt,
+    bundleAssetPattern: format === 'reseam' ? '*.reseam' : '*.mpp',
+    bundleStatus: 'ready',
+    defaultReleaseType: 'local',
+    isDefault: false,
+    isPreinstalled: false,
+    badge: 'Local',
+    avatarText: name.charAt(0).toUpperCase() || 'L',
+    avatarColor: '#10B981',
+    avatarGradient: 'linear-gradient(135deg, #10B981 0%, #047857 100%)',
+    description: `Local file: ${fileName}`
+  };
+
+  const existingIdx = STATE.sources.findIndex(s => s.id === id);
+  if (existingIdx !== -1) {
+    STATE.sources[existingIdx] = newSource;
+  } else {
+    STATE.sources.push(newSource);
+  }
+  const rel = buildLocalBundleRelease(newSource);
+  STATE.sourceReleases[id] = [rel];
+
+  if (Array.isArray(info.patches) && info.patches.length > 0) {
+    const normalized = typeof normalizeManifestPatch === 'function'
+      ? info.patches.map(normalizeManifestPatch)
+      : info.patches;
+    const packageNames = typeof extractSupportedApps === 'function'
+      ? new Set(extractSupportedApps(normalized).map(app => app.packageName))
+      : new Set();
+    const cacheKey = `local:${newSource.bundleUrl}`;
+    STATE.sourceManifestCache[id] = normalized;
+    STATE.sourceManifestCacheKey[id] = cacheKey;
+    STATE.sourceManifestStatus[id] = {
+      status: 'ready',
+      packageNames,
+      loading: false,
+      sourceTag: 'local',
+      dataOrigin: 'local-bundle'
+    };
+    if (typeof readPersistedManifestCache === 'function' && typeof writePersistedManifestCache === 'function') {
+      const mc = readPersistedManifestCache();
+      mc[`${id}::${cacheKey}`] = {
+        sourceId: id,
+        cacheKey,
+        sourceTag: 'local',
+        dataOrigin: 'local-bundle',
+        reseamPublicKey: publicKey,
+        fetchedAt: Date.now(),
+        patches: normalized
+      };
+      writePersistedManifestCache(mc);
+    }
+  } else {
+    delete STATE.sourceManifestCache[id];
+    delete STATE.sourceManifestCacheKey[id];
+    STATE.sourceManifestStatus[id] = {
+      status: 'unverified',
+      packageNames: new Set(),
+      loading: false,
+      error: info.message || 'Patch metadata not inspected yet.'
+    };
+  }
+
+  savePersistedSources(STATE.sources);
+  STATE.availableApps = getAllSupportedApps();
+  return newSource;
+}
+
+let pendingOrphanedLocalBundleUrls = [];
+
+function drainOrphanedLocalBundleUrls() {
+  const out = Array.from(new Set(pendingOrphanedLocalBundleUrls.filter(u => u && !isLocalBundleUrlReferenced(u))));
+  pendingOrphanedLocalBundleUrls = [];
+  return out;
+}
+
 function deleteCustomSource(sourceId) {
   const idx = STATE.sources.findIndex(s => s.id === sourceId);
   if (idx === -1) return false;
+  const target = STATE.sources[idx];
+  const candidateUrls = [];
+  if (target?.isLocalBundle && target.bundleUrl) candidateUrls.push(target.bundleUrl);
+  const lbMapBefore = loadSourceLocalBundlesMap();
+  if (Array.isArray(lbMapBefore[sourceId])) {
+    lbMapBefore[sourceId].forEach(item => { if (item?.bundleUrl) candidateUrls.push(item.bundleUrl); });
+  }
 
   STATE.sources.splice(idx, 1);
   delete STATE.sourceManifestCache[sourceId];
@@ -12872,11 +13397,26 @@ function deleteCustomSource(sourceId) {
     STATE.patchTag = '';
     RVX_STORAGE.local.removeItem('rvx_active_source');
   }
+  const lbMap = loadSourceLocalBundlesMap();
+  if (Object.prototype.hasOwnProperty.call(lbMap, sourceId)) {
+    delete lbMap[sourceId];
+    saveSourceLocalBundlesMap(lbMap);
+  }
+  candidateUrls.forEach(url => {
+    if (!isLocalBundleUrlReferenced(url)) pendingOrphanedLocalBundleUrls.push(url);
+  });
   STATE.availableApps = getAllSupportedApps();
   return true;
 }
 
 function resetSourcesToDefault() {
+  const candidateUrls = [];
+  (STATE.sources || []).forEach(src => {
+    if (src?.isLocalBundle && src.bundleUrl) candidateUrls.push(src.bundleUrl);
+  });
+  Object.values(loadSourceLocalBundlesMap()).forEach(list => {
+    if (Array.isArray(list)) list.forEach(item => { if (item?.bundleUrl) candidateUrls.push(item.bundleUrl); });
+  });
   const installed = STATE.sources.filter(source => source.isPreinstalled || source.isDefault);
   const restored = installed.length ? installed : JSON.parse(JSON.stringify(DEFAULT_SOURCES));
   const restoredIds = new Set(restored.map(source => source.id));
@@ -12886,8 +13426,12 @@ function resetSourcesToDefault() {
       if (!restoredIds.has(id)) delete cache[id];
     });
   });
+  saveSourceLocalBundlesMap({});
   STATE.sources = restored;
   savePersistedSources(STATE.sources);
+  candidateUrls.forEach(url => {
+    if (!isLocalBundleUrlReferenced(url)) pendingOrphanedLocalBundleUrls.push(url);
+  });
   STATE.channelLoadToken += 1;
   STATE.channelLoading = false;
   STATE.currentSource = null;
@@ -14288,6 +14832,37 @@ function sourceReleaseManifestUrl(sourceConfig, tag = STATE.patchTag) {
 const inFlightManifestRequests = new Map();
 
 function resolveSourceManifestDescriptor(sourceConfig, requestedTag = STATE.patchTag) {
+  const tagText = String(requestedTag || '').trim();
+  if (tagText.startsWith('local:') && sourceConfig?.id) {
+    const localEntries = typeof getLocalBundlesForSource === 'function'
+      ? getLocalBundlesForSource(sourceConfig.id)
+      : [];
+    const matchedLocal = localEntries.find(item => item.tag === tagText || `local:${item.id}` === tagText);
+    const matchedRel = (STATE.sourceReleases[sourceConfig.id] || []).find(rel => rel?.tag_name === tagText && rel?.isLocalBundle);
+    const localUrl = matchedLocal?.bundleUrl || matchedRel?.assets?.[0]?.browser_download_url || '';
+    if (localUrl) {
+      return {
+        sourceId: sourceConfig.id,
+        registryBundleId: '',
+        resolvedTag: tagText,
+        releaseManifestUrl: '',
+        localBundleUrl: localUrl,
+        cacheKey: `local:${localUrl}`,
+        storageKey: `${sourceConfig.id}::local:${localUrl}`
+      };
+    }
+  }
+  if (sourceConfig?.isLocalBundle && sourceConfig.bundleUrl) {
+    return {
+      sourceId: sourceConfig.id,
+      registryBundleId: '',
+      resolvedTag: 'local',
+      releaseManifestUrl: '',
+      localBundleUrl: sourceConfig.bundleUrl,
+      cacheKey: `local:${sourceConfig.bundleUrl}`,
+      storageKey: `${sourceConfig.id}::local:${sourceConfig.bundleUrl}`
+    };
+  }
   const registryBundleId = resolveSourceRegistryBundleId(sourceConfig, requestedTag);
   const resolvedTag = resolveSourceReleaseTag(sourceConfig, requestedTag);
   const releaseManifestUrl = sourceReleaseManifestUrl(sourceConfig, requestedTag);
@@ -14323,7 +14898,10 @@ function commitResolvedManifest(sourceConfig, desc, patches, requestedTag, sourc
   const { sourceId, cacheKey } = desc;
   const normalized = attachReseamMetadata(patches, patches._reseamBundle?.publicKey || '');
   if (normalized._reseamBundle?.publicKey) {
-    sourceConfig.reseamPublicKey = normalized._reseamBundle.publicKey;
+    // Never overwrite an upstream source's pinned public key with a per-source local override bundle's key.
+    if (!desc.localBundleUrl || sourceConfig.isLocalBundle) {
+      sourceConfig.reseamPublicKey = normalized._reseamBundle.publicKey;
+    }
     const matchedRelease = getSelectedSourceRelease(sourceConfig, requestedTag);
     if (matchedRelease) matchedRelease.reseamPublicKey = normalized._reseamBundle.publicKey;
   }
@@ -14377,6 +14955,44 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     : { status: 'loading', packageNames: new Set(), loading: true };
   const work = (async () => {
   try {
+    const targetLocalBundleUrl = desc.localBundleUrl || (sourceConfig?.isLocalBundle ? sourceConfig.bundleUrl : '');
+    if (targetLocalBundleUrl) {
+      if (!STATE.daemonOnline) {
+        throw new Error('Local bundle inspection requires the local device daemon.');
+      }
+      const res = await fetch(`${STATE.daemonUrl}/api/v1/sources/local-bundle/inspect`, {
+        method: 'POST',
+        headers: { ...daemonAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bundleUrl: targetLocalBundleUrl, ensureRuntime: false, force: Boolean(force) })
+      });
+      const inspectData = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(inspectData.error || `HTTP ${res.status}`);
+      if (!inspectData.inspected || !Array.isArray(inspectData.patches) || !inspectData.patches.length) {
+        throw new Error(inspectData.message || 'Prepare the engine runtime to inspect this local bundle.');
+      }
+      const localPatches = inspectData.patches.filter(p => p && p.hidden !== true).map(normalizeManifestPatch);
+      const localPubKey = String(inspectData.publicKey || '').trim();
+      if (localPubKey) {
+        Object.defineProperty(localPatches, '_reseamBundle', {
+          value: { publicKey: localPubKey, downloadUrl: targetLocalBundleUrl },
+          enumerable: false
+        });
+      }
+      if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
+      const committed = commitResolvedManifest(sourceConfig, desc, localPatches, requestedTag, resolvedTag || 'local', 'local-bundle', 'ready');
+      const mc = typeof readPersistedManifestCache === 'function' ? readPersistedManifestCache() : {};
+      mc[storageKey] = {
+        sourceId,
+        cacheKey,
+        sourceTag: resolvedTag || 'local',
+        dataOrigin: 'local-bundle',
+        reseamPublicKey: localPubKey,
+        fetchedAt: Date.now(),
+        patches: committed
+      };
+      if (typeof writePersistedManifestCache === 'function') writePersistedManifestCache(mc);
+      return committed;
+    }
     let data = null;
     let dataOrigin = '';
     const validators = persisted?.sourceUrl
@@ -14439,6 +15055,11 @@ async function loadSourceManifest(sourceConfig, force = false, requestedTag = ST
     return patches;
   } catch (error) {
     if (STATE.sourceManifestLoadToken[sourceId] !== loadToken) return null;
+    const isBackgroundLocalOverride = Boolean(desc.localBundleUrl && !sourceConfig.isLocalBundle && requestedTag !== STATE.patchTag);
+    if (isBackgroundLocalOverride) {
+      STATE.sourceManifestStatus[sourceId] = previousStatus || { status: 'idle', packageNames: new Set(), loading: false };
+      return null;
+    }
     delete STATE.sourceManifestCache[sourceId];
     delete STATE.sourceManifestCacheKey[sourceId];
     STATE.sourceManifestStatus[sourceId] = previousStatus?.status === 'ready'
@@ -14613,6 +15234,9 @@ function assetMatchesBundlePattern(assetName, pattern) {
 
 function sourceReleaseBundleAsset(sourceConfig, release) {
   if (!release || !Array.isArray(release.assets)) return null;
+  if (release.isLocalBundle && release.assets[0]?.browser_download_url) {
+    return release.assets[0];
+  }
   const patterns = sourceBundlePatterns(sourceConfig).filter(isSupportedBundlePattern);
   for (const pattern of patterns) {
     const found = release.assets.find(asset => assetMatchesBundlePattern(asset?.name, pattern));
@@ -14626,6 +15250,10 @@ function getReleaseEngineFormat(sourceConfig = null, release = null) {
   const targetRelease = release || STATE.selectedRelease || (typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(source, STATE.patchTag) : null);
   const asset = sourceReleaseBundleAsset(source, targetRelease);
   const url = String(asset?.browser_download_url || source?.bundleUrl || '').toLowerCase().split(/[?#]/, 1)[0];
+  if (targetRelease?.isLocalBundle) {
+    if (url.endsWith('.reseam') || String(targetRelease.localBundleFormat || '').toLowerCase() === 'reseam') return 'reseam';
+    return 'morphe';
+  }
   if (url.endsWith('.reseam') || targetRelease?.reseamPublicKey) return 'reseam';
   if (source?.bundleFormat === 'reseam' && !url.endsWith('.mpp')) return 'reseam';
   return 'morphe';
@@ -14648,6 +15276,16 @@ function resolveSourceBundleUrl(sourceConfig, tag = 'latest') {
 
 function refreshSourceBundleAvailability(sourceConfig, tag = null) {
   if (!sourceConfig) return null;
+  if (sourceConfig.isLocalBundle && sourceConfig.bundleUrl) {
+    sourceConfig.bundleStatus = 'ready';
+    return sourceConfig.bundleUrl;
+  }
+  if (tag && String(tag).startsWith('local:')) {
+    const localUrl = resolveSourceBundleUrl(sourceConfig, tag);
+    sourceConfig.bundleUrl = localUrl;
+    sourceConfig.bundleStatus = localUrl ? 'ready' : 'missing';
+    return localUrl;
+  }
   const patterns = sourceBundlePatterns(sourceConfig);
   if (!patterns.some(isSupportedBundlePattern)) {
     sourceConfig.bundleStatus = 'unsupported';
@@ -14781,8 +15419,20 @@ function hydratePersistedSourceReleases() {
   let newestCheckedAt = 0;
   (STATE.sources || []).forEach(source => {
     if (!source?.id) return;
+    if (source.isLocalBundle && source.bundleUrl && typeof buildLocalBundleRelease === 'function') {
+      STATE.sourceReleases[source.id] = [buildLocalBundleRelease(source)];
+      source.releaseStatus = 'ready';
+      source.bundleStatus = 'ready';
+      return;
+    }
     const entry = releaseCache[source.id];
-    if (!entry || !Array.isArray(entry.releases) || entry.releases.length === 0) return;
+    if (!entry || !Array.isArray(entry.releases) || entry.releases.length === 0) {
+      if (typeof getLocalBundlesForSource === 'function' && getLocalBundlesForSource(source.id).length > 0) {
+        STATE.sourceReleases[source.id] = mergeLocalReleasesForSource(source.id, STATE.sourceReleases[source.id] || []);
+        source.bundleStatus = 'ready';
+      }
+      return;
+    }
     const sourceRepo = String(source.repository || '').toLowerCase();
     const cachedRepo = String(entry.repository || '').toLowerCase();
     if (cachedRepo && sourceRepo && cachedRepo !== sourceRepo) return;
@@ -14793,7 +15443,9 @@ function hydratePersistedSourceReleases() {
     );
     if (!merged.length) return;
 
-    STATE.sourceReleases[source.id] = merged;
+    STATE.sourceReleases[source.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(source.id, merged)
+      : merged;
     source.releaseStatus = entry.summaryOnly ? 'summary' : 'cached';
     mergeCatalogReleaseIntoHistory(source);
     sourceReleasePaging.set(source.id, {
@@ -14859,16 +15511,23 @@ function mergeCatalogReleaseIntoHistory(source) {
   if (!seed || seed.draft) return;
   const existing = Array.isArray(STATE.sourceReleases[source.id]) ? STATE.sourceReleases[source.id] : [];
   if (!existing.length || source.releaseStatus === 'catalog') {
-    STATE.sourceReleases[source.id] = [seed];
+    const merged = [seed];
+    STATE.sourceReleases[source.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(source.id, merged)
+      : merged;
     source.releaseStatus = 'catalog';
     return;
   }
   const seedTag = seed.tag_name || seed.name;
   if (!seedTag || existing.some(rel => (rel.tag_name || rel.name) === seedTag)) return;
+  const remoteOnly = existing.filter(rel => !rel?.isLocalBundle);
   const seedTime = new Date(seed.published_at || seed.created_at || 0).getTime() || 0;
-  const topTime = new Date(existing[0]?.published_at || existing[0]?.created_at || 0).getTime() || 0;
+  const topTime = new Date(remoteOnly[0]?.published_at || remoteOnly[0]?.created_at || 0).getTime() || 0;
   if (seedTime >= topTime) {
-    STATE.sourceReleases[source.id] = [seed, ...existing];
+    const merged = [seed, ...remoteOnly];
+    STATE.sourceReleases[source.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(source.id, merged)
+      : merged;
   }
 }
 
@@ -14972,12 +15631,25 @@ async function fetchReleasesViaGithubApi(repo, page = 1, validators = null) {
 
 async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly = false } = {}) {
   if (!sourceConfig?.id) return [];
+  if (sourceConfig.isLocalBundle && sourceConfig.bundleUrl && typeof buildLocalBundleRelease === 'function') {
+    const rels = [buildLocalBundleRelease(sourceConfig)];
+    STATE.sourceReleases[sourceConfig.id] = rels;
+    sourceConfig.releaseStatus = 'ready';
+    sourceConfig.bundleStatus = 'ready';
+    if (force) await loadSourceManifest(sourceConfig, true, 'local');
+    return rels;
+  }
   const needFullUpgrade = !summaryOnly && sourceConfig.releaseStatus === 'summary';
   if (!force && !needFullUpgrade
     && sourceConfig.releaseStatus !== 'catalog'
     && Object.prototype.hasOwnProperty.call(STATE.sourceReleases, sourceConfig.id)) {
     const lastChecked = sourceReleaseCheckedAt.get(sourceConfig.id) || 0;
-    if (Date.now() - lastChecked < RELEASE_PASSIVE_COOLDOWN_MS) return STATE.sourceReleases[sourceConfig.id];
+    if (Date.now() - lastChecked < RELEASE_PASSIVE_COOLDOWN_MS) {
+      if (typeof mergeLocalReleasesForSource === 'function') {
+        STATE.sourceReleases[sourceConfig.id] = mergeLocalReleasesForSource(sourceConfig.id, STATE.sourceReleases[sourceConfig.id]);
+      }
+      return STATE.sourceReleases[sourceConfig.id];
+    }
   }
   if (inFlightReleaseRequests.has(sourceConfig.id)) {
     return inFlightReleaseRequests.get(sourceConfig.id);
@@ -14985,7 +15657,9 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
   const releaseCache = readPersistedReleaseCache();
   const cached = releaseCache[sourceConfig.id];
   if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < RELEASE_CACHE_TTL_MS && Array.isArray(cached.releases) && (summaryOnly || !cached.summaryOnly)) {
-    STATE.sourceReleases[sourceConfig.id] = cached.releases;
+    STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(sourceConfig.id, cached.releases)
+      : cached.releases;
     sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
     mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceReleasePaging.set(sourceConfig.id, {
@@ -15053,11 +15727,14 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
       const priorList = !summaryOnly && Array.isArray(STATE.sourceReleases[sourceConfig.id])
         ? STATE.sourceReleases[sourceConfig.id]
         : (!summaryOnly && Array.isArray(cached?.releases) ? cached.releases : []);
-      STATE.sourceReleases[sourceConfig.id] = notModifiedWithCache
+      const remoteMerged = notModifiedWithCache
         ? mergeSourceReleaseHistory(STATE.sourceReleases[sourceConfig.id], cached.releases)
         : summaryOnly
           ? bestResult.releases
           : mergeSourceReleaseHistory(bestResult.releases, priorList);
+      STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(sourceConfig.id, remoteMerged)
+        : remoteMerged;
       const resolvedSummary = notModifiedWithCache ? Boolean(cached?.summaryOnly && summaryOnly) : summaryOnly;
       sourceConfig.releaseStatus = bestResult.status === 'rate-limited' ? 'cached'
         : bestResult.status === 'cached' ? 'cached'
@@ -15091,7 +15768,7 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
           lastModified: bestResult.lastModified || cached?.lastModified || '',
           nextPage,
           hasMore,
-          releases: STATE.sourceReleases[sourceConfig.id]
+          releases: (STATE.sourceReleases[sourceConfig.id] || []).filter(rel => !rel?.isLocalBundle)
         };
         writePersistedReleaseCache(latestCache);
       }
@@ -15100,7 +15777,9 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
     const existingList = Array.isArray(STATE.sourceReleases[sourceConfig.id]) && STATE.sourceReleases[sourceConfig.id].length
       ? STATE.sourceReleases[sourceConfig.id]
       : (Array.isArray(cached?.releases) ? cached.releases : []);
-    STATE.sourceReleases[sourceConfig.id] = existingList;
+    STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(sourceConfig.id, existingList)
+      : existingList;
     sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
     mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceConfig.releaseMeta = {
@@ -15150,11 +15829,13 @@ async function loadOlderSourceReleases(sourceConfig) {
 
     if (bestResult?.ok && Array.isArray(bestResult.releases)) {
       const before = Array.isArray(STATE.sourceReleases[sourceConfig.id]) ? STATE.sourceReleases[sourceConfig.id] : [];
-      const merged = mergeSourceReleaseHistory(before, bestResult.releases);
-      const added = Math.max(0, merged.length - before.length);
+      const mergedRemote = mergeSourceReleaseHistory(before.filter(rel => !rel?.isLocalBundle), bestResult.releases);
+      const added = Math.max(0, mergedRemote.length - before.filter(rel => !rel?.isLocalBundle).length);
       const hasMore = Boolean(bestResult.hasMore) && bestResult.releases.length > 0 && added > 0;
       const nextPage = targetPage + 1;
-      STATE.sourceReleases[sourceConfig.id] = merged;
+      STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(sourceConfig.id, mergedRemote)
+        : mergedRemote;
       sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
       const latestCache = readPersistedReleaseCache();
       const prevEntry = latestCache[sourceConfig.id] || {};
@@ -15166,10 +15847,10 @@ async function loadOlderSourceReleases(sourceConfig) {
         summaryOnly: false,
         nextPage,
         hasMore,
-        releases: merged
+        releases: mergedRemote
       };
       writePersistedReleaseCache(latestCache);
-      return { ok: true, added, hasMore, releases: merged };
+      return { ok: true, added, hasMore, releases: STATE.sourceReleases[sourceConfig.id] };
     }
 
     const errMsg = bestResult?.status === 'rate-limited'
@@ -15679,6 +16360,14 @@ async function syncReleaseChannelSelection(tagVal, preRelease = null) {
 
 async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionToken = null) {
   if (!sourceConfig) return;
+  if (sourceConfig.isLocalBundle && sourceConfig.bundleUrl && typeof buildLocalBundleRelease === 'function') {
+    const localReleases = [buildLocalBundleRelease(sourceConfig)];
+    STATE.sourceReleases[sourceConfig.id] = localReleases;
+    sourceConfig.releaseStatus = 'ready';
+    sourceConfig.bundleStatus = 'ready';
+    applySourceReleaseOptions(sourceConfig, localReleases, refreshAppUi);
+    return true;
+  }
   const repo = sourceConfig.repository || '';
   const select = document.getElementById('selectPatchRelease');
   const hint = document.getElementById('patchReleaseHint');
@@ -15689,7 +16378,10 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
       const releases = await loadSourceReleaseList(sourceConfig);
       if (selectionToken !== null
         && (selectionToken !== STATE.channelLoadToken || STATE.currentSource !== sourceConfig.id)) return false;
-      const bundleReleases = releases.filter(release => sourceReleaseBundleAsset(sourceConfig, release));
+      const mergedReleases = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(sourceConfig.id, releases)
+        : releases;
+      const bundleReleases = mergedReleases.filter(release => sourceReleaseBundleAsset(sourceConfig, release));
       if (bundleReleases.length > 0) {
         applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi);
         return true;
@@ -15699,6 +16391,13 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
 
   if (selectionToken !== null
     && (selectionToken !== STATE.channelLoadToken || STATE.currentSource !== sourceConfig.id)) return false;
+  const fallbackLocals = typeof mergeLocalReleasesForSource === 'function'
+    ? mergeLocalReleasesForSource(sourceConfig.id, []).filter(release => sourceReleaseBundleAsset(sourceConfig, release))
+    : [];
+  if (fallbackLocals.length > 0) {
+    applySourceReleaseOptions(sourceConfig, fallbackLocals, refreshAppUi);
+    return true;
+  }
   STATE.patchReleases = [];
 
   if (select) {
@@ -15991,6 +16690,7 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
   STATE.selectedPatches.clear();
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
+    STATE.morpheEngineOptions.hideCompatDialog = false;
   }
   // Do not pre-seed patch defaults into flat STATE.selectedOptions: different patches
   // can share the same option key (e.g. `iconType`) with incompatible values.
@@ -17351,13 +18051,13 @@ function renderActiveSourceDetails() {
   if (!activeSrc) return;
 
   const shortTitle = getSourceDisplayName(activeSrc.id);
-  const repo = activeSrc.repository || activeSrc.manifestUrl || '';
+  const repo = activeSrc.repository || (activeSrc.isLocalBundle ? (activeSrc.fileName || 'Local bundle') : (activeSrc.manifestUrl || ''));
   const avatar = activeSrc.avatarText || shortTitle.charAt(0).toUpperCase() || 'P';
   const avatarBg = activeSrc.avatarColor || '#3182CE';
   const isPre = activeSrc.isPreinstalled !== false;
   const patchesCount = STATE.patches.length || STATE.allManifestPatches.length || 0;
   const appsCount = STATE.availableApps.length || 1;
-  const activeTag = STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest');
+  const activeTag = activeSrc.isLocalBundle ? 'local' : (STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest'));
   const browserUrl = activeSrc.repository
     ? `https://github.com/${activeSrc.repository}`
     : (activeSrc.manifestUrl || '#');
@@ -17371,7 +18071,7 @@ function renderActiveSourceDetails() {
       <div class="source-active-meta">
         <div class="source-active-title">${escapeHtml(activeSrc.name || shortTitle)}</div>
         <div class="source-active-tags">
-          <span class="source-badge ${isPre ? '' : 'source-badge-custom'}">${isPre ? 'Pre-installed' : 'Custom'}</span>
+          <span class="source-badge ${isPre ? '' : 'source-badge-custom'}">${isPre ? 'Pre-installed' : (activeSrc.isLocalBundle ? 'Local' : 'Custom')}</span>
           <span class="source-active-repo">${escapeHtml(repo)}</span>
         </div>
       </div>
@@ -17415,10 +18115,10 @@ function renderActiveSourceDetails() {
 
     <!-- Actions Row -->
     <div class="source-active-actions">
-      <a href="${browserUrl}" target="_blank" rel="noopener noreferrer" class="morphe-pill-btn morphe-pill-outline btn-block" style="flex: 1;">
+      ${activeSrc.isLocalBundle ? '' : `<a href="${browserUrl}" target="_blank" rel="noopener noreferrer" class="morphe-pill-btn morphe-pill-outline btn-block" style="flex: 1;">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         <span>Open in browser</span>
-      </a>
+      </a>`}
       <button type="button" id="btnRefreshActiveSource" class="icon-circle-btn" title="Refresh source manifest" aria-label="Refresh manifest">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
       </button>
@@ -17805,11 +18505,14 @@ function createLocalPatchPayload() {
   const bundleFormat = typeof getReleaseEngineFormat === 'function'
     ? getReleaseEngineFormat(activeSourceObj, activeRelease)
     : (String(bundleUrl || '').toLowerCase().endsWith('.reseam') ? 'reseam' : 'morphe');
-  const reseamPublicKey = activeRelease?.reseamPublicKey
-    || activeSourceObj?.reseamPublicKey
-    || nativeMpp?.publicKey
-    || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
-    || null;
+  const isLocalRelease = Boolean(activeRelease?.isLocalBundle || String(bundleUrl || '').startsWith('rvx-local://'));
+  const reseamPublicKey = isLocalRelease
+    ? (activeRelease?.reseamPublicKey || nativeMpp?.publicKey || null)
+    : (activeRelease?.reseamPublicKey
+      || activeSourceObj?.reseamPublicKey
+      || nativeMpp?.publicKey
+      || (Array.isArray(STATE.allManifestPatches) ? STATE.allManifestPatches.find(p => p?.publicKey)?.publicKey : null)
+      || null);
   const packageName = STATE.currentApp?.packageName;
   const stockMode = STATE.stockApkMode === 'custom' ? 'custom' : 'auto';
   const customMatch = stockMode === 'custom'
@@ -17900,7 +18603,7 @@ function createLocalPatchPayload() {
     stock_mode: stockMode,
     force_redownload_stock: forceRedownloadStock,
     target_version: STATE.currentVersion,
-    patch_source: activeSourceObj?.repository || STATE.currentSource,
+    patch_source: activeSourceObj?.repository || (activeSourceObj?.isLocalBundle ? (activeSourceObj.name || activeSourceObj.id) : STATE.currentSource),
     patch_tag: STATE.patchTag,
     bundle_format: bundleFormat,
     reseam_public_key: reseamPublicKey,
@@ -17949,7 +18652,9 @@ function createLocalPatchPayload() {
       secondary_bundle_path: STATE.morpheEngineOptions?.secondaryBundlePath || null,
       include_update_notifier: STATE.targetMode === 'non-root'
         && STATE.morpheEngineOptions?.includeUpdateNotifier === true,
-      update_notifier_tag: (STATE.morpheEngineOptions?.updateNotifierTag || '').trim() || null
+      update_notifier_tag: (STATE.morpheEngineOptions?.updateNotifierTag || '').trim() || null,
+      hide_compat_dialog: STATE.morpheEngineOptions?.hideCompatDialog === true,
+      compat_target_sdk: null
     }
   };
 }
@@ -19569,6 +20274,162 @@ function renderSourceDetailsChannelNotes(channel, stableRelease, devRelease) {
   }
 }
 
+function renderSourceDetailsLocalOverrides(source, onChanged = null) {
+  const card = document.getElementById('wizardSourceDetailsLocalCard');
+  const countBadge = document.getElementById('wizardSourceDetailsLocalCount');
+  const listEl = document.getElementById('wizardSourceDetailsLocalList');
+  const input = document.getElementById('inputDetailsImportLocalBundle');
+  const inspectBtn = document.getElementById('btnDetailsInspectLocalBundle');
+  const statusEl = document.getElementById('detailsLocalBundleStatus');
+  if (!card || !source) return;
+  card.classList.toggle('hidden', Boolean(source.isLocalBundle));
+  if (source.isLocalBundle) return;
+
+  const locals = typeof getLocalBundlesForSource === 'function' ? getLocalBundlesForSource(source.id) : [];
+  if (countBadge) countBadge.textContent = locals.length ? `${locals.length} loaded` : 'None';
+  if (listEl) {
+    listEl.replaceChildren();
+    locals.forEach(entry => {
+      const row = document.createElement('div');
+      row.className = 'source-local-override-item';
+      const meta = document.createElement('div');
+      meta.className = 'source-local-override-meta';
+      const title = document.createElement('strong');
+      title.textContent = entry.name || entry.fileName || entry.id;
+      const sub = document.createElement('small');
+      const shortSha = entry.sha256 ? ` · sha:${String(entry.sha256).slice(0, 8)}` : '';
+      const countText = entry.patchCount ? ` · ${entry.patchCount} patches` : '';
+      sub.textContent = `${entry.format === 'reseam' ? 'Reseam' : 'Morphe'} · ${entry.fileName || ''}${shortSha}${countText}`;
+      meta.append(title, sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'tag-local-row-actions';
+      if (entry.inspected === false && typeof inspectLocalBundleWithRuntime === 'function') {
+        const inspectRowBtn = document.createElement('button');
+        inspectRowBtn.type = 'button';
+        inspectRowBtn.className = 'btn-tag-inspect-local';
+        inspectRowBtn.textContent = 'Load patches';
+        inspectRowBtn.setAttribute('aria-label', `Load patch list for ${entry.name || entry.fileName}`);
+        inspectRowBtn.onclick = async () => {
+          inspectRowBtn.disabled = true;
+          inspectRowBtn.textContent = 'Loading…';
+          try {
+            const data = await inspectLocalBundleWithRuntime(entry.bundleUrl, true);
+            if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+              throw new Error(data.message || 'Could not read patch list from this bundle.');
+            }
+            attachLocalBundleToSource(source.id, {
+              ...entry,
+              format: data.format || entry.format,
+              publicKey: data.publicKey || entry.publicKey || '',
+              bundleVersion: data.bundleVersion || entry.bundleVersion || '',
+              inspected: true,
+              patches: data.patches
+            });
+            if (statusEl) statusEl.textContent = `Loaded ${data.patches.length} patches.`;
+            renderSourceDetailsLocalOverrides(source, onChanged);
+            if (typeof onChanged === 'function') onChanged();
+          } catch (err) {
+            if (statusEl) statusEl.textContent = err.message || 'Failed to inspect local bundle.';
+            inspectRowBtn.disabled = false;
+            inspectRowBtn.textContent = 'Load patches';
+          }
+        };
+        actions.appendChild(inspectRowBtn);
+      }
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'btn-tag-remove-local';
+      rmBtn.textContent = 'Remove';
+      rmBtn.setAttribute('aria-label', `Remove local bundle ${entry.name || entry.fileName}`);
+      rmBtn.onclick = async () => {
+        if (rmBtn.dataset.confirmDelete !== 'true') {
+          rmBtn.dataset.confirmDelete = 'true';
+          rmBtn.classList.add('is-confirming');
+          rmBtn.textContent = 'Tap again';
+          clearTimeout(Number(rmBtn.dataset.confirmTimer || 0));
+          rmBtn.dataset.confirmTimer = String(setTimeout(() => {
+            delete rmBtn.dataset.confirmDelete;
+            rmBtn.classList.remove('is-confirming');
+            rmBtn.textContent = 'Remove';
+          }, 4000));
+          return;
+        }
+        clearTimeout(Number(rmBtn.dataset.confirmTimer || 0));
+        if (typeof deletePerSourceLocalBundle === 'function') {
+          await deletePerSourceLocalBundle(source.id, entry.id);
+        }
+        renderSourceDetailsLocalOverrides(source, onChanged);
+        if (typeof onChanged === 'function') onChanged();
+      };
+      actions.appendChild(rmBtn);
+      row.append(meta, actions);
+      listEl.appendChild(row);
+    });
+  }
+
+  if (statusEl && !statusEl.dataset.keep) statusEl.textContent = '';
+  if (input) {
+    input.onchange = async event => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || typeof handlePerSourceLocalBundleImport !== 'function') return;
+      const labelEl = document.querySelector('#btnDetailsImportLocalBundle span');
+      if (statusEl) statusEl.dataset.keep = '1';
+      await handlePerSourceLocalBundleImport(source, file, {
+        statusEl,
+        buttonLabelEl: labelEl,
+        inspectBtn,
+        onAttached: () => {
+          renderSourceDetailsLocalOverrides(source, onChanged);
+          if (typeof onChanged === 'function') onChanged();
+        }
+      });
+      if (statusEl) delete statusEl.dataset.keep;
+    };
+  }
+  if (inspectBtn) {
+    inspectBtn.classList.add('hidden');
+    inspectBtn.onclick = async () => {
+      const bundleUrl = inspectBtn.dataset.bundleUrl || '';
+      const bundleId = inspectBtn.dataset.bundleId || '';
+      if (!bundleUrl || typeof inspectLocalBundleWithRuntime !== 'function') return;
+      const existing = locals.find(item => item.bundleUrl === bundleUrl || item.id === bundleId);
+      inspectBtn.disabled = true;
+      inspectBtn.textContent = 'Preparing runtime & reading patches…';
+      try {
+        const data = await inspectLocalBundleWithRuntime(bundleUrl, true);
+        if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+          throw new Error(data.message || 'Could not read patch list from this bundle.');
+        }
+        attachLocalBundleToSource(source.id, {
+          id: existing?.id || bundleId,
+          bundleUrl,
+          format: data.format || existing?.format,
+          name: existing?.name,
+          fileName: existing?.fileName,
+          size: existing?.size,
+          sha256: existing?.sha256,
+          publicKey: data.publicKey || existing?.publicKey || '',
+          bundleVersion: data.bundleVersion || existing?.bundleVersion || '',
+          inspected: true,
+          patches: data.patches
+        });
+        inspectBtn.classList.add('hidden');
+        if (statusEl) statusEl.textContent = `Loaded ${data.patches.length} patches.`;
+        renderSourceDetailsLocalOverrides(source, onChanged);
+        if (typeof onChanged === 'function') onChanged();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || 'Failed to inspect local bundle.';
+      } finally {
+        inspectBtn.disabled = false;
+        inspectBtn.textContent = 'Load patch list (prepare runtime)';
+      }
+    };
+  }
+}
+
 async function openWizardSourceDetails(source, returnFocus = null) {
   const modal = document.getElementById('modalWizardSourceDetails');
   if (!modal || !source) return;
@@ -19652,6 +20513,11 @@ async function openWizardSourceDetails(source, returnFocus = null) {
 
   list.replaceChildren();
   status.textContent = 'Loading releases and patch list…';
+  renderSourceDetailsLocalOverrides(source, () => {
+    if (typeof renderWizardSourcePickerList === 'function') renderWizardSourcePickerList();
+    if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+    if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+  });
   setSourceDetailsTab('summary');
   document.getElementById('btnSourceDetailsTabSummary').onclick = () => setSourceDetailsTab('summary');
   document.getElementById('btnSourceDetailsTabPatches').onclick = () => setSourceDetailsTab('patches');
@@ -19904,7 +20770,7 @@ function renderWizardActiveSource() {
   }
 
   const displayName = activeSrc.name || getSourceDisplayName(activeSrc.id);
-  const repoText = activeSrc.repository || (activeSrc.manifestUrl ? 'Manifest URL' : `${activeSrc.id}/patches`);
+  const repoText = activeSrc.repository || (activeSrc.isLocalBundle ? (activeSrc.fileName || 'Local bundle') : (activeSrc.manifestUrl ? 'Manifest URL' : `${activeSrc.id}/patches`));
 
   if (avatar) {
     avatar.textContent = activeSrc.avatarText || displayName.charAt(0).toUpperCase();
@@ -19999,8 +20865,9 @@ function renderWizardSourcePickerList() {
     const isCompatible = manifestCompatible && src.bundleStatus === 'ready';
     const isActive = src.id === wizardSourcePendingSelection;
     const isCustom = !src.isPreinstalled && !src.isDefault;
+    const localOverrideCount = typeof getLocalBundlesForSource === 'function' ? getLocalBundlesForSource(src.id).length : 0;
     const displayName = src.name || getSourceDisplayName(src.id);
-    const repoText = src.repository || src.manifestUrl || '';
+    const repoText = src.repository || (src.isLocalBundle ? (src.fileName || 'Local bundle') : (src.manifestUrl || ''));
     const sourcePatches = filterPatchesForApp(STATE.sourceManifestCache[src.id] || [], targetPkg);
     const descriptions = { 'anddea/revanced-patches': 'YouTube and YouTube Music patches with RVX customizations.', 'MorpheApp/morphe-patches': 'Patch bundle from the Morphe team.' };
     const sourceDescription = descriptions[src.repository] || String(src.description || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '').trim() || (sourcePatches.length ? `${sourcePatches.length} patches for ${STATE.currentApp?.name || 'this app'}` : 'Feature list follows source metadata');
@@ -20032,7 +20899,8 @@ function renderWizardSourcePickerList() {
         <span class="source-item-title-row">
           <span class="source-item-name">${escapeHtml(displayName)}</span>
           ${showCompatibilityTag ? `<span class="source-item-tag ${isCompatible ? 'tag-rec' : manifestCompatible ? 'tag-unverified' : isVerified ? 'tag-incompatible' : 'tag-unverified'}">${compatibilityLabel}</span>` : ''}
-          ${isCustom ? '<span class="source-item-tag tag-custom">Custom</span>' : ''}
+          ${isCustom ? `<span class="source-item-tag tag-custom">${src.isLocalBundle ? 'Local' : 'Custom'}</span>` : ''}
+          ${!src.isLocalBundle && localOverrideCount > 0 ? `<span class="source-item-tag tag-custom">${localOverrideCount === 1 ? 'Local override' : `${localOverrideCount} Local`}</span>` : ''}
         </span>
         <span class="source-item-description">${escapeHtml(sourceDescription)}</span>
         <span class="source-item-repo">${escapeHtml(repoText)}</span>
@@ -20079,6 +20947,7 @@ function renderWizardSourcePickerList() {
         }
         clearTimeout(Number(deleteButton.dataset.confirmTimer || 0));
         deleteCustomSource(src.id);
+        await cleanupOrphanedLocalBundlesOnDaemon();
         if (STATE.currentSource) await selectPatchSource(STATE.currentSource);
         renderWizardSourceStep();
       });
@@ -20145,6 +21014,8 @@ function bindWizardSourceToolbar() {
   const btnClose = document.getElementById('btnWizCloseAddSource');
   const btnCancel = document.getElementById('btnWizCancelAddSource');
   const btnSave = document.getElementById('btnWizSaveCustomSource');
+  const localInput = document.getElementById('inputWizImportLocalBundle');
+  const btnInspectLocal = document.getElementById('btnWizInspectLocalBundle');
   const btnReset = document.getElementById('btnWizResetSources');
   const btnConfirmReset = document.getElementById('btnWizConfirmResetSources');
   const btnCancelReset = document.getElementById('btnWizCancelResetSources');
@@ -20403,6 +21274,97 @@ function bindWizardSourceToolbar() {
     };
   }
 
+  if (localInput && !localInput.dataset.boundLocalBundle) {
+    localInput.dataset.boundLocalBundle = 'true';
+    localInput.addEventListener('change', async event => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      const status = document.getElementById('wizardAddSourceStatus');
+      const nameInput = document.getElementById('inputWizSourceName');
+      const btnLabel = document.querySelector('#btnWizImportLocalBundle span');
+      await handleLocalBundleImport(file, {
+        displayName: nameInput ? nameInput.value.trim() : '',
+        statusEl: status,
+        buttonLabelEl: btnLabel,
+        inspectBtn: btnInspectLocal,
+        onImported: added => {
+          if (nameInput) nameInput.value = '';
+          wizardSourcePickerFilter = 'all';
+          wizardSourceReleaseFilter = 'all';
+          wizardSourcePickerSearch = '';
+          const searchInput = document.getElementById('inputSearchWizardSource');
+          if (searchInput) searchInput.value = '';
+          document.querySelectorAll('.source-filter-pill').forEach(pill => {
+            const selected = pill.dataset.filter === 'all';
+            pill.classList.toggle('active', selected);
+            pill.setAttribute('aria-selected', String(selected));
+          });
+          document.querySelectorAll('.wizard-source-release-pill').forEach(pill => {
+            const selected = pill.dataset.releaseFilter === 'all';
+            pill.classList.toggle('active', selected);
+            pill.setAttribute('aria-selected', String(selected));
+          });
+          wizardSourcePendingSelection = added.id;
+          if (STATE.sourceManifestStatus[added.id]?.status === 'ready') {
+            resetWizardSourcePickerView();
+            renderWizardSourcePickerList();
+            setWizardSourcePendingSelection(added.id);
+            syncSourcesUi();
+            setText('wizardSourcePendingStatus', `Local bundle added · ${added.name}. Confirm to use it.`);
+          } else {
+            renderWizardSourcePickerList();
+            syncSourcesUi();
+          }
+        }
+      });
+    });
+  }
+
+  if (btnInspectLocal && !btnInspectLocal.dataset.boundLocalInspect) {
+    btnInspectLocal.dataset.boundLocalInspect = 'true';
+    btnInspectLocal.addEventListener('click', async () => {
+      const sourceId = btnInspectLocal.dataset.sourceId;
+      const sourceObj = STATE.sources.find(s => s.id === sourceId);
+      const status = document.getElementById('wizardAddSourceStatus');
+      if (!sourceObj?.bundleUrl) return;
+      btnInspectLocal.disabled = true;
+      btnInspectLocal.textContent = 'Preparing runtime & reading patches…';
+      if (status) status.textContent = 'Preparing engine runtime to inspect local bundle…';
+      try {
+        const data = await inspectLocalBundleWithRuntime(sourceObj.bundleUrl, true);
+        if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+          throw new Error(data.message || 'Could not read patch list from this bundle.');
+        }
+        addLocalBundleSource({
+          id: sourceObj.id.replace(/^local_/, ''),
+          bundleUrl: sourceObj.bundleUrl,
+          format: sourceObj.bundleFormat,
+          name: sourceObj.name,
+          fileName: sourceObj.fileName,
+          size: sourceObj.bundleSize,
+          sha256: sourceObj.sha256,
+          publicKey: data.publicKey || sourceObj.reseamPublicKey || '',
+          bundleVersion: data.bundleVersion || sourceObj.bundleVersion || '',
+          patches: data.patches,
+          message: data.message
+        });
+        btnInspectLocal.classList.add('hidden');
+        wizardSourcePendingSelection = sourceObj.id;
+        resetWizardSourcePickerView();
+        renderWizardSourcePickerList();
+        setWizardSourcePendingSelection(sourceObj.id);
+        syncSourcesUi();
+        setText('wizardSourcePendingStatus', `Local bundle ready · ${data.patches.length} patches found.`);
+      } catch (err) {
+        if (status) status.textContent = err.message || 'Failed to inspect local bundle.';
+      } finally {
+        btnInspectLocal.disabled = false;
+        btnInspectLocal.textContent = 'Load patch list (prepare runtime)';
+      }
+    });
+  }
+
   const confirmSelection = document.getElementById('btnConfirmWizardSource');
   if (confirmSelection) {
     confirmSelection.onclick = async () => {
@@ -20464,9 +21426,10 @@ function bindWizardSourceToolbar() {
     };
   }
   if (btnConfirmReset) {
-    btnConfirmReset.onclick = () => {
+    btnConfirmReset.onclick = async () => {
       pickerCard?.classList.remove('is-resetting');
       resetSourcesToDefault();
+      await cleanupOrphanedLocalBundlesOnDaemon();
       wizardSourcePendingSelection = null;
       wizardSourcePickerFilter = 'compatible';
       document.querySelectorAll('.source-filter-pill').forEach(pill => {
@@ -20518,14 +21481,18 @@ function renderStep2ChannelSection() {
     ? 'Select a source first'
     : !currentTag
       ? 'Select release channel'
-      : `Release · ${selectedTag}`;
+      : selectedRelease?.isLocalBundle
+        ? `Local · ${selectedRelease.name || selectedRelease.localBundleFileName || 'bundle'}`
+        : `Release · ${selectedTag}`;
   if (subtitle) {
     const activeEngine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(null, selectedRelease) : 'morphe';
     subtitle.textContent = !hasSource
       ? 'Channel is available after selecting a source'
       : !currentTag
         ? 'No channel selected yet'
-        : `${selectedRelease?.prerelease ? 'Pre-release' : 'Stable'} · ${activeEngine === 'reseam' ? 'Reseam' : 'Morphe'}${selectedDate ? ` · ${selectedDate}` : ''}`;
+        : selectedRelease?.isLocalBundle
+          ? `Local file · ${activeEngine === 'reseam' ? 'Reseam' : 'Morphe'}${selectedRelease.localBundleFileName ? ` · ${selectedRelease.localBundleFileName}` : ''}`
+          : `${selectedRelease?.prerelease ? 'Pre-release' : 'Stable'} · ${activeEngine === 'reseam' ? 'Reseam' : 'Morphe'}${selectedDate ? ` · ${selectedDate}` : ''}`;
   }
   if (badge) badge.classList.toggle('hidden', !isLatest);
   if (loadStatus) {
@@ -20577,6 +21544,84 @@ function bindPatchTagPickerModalEvents() {
   const iconToggleManual = document.getElementById('manualToggleIcon');
   const searchInput = document.getElementById('inputSearchPatchTag');
   const filterPills = modal?.querySelectorAll('.tag-filter-pill') || [];
+  const tagLocalInput = document.getElementById('inputTagImportLocalBundle');
+  const tagInspectBtn = document.getElementById('btnTagInspectLocalBundle');
+
+  if (tagLocalInput && !tagLocalInput.dataset.boundTagLocal) {
+    tagLocalInput.dataset.boundTagLocal = 'true';
+    tagLocalInput.addEventListener('change', async event => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      const activeSrc = STATE.sources.find(s => s.id === STATE.currentSource);
+      if (!activeSrc) return;
+      const statusEl = document.getElementById('tagLocalBundleStatus');
+      const labelEl = document.getElementById('labelTagImportLocalBundle');
+      await handlePerSourceLocalBundleImport(activeSrc, file, {
+        statusEl,
+        buttonLabelEl: labelEl,
+        inspectBtn: tagInspectBtn,
+        onAttached: (entry) => {
+          tagPickerFilter = 'all';
+          tagPickerSearch = '';
+          if (searchInput) searchInput.value = '';
+          filterPills.forEach(p => p.classList.toggle('active', p.dataset.filter === 'all'));
+          tagPickerPendingTag = entry.tag;
+          renderFilteredTagsList();
+          updatePendingReleaseAction(entry.tag);
+          renderWizardSourcePickerList();
+          if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+        }
+      });
+    });
+  }
+
+  if (tagInspectBtn && !tagInspectBtn.dataset.boundTagInspect) {
+    tagInspectBtn.dataset.boundTagInspect = 'true';
+    tagInspectBtn.addEventListener('click', async () => {
+      const sourceId = tagInspectBtn.dataset.sourceId || STATE.currentSource;
+      const bundleUrl = tagInspectBtn.dataset.bundleUrl || '';
+      const bundleId = tagInspectBtn.dataset.bundleId || '';
+      const statusEl = document.getElementById('tagLocalBundleStatus');
+      if (!sourceId || !bundleUrl) return;
+      const existing = typeof getLocalBundlesForSource === 'function'
+        ? getLocalBundlesForSource(sourceId).find(item => item.bundleUrl === bundleUrl || item.id === bundleId)
+        : null;
+      tagInspectBtn.disabled = true;
+      tagInspectBtn.textContent = 'Preparing runtime & reading patches…';
+      if (statusEl) statusEl.textContent = 'Preparing engine runtime to inspect local bundle…';
+      try {
+        const data = await inspectLocalBundleWithRuntime(bundleUrl, true);
+        if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+          throw new Error(data.message || 'Could not read patch list from this bundle.');
+        }
+        const entry = attachLocalBundleToSource(sourceId, {
+          id: existing?.id || bundleId,
+          bundleUrl,
+          format: data.format || existing?.format,
+          name: existing?.name,
+          fileName: existing?.fileName,
+          size: existing?.size,
+          sha256: existing?.sha256,
+          publicKey: data.publicKey || existing?.publicKey || '',
+          bundleVersion: data.bundleVersion || existing?.bundleVersion || '',
+          inspected: true,
+          patches: data.patches
+        });
+        tagInspectBtn.classList.add('hidden');
+        if (statusEl) statusEl.textContent = `Loaded ${entry.name} · ${data.patches.length} patches ready.`;
+        tagPickerPendingTag = entry.tag;
+        renderFilteredTagsList();
+        updatePendingReleaseAction(entry.tag);
+        renderWizardSourcePickerList();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || 'Failed to inspect local bundle.';
+      } finally {
+        tagInspectBtn.disabled = false;
+        tagInspectBtn.textContent = 'Load patch list (prepare runtime)';
+      }
+    });
+  }
 
   const returnToSource = () => {
     modal?.classList.add('hidden');
@@ -20620,15 +21665,30 @@ function bindPatchTagPickerModalEvents() {
       const release = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === tag);
       const isCached = typeof hasCachedSourceManifest === 'function' && hasCachedSourceManifest(activeSrc, tag);
       btnConfirmTag.disabled = true;
+      let ready = false;
       try {
-        if (isCached) {
-          await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
-        } else {
-          await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
-        }
+        ready = await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
         if (activeSrc && activeSrc.bundleStatus === 'missing') {
           if (typeof showRvxToast === 'function') {
             showRvxToast(`Release "${tag}" has no compatible patch bundle asset for ${activeSrc.name || activeSrc.id}. Pick a listed release.`);
+          }
+          return;
+        }
+        if (release?.isLocalBundle && !ready) {
+          const localUrl = release.assets?.[0]?.browser_download_url || '';
+          const tagLocalInspect = document.getElementById('btnTagInspectLocalBundle');
+          const tagLocalStatus = document.getElementById('tagLocalBundleStatus');
+          if (tagLocalInspect && localUrl) {
+            tagLocalInspect.dataset.sourceId = activeSrc?.id || '';
+            tagLocalInspect.dataset.bundleId = release.localBundleId || '';
+            tagLocalInspect.dataset.bundleUrl = localUrl;
+            tagLocalInspect.classList.remove('hidden');
+          }
+          if (tagLocalStatus) {
+            tagLocalStatus.textContent = 'Patch list not loaded yet. Tap "Load patch list (prepare runtime)" to inspect this local bundle.';
+          }
+          if (typeof showRvxToast === 'function') {
+            showRvxToast('Prepare runtime to inspect this local bundle before continuing.');
           }
           return;
         }
@@ -20680,12 +21740,16 @@ function renderFilteredTagsList() {
   const stableTag = (releases.find(release => !release.prerelease && !release.draft)?.tag_name) || '';
 
   const filtered = releases.filter(rel => {
-    const tagName = (rel.tag_name || rel.name || '').toLowerCase();
+    const isLocal = Boolean(rel.isLocalBundle);
+    const tagName = (rel.tag_name || rel.name || rel.localBundleFileName || '').toLowerCase();
     const isPre = !!rel.prerelease;
 
     if (tagPickerFilter === 'stable' && isPre) return false;
-    if (tagPickerFilter === 'pre' && !isPre) return false;
-    if (tagPickerSearch && !tagName.includes(tagPickerSearch)) return false;
+    if (tagPickerFilter === 'pre' && (isLocal || !isPre)) return false;
+    if (tagPickerSearch) {
+      const hay = `${tagName} ${String(rel.name || '').toLowerCase()} ${String(rel.localBundleFileName || '').toLowerCase()}`;
+      if (!hay.includes(tagPickerSearch)) return false;
+    }
     return true;
   });
 
@@ -20699,11 +21763,17 @@ function renderFilteredTagsList() {
 
   filtered.forEach(rel => {
     const tagName = rel.tag_name || rel.name;
+    const isLocal = Boolean(rel.isLocalBundle);
     const isPre = !!rel.prerelease;
     const isSelected = tagPickerPendingTag === tagName;
-    const isLatestRelease = Boolean(newestTag && tagName === newestTag);
+    const isLatestRelease = !isLocal && Boolean(newestTag && tagName === newestTag);
     const dateStr = rel.published_at ? formatCompactReleaseDate(rel.published_at) : '';
     const releaseEngine = typeof getReleaseEngineFormat === 'function' ? getReleaseEngineFormat(null, rel) : 'morphe';
+    const shortSha = rel.localBundleSha256 ? String(rel.localBundleSha256).slice(0, 8) : '';
+    const displayLabel = isLocal ? (rel.name || rel.localBundleFileName || tagName) : tagName;
+    const metaLine = isLocal
+      ? [rel.localBundleFileName, shortSha ? `sha:${shortSha}` : '', rel.localBundlePatchCount ? `${rel.localBundlePatchCount} patches` : ''].filter(Boolean).join(' · ')
+      : dateStr;
 
     const row = document.createElement('div');
     row.className = `tag-picker-item ${isSelected ? 'active' : ''}`;
@@ -20712,13 +21782,15 @@ function renderFilteredTagsList() {
     row.setAttribute('aria-checked', isSelected ? 'true' : 'false');
     row.tabIndex = 0;
 
-    const statusBadge = tagName === stableTag && isLatestRelease
-      ? '<span class="tag-simple-badge badge-latest">Latest</span>'
-      : tagName === stableTag
-        ? '<span class="tag-simple-badge badge-stable">Latest stable</span>'
-        : isLatestRelease
-          ? '<span class="tag-simple-badge badge-latest">Latest</span>'
-          : `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pre-release' : 'Stable'}</span>`;
+    const statusBadge = isLocal
+      ? '<span class="tag-simple-badge badge-latest">Local</span>'
+      : tagName === stableTag && isLatestRelease
+        ? '<span class="tag-simple-badge badge-latest">Latest</span>'
+        : tagName === stableTag
+          ? '<span class="tag-simple-badge badge-stable">Latest stable</span>'
+          : isLatestRelease
+            ? '<span class="tag-simple-badge badge-latest">Latest</span>'
+            : `<span class="tag-simple-badge ${isPre ? 'badge-pre' : 'badge-stable'}">${isPre ? 'Pre-release' : 'Stable'}</span>`;
 
     row.innerHTML = `
       <div class="tag-item-radio">
@@ -20726,16 +21798,23 @@ function renderFilteredTagsList() {
       </div>
       <div class="tag-item-info">
         <div class="tag-item-name-row">
-          <span class="tag-item-name">${escapeHtml(tagName)}</span>
+          <span class="tag-item-name">${escapeHtml(displayLabel)}</span>
           <span class="tag-simple-badge ${releaseEngine === 'reseam' ? 'badge-latest' : 'badge-stable'}">${releaseEngine === 'reseam' ? 'Reseam' : 'Morphe'}</span>
           ${statusBadge}
         </div>
-        ${dateStr ? `<span class="tag-item-date">${escapeHtml(dateStr)}</span>` : ''}
+        ${metaLine ? `<span class="tag-item-date">${escapeHtml(metaLine)}</span>` : ''}
       </div>
+      ${isLocal ? `
+      <div class="tag-local-row-actions">
+        ${rel.localBundleInspected === false ? '<button type="button" class="btn-tag-inspect-local" title="Prepare runtime and load patch list">Load patches</button>' : ''}
+        <button type="button" class="btn-tag-remove-local" title="Remove local bundle ${escapeHtml(displayLabel)}" aria-label="Remove local bundle ${escapeHtml(displayLabel)}">Remove</button>
+      </div>
+      ` : `
       <button type="button" class="btn-tag-changelog" title="Release notes for ${escapeHtml(tagName)}">
         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
         <span>Notes</span>
       </button>
+      `}
     `;
 
     row.addEventListener('keydown', event => {
@@ -20743,7 +21822,69 @@ function renderFilteredTagsList() {
       event.preventDefault();
       row.click();
     });
-    row.addEventListener('click', (e) => {
+    row.addEventListener('click', async (e) => {
+      const inspectRowBtn = e.target.closest('.btn-tag-inspect-local');
+      if (inspectRowBtn) {
+        e.stopPropagation();
+        const localUrl = rel.assets?.[0]?.browser_download_url || '';
+        const statusEl = document.getElementById('tagLocalBundleStatus');
+        if (!localUrl || !activeSrc?.id) return;
+        inspectRowBtn.disabled = true;
+        inspectRowBtn.textContent = 'Loading…';
+        try {
+          const data = await inspectLocalBundleWithRuntime(localUrl, true);
+          if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+            throw new Error(data.message || 'Could not read patch list from this bundle.');
+          }
+          const entry = attachLocalBundleToSource(activeSrc.id, {
+            id: rel.localBundleId,
+            bundleUrl: localUrl,
+            format: data.format || rel.localBundleFormat,
+            name: rel.name,
+            fileName: rel.localBundleFileName,
+            size: rel.assets?.[0]?.size || 0,
+            sha256: rel.localBundleSha256 || '',
+            publicKey: data.publicKey || rel.reseamPublicKey || '',
+            bundleVersion: data.bundleVersion || rel.bundleVersion || '',
+            inspected: true,
+            patches: data.patches
+          });
+          tagPickerPendingTag = entry.tag;
+          if (statusEl) statusEl.textContent = `Loaded ${entry.name} · ${data.patches.length} patches ready.`;
+          renderFilteredTagsList();
+          updatePendingReleaseAction(entry.tag);
+          renderWizardSourcePickerList();
+        } catch (err) {
+          if (statusEl) statusEl.textContent = err.message || 'Failed to inspect local bundle.';
+          inspectRowBtn.disabled = false;
+          inspectRowBtn.textContent = 'Load patches';
+        }
+        return;
+      }
+      const removeBtn = e.target.closest('.btn-tag-remove-local');
+      if (removeBtn) {
+        e.stopPropagation();
+        if (removeBtn.dataset.confirmDelete !== 'true') {
+          removeBtn.dataset.confirmDelete = 'true';
+          removeBtn.classList.add('is-confirming');
+          removeBtn.textContent = 'Tap again';
+          clearTimeout(Number(removeBtn.dataset.confirmTimer || 0));
+          removeBtn.dataset.confirmTimer = String(setTimeout(() => {
+            delete removeBtn.dataset.confirmDelete;
+            removeBtn.classList.remove('is-confirming');
+            removeBtn.textContent = 'Remove';
+          }, 4000));
+          return;
+        }
+        clearTimeout(Number(removeBtn.dataset.confirmTimer || 0));
+        await deletePerSourceLocalBundle(activeSrc?.id, rel.localBundleId);
+        if (tagPickerPendingTag === tagName) tagPickerPendingTag = '';
+        renderFilteredTagsList();
+        updatePendingReleaseAction(tagPickerPendingTag);
+        renderWizardSourcePickerList();
+        if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+        return;
+      }
       if (e.target.closest('.btn-tag-changelog')) {
         e.stopPropagation();
         showPatchNotesModal(tagName);
@@ -20779,6 +21920,18 @@ function openPatchTagPickerModal() {
   tagPickerPendingTag = STATE.patchTag || '';
   const sourceName = activeSrc.name || getSourceDisplayName(activeSrc.id);
   if (titleEl) titleEl.textContent = `Releases · ${sourceName}`;
+  const tagLocalBar = document.getElementById('tagLocalBundleBar');
+  const tagLocalStatus = document.getElementById('tagLocalBundleStatus');
+  const tagLocalInspect = document.getElementById('btnTagInspectLocalBundle');
+  const tagLocalLabel = document.getElementById('labelTagImportLocalBundle');
+  if (tagLocalBar) tagLocalBar.classList.toggle('hidden', Boolean(activeSrc.isLocalBundle));
+  if (tagLocalStatus) tagLocalStatus.textContent = '';
+  if (tagLocalInspect) tagLocalInspect.classList.add('hidden');
+  if (tagLocalLabel) tagLocalLabel.textContent = `Load local bundle for ${sourceName} (.mpp / .reseam)`;
+  if (typeof mergeLocalReleasesForSource === 'function' && !activeSrc.isLocalBundle) {
+    STATE.sourceReleases[activeSrc.id] = mergeLocalReleasesForSource(activeSrc.id, STATE.sourceReleases[activeSrc.id] || []);
+    STATE.patchReleases = STATE.sourceReleases[activeSrc.id].filter(rel => sourceReleaseBundleAsset(activeSrc, rel));
+  }
 
   tagPickerFilter = 'all';
   tagPickerSearch = '';
@@ -20809,8 +21962,10 @@ function openPatchTagPickerModal() {
   }
 
   const newestTag = (STATE.patchReleases || []).find(rel => !rel.draft)?.tag_name || '';
-  if (typeof prefetchSourceManifest === 'function' && (tagPickerPendingTag || newestTag)) {
-    prefetchSourceManifest(activeSrc, tagPickerPendingTag || newestTag);
+  const prefetchTag = tagPickerPendingTag || newestTag;
+  const prefetchRel = (STATE.patchReleases || []).find(rel => (rel.tag_name || rel.name) === prefetchTag);
+  if (typeof prefetchSourceManifest === 'function' && prefetchTag && !(prefetchRel?.isLocalBundle && prefetchRel.localBundleInspected === false)) {
+    prefetchSourceManifest(activeSrc, prefetchTag);
   }
 
   // Show cached releases immediately, then upgrade/sync in background without disrupting selection or scroll.
@@ -20824,7 +21979,10 @@ function openPatchTagPickerModal() {
     loadSourceReleaseList(activeSrc, false).then(fullReleases => {
       if (STATE.currentSource !== activeSrc.id || STATE.wizardStep !== 2 || modal?.classList.contains('hidden')) return;
       const bundleReleases = fullReleases.filter(release => sourceReleaseBundleAsset(activeSrc, release));
-      if (bundleReleases.length > 0) STATE.patchReleases = bundleReleases;
+      const mergedBundleReleases = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(activeSrc.id, bundleReleases)
+        : bundleReleases;
+      if (mergedBundleReleases.length > 0) STATE.patchReleases = mergedBundleReleases;
       if (subEl) {
         subEl.textContent = activeSrc.releaseMeta?.status === 'rate-limited'
           ? `${sourceName} · Cached data (temporary API limit)`
@@ -20832,8 +21990,10 @@ function openPatchTagPickerModal() {
       }
       renderFilteredTagsList();
       const topTag = (STATE.patchReleases || []).find(rel => !rel.draft)?.tag_name || '';
-      if (typeof prefetchSourceManifest === 'function' && (tagPickerPendingTag || topTag)) {
-        prefetchSourceManifest(activeSrc, tagPickerPendingTag || topTag);
+      const nextPrefetchTag = tagPickerPendingTag || topTag;
+      const nextPrefetchRel = (STATE.patchReleases || []).find(rel => (rel.tag_name || rel.name) === nextPrefetchTag);
+      if (typeof prefetchSourceManifest === 'function' && nextPrefetchTag && !(nextPrefetchRel?.isLocalBundle && nextPrefetchRel.localBundleInspected === false)) {
+        prefetchSourceManifest(activeSrc, nextPrefetchTag);
       }
     });
   }
@@ -20843,6 +22003,153 @@ function formatCompactReleaseDate(isoStr) {
   const date = new Date(isoStr);
   if (!isoStr || Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+}
+
+async function inspectLocalBundleWithRuntime(bundleUrl, ensureRuntime = false) {
+  if (!STATE.daemonOnline) {
+    throw new Error('Local bundle inspection requires the local device daemon.');
+  }
+  const res = await fetch(`${STATE.daemonUrl}/api/v1/sources/local-bundle/inspect`, {
+    method: 'POST',
+    headers: { ...daemonAuthHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bundleUrl, ensureRuntime: Boolean(ensureRuntime) })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function cleanupOrphanedLocalBundlesOnDaemon() {
+  if (typeof drainOrphanedLocalBundleUrls !== 'function') return;
+  const urls = drainOrphanedLocalBundleUrls();
+  if (!STATE.daemonOnline || !urls.length) return;
+  for (const bundleUrl of urls) {
+    try {
+      await fetch(`${STATE.daemonUrl}/api/v1/sources/local-bundle/delete`, {
+        method: 'POST',
+        headers: { ...daemonAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bundleUrl })
+      });
+    } catch (_) {}
+  }
+}
+
+async function deletePerSourceLocalBundle(sourceId, bundleId) {
+  const removed = typeof removeLocalBundleFromSource === 'function'
+    ? removeLocalBundleFromSource(sourceId, bundleId)
+    : null;
+  if (!removed) return null;
+  if (STATE.daemonOnline && removed.bundleUrl && (typeof isLocalBundleUrlReferenced !== 'function' || !isLocalBundleUrlReferenced(removed.bundleUrl))) {
+    try {
+      await fetch(`${STATE.daemonUrl}/api/v1/sources/local-bundle/delete`, {
+        method: 'POST',
+        headers: { ...daemonAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bundleUrl: removed.bundleUrl })
+      });
+    } catch (_) {}
+  }
+  if (typeof showRvxToast === 'function') showRvxToast(`Removed local bundle: ${removed.name}`);
+  return removed;
+}
+
+async function handlePerSourceLocalBundleImport(sourceObj, file, { statusEl = null, buttonLabelEl = null, inspectBtn = null, onAttached = null } = {}) {
+  const origLabel = buttonLabelEl ? buttonLabelEl.textContent : '';
+  const name = String(file?.name || '').toLowerCase();
+  if (!sourceObj?.id) return null;
+  if (!name.endsWith('.mpp') && !name.endsWith('.reseam')) {
+    if (statusEl) statusEl.textContent = 'Unsupported file. Select a .mpp or .reseam patch bundle.';
+    return null;
+  }
+  if (!STATE.daemonOnline) {
+    if (statusEl) statusEl.textContent = 'Start RVext Patcher on your Android device (local daemon offline) to load local bundles.';
+    return null;
+  }
+  try {
+    if (buttonLabelEl) buttonLabelEl.textContent = 'Importing bundle…';
+    if (statusEl) statusEl.textContent = `Validating ${file.name}…`;
+    if (inspectBtn) inspectBtn.classList.add('hidden');
+    const form = new FormData();
+    form.append('file', file, file.name);
+    const res = await fetch(`${STATE.daemonUrl}/api/v1/sources/import-bundle`, {
+      method: 'POST',
+      headers: daemonAuthHeaders(),
+      body: form
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const entry = attachLocalBundleToSource(sourceObj.id, data);
+    if (!entry) throw new Error('Could not attach local bundle to this source.');
+    if (data.inspected && Array.isArray(data.patches) && data.patches.length > 0) {
+      if (statusEl) statusEl.textContent = `Loaded ${entry.name} · ${data.patches.length} patches ready (SHA-256 verified).`;
+      if (inspectBtn) inspectBtn.classList.add('hidden');
+    } else {
+      if (statusEl) statusEl.textContent = data.message || `Saved ${entry.name}. Tap "Load patch list" to inspect patches.`;
+      if (inspectBtn) {
+        inspectBtn.dataset.sourceId = sourceObj.id;
+        inspectBtn.dataset.bundleId = entry.id;
+        inspectBtn.dataset.bundleUrl = entry.bundleUrl;
+        inspectBtn.classList.remove('hidden');
+      }
+    }
+    if (typeof onAttached === 'function') await onAttached(entry, data);
+    if (typeof showRvxToast === 'function') showRvxToast(`Loaded into ${sourceObj.name || sourceObj.id}: ${entry.name}`);
+    return entry;
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message || 'Failed to import local bundle.';
+    if (typeof showRvxToast === 'function') showRvxToast(err.message || 'Failed to import local bundle.');
+    return null;
+  } finally {
+    if (buttonLabelEl) buttonLabelEl.textContent = origLabel || 'Load local bundle (.mpp / .reseam)';
+  }
+}
+
+async function handleLocalBundleImport(file, { displayName = '', statusEl = null, buttonLabelEl = null, inspectBtn = null, onImported = null } = {}) {
+  const origLabel = buttonLabelEl ? buttonLabelEl.textContent : '';
+  const name = String(file?.name || '').toLowerCase();
+  if (!name.endsWith('.mpp') && !name.endsWith('.reseam')) {
+    if (statusEl) statusEl.textContent = 'Unsupported file. Select a .mpp or .reseam patch bundle.';
+    return null;
+  }
+  if (!STATE.daemonOnline) {
+    if (statusEl) statusEl.textContent = 'Start RVext Patcher on your Android device (local daemon offline) to import local bundles.';
+    return null;
+  }
+  try {
+    if (buttonLabelEl) buttonLabelEl.textContent = 'Importing bundle…';
+    if (statusEl) statusEl.textContent = `Validating ${file.name}…`;
+    if (inspectBtn) inspectBtn.classList.add('hidden');
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (displayName) form.append('name', displayName);
+    const res = await fetch(`${STATE.daemonUrl}/api/v1/sources/import-bundle`, {
+      method: 'POST',
+      headers: daemonAuthHeaders(),
+      body: form
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    const added = addLocalBundleSource(data);
+    if (!added) throw new Error('Could not register imported bundle.');
+    if (data.inspected && Array.isArray(data.patches) && data.patches.length > 0) {
+      if (statusEl) statusEl.textContent = `Imported ${added.name} · ${data.patches.length} patches loaded (SHA-256 verified).`;
+      if (inspectBtn) inspectBtn.classList.add('hidden');
+    } else {
+      if (statusEl) statusEl.textContent = data.message || `Saved ${added.name}. Tap "Load patch list" to inspect patches.`;
+      if (inspectBtn) {
+        inspectBtn.dataset.sourceId = added.id;
+        inspectBtn.classList.remove('hidden');
+      }
+    }
+    if (typeof onImported === 'function') await onImported(added, data);
+    if (typeof showRvxToast === 'function') showRvxToast(`Local bundle imported: ${added.name}`);
+    return added;
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message || 'Failed to import local bundle.';
+    if (typeof showRvxToast === 'function') showRvxToast(err.message || 'Failed to import local bundle.');
+    return null;
+  } finally {
+    if (buttonLabelEl) buttonLabelEl.textContent = origLabel || 'Pick local bundle (.mpp / .reseam)';
+  }
 }
 
 /* ==========================================================================
@@ -20894,6 +22201,7 @@ function resetWizardSelections() {
   STATE.forceRedownloadStock = false;
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
+    STATE.morpheEngineOptions.hideCompatDialog = false;
   }
 }
 
@@ -21169,6 +22477,7 @@ async function refreshWizardStep() {
     optionsByPatch: JSON.parse(JSON.stringify(STATE.selectedOptionsByPatch || {})),
     includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
     updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
+    hideCompatDialog: Boolean(STATE.morpheEngineOptions?.hideCompatDialog),
     targetMode: STATE.targetMode,
     allManifestPatches: STATE.allManifestPatches,
     patchList: STATE.patches,
@@ -21243,6 +22552,7 @@ async function refreshWizardStep() {
         if (STATE.morpheEngineOptions) {
           STATE.morpheEngineOptions.includeUpdateNotifier = snapshot.includeUpdateNotifier;
           STATE.morpheEngineOptions.updateNotifierTag = snapshot.updateNotifierTag || '';
+          STATE.morpheEngineOptions.hideCompatDialog = snapshot.hideCompatDialog;
         }
         STATE.targetMode = snapshot.targetMode;
       }
@@ -22415,7 +23725,8 @@ const DEFAULT_ENGINE_OPTIONS = {
   disablePurge: false,
   secondaryBundlePath: '',
   includeUpdateNotifier: false,
-  updateNotifierTag: ''
+  updateNotifierTag: '',
+  hideCompatDialog: false
 };
 
 function saveMorpheEngineOptions() {
@@ -22451,6 +23762,7 @@ function hasCustomEngineOptions(opts) {
   if (!isReseam && (o.bytecodeMode || 'STRIP_FAST') !== 'STRIP_FAST') return true;
   if (Boolean(o.continueOnError) || Boolean(o.force) || Boolean(o.disablePurge)) return true;
   if (STATE.targetMode === 'non-root' && Boolean(o.includeUpdateNotifier)) return true;
+  if (Boolean(o.hideCompatDialog)) return true;
   if (!isReseam && Boolean((o.secondaryBundlePath || '').trim())) return true;
   return false;
 }
@@ -22489,6 +23801,9 @@ function getMorpheEngineSummaryText() {
   if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
     const tag = String(opts.updateNotifierTag || '').trim();
     parts.push(tag ? `GitHub Update Notifier (${tag})` : 'GitHub Update Notifier');
+  }
+  if (opts.hideCompatDialog) {
+    parts.push('Hide compat dialog');
   }
 
   return parts.join(' • ');
@@ -22665,6 +23980,26 @@ function renderMorpheEnginePanel(container) {
         </div>
       </section>
       ` : ''}
+
+      <!-- 03C: ANDROID COMPATIBILITY DIALOG (Optional, Default Off) -->
+      <section class="engine-section" aria-labelledby="headingEngineCompatDialog">
+        <div class="engine-section-head">
+          <h4 id="headingEngineCompatDialog">Compatibility Dialog</h4>
+          <p class="engine-subtext">Optional manifest patch for newer target SDK apps on older Android versions.</p>
+        </div>
+        <div class="engine-group-card">
+          <div class="engine-list-row engine-toggle-row">
+            <label class="engine-row-copy engine-toggle-label" for="toggleEngineHideCompatDialog">
+              <div class="engine-radio-title-row">
+                <strong>Hide Android compatibility dialog</strong>
+                <span class="engine-inline-pill">Default Off</span>
+              </div>
+              <small>Caps <code>targetSdkVersion</code> and <code>compileSdkVersion</code> in <code>AndroidManifest.xml</code> to this device's API level (e.g. API 34 on Android 14) so newer APKs such as YouTube 21.51.370 do not trigger "This app isn't compatible with the latest version of Android". Most useful for non-root installs.</small>
+            </label>
+            <input type="checkbox" id="toggleEngineHideCompatDialog" class="engine-switch" ${opts.hideCompatDialog ? 'checked' : ''}>
+          </div>
+        </div>
+      </section>
 
       <!-- DEVELOPER & DEBUG OPTIONS (Collapsible) -->
       <section class="engine-section" aria-labelledby="headingEngineResilience">
@@ -22881,6 +24216,19 @@ function bindMorpheEngineEvents(container) {
       saveMorpheEngineOptions();
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       refreshEngineSummaryUi(container);
+    };
+  }
+
+  const toggleHideCompatDialog = document.getElementById('toggleEngineHideCompatDialog');
+  if (toggleHideCompatDialog) {
+    toggleHideCompatDialog.onchange = () => {
+      STATE.morpheEngineOptions.hideCompatDialog = toggleHideCompatDialog.checked;
+      saveMorpheEngineOptions();
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      refreshEngineSummaryUi(container);
+      notifyEngineToast(toggleHideCompatDialog.checked
+        ? 'Android compatibility dialog patch enabled for this build.'
+        : 'Android compatibility dialog patch disabled.');
     };
   }
 
@@ -23628,6 +24976,7 @@ function savePatchSelectionDraft() {
       activePreset: STATE.activePreset || '',
       includeUpdateNotifier: Boolean(STATE.morpheEngineOptions?.includeUpdateNotifier),
       updateNotifierTag: String(STATE.morpheEngineOptions?.updateNotifierTag || '').trim(),
+      hideCompatDialog: Boolean(STATE.morpheEngineOptions?.hideCompatDialog),
       updatedAt: Date.now()
     };
     const serialized = JSON.stringify(payload);
@@ -23673,6 +25022,9 @@ function restorePatchSelectionDraft(pkgName = STATE.currentApp?.packageName, sou
     }
     if (typeof draft.updateNotifierTag === 'string' && STATE.morpheEngineOptions) {
       STATE.morpheEngineOptions.updateNotifierTag = draft.updateNotifierTag.trim();
+    }
+    if (typeof draft.hideCompatDialog === 'boolean' && STATE.morpheEngineOptions) {
+      STATE.morpheEngineOptions.hideCompatDialog = draft.hideCompatDialog;
     }
     STATE.activePreset = '';
     if (typeof adjustMicrogForMode === 'function') adjustMicrogForMode(STATE.targetMode);
@@ -24164,7 +25516,8 @@ function applySavedAppConfig(config) {
       continueOnError: engine.executionPolicyVersion === 2 && engine.continueOnError === true,
       force: engine.executionPolicyVersion === 2 && engine.force === true,
       includeUpdateNotifier: engine.includeUpdateNotifier === true,
-      updateNotifierTag: typeof engine.updateNotifierTag === 'string' ? engine.updateNotifierTag.trim() : ''
+      updateNotifierTag: typeof engine.updateNotifierTag === 'string' ? engine.updateNotifierTag.trim() : '',
+      hideCompatDialog: engine.hideCompatDialog === true
     };
   }
   syncAllSummaries();
@@ -27073,9 +28426,34 @@ function initEventListeners() {
     }
   });
 
+  document.getElementById('inputImportLocalBundleSheet')?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const nameInput = document.getElementById('inputCustomSourceName');
+    const statusEl = document.getElementById('localBundleSheetStatus');
+    const labelEl = document.querySelector('#btnImportLocalBundleSheet span');
+    await handleLocalBundleImport(file, {
+      displayName: nameInput?.value.trim() || '',
+      statusEl,
+      buttonLabelEl: labelEl,
+      onImported: async added => {
+        if (nameInput) nameInput.value = '';
+        renderSourceCards();
+        await selectPatchSource(added.id);
+        if (STATE.sourceManifestStatus[added.id]?.status === 'ready') {
+          document.getElementById('addSourceFormContainer')?.classList.add('hidden');
+        }
+      }
+    });
+  });
+
   document.getElementById('btnResetSourcesDefault')?.addEventListener('click', async () => {
     if (confirm('Reset all patch sources back to default factory settings?')) {
       resetSourcesToDefault();
+      if (typeof cleanupOrphanedLocalBundlesOnDaemon === 'function') {
+        await cleanupOrphanedLocalBundlesOnDaemon();
+      }
       renderSourceCards();
       await selectPatchSource('anddea');
     }

@@ -38,12 +38,15 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import com.android.apksig.ApkSigner
+import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
+import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.interfaces.ECPrivateKey
+import java.security.spec.PKCS8EncodedKeySpec
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -221,6 +224,9 @@ class ReseamHostServer(private val appContext: Context) {
                     writer.flush()
                     executePatchRequest(String(bodyBytes, Charsets.UTF_8), writer)
                 }
+                method == "POST" && path == "/apk/resign" -> {
+                    handleResignApk(String(bodyBytes, Charsets.UTF_8), output)
+                }
                 else -> {
                     writeSimpleResponse(output, 404, "Not Found", "Unknown endpoint")
                 }
@@ -248,6 +254,10 @@ class ReseamHostServer(private val appContext: Context) {
             val splitPaths = jsonArrayToStrings(json.optJSONArray("splitPaths"))
             val bundlePaths = jsonArrayToStrings(json.optJSONArray("bundlePaths"))
             require(bundlePaths.isNotEmpty()) { "bundlePaths cannot be empty" }
+            val localBundleFileNames = jsonArrayToStrings(json.optJSONArray("localBundlePaths"))
+                .map { File(it).name.lowercase() }
+                .filter { it.isNotEmpty() }
+                .toSet()
 
             val trustKeys = jsonArrayToStrings(json.optJSONArray("trustKeys"))
             val requestedAbis = jsonArrayToStrings(json.optJSONArray("abis"))
@@ -323,6 +333,7 @@ class ReseamHostServer(private val appContext: Context) {
             val effectiveTrustKeys = resolveTofuTrustKeys(
                 bundles = inspectResponse.bundles,
                 requestedKeys = trustKeys,
+                localBundleFileNames = localBundleFileNames,
                 emit = ::emit,
             )
             for (meta in inspectResponse.patches) {
@@ -894,9 +905,107 @@ class ReseamHostServer(private val appContext: Context) {
         return null to null
     }
 
+    private fun loadSigningMaterialFromPk8Der(keyPath: String, certPath: String): ResolvedKeystoreMaterial {
+        val keyFile = File(keyPath)
+        val certFile = File(certPath)
+        require(keyFile.isFile && certFile.isFile) { "Signing key/cert files not found for re-signing." }
+        val keyBytes = keyFile.readBytes()
+        val certBytes = certFile.readBytes()
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(certBytes.inputStream()) as X509Certificate
+        val spec = PKCS8EncodedKeySpec(keyBytes)
+        val privKey = listOf("EC", "RSA").firstNotNullOfOrNull { alg ->
+            try {
+                KeyFactory.getInstance(alg).generatePrivate(spec)
+            } catch (_: Throwable) {
+                null
+            }
+        } ?: throw IllegalStateException("Unsupported PKCS#8 private key algorithm.")
+        return ResolvedKeystoreMaterial(
+            privateKey = privKey,
+            certificates = listOf(cert),
+            certSha256 = sha256Hex(cert.encoded),
+            subjectName = cert.subjectX500Principal.name,
+            sourceName = certFile.name,
+        )
+    }
+
+    private fun handleResignApk(rawJson: String, output: java.io.OutputStream) {
+        var stagedTarget: File? = null
+        try {
+            val json = JSONObject(rawJson)
+            val apkPath = json.getString("apkPath").trim()
+            val requestedOut = json.optString("outputPath", apkPath).trim().ifEmpty { apkPath }
+            val inputFile = File(apkPath)
+            require(inputFile.isFile) { "APK not found for re-signing: $apkPath" }
+
+            val isEphemeral = json.optBoolean("ephemeral", false)
+            val keystorePath = json.optString("keystorePath", "").trim()
+            val keystorePassword = json.optString("keystorePassword", "")
+            val keystoreAlias = json.optString("keystoreAlias", "").trim()
+            val keystoreEntryPassword = json.optString("keystoreEntryPassword", "")
+            val signingKeyPath = json.optString("signingKeyPath", "").trim()
+            val signingCertPath = json.optString("signingCertPath", "").trim()
+            if (isEphemeral && keystorePath.isEmpty() && signingKeyPath.isEmpty()) {
+                throw IllegalArgumentException(
+                    "Compatibility dialog patch cannot re-sign with Ephemeral keystore mode. Switch Keystore mode to Persistent, Custom, or Unsigned."
+                )
+            }
+
+            var lastMsg = ""
+            val emitInfo: (JSONObject) -> Unit = { obj ->
+                val m = obj.optString("message", "")
+                if (m.isNotEmpty()) lastMsg = m
+            }
+            val (identity, ksMaterial) = resolveSigningIdentity(
+                keystorePath = keystorePath,
+                keystorePassword = keystorePassword,
+                keystoreAlias = keystoreAlias,
+                keystoreEntryPassword = keystoreEntryPassword,
+                signingKeyPath = signingKeyPath,
+                signingCertPath = signingCertPath,
+                emit = emitInfo,
+            )
+            val material = ksMaterial ?: when (identity) {
+                is SigningIdentity.Files -> loadSigningMaterialFromPk8Der(identity.key, identity.cert)
+                else -> throw IllegalArgumentException("No signing keystore or identity available to re-sign patched APK.")
+            }
+
+            val targetPath = resolveWritableOutputPath(requestedOut)
+            val targetFile = File(targetPath)
+            if (targetFile.absolutePath != inputFile.absolutePath) {
+                stagedTarget = targetFile
+                inputFile.copyTo(targetFile, overwrite = true)
+            }
+            resignApkWithMaterial(targetFile, material, emitInfo)
+            stagedTarget = null
+            val ok = JSONObject()
+                .put("status", "ok")
+                .put("outputPath", targetFile.absolutePath)
+                .put("message", lastMsg.ifEmpty { "🔑 Re-signed compatibility-patched APK cleanly (v1/v2/v3)." })
+                .toString()
+            writeSimpleResponse(output, 200, "OK", ok, "application/json; charset=utf-8")
+        } catch (err: IllegalArgumentException) {
+            stagedTarget?.delete()
+            Log.w(TAG, "APK re-sign bad request: ${err.message}")
+            val body = JSONObject()
+                .put("error", err.message ?: err.javaClass.simpleName)
+                .toString()
+            writeSimpleResponse(output, 400, "Bad Request", body, "application/json; charset=utf-8")
+        } catch (err: Throwable) {
+            stagedTarget?.delete()
+            Log.e(TAG, "APK re-sign error", err)
+            val body = JSONObject()
+                .put("error", err.message ?: err.javaClass.simpleName)
+                .toString()
+            writeSimpleResponse(output, 500, "Internal Server Error", body, "application/json; charset=utf-8")
+        }
+    }
+
     private fun resolveTofuTrustKeys(
         bundles: List<app.reseam.sdk.BundleMetadata>,
         requestedKeys: List<String>,
+        localBundleFileNames: Set<String> = emptySet(),
         emit: (JSONObject) -> Unit,
     ): List<String> {
         val pinFile = File(appContext.filesDir, "reseam-trusted-keys.json")
@@ -919,7 +1028,12 @@ class ReseamHostServer(private val appContext: Context) {
                     "Reseam bundle '$label' key (${pubKey.take(12)}…) does not match the source's expected signing key."
                 )
             }
-            val pinId = label.trim().lowercase()
+            val isLocalBundle = File(bundle.fileName).name.lowercase() in localBundleFileNames
+            val pinId = if (isLocalBundle) {
+                "local:${File(bundle.fileName).name.lowercase()}"
+            } else {
+                label.trim().lowercase()
+            }
             val pinned = pins.optString(pinId, "").trim().lowercase()
             if (pinned.isEmpty()) {
                 pins.put(pinId, pubKey)

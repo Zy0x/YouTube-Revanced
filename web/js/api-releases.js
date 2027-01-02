@@ -99,8 +99,20 @@ function hydratePersistedSourceReleases() {
   let newestCheckedAt = 0;
   (STATE.sources || []).forEach(source => {
     if (!source?.id) return;
+    if (source.isLocalBundle && source.bundleUrl && typeof buildLocalBundleRelease === 'function') {
+      STATE.sourceReleases[source.id] = [buildLocalBundleRelease(source)];
+      source.releaseStatus = 'ready';
+      source.bundleStatus = 'ready';
+      return;
+    }
     const entry = releaseCache[source.id];
-    if (!entry || !Array.isArray(entry.releases) || entry.releases.length === 0) return;
+    if (!entry || !Array.isArray(entry.releases) || entry.releases.length === 0) {
+      if (typeof getLocalBundlesForSource === 'function' && getLocalBundlesForSource(source.id).length > 0) {
+        STATE.sourceReleases[source.id] = mergeLocalReleasesForSource(source.id, STATE.sourceReleases[source.id] || []);
+        source.bundleStatus = 'ready';
+      }
+      return;
+    }
     const sourceRepo = String(source.repository || '').toLowerCase();
     const cachedRepo = String(entry.repository || '').toLowerCase();
     if (cachedRepo && sourceRepo && cachedRepo !== sourceRepo) return;
@@ -111,7 +123,9 @@ function hydratePersistedSourceReleases() {
     );
     if (!merged.length) return;
 
-    STATE.sourceReleases[source.id] = merged;
+    STATE.sourceReleases[source.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(source.id, merged)
+      : merged;
     source.releaseStatus = entry.summaryOnly ? 'summary' : 'cached';
     mergeCatalogReleaseIntoHistory(source);
     sourceReleasePaging.set(source.id, {
@@ -177,16 +191,23 @@ function mergeCatalogReleaseIntoHistory(source) {
   if (!seed || seed.draft) return;
   const existing = Array.isArray(STATE.sourceReleases[source.id]) ? STATE.sourceReleases[source.id] : [];
   if (!existing.length || source.releaseStatus === 'catalog') {
-    STATE.sourceReleases[source.id] = [seed];
+    const merged = [seed];
+    STATE.sourceReleases[source.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(source.id, merged)
+      : merged;
     source.releaseStatus = 'catalog';
     return;
   }
   const seedTag = seed.tag_name || seed.name;
   if (!seedTag || existing.some(rel => (rel.tag_name || rel.name) === seedTag)) return;
+  const remoteOnly = existing.filter(rel => !rel?.isLocalBundle);
   const seedTime = new Date(seed.published_at || seed.created_at || 0).getTime() || 0;
-  const topTime = new Date(existing[0]?.published_at || existing[0]?.created_at || 0).getTime() || 0;
+  const topTime = new Date(remoteOnly[0]?.published_at || remoteOnly[0]?.created_at || 0).getTime() || 0;
   if (seedTime >= topTime) {
-    STATE.sourceReleases[source.id] = [seed, ...existing];
+    const merged = [seed, ...remoteOnly];
+    STATE.sourceReleases[source.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(source.id, merged)
+      : merged;
   }
 }
 
@@ -290,12 +311,25 @@ async function fetchReleasesViaGithubApi(repo, page = 1, validators = null) {
 
 async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly = false } = {}) {
   if (!sourceConfig?.id) return [];
+  if (sourceConfig.isLocalBundle && sourceConfig.bundleUrl && typeof buildLocalBundleRelease === 'function') {
+    const rels = [buildLocalBundleRelease(sourceConfig)];
+    STATE.sourceReleases[sourceConfig.id] = rels;
+    sourceConfig.releaseStatus = 'ready';
+    sourceConfig.bundleStatus = 'ready';
+    if (force) await loadSourceManifest(sourceConfig, true, 'local');
+    return rels;
+  }
   const needFullUpgrade = !summaryOnly && sourceConfig.releaseStatus === 'summary';
   if (!force && !needFullUpgrade
     && sourceConfig.releaseStatus !== 'catalog'
     && Object.prototype.hasOwnProperty.call(STATE.sourceReleases, sourceConfig.id)) {
     const lastChecked = sourceReleaseCheckedAt.get(sourceConfig.id) || 0;
-    if (Date.now() - lastChecked < RELEASE_PASSIVE_COOLDOWN_MS) return STATE.sourceReleases[sourceConfig.id];
+    if (Date.now() - lastChecked < RELEASE_PASSIVE_COOLDOWN_MS) {
+      if (typeof mergeLocalReleasesForSource === 'function') {
+        STATE.sourceReleases[sourceConfig.id] = mergeLocalReleasesForSource(sourceConfig.id, STATE.sourceReleases[sourceConfig.id]);
+      }
+      return STATE.sourceReleases[sourceConfig.id];
+    }
   }
   if (inFlightReleaseRequests.has(sourceConfig.id)) {
     return inFlightReleaseRequests.get(sourceConfig.id);
@@ -303,7 +337,9 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
   const releaseCache = readPersistedReleaseCache();
   const cached = releaseCache[sourceConfig.id];
   if (!force && cached?.fetchedAt && Date.now() - cached.fetchedAt < RELEASE_CACHE_TTL_MS && Array.isArray(cached.releases) && (summaryOnly || !cached.summaryOnly)) {
-    STATE.sourceReleases[sourceConfig.id] = cached.releases;
+    STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(sourceConfig.id, cached.releases)
+      : cached.releases;
     sourceConfig.releaseStatus = cached.summaryOnly ? 'summary' : 'cached';
     mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceReleasePaging.set(sourceConfig.id, {
@@ -371,11 +407,14 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
       const priorList = !summaryOnly && Array.isArray(STATE.sourceReleases[sourceConfig.id])
         ? STATE.sourceReleases[sourceConfig.id]
         : (!summaryOnly && Array.isArray(cached?.releases) ? cached.releases : []);
-      STATE.sourceReleases[sourceConfig.id] = notModifiedWithCache
+      const remoteMerged = notModifiedWithCache
         ? mergeSourceReleaseHistory(STATE.sourceReleases[sourceConfig.id], cached.releases)
         : summaryOnly
           ? bestResult.releases
           : mergeSourceReleaseHistory(bestResult.releases, priorList);
+      STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(sourceConfig.id, remoteMerged)
+        : remoteMerged;
       const resolvedSummary = notModifiedWithCache ? Boolean(cached?.summaryOnly && summaryOnly) : summaryOnly;
       sourceConfig.releaseStatus = bestResult.status === 'rate-limited' ? 'cached'
         : bestResult.status === 'cached' ? 'cached'
@@ -409,7 +448,7 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
           lastModified: bestResult.lastModified || cached?.lastModified || '',
           nextPage,
           hasMore,
-          releases: STATE.sourceReleases[sourceConfig.id]
+          releases: (STATE.sourceReleases[sourceConfig.id] || []).filter(rel => !rel?.isLocalBundle)
         };
         writePersistedReleaseCache(latestCache);
       }
@@ -418,7 +457,9 @@ async function loadSourceReleaseList(sourceConfig, force = false, { summaryOnly 
     const existingList = Array.isArray(STATE.sourceReleases[sourceConfig.id]) && STATE.sourceReleases[sourceConfig.id].length
       ? STATE.sourceReleases[sourceConfig.id]
       : (Array.isArray(cached?.releases) ? cached.releases : []);
-    STATE.sourceReleases[sourceConfig.id] = existingList;
+    STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+      ? mergeLocalReleasesForSource(sourceConfig.id, existingList)
+      : existingList;
     sourceConfig.releaseStatus = STATE.sourceReleases[sourceConfig.id].length ? 'cached' : 'error';
     mergeCatalogReleaseIntoHistory(sourceConfig);
     sourceConfig.releaseMeta = {
@@ -468,11 +509,13 @@ async function loadOlderSourceReleases(sourceConfig) {
 
     if (bestResult?.ok && Array.isArray(bestResult.releases)) {
       const before = Array.isArray(STATE.sourceReleases[sourceConfig.id]) ? STATE.sourceReleases[sourceConfig.id] : [];
-      const merged = mergeSourceReleaseHistory(before, bestResult.releases);
-      const added = Math.max(0, merged.length - before.length);
+      const mergedRemote = mergeSourceReleaseHistory(before.filter(rel => !rel?.isLocalBundle), bestResult.releases);
+      const added = Math.max(0, mergedRemote.length - before.filter(rel => !rel?.isLocalBundle).length);
       const hasMore = Boolean(bestResult.hasMore) && bestResult.releases.length > 0 && added > 0;
       const nextPage = targetPage + 1;
-      STATE.sourceReleases[sourceConfig.id] = merged;
+      STATE.sourceReleases[sourceConfig.id] = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(sourceConfig.id, mergedRemote)
+        : mergedRemote;
       sourceReleasePaging.set(sourceConfig.id, { nextPage, hasMore, loading: false, error: '' });
       const latestCache = readPersistedReleaseCache();
       const prevEntry = latestCache[sourceConfig.id] || {};
@@ -484,10 +527,10 @@ async function loadOlderSourceReleases(sourceConfig) {
         summaryOnly: false,
         nextPage,
         hasMore,
-        releases: merged
+        releases: mergedRemote
       };
       writePersistedReleaseCache(latestCache);
-      return { ok: true, added, hasMore, releases: merged };
+      return { ok: true, added, hasMore, releases: STATE.sourceReleases[sourceConfig.id] };
     }
 
     const errMsg = bestResult?.status === 'rate-limited'

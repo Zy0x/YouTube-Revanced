@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.2.32" rel="stylesheet"/>
+  <link href="style.css?v=2.2.33" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -640,7 +640,7 @@
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.32</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.33</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -680,6 +680,13 @@
        </select>
       </div>
       <div class="form-actions"><button class="morphe-pill-btn morphe-pill-sky btn-block" id="btnSaveCustomSource" type="button">Add and activate source</button></div>
+      <div class="local-bundle-divider"><span>or use a file on this device</span></div>
+      <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnImportLocalBundleSheet">
+       <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+       <span>Pick local bundle (.mpp / .reseam)</span>
+       <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputImportLocalBundleSheet" type="file"/>
+      </label>
+      <small class="local-bundle-status morphe-muted-hint" id="localBundleSheetStatus" role="status" aria-live="polite"></small>
      </div>
      <div aria-label="Select patch source" class="morphe-sources-list" id="sourceCardsGrid" role="radiogroup"> </div>
      <div class="morphe-source-card-active" id="activeSourceDetailsBox"> </div>
@@ -797,6 +804,16 @@
          <input autocomplete="url" class="morphe-input" id="inputWizSourceRepo" placeholder="owner/repo or patches-list.json URL" type="text"/>
          <small>The repository must provide supported releases and patch bundles to be selectable.</small>
         </div>
+        <div class="local-bundle-divider"><span>or use a file on this device</span></div>
+        <div class="form-group">
+         <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnWizImportLocalBundle">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <span>Pick local bundle (.mpp / .reseam)</span>
+          <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputWizImportLocalBundle" type="file"/>
+         </label>
+         <small>Import a downloaded .mpp or .reseam file directly from storage. Verified with SHA-256 before patching.</small>
+         <button class="morphe-pill-btn morphe-pill-sky btn-block hidden local-bundle-inspect-btn" id="btnWizInspectLocalBundle" type="button">Load patch list (prepare runtime)</button>
+        </div>
        </div>
        <p class="wizard-add-source-status" id="wizardAddSourceStatus" role="status" aria-live="polite"></p>
       </section>
@@ -821,6 +838,18 @@
      <div class="source-details-panel" id="wizardSourceDetailsSummaryPanel" role="tabpanel" aria-labelledby="btnSourceDetailsTabSummary">
       <div class="source-details-section hidden" id="wizardSourceDetailsDescWrap"><p class="source-details-desc" id="wizardSourceDetailsDesc"></p></div>
       <div class="source-details-compat-card" id="wizardSourceDetailsCompatCard"><div class="source-details-card-head"><strong id="wizardSourceDetailsCompatTitle">App compatibility</strong><span class="source-details-compat-pill" id="wizardSourceDetailsCompatPill">Checking…</span></div><p class="source-details-compat-note" id="wizardSourceDetailsCompatNote">Loading patch count and recommended APK versions…</p></div>
+      <div class="source-details-local-card" id="wizardSourceDetailsLocalCard">
+       <div class="source-details-card-head"><strong>Local patch bundle override</strong><span class="source-details-compat-pill" id="wizardSourceDetailsLocalCount">None</span></div>
+       <p class="source-details-compat-note">Load your own <code>.mpp</code> or <code>.reseam</code> build directly under this source without replacing upstream releases.</p>
+       <div class="source-local-override-list" id="wizardSourceDetailsLocalList"></div>
+       <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnDetailsImportLocalBundle">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        <span>Load local bundle (.mpp / .reseam)</span>
+        <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputDetailsImportLocalBundle" type="file"/>
+       </label>
+       <button class="morphe-pill-btn morphe-pill-sky btn-block hidden local-bundle-inspect-btn" id="btnDetailsInspectLocalBundle" type="button">Load patch list (prepare runtime)</button>
+       <small class="morphe-muted-hint local-bundle-status" id="detailsLocalBundleStatus" role="status" aria-live="polite"></small>
+      </div>
       <div class="source-details-section"><div class="source-details-section-head"><span>Release Status</span><small>Tap a card to view its version notes</small></div><div class="source-details-release-grid" id="wizardSourceDetailsReleaseGrid"><button class="source-details-release-card" data-channel="stable" id="btnDetailsChannelStable" type="button"><div class="source-details-release-top"><span>Latest stable</span><span class="source-details-ch-badge is-stable">Stable</span></div><strong id="wizardSourceDetailsStableTag">—</strong><small id="wizardSourceDetailsStableDate">Loading…</small></button><button class="source-details-release-card" data-channel="dev" id="btnDetailsChannelDev" type="button"><div class="source-details-release-top"><span>Pre-release / Dev</span><span class="source-details-ch-badge is-dev">Dev</span></div><strong id="wizardSourceDetailsDevTag">—</strong><small id="wizardSourceDetailsDevDate">Loading…</small></button></div></div>
       <div class="source-details-section"><div class="source-details-section-head"><div class="source-details-notes-title"><span>Release Notes</span><span class="source-details-notes-badge" id="wizardSourceDetailsNotesBadge">—</span></div><div class="source-details-notes-switch" role="group" aria-label="Select release notes channel"><button class="source-details-notes-btn active" data-channel="stable" id="btnDetailsNotesStable" type="button">Stable</button><button class="source-details-notes-btn" data-channel="dev" id="btnDetailsNotesDev" type="button">Dev</button></div></div><div class="source-details-notes-card"><div class="source-details-notes-meta" id="wizardSourceDetailsNotesMeta">Loading release notes…</div><div class="source-details-notes-body" id="wizardSourceDetailsNotesBody"></div><button class="source-details-notes-expand hidden" id="btnToggleDetailsNotes" type="button">Show full notes</button></div></div>
       <div class="source-details-quick-actions"><button class="source-details-action-btn" id="btnCopyWizardSourceUrl" type="button">Copy slug / URL</button><a class="source-details-action-btn is-primary hidden" id="linkWizardSourceReleases" rel="noopener noreferrer" target="_blank">Open GitHub Releases ↗</a></div>
@@ -842,6 +871,15 @@
      </div>
     </div>
     <div class="modal-body tags-overlay-body">
+     <div class="tag-local-bundle-bar" id="tagLocalBundleBar">
+      <label class="morphe-pill-btn morphe-pill-outline btn-block local-bundle-picker-btn" id="btnTagImportLocalBundle">
+       <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+       <span id="labelTagImportLocalBundle">Load local bundle (.mpp / .reseam)</span>
+       <input accept=".mpp,.reseam,application/octet-stream,application/zip" hidden="" id="inputTagImportLocalBundle" type="file"/>
+      </label>
+      <button class="morphe-pill-btn morphe-pill-sky btn-block hidden local-bundle-inspect-btn" id="btnTagInspectLocalBundle" type="button">Load patch list (prepare runtime)</button>
+      <small class="morphe-muted-hint local-bundle-status" id="tagLocalBundleStatus" role="status" aria-live="polite"></small>
+     </div>
      <div class="wizard-apps-stage"><div class="modal-tags-scroll-list wizard-release-scroll-body" id="modalTagsScrollBody"><div class="tag-search-field" id="wizardReleaseSearchAnchor"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg><input autocomplete="off" class="tag-search-input" id="inputSearchPatchTag" placeholder="Search version (e.g. 5.14)…" type="search"/><button aria-label="Clear search" class="wizard-search-clear-btn" hidden="" id="btnClearPatchTagSearch" title="Clear search" type="button">×</button></div><div aria-label="Release Version List" class="wizard-releases-list-grid" id="modalTagsList" role="radiogroup"> </div></div><button aria-hidden="true" aria-label="Back to top of release list" class="wizard-back-to-top-fab" id="btnWizardReleasesBackToTop" tabindex="-1" title="Back to top" type="button"><svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24" width="20"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button></div>
      <div class="tag-manual-accordion">
       <button class="tag-manual-toggle-btn" id="btnToggleManualTag" type="button"><span>Have a manual commit/tag? Enter it here</span> <span class="manual-toggle-arrow" id="manualToggleIcon">▾</span></button>
@@ -1073,61 +1111,61 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.2.32">
+  <script src="js/runtime.js?v=2.2.33">
   </script>
-  <script src="js/state.js?v=2.2.32">
+  <script src="js/state.js?v=2.2.33">
   </script>
-  <script src="js/ui-model.js?v=2.2.32">
+  <script src="js/ui-model.js?v=2.2.33">
   </script>
-  <script src="js/artifact-store.js?v=2.2.32">
+  <script src="js/artifact-store.js?v=2.2.33">
   </script>
-  <script src="js/local-engine.js?v=2.2.32">
+  <script src="js/local-engine.js?v=2.2.33">
   </script>
-  <script src="js/api-registry.js?v=2.2.32">
+  <script src="js/api-registry.js?v=2.2.33">
   </script>
-  <script src="js/api-releases.js?v=2.2.32">
+  <script src="js/api-releases.js?v=2.2.33">
   </script>
-  <script src="js/api.js?v=2.2.32">
+  <script src="js/api.js?v=2.2.33">
   </script>
-  <script src="js/ui-patch-options.js?v=2.2.32">
+  <script src="js/ui-patch-options.js?v=2.2.33">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.2.32">
+  <script src="js/ui-storage-consent.js?v=2.2.33">
   </script>
-  <script src="js/ui-morphe.js?v=2.2.32">
+  <script src="js/ui-morphe.js?v=2.2.33">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.2.32">
+  <script src="js/ui-wizard-apps.js?v=2.2.33">
   </script>
-  <script src="js/ui-source-details.js?v=2.2.32">
+  <script src="js/ui-source-details.js?v=2.2.33">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.2.32">
+  <script src="js/ui-wizard-sources.js?v=2.2.33">
   </script>
-  <script src="js/ui-wizard.js?v=2.2.32">
+  <script src="js/ui-wizard.js?v=2.2.33">
   </script>
-  <script src="js/ui-microg.js?v=2.2.32">
+  <script src="js/ui-microg.js?v=2.2.33">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.2.32">
+  <script src="js/ui-morphe-engine.js?v=2.2.33">
   </script>
-  <script src="js/ui-module-maker.js?v=2.2.32">
+  <script src="js/ui-module-maker.js?v=2.2.33">
   </script>
-  <script src="js/ui-preset.js?v=2.2.32">
+  <script src="js/ui-preset.js?v=2.2.33">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.2.32">
+  <script src="js/ui-smart-recovery.js?v=2.2.33">
   </script>
-  <script src="js/ui-dashboard.js?v=2.2.32">
+  <script src="js/ui-dashboard.js?v=2.2.33">
   </script>
-  <script src="js/ui-tui.js?v=2.2.32">
+  <script src="js/ui-tui.js?v=2.2.33">
   </script>
-  <script src="js/ui-navigation.js?v=2.2.32">
+  <script src="js/ui-navigation.js?v=2.2.33">
   </script>
-  <script src="js/ui-workflow.js?v=2.2.32">
+  <script src="js/ui-workflow.js?v=2.2.33">
   </script>
-  <script src="js/ui-dependencies.js?v=2.2.32">
+  <script src="js/ui-dependencies.js?v=2.2.33">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.2.32">
+  <script src="js/ui-wizard-flow.js?v=2.2.33">
   </script>
-  <script src="js/ui-theme.js?v=2.2.32">
+  <script src="js/ui-theme.js?v=2.2.33">
   </script>
-  <script src="app.js?v=2.2.32">
+  <script src="app.js?v=2.2.33">
   </script>
  </body>
 </html>

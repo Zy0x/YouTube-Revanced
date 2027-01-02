@@ -262,6 +262,14 @@ async function syncReleaseChannelSelection(tagVal, preRelease = null) {
 
 async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionToken = null) {
   if (!sourceConfig) return;
+  if (sourceConfig.isLocalBundle && sourceConfig.bundleUrl && typeof buildLocalBundleRelease === 'function') {
+    const localReleases = [buildLocalBundleRelease(sourceConfig)];
+    STATE.sourceReleases[sourceConfig.id] = localReleases;
+    sourceConfig.releaseStatus = 'ready';
+    sourceConfig.bundleStatus = 'ready';
+    applySourceReleaseOptions(sourceConfig, localReleases, refreshAppUi);
+    return true;
+  }
   const repo = sourceConfig.repository || '';
   const select = document.getElementById('selectPatchRelease');
   const hint = document.getElementById('patchReleaseHint');
@@ -272,7 +280,10 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
       const releases = await loadSourceReleaseList(sourceConfig);
       if (selectionToken !== null
         && (selectionToken !== STATE.channelLoadToken || STATE.currentSource !== sourceConfig.id)) return false;
-      const bundleReleases = releases.filter(release => sourceReleaseBundleAsset(sourceConfig, release));
+      const mergedReleases = typeof mergeLocalReleasesForSource === 'function'
+        ? mergeLocalReleasesForSource(sourceConfig.id, releases)
+        : releases;
+      const bundleReleases = mergedReleases.filter(release => sourceReleaseBundleAsset(sourceConfig, release));
       if (bundleReleases.length > 0) {
         applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi);
         return true;
@@ -282,6 +293,13 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
 
   if (selectionToken !== null
     && (selectionToken !== STATE.channelLoadToken || STATE.currentSource !== sourceConfig.id)) return false;
+  const fallbackLocals = typeof mergeLocalReleasesForSource === 'function'
+    ? mergeLocalReleasesForSource(sourceConfig.id, []).filter(release => sourceReleaseBundleAsset(sourceConfig, release))
+    : [];
+  if (fallbackLocals.length > 0) {
+    applySourceReleaseOptions(sourceConfig, fallbackLocals, refreshAppUi);
+    return true;
+  }
   STATE.patchReleases = [];
 
   if (select) {
@@ -574,6 +592,7 @@ function selectApp(pkgId, { renderLegacy = true } = {}) {
   STATE.selectedPatches.clear();
   if (STATE.morpheEngineOptions) {
     STATE.morpheEngineOptions.includeUpdateNotifier = false;
+    STATE.morpheEngineOptions.hideCompatDialog = false;
   }
   // Do not pre-seed patch defaults into flat STATE.selectedOptions: different patches
   // can share the same option key (e.g. `iconType`) with incompatible values.

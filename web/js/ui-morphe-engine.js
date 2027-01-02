@@ -23,7 +23,8 @@ const DEFAULT_ENGINE_OPTIONS = {
   disablePurge: false,
   secondaryBundlePath: '',
   includeUpdateNotifier: false,
-  updateNotifierTag: ''
+  updateNotifierTag: '',
+  hideCompatDialog: false
 };
 
 function saveMorpheEngineOptions() {
@@ -59,6 +60,7 @@ function hasCustomEngineOptions(opts) {
   if (!isReseam && (o.bytecodeMode || 'STRIP_FAST') !== 'STRIP_FAST') return true;
   if (Boolean(o.continueOnError) || Boolean(o.force) || Boolean(o.disablePurge)) return true;
   if (STATE.targetMode === 'non-root' && Boolean(o.includeUpdateNotifier)) return true;
+  if (Boolean(o.hideCompatDialog)) return true;
   if (!isReseam && Boolean((o.secondaryBundlePath || '').trim())) return true;
   return false;
 }
@@ -97,6 +99,9 @@ function getMorpheEngineSummaryText() {
   if (STATE.targetMode === 'non-root' && opts.includeUpdateNotifier) {
     const tag = String(opts.updateNotifierTag || '').trim();
     parts.push(tag ? `GitHub Update Notifier (${tag})` : 'GitHub Update Notifier');
+  }
+  if (opts.hideCompatDialog) {
+    parts.push('Hide compat dialog');
   }
 
   return parts.join(' • ');
@@ -273,6 +278,26 @@ function renderMorpheEnginePanel(container) {
         </div>
       </section>
       ` : ''}
+
+      <!-- 03C: ANDROID COMPATIBILITY DIALOG (Optional, Default Off) -->
+      <section class="engine-section" aria-labelledby="headingEngineCompatDialog">
+        <div class="engine-section-head">
+          <h4 id="headingEngineCompatDialog">Compatibility Dialog</h4>
+          <p class="engine-subtext">Optional manifest patch for newer target SDK apps on older Android versions.</p>
+        </div>
+        <div class="engine-group-card">
+          <div class="engine-list-row engine-toggle-row">
+            <label class="engine-row-copy engine-toggle-label" for="toggleEngineHideCompatDialog">
+              <div class="engine-radio-title-row">
+                <strong>Hide Android compatibility dialog</strong>
+                <span class="engine-inline-pill">Default Off</span>
+              </div>
+              <small>Caps <code>targetSdkVersion</code> and <code>compileSdkVersion</code> in <code>AndroidManifest.xml</code> to this device's API level (e.g. API 34 on Android 14) so newer APKs such as YouTube 21.51.370 do not trigger "This app isn't compatible with the latest version of Android". Most useful for non-root installs.</small>
+            </label>
+            <input type="checkbox" id="toggleEngineHideCompatDialog" class="engine-switch" ${opts.hideCompatDialog ? 'checked' : ''}>
+          </div>
+        </div>
+      </section>
 
       <!-- DEVELOPER & DEBUG OPTIONS (Collapsible) -->
       <section class="engine-section" aria-labelledby="headingEngineResilience">
@@ -489,6 +514,19 @@ function bindMorpheEngineEvents(container) {
       saveMorpheEngineOptions();
       if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
       refreshEngineSummaryUi(container);
+    };
+  }
+
+  const toggleHideCompatDialog = document.getElementById('toggleEngineHideCompatDialog');
+  if (toggleHideCompatDialog) {
+    toggleHideCompatDialog.onchange = () => {
+      STATE.morpheEngineOptions.hideCompatDialog = toggleHideCompatDialog.checked;
+      saveMorpheEngineOptions();
+      if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
+      refreshEngineSummaryUi(container);
+      notifyEngineToast(toggleHideCompatDialog.checked
+        ? 'Android compatibility dialog patch enabled for this build.'
+        : 'Android compatibility dialog patch disabled.');
     };
   }
 

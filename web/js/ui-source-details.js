@@ -444,6 +444,162 @@ function renderSourceDetailsChannelNotes(channel, stableRelease, devRelease) {
   }
 }
 
+function renderSourceDetailsLocalOverrides(source, onChanged = null) {
+  const card = document.getElementById('wizardSourceDetailsLocalCard');
+  const countBadge = document.getElementById('wizardSourceDetailsLocalCount');
+  const listEl = document.getElementById('wizardSourceDetailsLocalList');
+  const input = document.getElementById('inputDetailsImportLocalBundle');
+  const inspectBtn = document.getElementById('btnDetailsInspectLocalBundle');
+  const statusEl = document.getElementById('detailsLocalBundleStatus');
+  if (!card || !source) return;
+  card.classList.toggle('hidden', Boolean(source.isLocalBundle));
+  if (source.isLocalBundle) return;
+
+  const locals = typeof getLocalBundlesForSource === 'function' ? getLocalBundlesForSource(source.id) : [];
+  if (countBadge) countBadge.textContent = locals.length ? `${locals.length} loaded` : 'None';
+  if (listEl) {
+    listEl.replaceChildren();
+    locals.forEach(entry => {
+      const row = document.createElement('div');
+      row.className = 'source-local-override-item';
+      const meta = document.createElement('div');
+      meta.className = 'source-local-override-meta';
+      const title = document.createElement('strong');
+      title.textContent = entry.name || entry.fileName || entry.id;
+      const sub = document.createElement('small');
+      const shortSha = entry.sha256 ? ` · sha:${String(entry.sha256).slice(0, 8)}` : '';
+      const countText = entry.patchCount ? ` · ${entry.patchCount} patches` : '';
+      sub.textContent = `${entry.format === 'reseam' ? 'Reseam' : 'Morphe'} · ${entry.fileName || ''}${shortSha}${countText}`;
+      meta.append(title, sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'tag-local-row-actions';
+      if (entry.inspected === false && typeof inspectLocalBundleWithRuntime === 'function') {
+        const inspectRowBtn = document.createElement('button');
+        inspectRowBtn.type = 'button';
+        inspectRowBtn.className = 'btn-tag-inspect-local';
+        inspectRowBtn.textContent = 'Load patches';
+        inspectRowBtn.setAttribute('aria-label', `Load patch list for ${entry.name || entry.fileName}`);
+        inspectRowBtn.onclick = async () => {
+          inspectRowBtn.disabled = true;
+          inspectRowBtn.textContent = 'Loading…';
+          try {
+            const data = await inspectLocalBundleWithRuntime(entry.bundleUrl, true);
+            if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+              throw new Error(data.message || 'Could not read patch list from this bundle.');
+            }
+            attachLocalBundleToSource(source.id, {
+              ...entry,
+              format: data.format || entry.format,
+              publicKey: data.publicKey || entry.publicKey || '',
+              bundleVersion: data.bundleVersion || entry.bundleVersion || '',
+              inspected: true,
+              patches: data.patches
+            });
+            if (statusEl) statusEl.textContent = `Loaded ${data.patches.length} patches.`;
+            renderSourceDetailsLocalOverrides(source, onChanged);
+            if (typeof onChanged === 'function') onChanged();
+          } catch (err) {
+            if (statusEl) statusEl.textContent = err.message || 'Failed to inspect local bundle.';
+            inspectRowBtn.disabled = false;
+            inspectRowBtn.textContent = 'Load patches';
+          }
+        };
+        actions.appendChild(inspectRowBtn);
+      }
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'btn-tag-remove-local';
+      rmBtn.textContent = 'Remove';
+      rmBtn.setAttribute('aria-label', `Remove local bundle ${entry.name || entry.fileName}`);
+      rmBtn.onclick = async () => {
+        if (rmBtn.dataset.confirmDelete !== 'true') {
+          rmBtn.dataset.confirmDelete = 'true';
+          rmBtn.classList.add('is-confirming');
+          rmBtn.textContent = 'Tap again';
+          clearTimeout(Number(rmBtn.dataset.confirmTimer || 0));
+          rmBtn.dataset.confirmTimer = String(setTimeout(() => {
+            delete rmBtn.dataset.confirmDelete;
+            rmBtn.classList.remove('is-confirming');
+            rmBtn.textContent = 'Remove';
+          }, 4000));
+          return;
+        }
+        clearTimeout(Number(rmBtn.dataset.confirmTimer || 0));
+        if (typeof deletePerSourceLocalBundle === 'function') {
+          await deletePerSourceLocalBundle(source.id, entry.id);
+        }
+        renderSourceDetailsLocalOverrides(source, onChanged);
+        if (typeof onChanged === 'function') onChanged();
+      };
+      actions.appendChild(rmBtn);
+      row.append(meta, actions);
+      listEl.appendChild(row);
+    });
+  }
+
+  if (statusEl && !statusEl.dataset.keep) statusEl.textContent = '';
+  if (input) {
+    input.onchange = async event => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || typeof handlePerSourceLocalBundleImport !== 'function') return;
+      const labelEl = document.querySelector('#btnDetailsImportLocalBundle span');
+      if (statusEl) statusEl.dataset.keep = '1';
+      await handlePerSourceLocalBundleImport(source, file, {
+        statusEl,
+        buttonLabelEl: labelEl,
+        inspectBtn,
+        onAttached: () => {
+          renderSourceDetailsLocalOverrides(source, onChanged);
+          if (typeof onChanged === 'function') onChanged();
+        }
+      });
+      if (statusEl) delete statusEl.dataset.keep;
+    };
+  }
+  if (inspectBtn) {
+    inspectBtn.classList.add('hidden');
+    inspectBtn.onclick = async () => {
+      const bundleUrl = inspectBtn.dataset.bundleUrl || '';
+      const bundleId = inspectBtn.dataset.bundleId || '';
+      if (!bundleUrl || typeof inspectLocalBundleWithRuntime !== 'function') return;
+      const existing = locals.find(item => item.bundleUrl === bundleUrl || item.id === bundleId);
+      inspectBtn.disabled = true;
+      inspectBtn.textContent = 'Preparing runtime & reading patches…';
+      try {
+        const data = await inspectLocalBundleWithRuntime(bundleUrl, true);
+        if (!data.inspected || !Array.isArray(data.patches) || !data.patches.length) {
+          throw new Error(data.message || 'Could not read patch list from this bundle.');
+        }
+        attachLocalBundleToSource(source.id, {
+          id: existing?.id || bundleId,
+          bundleUrl,
+          format: data.format || existing?.format,
+          name: existing?.name,
+          fileName: existing?.fileName,
+          size: existing?.size,
+          sha256: existing?.sha256,
+          publicKey: data.publicKey || existing?.publicKey || '',
+          bundleVersion: data.bundleVersion || existing?.bundleVersion || '',
+          inspected: true,
+          patches: data.patches
+        });
+        inspectBtn.classList.add('hidden');
+        if (statusEl) statusEl.textContent = `Loaded ${data.patches.length} patches.`;
+        renderSourceDetailsLocalOverrides(source, onChanged);
+        if (typeof onChanged === 'function') onChanged();
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || 'Failed to inspect local bundle.';
+      } finally {
+        inspectBtn.disabled = false;
+        inspectBtn.textContent = 'Load patch list (prepare runtime)';
+      }
+    };
+  }
+}
+
 async function openWizardSourceDetails(source, returnFocus = null) {
   const modal = document.getElementById('modalWizardSourceDetails');
   if (!modal || !source) return;
@@ -527,6 +683,11 @@ async function openWizardSourceDetails(source, returnFocus = null) {
 
   list.replaceChildren();
   status.textContent = 'Loading releases and patch list…';
+  renderSourceDetailsLocalOverrides(source, () => {
+    if (typeof renderWizardSourcePickerList === 'function') renderWizardSourcePickerList();
+    if (typeof renderWizardActiveSource === 'function') renderWizardActiveSource();
+    if (typeof renderStep2ChannelSection === 'function') renderStep2ChannelSection();
+  });
   setSourceDetailsTab('summary');
   document.getElementById('btnSourceDetailsTabSummary').onclick = () => setSourceDetailsTab('summary');
   document.getElementById('btnSourceDetailsTabPatches').onclick = () => setSourceDetailsTab('patches');
