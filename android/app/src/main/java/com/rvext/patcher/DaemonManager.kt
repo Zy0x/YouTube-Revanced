@@ -322,7 +322,10 @@ class DaemonManager(private val context: Context) {
         try {
             val webDir = File(context.filesDir, "web")
             val stampFile = File(webDir, ".web-assets-stamp")
-            val expectedStamp = "${BuildConfig.VERSION_CODE}-${BuildConfig.VERSION_NAME}"
+            val apkUpdateTime = try {
+                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            } catch (_: Exception) { 0L }
+            val expectedStamp = "${BuildConfig.VERSION_CODE}-${BuildConfig.VERSION_NAME}-$apkUpdateTime"
             if (stampFile.isFile && File(webDir, "index.html").isFile) {
                 val existing = try { stampFile.readText().trim() } catch (_: Exception) { "" }
                 if (existing == expectedStamp) {

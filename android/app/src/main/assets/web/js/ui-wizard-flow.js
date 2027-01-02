@@ -303,8 +303,8 @@ function formatReviewDownloadSummary(plan) {
   const known = Number(plan.knownDownloadBytes || 0);
   const unknown = Number(plan.unknownSizeCount || 0);
   if (known === 0 && unknown === 0) return 'All files are already available in local cache.';
-  if (known === 0 && unknown > 0) return `${unknown} file(s) to download (size depends on origin server).`;
-  if (known > 0 && unknown > 0) return `${formatDownloadBytes(known)} + ${unknown} file(s) with dynamic size to download.`;
+  if (known === 0 && unknown > 0) return `${unknown} ${unknown === 1 ? 'file' : 'files'} to download (size depends on origin server).`;
+  if (known > 0 && unknown > 0) return `${formatDownloadBytes(known)} + ${unknown} ${unknown === 1 ? 'file' : 'files'} with dynamic size to download.`;
   return `Total download: ${formatDownloadBytes(known)}.`;
 }
 
@@ -518,7 +518,7 @@ async function handleCustomStockApkPicked(file, triggerBtn) {
 
 function renderWizardResourcePlan(plan) {
   renderStockApkControl(plan);
-  const labels = { ready: 'Available', cached: 'Local cache', download: 'Needs download', required: 'Needs download', 'custom-required': 'Pick file', generated: 'Created during build', 'not-needed': 'Not required', unavailable: 'Unavailable', unverified: 'No source hash', 'native-only': 'Native engine', device: 'Device check', planned: 'Not checked yet' };
+  const labels = { ready: 'Available', cached: 'Local cache', download: 'Needs download', required: 'Needs download', 'custom-required': 'Pick file', generated: 'Generated on build', 'not-needed': 'Not required', unavailable: 'Unavailable', unverified: 'No source hash', 'native-only': 'Native engine', device: 'Device check', planned: 'Not checked yet' };
   const planItems = (plan?.items || []).filter(item => item.state !== 'not-needed');
   const items = [...planItems, ...reviewDeviceDependencies()];
   document.getElementById('downloadPlanList').innerHTML = items.map(item => {
@@ -533,7 +533,9 @@ function renderWizardResourcePlan(plan) {
           ? (downloadBytes != null && downloadBytes > 0
               ? `${formatDownloadBytes(downloadBytes)} to download.`
               : 'Size not reported by origin server.')
-          : 'Prepared during build.'
+          : item.state === 'generated'
+            ? 'Saved to your selected Output folder.'
+            : 'Prepared during build.'
     );
     return renderDownloadPlanItem(['cached', 'ready'].includes(item.state) ? '✓' : '·', item.label, detail, labels[item.state] || item.state, ['cached', 'ready'].includes(item.state) ? 'is-cached' : ['download', 'required'].includes(item.state) ? 'is-download' : '');
   }).join('');
@@ -573,7 +575,12 @@ async function prepareWizardReview() {
   STATE.wizardReviewKey = '';
   document.getElementById('checkUnknownSizeConsent').checked = false;
   document.getElementById('unknownSizeConsent').classList.add('hidden');
-  for (const kind of ['workspace', 'output']) setText(`summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`, STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Not selected');
+  for (const kind of ['workspace', 'output']) {
+    const id = `summary${kind === 'workspace' ? 'Workspace' : 'Output'}Path`;
+    const val = STATE.wizardStorageDraft?.[kind]?.path || STATE.wizardStorageDraft?.[kind]?.label || 'Not selected';
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = escapeHtml(val).replace(/\//g, '/<wbr>');
+  }
   setText('reviewPatchDetailsLabel', `${STATE.selectedPatches.size} ${STATE.selectedPatches.size === 1 ? 'patch' : 'patches'} selected`);
   document.getElementById('reviewPatchDetails').innerHTML = [...STATE.selectedPatches].sort().map(name => `<li>${escapeHtml(name)}</li>`).join('');
   if (typeof savePatchSelectionDraft === 'function') savePatchSelectionDraft();
@@ -595,7 +602,7 @@ async function prepareWizardReview() {
       const isReseam = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
       const items = [
         { label: 'Stock APK', detail: `${STATE.currentApp?.name || 'App'} version ${STATE.currentVersion || 'selected'}.` },
-        { label: 'Patch bundle', detail: `${getSourceDisplayName(STATE.currentSource)} · ${STATE.patchTag || 'selected release'}.` },
+        { label: 'Patch bundle', detail: `${getSourceDisplayName(STATE.currentSource)} · ${typeof formatReleaseDisplayTag === 'function' ? formatReleaseDisplayTag(STATE.selectedRelease || getSelectedSourceRelease(), STATE.patchTag || '') : (STATE.patchTag || 'selected release')}.` },
         { label: isReseam ? 'Reseam Engine' : 'Morphe Engine', detail: isReseam ? 'Reseam native engine to apply patches and build the APK.' : 'Engine to apply patches and build the APK.' }
       ];
       if (!isReseam) {

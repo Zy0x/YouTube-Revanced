@@ -568,12 +568,15 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
       : STATE.patchTag === 'dev' || STATE.patchTag === 'prerelease'
         ? releases.find(release => release.prerelease && !release.draft)
         : releases.find(release => (release.tag_name || release.name) === STATE.patchTag);
-    const releaseLabel = selectedRelease?.tag_name || selectedRelease?.name || STATE.patchTag;
+    const rawReleaseLabel = selectedRelease?.tag_name || selectedRelease?.name || STATE.patchTag;
+    const releaseLabel = typeof formatReleaseDisplayTag === 'function'
+      ? formatReleaseDisplayTag(selectedRelease, rawReleaseLabel)
+      : rawReleaseLabel;
     const extraCount = Number(STATE.otherVersionsTotal || STATE.otherVersions.length || 0);
     const allCount = versions.length + extraCount;
     inlineMeta.textContent = isAllTab && (activeQuery || allCount > versions.length)
-      ? `${allCount} ${activeQuery ? 'matching' : 'known'} versions · ${totalPatches} patches`
-      : `${sourceName}${releaseLabel ? ` ${releaseLabel}` : ''} · ${totalPatches} ${totalPatches === 1 ? 'patch' : 'patches'}`;
+      ? `${allCount} ${activeQuery ? 'matching' : 'known'} versions · ${totalPatches} ${totalPatches === 1 ? 'patch' : 'patches'}`
+      : `${sourceName}${releaseLabel && releaseLabel !== '—' ? ` · ${releaseLabel}` : ''} · ${totalPatches} ${totalPatches === 1 ? 'patch' : 'patches'}`;
   }
 
   if (versions.length === 0 && !isAllTab) {
@@ -622,7 +625,7 @@ function renderWizardVersionStep({ preserveScroll = false } = {}) {
         <div class="version-choice-copy">
           <div class="version-choice-top">
             <span class="version-choice-number">${escapeHtml(displayVersion)}</span>
-            ${isInstalled ? '<span class="version-best-label" style="background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.3)">Installed on device</span>' : item.isRecommended ? '<span class="version-best-label">Recommended</span>' : ''}
+            ${isInstalled ? '<span class="version-best-label is-installed">Installed on device</span>' : item.isRecommended ? '<span class="version-best-label">Recommended</span>' : ''}
             <span class="version-support-badge ${supportClass}">${supportLabel}</span>
           </div>
           <span class="version-support-count">${supported} of ${total} verified patches · ${releaseKind}</span>
@@ -920,14 +923,23 @@ function renderWizardBuildStep() {
   setText('summaryVersion', STATE.currentVersion ? `v${STATE.currentVersion}` : '—');
   setText('summarySource', getSourceDisplayName(STATE.currentSource));
   const release = getSelectedSourceRelease();
-  setText('summaryRelease', `${release?.tag_name || STATE.patchTag || '—'}${release ? release.prerelease ? ' · Pre-release' : ' · Stable' : ''}`);
+  const rawReleaseLabel = typeof formatReleaseDisplayTag === 'function'
+    ? formatReleaseDisplayTag(release, STATE.patchTag)
+    : (release?.tag_name || STATE.patchTag || '—');
+  const releaseLabel = release?.isLocalBundle
+    ? rawReleaseLabel.replace(/\s*\(Local\)$/i, '')
+    : rawReleaseLabel;
+  const releaseChannelText = release
+    ? release.isLocalBundle ? ' · Local bundle' : release.prerelease ? ' · Pre-release' : ' · Stable'
+    : '';
+  setText('summaryRelease', `${releaseLabel}${releaseChannelText}`);
   setText('summaryMode', STATE.targetMode === 'root'
     ? 'Root · Magisk / KernelSU / APatch'
     : STATE.targetMode === 'non-root' ? 'Non-root · Standalone APK' : '—');
   const customOptCount = typeof patchHasCustomizedOptions === 'function'
     ? (STATE.patches || []).filter(p => STATE.selectedPatches.has(p.name) && patchHasCustomizedOptions(p)).length
     : 0;
-  setText('summaryPatchesCount', `${STATE.selectedPatches.size} active${customOptCount ? ` · ${customOptCount} option(s) set` : ''}`);
+  setText('summaryPatchesCount', `${STATE.selectedPatches.size} active${customOptCount ? ` · ${customOptCount} ${customOptCount === 1 ? 'option' : 'options'} set` : ''}`);
   const isReseamEngine = typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam';
   setText('summaryEngineLabel', isReseamEngine ? 'Reseam Engine' : 'Morphe Engine');
   if (typeof getMorpheEngineSummaryText === 'function') {

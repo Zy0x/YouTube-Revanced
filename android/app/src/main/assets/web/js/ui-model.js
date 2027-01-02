@@ -91,7 +91,7 @@ const RVX_UI = (() => {
     ];
     const attention = required.filter(row => row.state === 'attention').length;
     const unknown = required.some(row => row.state === 'unknown');
-    return { rows, state: attention ? 'attention' : unknown ? 'unknown' : 'ready', label: attention ? `${attention} item(s) need attention` : unknown ? 'Not verified yet' : 'Ready to patch' };
+    return { rows, state: attention ? 'attention' : unknown ? 'unknown' : 'ready', label: attention ? `${attention} ${attention === 1 ? 'item needs' : 'items need'} attention` : unknown ? 'Not verified yet' : 'Ready to patch' };
   }
 
   function patchGroup(name) {

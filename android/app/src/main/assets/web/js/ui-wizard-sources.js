@@ -65,7 +65,7 @@ function renderWizardActiveSource() {
         : verified ? 'Incompatible' : sourceStatus === 'error' ? 'Manifest failed to load' : 'Unverified';
   if (status) status.textContent = `${statusText}${activeSrc.isPreinstalled === false ? ' · Custom' : ''}`;
   const compatibleCount = STATE.sources.filter(source => isSourceCompatibleWithApp(source.id, targetPkg)).length;
-  if (pickerSub) pickerSub.textContent = `${STATE.currentApp?.name || targetPkg} · ${compatibleCount} compatible source(s)`;
+  if (pickerSub) pickerSub.textContent = `${STATE.currentApp?.name || targetPkg} · ${compatibleCount} compatible ${compatibleCount === 1 ? 'source' : 'sources'}`;
   const nextButton = document.getElementById('btnWizStep2Next');
   if (nextButton) {
     const canContinue = isUsable && Boolean(STATE.patchTag) && !STATE.channelLoading;
@@ -936,14 +936,24 @@ function bindPatchTagPickerModalEvents() {
       if (!tag || btnConfirmTag.disabled) return;
       const activeSrc = STATE.sources.find(s => s.id === STATE.currentSource);
       const release = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === tag);
-      const isCached = typeof hasCachedSourceManifest === 'function' && hasCachedSourceManifest(activeSrc, tag);
+      const alreadyActiveReady = Boolean(
+        activeSrc
+        && STATE.patchTag === tag
+        && activeSrc.bundleStatus === 'ready'
+        && Array.isArray(STATE.patches)
+        && STATE.patches.length > 0
+        && !STATE.channelLoading
+      );
       btnConfirmTag.disabled = true;
-      let ready = false;
+      let ready = alreadyActiveReady;
       try {
-        ready = await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+        if (!alreadyActiveReady) {
+          ready = await syncReleaseChannelSelection(tag, release ? Boolean(release.prerelease) : null);
+        }
         if (activeSrc && activeSrc.bundleStatus === 'missing') {
           if (typeof showRvxToast === 'function') {
-            showRvxToast(`Release "${tag}" has no compatible patch bundle asset for ${activeSrc.name || activeSrc.id}. Pick a listed release.`);
+            const label = typeof formatReleaseDisplayTag === 'function' ? formatReleaseDisplayTag(release, tag) : tag;
+            showRvxToast(`Release "${label}" has no compatible patch bundle asset for ${activeSrc.name || activeSrc.id}. Pick a listed release.`);
           }
           return;
         }

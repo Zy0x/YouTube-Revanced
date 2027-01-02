@@ -181,7 +181,10 @@ function getKnownLatestSourceRelease(source) {
 function formatSourceLatestRelease(source, release = null) {
   const latest = release || getKnownLatestSourceRelease(source);
   if (!latest) return 'Latest release · date unavailable';
-  const version = latest.tag_name || latest.name || 'Unknown version';
+  const rawVersion = latest.tag_name || latest.name || 'Unknown version';
+  const version = typeof formatReleaseDisplayTag === 'function'
+    ? formatReleaseDisplayTag(latest, rawVersion)
+    : rawVersion;
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
   return `Latest release · ${version}${date ? ` · ${date}` : ''}`;
 }
@@ -189,7 +192,10 @@ function formatSourceLatestRelease(source, release = null) {
 function renderSourceLatestRelease(source) {
   const latest = getKnownLatestSourceRelease(source);
   if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · date unavailable</span></span>`;
-  const version = latest.tag_name || latest.name || 'Unknown version';
+  const rawVersion = latest.tag_name || latest.name || 'Unknown version';
+  const version = typeof formatReleaseDisplayTag === 'function'
+    ? formatReleaseDisplayTag(latest, rawVersion)
+    : rawVersion;
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
   return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · ${escapeHtml(version)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
 }
@@ -281,7 +287,7 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
     if (options.length) {
       const optBadge = document.createElement('span');
       optBadge.className = 'source-details-patch-badge is-opts';
-      optBadge.textContent = `${options.length} option(s)`;
+      optBadge.textContent = `${options.length} ${options.length === 1 ? 'option' : 'options'}`;
       badges.appendChild(optBadge);
     }
     if (matchesTarget && appDisplayName) {
@@ -342,7 +348,7 @@ function renderWizardSourcePatchDetails(patches, packageName, appDisplayName = '
         if (option.choices.length) {
           const choiceEl = document.createElement('p');
           choiceEl.className = 'source-details-option-choices';
-          choiceEl.textContent = `Pilihan: ${option.choices.slice(0, 8).join(', ')}${option.choices.length > 8 ? ` (+${option.choices.length - 8})` : ''}`;
+          choiceEl.textContent = `Options: ${option.choices.slice(0, 8).join(', ')}${option.choices.length > 8 ? ` (+${option.choices.length - 8})` : ''}`;
           li.appendChild(choiceEl);
         }
         optionList.appendChild(li);
@@ -414,15 +420,18 @@ function renderSourceDetailsChannelNotes(channel, stableRelease, devRelease) {
     return;
   }
 
-  const tag = chosen.tag_name || chosen.name || 'Unknown version';
+  const rawTag = chosen.tag_name || chosen.name || 'Unknown version';
+  const tag = typeof formatReleaseDisplayTag === 'function'
+    ? formatReleaseDisplayTag(chosen, rawTag)
+    : rawTag;
   const isDev = Boolean(chosen.prerelease);
   const dateText = formatCompactReleaseDate(chosen.published_at || chosen.created_at) || 'Date unavailable';
   if (badge) {
-    badge.textContent = `${tag} · ${isDev ? 'Dev' : 'Stabil'}`;
+    badge.textContent = `${tag} · ${chosen.isLocalBundle ? 'Local' : isDev ? 'Dev' : 'Stable'}`;
     badge.className = `source-details-notes-badge ${isDev ? 'is-dev' : 'is-stable'}`;
   }
   if (meta) {
-    meta.textContent = `Version ${tag} (${isDev ? 'Pre-release / Dev' : 'Stable Release'} · ${dateText})`;
+    meta.textContent = `Version ${tag} (${chosen.isLocalBundle ? 'Local bundle' : isDev ? 'Pre-release / Dev' : 'Stable Release'} · ${dateText})`;
   }
   const rawBody = normalizeReleaseBodyToMarkdown(chosen.body || '');
   if (body) {
@@ -699,11 +708,14 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     if (requestId !== wizardSourceDetailsRequestId || modal.classList.contains('hidden')) return;
 
     const { stable, dev, latest } = splitLatestSourceChannelReleases(source, releases);
-    document.getElementById('wizardSourceDetailsStableTag').textContent = stable ? (stable.tag_name || stable.name || 'Available') : 'None';
+    const formatRel = rel => typeof formatReleaseDisplayTag === 'function'
+      ? formatReleaseDisplayTag(rel, rel?.tag_name || rel?.name || 'Available')
+      : (rel?.tag_name || rel?.name || 'Available');
+    document.getElementById('wizardSourceDetailsStableTag').textContent = stable ? formatRel(stable) : 'None';
     document.getElementById('wizardSourceDetailsStableDate').textContent = stable
       ? (formatCompactReleaseDate(stable.published_at || stable.created_at) || 'Date unavailable')
       : 'No stable release';
-    document.getElementById('wizardSourceDetailsDevTag').textContent = dev ? (dev.tag_name || dev.name || 'Available') : 'None';
+    document.getElementById('wizardSourceDetailsDevTag').textContent = dev ? formatRel(dev) : 'None';
     document.getElementById('wizardSourceDetailsDevDate').textContent = dev
       ? (formatCompactReleaseDate(dev.published_at || dev.created_at) || 'Date unavailable')
       : 'No dev release';
@@ -744,7 +756,9 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     const withOpts = matching.filter(p => normalizeSourceDetailOptions(p).length > 0).length;
     if (patchCountBadge) patchCountBadge.textContent = `(${loadedPatches.length})`;
     if (compatPill) {
-      compatPill.textContent = packageName ? `${matching.length} matching patch(es)` : `${loadedPatches.length} patch(es)`;
+      compatPill.textContent = packageName
+        ? `${matching.length} matching ${matching.length === 1 ? 'patch' : 'patches'}`
+        : `${loadedPatches.length} ${loadedPatches.length === 1 ? 'patch' : 'patches'}`;
     }
     if (compatNote) {
       let recText = '';
@@ -761,7 +775,7 @@ async function openWizardSourceDetails(source, returnFocus = null) {
       const q = patchSearchInput?.value || '';
       if (patchClearBtn) patchClearBtn.hidden = !q.trim();
       const shown = renderWizardSourcePatchDetails(loadedPatches, packageName, appDisplayName, activeScope, q);
-      status.textContent = `${shown} patch(es) shown${packageName && activeScope === 'app' ? ` for ${appDisplayName}` : ' (all apps)'}`;
+      status.textContent = `${shown} ${shown === 1 ? 'patch' : 'patches'} shown${packageName && activeScope === 'app' ? ` for ${appDisplayName}` : ' (all apps)'}`;
     };
     if (patchSearchInput) patchSearchInput.oninput = refreshPatchTab;
     if (patchClearBtn) {

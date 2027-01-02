@@ -27,7 +27,7 @@
   </script>
   <link href="manifest.json" rel="manifest"/>
   <link href="assets/branding/rvext-patcher-icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
-  <link href="style.css?v=2.2.33" rel="stylesheet"/>
+  <link href="style.css?v=2.2.34" rel="stylesheet"/>
  </head>
  <body class="mode-morphe theme-editorial">
   <main class="morphe-shell" id="morpheAppContainer" role="main">
@@ -42,9 +42,9 @@
       <button aria-controls="wizardHeaderMenu" aria-expanded="false" aria-label="Open menu" class="icon-circle-btn" id="btnWizardHeaderMenu" title="Menu" type="button"><svg fill="currentColor" height="19" viewbox="0 0 24 24" width="19"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
       <div class="wizard-header-menu hidden" id="wizardHeaderMenu" role="menu">
        <button id="btnWizardOpenDashboard" role="menuitem" type="button"><span aria-hidden="true">▤</span> <span>Open Dashboard &amp; Diagnostics</span></button>
-       <button id="btnOpenModuleMaker" role="menuitem" type="button"><span aria-hidden="true">⚙</span> <span>Module Maker (*-RVext)</span></button>
+       <button id="btnOpenModuleMaker" role="menuitem" type="button"><span aria-hidden="true">⚙</span> <span>Module Maker</span></button>
        <button id="btnWizardToggleUi" role="menuitem" type="button"><span aria-hidden="true">›_</span> <span>Open TUI View</span></button>
-       <button id="btnDownloadSingleHtml" role="menuitem" type="button"><span aria-hidden="true">⇩</span> <span>Download Single-File WebUI</span></button>
+       <button id="btnDownloadSingleHtml" role="menuitem" type="button"><span aria-hidden="true">⇩</span> <span>Export Offline WebUI</span></button>
        <button id="btnWizardInfo" role="menuitem" type="button"><span aria-hidden="true">ⓘ</span> <span>App Info</span></button>
       </div>
      </div>
@@ -368,8 +368,8 @@
    <!-- SCREEN 1: MORPHE HOME -->
    <section aria-label="Home" class="morphe-screen active" id="screenHome">
     <div class="dashboard-top-nav">
-     <button class="btn-setup-ulang" id="btnRestartWizard" title="Restart configuration from scratch" type="button"><span>Reset</span></button>
-     <div class="home-top-utility" style="padding-top: 0;"><button aria-label="Open terminal view" class="icon-circle-btn" id="btnToggleUiMode" title="Open terminal view" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></button> <button aria-label="Information" class="icon-circle-btn" id="btnOpenInfoModal" title="App information" type="button"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div>
+     <div class="wizard-brand home-brand"><div class="wizard-brand-icon"><img alt="" aria-hidden="true" src="assets/branding/rvext-patcher-icon-192.png"/></div> <span class="wizard-brand-title home-brand-title">RVext Patcher</span></div>
+     <div class="home-top-utility" style="padding-top: 0;"><button class="btn-setup-ulang" id="btnRestartWizard" title="Restart configuration from scratch" type="button"><span>Reset</span></button> <button aria-label="Open terminal view" class="icon-circle-btn" id="btnToggleUiMode" title="Open terminal view" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg></button> <button aria-label="Information" class="icon-circle-btn" id="btnOpenInfoModal" title="App information" type="button"><svg fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="19"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg></button></div>
     </div>
     <!-- Optional preflight details; keep app selection as the first action. -->
     <details class="system-doctor-card" id="systemDoctorCard">
@@ -391,7 +391,11 @@
     </details>
     <div class="morphe-home-center">
      <div class="home-heading"><div><h1 class="morphe-home-greeting">Select app</h1><p class="home-subtitle">Find the application you want to patch.</p></div></div>
-     <div class="wizard-app-toolbar"><label class="wizard-app-search-wrap" for="homeAppSearch"><input aria-label="Search app" autocomplete="off" id="homeAppSearch" placeholder="Search apps…" type="search"/></label> <span class="wizard-app-count" id="homeAppCount"></span></div>
+     <div class="wizard-app-toolbar"><label class="wizard-app-search-wrap" for="homeAppSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Search app" autocomplete="off" id="homeAppSearch" placeholder="Search apps…" type="search"/></label> <span class="wizard-app-count" id="homeAppCount"></span></div>
+     <div aria-label="Filter apps" class="home-filter-bar hidden" id="homeFilterBar" role="group">
+      <button aria-pressed="true" class="tag-filter-pill home-filter-pill active" data-home-filter="all" type="button">All</button>
+      <button aria-pressed="false" class="tag-filter-pill home-filter-pill" data-home-filter="configured" id="homeFilterConfiguredBtn" type="button">Configured</button>
+     </div>
      <div aria-label="Apps" class="morphe-apps-grid" id="homeAppsGrid" role="list"> </div>
     </div>
     <div class="morphe-bottom-dock"><div class="morphe-dock-inner morphe-dock-two"><button class="morphe-pill-btn morphe-pill-outline" id="btnOpenSourcesModal" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> <span>Sources</span></button> <button class="morphe-pill-btn morphe-pill-outline" id="btnOpenSettingsModal" type="button"><svg fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="18"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> <span>Settings</span></button></div>
@@ -640,7 +644,7 @@
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.33</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.34</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -688,8 +692,13 @@
       </label>
       <small class="local-bundle-status morphe-muted-hint" id="localBundleSheetStatus" role="status" aria-live="polite"></small>
      </div>
-     <div aria-label="Select patch source" class="morphe-sources-list" id="sourceCardsGrid" role="radiogroup"> </div>
+     <div class="tag-search-field sources-modal-search">
+      <svg aria-hidden="true" fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+      <input aria-label="Search patch sources" autocomplete="off" class="tag-search-input" id="inputSearchSourcesModal" placeholder="Search sources or repositories…" type="search"/>
+      <button aria-label="Clear source search" class="wizard-search-clear-btn" hidden="" id="btnClearSourcesModalSearch" title="Clear search" type="button">×</button>
+     </div>
      <div class="morphe-source-card-active" id="activeSourceDetailsBox"> </div>
+     <div aria-label="Select patch source" class="morphe-sources-list" id="sourceCardsGrid" role="radiogroup"> </div>
      <div aria-hidden="true" class="hidden">
       <select id="selectPatchRelease">
        <option value="dev">Pre-release / Dev</option>
@@ -1111,61 +1120,61 @@
     </div>
    </div>
   </div>
-  <script src="js/runtime.js?v=2.2.33">
+  <script src="js/runtime.js?v=2.2.34">
   </script>
-  <script src="js/state.js?v=2.2.33">
+  <script src="js/state.js?v=2.2.34">
   </script>
-  <script src="js/ui-model.js?v=2.2.33">
+  <script src="js/ui-model.js?v=2.2.34">
   </script>
-  <script src="js/artifact-store.js?v=2.2.33">
+  <script src="js/artifact-store.js?v=2.2.34">
   </script>
-  <script src="js/local-engine.js?v=2.2.33">
+  <script src="js/local-engine.js?v=2.2.34">
   </script>
-  <script src="js/api-registry.js?v=2.2.33">
+  <script src="js/api-registry.js?v=2.2.34">
   </script>
-  <script src="js/api-releases.js?v=2.2.33">
+  <script src="js/api-releases.js?v=2.2.34">
   </script>
-  <script src="js/api.js?v=2.2.33">
+  <script src="js/api.js?v=2.2.34">
   </script>
-  <script src="js/ui-patch-options.js?v=2.2.33">
+  <script src="js/ui-patch-options.js?v=2.2.34">
   </script>
-  <script src="js/ui-storage-consent.js?v=2.2.33">
+  <script src="js/ui-storage-consent.js?v=2.2.34">
   </script>
-  <script src="js/ui-morphe.js?v=2.2.33">
+  <script src="js/ui-morphe.js?v=2.2.34">
   </script>
-  <script src="js/ui-wizard-apps.js?v=2.2.33">
+  <script src="js/ui-wizard-apps.js?v=2.2.34">
   </script>
-  <script src="js/ui-source-details.js?v=2.2.33">
+  <script src="js/ui-source-details.js?v=2.2.34">
   </script>
-  <script src="js/ui-wizard-sources.js?v=2.2.33">
+  <script src="js/ui-wizard-sources.js?v=2.2.34">
   </script>
-  <script src="js/ui-wizard.js?v=2.2.33">
+  <script src="js/ui-wizard.js?v=2.2.34">
   </script>
-  <script src="js/ui-microg.js?v=2.2.33">
+  <script src="js/ui-microg.js?v=2.2.34">
   </script>
-  <script src="js/ui-morphe-engine.js?v=2.2.33">
+  <script src="js/ui-morphe-engine.js?v=2.2.34">
   </script>
-  <script src="js/ui-module-maker.js?v=2.2.33">
+  <script src="js/ui-module-maker.js?v=2.2.34">
   </script>
-  <script src="js/ui-preset.js?v=2.2.33">
+  <script src="js/ui-preset.js?v=2.2.34">
   </script>
-  <script src="js/ui-smart-recovery.js?v=2.2.33">
+  <script src="js/ui-smart-recovery.js?v=2.2.34">
   </script>
-  <script src="js/ui-dashboard.js?v=2.2.33">
+  <script src="js/ui-dashboard.js?v=2.2.34">
   </script>
-  <script src="js/ui-tui.js?v=2.2.33">
+  <script src="js/ui-tui.js?v=2.2.34">
   </script>
-  <script src="js/ui-navigation.js?v=2.2.33">
+  <script src="js/ui-navigation.js?v=2.2.34">
   </script>
-  <script src="js/ui-workflow.js?v=2.2.33">
+  <script src="js/ui-workflow.js?v=2.2.34">
   </script>
-  <script src="js/ui-dependencies.js?v=2.2.33">
+  <script src="js/ui-dependencies.js?v=2.2.34">
   </script>
-  <script src="js/ui-wizard-flow.js?v=2.2.33">
+  <script src="js/ui-wizard-flow.js?v=2.2.34">
   </script>
-  <script src="js/ui-theme.js?v=2.2.33">
+  <script src="js/ui-theme.js?v=2.2.34">
   </script>
-  <script src="app.js?v=2.2.33">
+  <script src="app.js?v=2.2.34">
   </script>
  </body>
 </html>

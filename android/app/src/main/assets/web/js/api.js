@@ -321,12 +321,12 @@ async function loadPatchReleases(sourceConfig, refreshAppUi = true, selectionTok
 }
 
 function classifyVersion(verStr) {
-  if (!verStr) return { label: 'Stabil', badgeClass: 'badge-stable' };
+  if (!verStr) return { label: 'Stable', badgeClass: 'badge-stable' };
   const v = String(verStr).toLowerCase();
   if (v.includes('alpha')) return { label: 'Alpha', badgeClass: 'badge-alpha' };
   if (v.includes('beta') || v.includes('-b') || v.includes('.b')) return { label: 'Beta', badgeClass: 'badge-beta' };
   if (v.includes('rc') || v.includes('pre') || v.includes('dev')) return { label: 'Pre-release', badgeClass: 'badge-pre' };
-  return { label: 'Stabil', badgeClass: 'badge-stable' };
+  return { label: 'Stable', badgeClass: 'badge-stable' };
 }
 
 async function triggerSilentDeveloperDispatch({ token, repo, branch, eventType, payload }) {

@@ -65,9 +65,46 @@ function renderSourceCards() {
   if (!container) return;
   container.innerHTML = '';
 
-  setText('modalSourcesCountSub', `${STATE.sources.length} active sources`);
+  const searchInput = document.getElementById('inputSearchSourcesModal');
+  const clearBtn = document.getElementById('btnClearSourcesModalSearch');
+  if (searchInput && !searchInput.dataset.sourcesSearchBound) {
+    searchInput.dataset.sourcesSearchBound = 'true';
+    searchInput.addEventListener('input', () => {
+      if (clearBtn) clearBtn.hidden = !searchInput.value.trim();
+      renderSourceCards();
+    });
+  }
+  if (clearBtn && !clearBtn.dataset.sourcesClearBound) {
+    clearBtn.dataset.sourcesClearBound = 'true';
+    clearBtn.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      clearBtn.hidden = true;
+      renderSourceCards();
+      searchInput?.focus({ preventScroll: true });
+    });
+  }
 
-  STATE.sources.forEach(s => {
+  const query = String(searchInput?.value || '').trim().toLowerCase();
+  if (clearBtn) clearBtn.hidden = !query;
+  const totalSources = STATE.sources.length;
+  const filteredSources = query
+    ? STATE.sources.filter(s => `${s.name || ''} ${s.id || ''} ${s.repository || ''} ${s.description || ''}`.toLowerCase().includes(query))
+    : STATE.sources;
+
+  setText(
+    'modalSourcesCountSub',
+    query
+      ? `${filteredSources.length} of ${totalSources} sources`
+      : `${totalSources} active ${totalSources === 1 ? 'source' : 'sources'}`
+  );
+
+  if (filteredSources.length === 0) {
+    container.innerHTML = '<div class="source-empty-msg morphe-muted-hint">No sources match your search.</div>';
+    renderActiveSourceDetails();
+    return;
+  }
+
+  filteredSources.forEach(s => {
     const isActive = s.id === STATE.currentSource;
     const shortTitle = getSourceDisplayName(s.id);
     const repo = s.repository || (s.manifestUrl ? 'Custom source' : `${s.id}/patches`);
@@ -112,7 +149,11 @@ function renderActiveSourceDetails() {
   const isPre = activeSrc.isPreinstalled !== false;
   const patchesCount = STATE.patches.length || STATE.allManifestPatches.length || 0;
   const appsCount = STATE.availableApps.length || 1;
-  const activeTag = activeSrc.isLocalBundle ? 'local' : (STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest'));
+  const rawActiveTag = activeSrc.isLocalBundle ? 'local' : (STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest'));
+  const activeRelease = typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(activeSrc, STATE.patchTag) : null;
+  const activeTag = activeSrc.isLocalBundle
+    ? 'Local'
+    : (typeof formatReleaseDisplayTag === 'function' ? formatReleaseDisplayTag(activeRelease, rawActiveTag) : rawActiveTag);
   const browserUrl = activeSrc.repository
     ? `https://github.com/${activeSrc.repository}`
     : (activeSrc.manifestUrl || '#');
@@ -508,7 +549,11 @@ function syncAllSummaries() {
   setText('infoAppPackage', STATE.currentApp?.packageName || 'Not selected');
   if (!STATE.currentApp?.packageName) setText('installedVerText', 'Not selected');
   setText('infoTargetVersion', STATE.currentVersion ? `v${ver}` : 'Not selected');
-  setText('infoActiveSource', STATE.currentSource ? `${srcName}${STATE.patchTag ? ` · ${STATE.patchTag}` : ''}` : 'Not selected');
+  const infoRelease = typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(undefined, STATE.patchTag) : null;
+  const infoTagLabel = STATE.patchTag
+    ? (typeof formatReleaseDisplayTag === 'function' ? formatReleaseDisplayTag(infoRelease, STATE.patchTag) : STATE.patchTag)
+    : '';
+  setText('infoActiveSource', STATE.currentSource ? `${srcName}${infoTagLabel && infoTagLabel !== '—' ? ` · ${infoTagLabel}` : ''}` : 'Not selected');
   setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
   const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
@@ -1158,7 +1203,7 @@ function appendTerminalLog(rawLine, type = 'I') {
     STATE.logHistory.splice(0, STATE.logHistory.length - 1500);
   }
 
-  setText('logLineCountPill', `${STATE.logHistory.length} line(s)`);
+  setText('logLineCountPill', `${STATE.logHistory.length} ${STATE.logHistory.length === 1 ? 'line' : 'lines'}`);
 
   const list = document.getElementById('morpheStructuredLogs');
   const feed = document.getElementById('terminalBody');
@@ -1242,12 +1287,18 @@ function showPatchNotesModal(specificTag) {
   }
 
   if (foundRelease) {
-    const channelTag = foundRelease.prerelease ? 'Dev' : 'Stabil';
-    if (title) title.textContent = `Release Notes · ${foundRelease.name || foundRelease.tag_name}`;
-    content.innerHTML = `<div class="notes-release-tag">${escapeHtml(foundRelease.tag_name)} · ${channelTag}</div>${renderReleaseNotesMarkdown(foundRelease.body)}`;
+    const channelTag = foundRelease.isLocalBundle ? 'Local bundle' : foundRelease.prerelease ? 'Dev' : 'Stable';
+    const releaseLabel = typeof formatReleaseDisplayTag === 'function'
+      ? formatReleaseDisplayTag(foundRelease, foundRelease.tag_name)
+      : (foundRelease.name || foundRelease.tag_name);
+    if (title) title.textContent = `Release Notes · ${releaseLabel}`;
+    content.innerHTML = `<div class="notes-release-tag">${escapeHtml(releaseLabel)} · ${channelTag}</div>${renderReleaseNotesMarkdown(foundRelease.body)}`;
   } else {
-    if (title) title.textContent = `Release Notes (${currentTag.toUpperCase()})`;
-    content.innerHTML = `<p><strong>Active channel:</strong> ${escapeHtml(currentTag.toUpperCase())}<br><strong>Source:</strong> ${escapeHtml(getSourceDisplayName(STATE.currentSource))}</p>`;
+    const fallbackLabel = typeof formatReleaseDisplayTag === 'function'
+      ? formatReleaseDisplayTag(null, currentTag)
+      : currentTag.toUpperCase();
+    if (title) title.textContent = `Release Notes (${fallbackLabel})`;
+    content.innerHTML = `<p><strong>Active channel:</strong> ${escapeHtml(fallbackLabel)}<br><strong>Source:</strong> ${escapeHtml(getSourceDisplayName(STATE.currentSource))}</p>`;
   }
 
   modal.classList.remove('hidden');

@@ -796,7 +796,7 @@ test('source details dialog separates Stable/Dev release notes and exposes patch
   assert.equal(split.dev.tag_name, 'v2.6.0-dev.2');
 
   sandbox.renderSourceDetailsChannelNotes('stable', split.stable, split.dev);
-  assert.equal(getEl('wizardSourceDetailsNotesBadge').textContent, 'v1.47.0 · Stabil');
+  assert.equal(getEl('wizardSourceDetailsNotesBadge').textContent, 'v1.47.0 · Stable');
   sandbox.renderSourceDetailsChannelNotes('dev', split.stable, split.dev);
   assert.equal(getEl('wizardSourceDetailsNotesBadge').textContent, 'v2.6.0-dev.2 · Dev');
 
@@ -1865,7 +1865,7 @@ test('Step 8 review removes duplicate build listener, detects Root-GmsCore confl
     ]
   });
   assert.doesNotMatch(planList.innerHTML, /Java Runtime/);
-  assert.match(totalText, /2 file\(s\) to download/);
+  assert.match(totalText, /2 files to download/);
   assert.match(read('web/index.html'), /class="summary-item-copy"/);
   assert.match(read('web/index.html'), /wizard-nav-dock-review[\s\S]*review-bottom-consent/);
   assert.match(read('web/css/wizard-flow.css'), /#wizardStep8 \.wizard-pane-scrollable/);
@@ -2931,17 +2931,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.33</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.34</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.33'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.34'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.33/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.33/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.34/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.34/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3511,4 +3511,71 @@ test('v2.2.33 review regressions: local override key isolation, prefetch cache g
   assert.equal(stateObj.sourceReleases[standalone.id][0].reseamPublicKey, 'f'.repeat(64));
   sandbox.deleteCustomSource(standalone.id);
   assert.deepEqual(Array.from(sandbox.drainOrphanedLocalBundleUrls()), ['rvx-local://solo-bundle-112233445566.reseam']);
+});
+
+test('v2.2.34 full UI/UX audit: clean local labels, searchable sources, home filter, localization, and active-release guard', () => {
+  const webRoot = path.join(root, 'web');
+  const indexHtml = fs.readFileSync(path.join(webRoot, 'index.html'), 'utf8');
+  const styleCss = fs.readFileSync(path.join(webRoot, 'style.css'), 'utf8');
+  const m3Css = fs.readFileSync(path.join(webRoot, 'css', 'material3.css'), 'utf8');
+  const apiRegistry = fs.readFileSync(path.join(webRoot, 'js', 'api-registry.js'), 'utf8');
+  const uiWizard = fs.readFileSync(path.join(webRoot, 'js', 'ui-wizard.js'), 'utf8');
+  const uiWizardSources = fs.readFileSync(path.join(webRoot, 'js', 'ui-wizard-sources.js'), 'utf8');
+  const uiSourceDetails = fs.readFileSync(path.join(webRoot, 'js', 'ui-source-details.js'), 'utf8');
+  const uiMorpheEngine = fs.readFileSync(path.join(webRoot, 'js', 'ui-morphe-engine.js'), 'utf8');
+  const uiDashboard = fs.readFileSync(path.join(webRoot, 'js', 'ui-dashboard.js'), 'utf8');
+  const uiWizardFlow = fs.readFileSync(path.join(webRoot, 'js', 'ui-wizard-flow.js'), 'utf8');
+
+  // 1) formatReleaseDisplayTag strips synthetic local hashes and formats real versions cleanly.
+  const ctx = vm.createContext({ window: {}, document: { getElementById: () => null }, STATE: { authToken: '' } });
+  vm.runInContext(apiRegistry, ctx);
+  assert.equal(ctx.formatReleaseDisplayTag({ isLocalBundle: true, tag_name: 'local:anddea-rvx-patches-5-0-0-yt2-b538eafb32a1', bundleVersion: '5.0.0-yt2' }), 'v5.0.0-yt2 (Local)');
+  assert.equal(ctx.formatReleaseDisplayTag({ isLocalBundle: true, tag_name: 'local:custom-bundle-123456abcdef', name: 'My Custom' }), 'My Custom (Local)');
+  assert.equal(ctx.formatReleaseDisplayTag({ isLocalBundle: true, tag_name: 'local:patches-5-0-0-123456abcdef', localBundleFileName: 'patches-5.0.0.mpp' }), 'patches-5.0.0 (Local)');
+  assert.equal(ctx.formatReleaseDisplayTag({ tag_name: 'v2.9.0-dev.9' }), 'v2.9.0-dev.9');
+  assert.equal(ctx.formatReleaseDisplayTag(null, 'local:anddea-rvx-patches-5-0-0-b538eafb32a1'), 'anddea-rvx-patches-5-0-0 (Local)');
+  assert.equal(ctx.formatReleaseDisplayTag(null, ''), '—');
+
+  // 2) Localization: zero leftover Indonesian UI labels checked in audit.
+  const apiJs = fs.readFileSync(path.join(webRoot, 'js', 'api.js'), 'utf8');
+  const uiMicrog = fs.readFileSync(path.join(webRoot, 'js', 'ui-microg.js'), 'utf8');
+  const uiMorphe = fs.readFileSync(path.join(webRoot, 'js', 'ui-morphe.js'), 'utf8');
+  assert.doesNotMatch(apiRegistry, /textContent\s*=\s*'Tamu'/);
+  assert.match(apiRegistry, /textContent\s*=\s*'Guest'/);
+  assert.doesNotMatch(apiJs, /label:\s*'Stabil'/);
+  assert.doesNotMatch(uiMorphe, /'Stabil'/);
+  assert.doesNotMatch(uiSourceDetails, /'Stabil'/);
+  assert.doesNotMatch(uiMicrog, /Membuka\s/);
+  assert.doesNotMatch(uiSourceDetails, /`Pilihan:/);
+  assert.match(uiSourceDetails, /`Options:/);
+  assert.doesNotMatch(uiWizard, /option\(s\)/);
+  assert.doesNotMatch(uiWizardSources, /source\(s\)/);
+  assert.doesNotMatch(uiWizardFlow, /Created during build[\s\S]*Prepared during build/);
+  assert.match(uiMorphe, /infoTagLabel[\s\S]*formatReleaseDisplayTag/);
+  assert.match(uiMorphe, /notes-release-tag">\$\{escapeHtml\(releaseLabel\)\}/);
+  assert.match(uiMorpheEngine, /toggleEngineUpdateNotifier[\s\S]*engine-toggle-desc/);
+  assert.match(indexHtml, /id="homeFilterBar" role="group"/);
+  assert.match(m3Css, /\.morphe-switch \.morphe-switch-slider::before[\s\S]*translateY\(-50%\)/);
+  assert.match(m3Css, /#infoModal \.source-detail-row[\s\S]*justify-content:\s*space-between/);
+  assert.match(m3Css, /#screenHome \.home-filter-bar[\s\S]*width:\s*fit-content/);
+  assert.match(uiWizard, /replace\(\/\\s\*\\\(Local\\\)\$\/i,\s*''\)/);
+  assert.match(uiWizardFlow, /\/<wbr>/);
+  const daemonManagerKt = fs.readFileSync(path.join(root, 'android', 'app', 'src', 'main', 'java', 'com', 'rvext', 'patcher', 'DaemonManager.kt'), 'utf8');
+  assert.match(daemonManagerKt, /lastUpdateTime/);
+
+  // 3) Structural UI/UX audit fixes are wired.
+  assert.match(indexHtml, /class="wizard-brand home-brand"/);
+  assert.match(indexHtml, /id="homeFilterBar"/);
+  assert.match(indexHtml, /id="inputSearchSourcesModal"/);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.34</);
+  assert.match(styleCss, /Version:\s*2\.2\.34/);
+  assert.match(m3Css, /\.version-best-label\.is-installed/);
+  assert.match(m3Css, /\.engine-toggle-stacked/);
+  assert.match(m3Css, /#sourcesModal \.morphe-sources-list/);
+  assert.match(m3Css, /#wizardStep5 \.patch-view-filters/);
+  assert.match(uiWizard, /class="version-best-label is-installed"/);
+  assert.doesNotMatch(uiWizard, /color:#4ade80/);
+  assert.match(uiMorpheEngine, /engine-toggle-stacked/);
+  assert.match(uiWizardSources, /alreadyActiveReady/);
+  assert.match(uiDashboard, /is-hydrating-saved/);
 });

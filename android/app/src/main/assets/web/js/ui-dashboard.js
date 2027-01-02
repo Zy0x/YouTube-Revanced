@@ -10,16 +10,48 @@ function renderAppCardsWithConfigStatus() {
     homeAppListObserver = null;
   }
 
+  const allApps = STATE.availableApps || [];
+  const configuredCount = allApps.filter(app => isAppConfigured(app.packageName)).length;
+  const filterBar = document.getElementById('homeFilterBar');
+  const configuredBtn = document.getElementById('homeFilterConfiguredBtn');
+  if (filterBar) {
+    filterBar.classList.toggle('hidden', configuredCount === 0);
+    if (configuredCount === 0) STATE.homeAppFilter = 'all';
+  }
+  if (configuredBtn) {
+    configuredBtn.textContent = configuredCount > 0 ? `Configured · ${configuredCount}` : 'Configured';
+  }
+  const activeFilter = STATE.homeAppFilter === 'configured' && configuredCount > 0 ? 'configured' : 'all';
+  if (filterBar) {
+    filterBar.querySelectorAll('[data-home-filter]').forEach(btn => {
+      const selected = btn.dataset.homeFilter === activeFilter;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
+      if (!btn.dataset.homeFilterBound) {
+        btn.dataset.homeFilterBound = 'true';
+        btn.addEventListener('click', () => {
+          STATE.homeAppFilter = btn.dataset.homeFilter === 'configured' ? 'configured' : 'all';
+          renderAppCardsWithConfigStatus();
+        });
+      }
+    });
+  }
+
   const query = STATE.homeAppQuery || '';
-  const apps = (STATE.availableApps || []).filter(app => `${app.name} ${app.packageName}`.toLowerCase().includes(query));
+  const apps = allApps.filter(app => {
+    if (activeFilter === 'configured' && !isAppConfigured(app.packageName)) return false;
+    return `${app.name} ${app.packageName}`.toLowerCase().includes(query);
+  });
   const count = document.getElementById('homeAppCount');
-  if (count) count.textContent = `${apps.length} apps`;
+  if (count) count.textContent = `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
   if (!apps.length) {
     const empty = document.createElement('p');
     empty.className = 'wizard-patch-empty home-app-empty';
     empty.textContent = query
       ? 'No matching apps found. Try another keyword.'
-      : 'Apps unavailable yet. Check your connection and patch sources, then try again.';
+      : activeFilter === 'configured'
+        ? 'No configured apps yet.'
+        : 'Apps unavailable yet. Check your connection and patch sources, then try again.';
     container.appendChild(empty);
   }
   const createCard = app => {
@@ -38,7 +70,7 @@ function renderAppCardsWithConfigStatus() {
     const versionPrefix = app.recommendedVersion ? `v${app.recommendedVersion} • ` : '';
     const countVal = savedConfig?.selectedPatches?.length || app.patchCount || 0;
     const subText = isConfigured
-      ? `v${savedConfig.targetVersion || app.recommendedVersion} • ${savedConfig.mode === 'root' ? 'Root mode' : 'Non-Root'} (${countVal} ${countVal === 1 ? 'patch' : 'patches'})`
+      ? `v${savedConfig.targetVersion || app.recommendedVersion} · ${savedConfig.mode === 'root' ? 'Root' : 'Non-root'} · ${countVal} ${countVal === 1 ? 'patch' : 'patches'}`
       : `${versionPrefix}${formatAppCoverage(app)}`;
 
     card.innerHTML = `
@@ -115,9 +147,17 @@ async function openAppSetupWizard(pkgId) {
   resetWizardSelections();
   selectApp(pkgId, { renderLegacy: false });
   const saved = getAppConfig(pkgId);
+  if (!saved) {
+    goToWizardStep(2);
+    switchScreen('wizard');
+    return;
+  }
+  const step2Pane = document.getElementById('wizardStep2');
+  const prevBusy = step2Pane?.getAttribute('aria-busy');
+  step2Pane?.setAttribute('aria-busy', 'true');
+  step2Pane?.classList.add('is-hydrating-saved');
   goToWizardStep(2);
   switchScreen('wizard');
-  if (!saved) return;
   try {
     const selected = await selectPatchSource(saved.source);
     if (STATE.currentApp?.packageName !== pkgId) return;
@@ -130,6 +170,10 @@ async function openAppSetupWizard(pkgId) {
   } catch (_) {
     showRvxToast('Review the saved source and release configuration.');
     goToWizardStep(2);
+  } finally {
+    if (prevBusy === null || prevBusy === undefined) step2Pane?.removeAttribute('aria-busy');
+    else step2Pane?.setAttribute('aria-busy', prevBusy);
+    step2Pane?.classList.remove('is-hydrating-saved');
   }
 }
 

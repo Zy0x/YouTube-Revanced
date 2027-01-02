@@ -1308,3 +1308,407 @@ html[data-rvx-theme="light"] .smart-recovery-option {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   v2.2.34 — Full Live-Device UI/UX Audit Polish & Consistency Fixes
+   ========================================================================== */
+
+/* 1. Home screen brand identity, balanced readiness grid & Configured filter */
+#screenHome .dashboard-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#screenHome .home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+#screenHome .home-brand-title {
+  display: inline !important;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rvx-ink);
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#screenHome .home-top-utility {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#screenHome .home-top-utility #btnRestartWizard {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 12px;
+}
+#screenHome .doctor-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#screenHome .doctor-grid .doctor-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+#screenHome .wizard-app-search-wrap svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--rvx-ink-3);
+}
+#screenHome .wizard-app-search-wrap input::placeholder {
+  color: var(--rvx-ink-3);
+}
+#screenHome .home-filter-bar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 3px;
+  margin: 2px 0 10px;
+  border-radius: 12px;
+  background: var(--m3-surface-container-high);
+}
+#screenHome .home-filter-bar.hidden {
+  display: none !important;
+}
+#screenHome .home-filter-pill {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--m3-on-surface-variant);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#screenHome .home-filter-pill.active {
+  background: var(--m3-secondary-container);
+  color: var(--m3-on-secondary-container);
+}
+#screenHome .morphe-app-card .yt-card-sub {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* 2. Global Sources & Settings modals: searchable, readable, zero bottom clipping */
+#sourcesModal .modal-body,
+#settingsModal .modal-body {
+  padding-bottom: 18px;
+  scroll-padding-bottom: 24px;
+}
+#sourcesModal .sources-modal-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--m3-surface-container-high);
+}
+#sourcesModal .sources-modal-search svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: var(--m3-on-surface-variant);
+}
+#sourcesModal .morphe-sources-list {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 6px;
+}
+#sourcesModal .source-card {
+  min-height: 54px;
+  padding: 10px 12px;
+}
+#sourcesModal .source-card-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
+}
+#sourcesModal .morphe-source-card-active {
+  margin: 0 0 12px;
+}
+#sourcesModal .source-empty-msg {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 13px;
+}
+#settingsModal .settings-inline-btns {
+  margin-top: 10px;
+  padding-bottom: 4px;
+}
+
+/* 3. Wizard header dropdown menu: clean width & single-line items */
+.wizard-header-menu {
+  width: auto !important;
+  min-width: 232px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--m3-surface-container-highest, #252320);
+  border: 1px solid var(--m3-outline-variant, var(--rvx-line));
+}
+.wizard-header-menu button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.wizard-header-menu button > span:first-child {
+  width: 20px;
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 20px;
+}
+
+/* 4. Step 2 hydrating guard (prevents accidental clicks before auto-jump to Step 8) */
+#wizardStep2.is-hydrating-saved {
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 0.16s ease;
+}
+
+/* 5. Step 3 "Installed on device" rounded pill with dark + light contrast */
+.version-best-label.is-installed {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rvx-positive) 45%, transparent);
+  background: color-mix(in srgb, var(--rvx-positive) 16%, transparent);
+  color: var(--rvx-positive);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* 6. Step 5 segmented filter bar: zero overflow/clipping at 360dp */
+#wizardStep5 .patch-filter-row {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  gap: 6px !important;
+}
+#wizardStep5 .patch-view-filters {
+  min-width: 0;
+  display: grid !important;
+  grid-template-columns: minmax(44px, auto) auto minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+#wizardStep5 .patch-filter-btn {
+  min-width: 0;
+  flex: initial;
+  padding: 0 8px !important;
+  font-size: 11.5px !important;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#wizardStep5 .patch-bulk-trigger {
+  min-width: 78px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#wizardStep5 .patch-selection-count {
+  border-color: transparent !important;
+  background: color-mix(in srgb, var(--m3-surface-container-high) 65%, transparent) !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 10px;
+}
+
+/* 7. Step 6 full-width description for stacked toggle cards (e.g. Hide compat dialog) */
+.engine-inline-pill {
+  background: var(--m3-surface-container-high, rgba(255, 255, 255, 0.08));
+  color: var(--rvx-ink-2);
+  border: 1px solid var(--rvx-line-soft, rgba(255, 255, 255, 0.08));
+}
+.engine-toggle-stacked {
+  display: flex;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+.engine-toggle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.engine-toggle-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+.engine-toggle-title-group strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rvx-ink);
+  line-height: 1.3;
+}
+.engine-toggle-desc {
+  display: block;
+  width: 100%;
+  font-size: 12.5px;
+  color: var(--rvx-ink-2);
+  line-height: 1.48;
+  margin: 0;
+}
+
+/* 8. Step 6 & Step 8 tighter header + consistent dock buttons + centered CTA */
+#wizardStep6 .wizard-pane-header,
+#wizardStep8 .wizard-pane-header {
+  margin-bottom: 10px;
+}
+#wizardStep6 .wizard-pane-desc,
+#wizardStep8 .wizard-pane-desc {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#wizardStep8 .wizard-nav-dock-review .btn-back {
+  min-width: 72px;
+  min-height: 48px;
+  border-radius: 14px;
+  padding-inline: 12px;
+  font-size: 12px;
+}
+#wizardStep8 .wizard-nav-dock-review #btnWizardStartBuild {
+  min-height: 52px;
+  border-radius: 14px;
+  padding-inline: 14px;
+}
+#wizardStep8 .wizard-nav-dock-review #btnWizardStartBuild .wizard-next-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1px;
+}
+#wizardStep8 .wizard-pane-scrollable {
+  padding-bottom: 120px;
+}
+#wizardStep6 .wizard-pane-scrollable {
+  padding-bottom: 104px;
+}
+.wizard-back-to-top-fab {
+  right: 10px;
+  bottom: 10px;
+  background: color-mix(in srgb, var(--m3-surface-container-highest) 94%, transparent);
+}
+.wizard-nav-dock:not(.wizard-nav-dock-review) {
+  border: 1px solid var(--m3-outline-variant, transparent);
+}
+
+@media (max-width: 380px) {
+  #screenHome .home-brand-title {
+    font-size: 14.5px;
+  }
+  #screenHome .home-top-utility #btnRestartWizard {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #wizardStep5 .patch-filter-btn {
+    padding: 0 6px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* 9. Crisp visual fixes verified on Infinix 360dp live-device screenshots */
+.morphe-switch {
+  position: relative;
+  min-width: 52px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.morphe-switch .morphe-switch-slider {
+  top: 50%;
+  bottom: auto;
+  height: 30px;
+  transform: translateY(-50%);
+}
+.morphe-switch .morphe-switch-slider::before {
+  top: 50%;
+  bottom: auto;
+  height: 16px;
+  width: 16px;
+  left: 4px;
+  transform: translateY(-50%);
+}
+.morphe-switch input:checked + .morphe-switch-slider::before {
+  transform: translate(22px, -50%);
+}
+
+#infoModal .source-detail-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--m3-outline-variant) 45%, transparent);
+}
+#infoModal .source-detail-row:last-child {
+  border-bottom: 0;
+}
+#infoModal .source-detail-row > span:first-child {
+  flex: 0 0 auto;
+  color: var(--m3-on-surface-variant);
+  font-size: 13px;
+}
+#infoModal .source-detail-row > strong,
+#infoModal .source-detail-row > code,
+#infoModal .source-detail-row > span:last-child {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.modal-overlay {
+  z-index: 300;
+}
+#sourcesModal,
+#settingsModal,
+#infoModal {
+  background: rgba(12, 10, 8, 0.72);
+  padding: max(16px, env(safe-area-inset-top, 16px)) 14px max(20px, env(safe-area-inset-bottom, 20px));
+}
+#sourcesModal .morphe-sheet-card,
+#settingsModal .morphe-sheet-card,
+#infoModal .morphe-sheet-card {
+  max-height: min(86dvh, calc(100dvh - 40px));
+}
+
+#wizardStep8 .review-storage-stack span {
+  display: block;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+#wizardStep8 .summary-storage-item .summary-item-value {
+  font-size: 11.5px;
+  line-height: 1.5;
+}

@@ -254,17 +254,17 @@ function renderMorpheEnginePanel(container) {
           <p class="engine-subtext">Automatically check Non-root release updates via Atom/CDN (avoids GitHub rate limits).</p>
         </div>
         <div class="engine-group-card">
-          <div class="engine-list-row engine-toggle-row">
-            <label class="engine-row-copy engine-toggle-label" for="toggleEngineUpdateNotifier">
-              <div class="engine-radio-title-row">
+          <div class="engine-list-row engine-toggle-row engine-toggle-stacked">
+            <div class="engine-toggle-head">
+              <label class="engine-toggle-title-group" for="toggleEngineUpdateNotifier">
                 <strong>Include GitHub Update Notifier</strong>
                 <span class="engine-inline-pill">All engines</span>
-              </div>
-              <small>${isReseam
-                ? `Runs an automatic ~8s Morphe post-pass for ${escapeHtml(STATE.currentApp?.name || 'this app')} using the same signing keystore (also signs with APK v2).`
-                : `Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.`}</small>
-            </label>
-            <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
+              </label>
+              <input type="checkbox" id="toggleEngineUpdateNotifier" class="engine-switch" ${opts.includeUpdateNotifier ? 'checked' : ''}>
+            </div>
+            <small class="engine-toggle-desc">${isReseam
+              ? `Runs an automatic ~8s Morphe post-pass for ${escapeHtml(STATE.currentApp?.name || 'this app')} using the same signing keystore (also signs with APK v2).`
+              : `Enable only if Non-root builds for ${escapeHtml(STATE.currentApp?.name || 'this app')} are published on your update repository.`}</small>
           </div>
           ${opts.includeUpdateNotifier ? `
           <div class="engine-list-row">
@@ -283,18 +283,18 @@ function renderMorpheEnginePanel(container) {
       <section class="engine-section" aria-labelledby="headingEngineCompatDialog">
         <div class="engine-section-head">
           <h4 id="headingEngineCompatDialog">Compatibility Dialog</h4>
-          <p class="engine-subtext">Optional manifest patch for newer target SDK apps on older Android versions.</p>
+          <p class="engine-subtext">Optional manifest adjustment for newer target SDK apps on older Android versions.</p>
         </div>
         <div class="engine-group-card">
-          <div class="engine-list-row engine-toggle-row">
-            <label class="engine-row-copy engine-toggle-label" for="toggleEngineHideCompatDialog">
-              <div class="engine-radio-title-row">
+          <div class="engine-list-row engine-toggle-row engine-toggle-stacked">
+            <div class="engine-toggle-head">
+              <label class="engine-toggle-title-group" for="toggleEngineHideCompatDialog">
                 <strong>Hide Android compatibility dialog</strong>
                 <span class="engine-inline-pill">Default Off</span>
-              </div>
-              <small>Caps <code>targetSdkVersion</code> and <code>compileSdkVersion</code> in <code>AndroidManifest.xml</code> to this device's API level (e.g. API 34 on Android 14) so newer APKs such as YouTube 21.51.370 do not trigger "This app isn't compatible with the latest version of Android". Most useful for non-root installs.</small>
-            </label>
-            <input type="checkbox" id="toggleEngineHideCompatDialog" class="engine-switch" ${opts.hideCompatDialog ? 'checked' : ''}>
+              </label>
+              <input type="checkbox" id="toggleEngineHideCompatDialog" class="engine-switch" ${opts.hideCompatDialog ? 'checked' : ''}>
+            </div>
+            <small class="engine-toggle-desc">Caps <code>targetSdkVersion</code> and <code>compileSdkVersion</code> in <code>AndroidManifest.xml</code> to this device's API level so newer APKs (e.g. YouTube 21.51.370) skip Android's compatibility prompt. ${STATE.targetMode === 'root' ? 'Mostly needed for non-root installs.' : 'Recommended if Android shows a compatibility dialog on launch.'}</small>
           </div>
         </div>
       </section>

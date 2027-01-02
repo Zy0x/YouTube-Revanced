@@ -393,9 +393,9 @@ function renderWizardAppStep() {
   const missingBundleSources = STATE.sources.filter(source => source.bundleStatus === 'missing');
   const failedSources = [...new Map([...failedManifestSources, ...unverifiedBundleSources].map(source => [source.id, source])).values()];
   const noticeIssues = [
-    failedManifestSources.length ? `${failedManifestSources.length} manifest(s) failed to load` : '',
-    unverifiedBundleSources.length ? `${unverifiedBundleSources.length} release(s) could not be verified yet` : '',
-    missingBundleSources.length ? `${missingBundleSources.length} source(s) provide no usable .mpp bundle` : ''
+    failedManifestSources.length ? `${failedManifestSources.length} ${failedManifestSources.length === 1 ? 'manifest' : 'manifests'} failed to load` : '',
+    unverifiedBundleSources.length ? `${unverifiedBundleSources.length} ${unverifiedBundleSources.length === 1 ? 'release' : 'releases'} could not be verified yet` : '',
+    missingBundleSources.length ? `${missingBundleSources.length} ${missingBundleSources.length === 1 ? 'source provides' : 'sources provide'} no usable .mpp bundle` : ''
   ].filter(Boolean).join(' · ');
   if (notice) {
     notice.hidden = !noticeIssues;

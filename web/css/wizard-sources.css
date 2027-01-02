@@ -97,7 +97,7 @@
   font-size: 14px;
 }
 
-.wizard-app-search-wrap input::placeholder { color: var(--rvx-accent); }
+.wizard-app-search-wrap input::placeholder { color: var(--rvx-ink-3); }
 
 .wizard-app-count {
   flex: 0 0 auto;

@@ -10,8 +10,33 @@ function initSecurity() {
   if (STATE.authToken) {
     verifyGithubToken(STATE.authToken);
   } else if (statusText) {
-    statusText.textContent = 'Tamu';
+    statusText.textContent = 'Guest';
   }
+}
+
+/**
+ * Formats a release tag/name for human-readable UI display.
+ * Hides synthetic internal `local:<slug>-<hash>` identifiers.
+ */
+function formatReleaseDisplayTag(release, fallbackTag = '') {
+  const raw = String(release?.tag_name || release?.name || fallbackTag || '').trim();
+  const isLocal = Boolean(release?.isLocalBundle || raw.startsWith('local:'));
+  if (!isLocal) return raw || '—';
+  const ver = String(release?.bundleVersion || '').trim();
+  if (ver) {
+    const formatted = /^v/i.test(ver) ? ver : `v${ver}`;
+    return `${formatted} (Local)`;
+  }
+  const cleanName = String(release?.name || '').trim();
+  if (cleanName && !cleanName.startsWith('local:')) {
+    return `${cleanName} (Local)`;
+  }
+  const file = String(release?.localBundleFileName || '').trim();
+  if (file) {
+    return `${file.replace(/\.(mpp|reseam)$/i, '')} (Local)`;
+  }
+  const stripped = raw.replace(/^local:/i, '').replace(/-[0-9a-f]{10,12}$/i, '');
+  return stripped ? `${stripped} (Local)` : 'Local bundle';
 }
 
 async function verifyGithubToken(token) {

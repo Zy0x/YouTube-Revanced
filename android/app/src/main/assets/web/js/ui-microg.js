@@ -373,7 +373,7 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
         dlBtn.type = 'button';
         dlBtn.className = 'microg-asset-btn';
         dlBtn.textContent = 'Download';
-        dlBtn.onclick = () => openExternalMicrogUrl(asset.browser_download_url, `Membuka unduhan: ${asset.name}...`);
+        dlBtn.onclick = () => openExternalMicrogUrl(asset.browser_download_url, `Opening download: ${asset.name}...`);
 
         row.append(info, dlBtn);
         assetsEl.appendChild(row);
@@ -383,7 +383,7 @@ function renderMicrogDetailsBody(detailsModal, variant, releaseData) {
 
   if (btnGithub) {
     const githubUrl = releaseData?.html_url || variant.url;
-    btnGithub.onclick = () => openExternalMicrogUrl(githubUrl, `Membuka GitHub ${variant.repo}...`);
+    btnGithub.onclick = () => openExternalMicrogUrl(githubUrl, `Opening GitHub ${variant.repo}...`);
   }
 }
 

@@ -411,7 +411,7 @@ function renderPatchOptionsForm(patch) {
 
   const options = Array.isArray(patch.options) ? patch.options : [];
   const requiredCount = options.filter(option => option.required).length;
-  if (metaEl) metaEl.textContent = `${options.length} setting(s)${requiredCount ? ` · ${requiredCount} required` : ''}`;
+  if (metaEl) metaEl.textContent = `${options.length} ${options.length === 1 ? 'setting' : 'settings'}${requiredCount ? ` · ${requiredCount} required` : ''}`;
   options.forEach(opt => {
     const key = opt.key;
     const title = opt.title || key;
@@ -574,7 +574,7 @@ function bindPatchOptionControls(patch) {
       if (!files.length) return;
       const total = files.reduce((sum, file) => sum + file.size, 0);
       STATE.patchOptionFiles[key] = { files, mode: wrap.dataset.uploadMode };
-      wrap.querySelector('.option-upload-summary').textContent = `${files.length} file(s) · ${formatDownloadBytes(total)} · uploaded when saved`;
+      wrap.querySelector('.option-upload-summary').textContent = `${files.length} ${files.length === 1 ? 'file' : 'files'} · ${formatDownloadBytes(total)} · uploaded when saved`;
       wrap.classList.add('has-files');
       validatePatchOptionsDraft(patch);
     });
