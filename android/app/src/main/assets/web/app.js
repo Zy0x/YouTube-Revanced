@@ -424,7 +424,7 @@ function initEventListeners() {
     STATE.authUser = null;
     const input = document.getElementById('inputGithubToken');
     if (input) input.value = '';
-    setText('authStatusText', 'Tamu');
+    setText('authStatusText', 'Guest');
   });
 
   document.getElementById('btnCloseProgressModal')?.addEventListener('click', () => {

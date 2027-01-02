@@ -536,9 +536,16 @@
   gap: 8px;
   min-height: 48px;
   padding: 10px 14px;
+  box-sizing: border-box;
+  max-width: 100%;
   cursor: pointer;
   text-align: center;
   user-select: none;
+  white-space: normal;
+  line-height: 1.3;
+}
+.local-bundle-picker-btn svg {
+  flex: 0 0 auto;
 }
 
 .local-bundle-inspect-btn {
@@ -605,8 +612,10 @@
 }
 
 .source-details-local-card {
-  margin-top: 12px;
+  margin-top: 4px;
   padding: 14px;
+  min-width: 0;
+  box-sizing: border-box;
   border-radius: 16px;
   border: 1px solid var(--rvx-line, rgba(255, 255, 255, 0.1));
   background: rgba(255, 255, 255, 0.02);
@@ -615,6 +624,7 @@
 .source-details-local-card .local-bundle-picker-btn {
   margin-top: 10px;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .source-local-override-list {
@@ -622,6 +632,7 @@
   flex-direction: column;
   gap: 8px;
   margin-top: 8px;
+  min-width: 0;
 }
 
 .source-local-override-list:empty {
@@ -633,7 +644,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 10px 12px;
   border-radius: 12px;
   background: rgba(16, 185, 129, 0.08);
@@ -642,24 +656,25 @@
 
 .source-local-override-meta {
   min-width: 0;
+  flex: 1 1 180px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .source-local-override-meta strong {
   font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .source-local-override-meta small {
-  font-size: 11px;
+  font-size: 11.5px;
+  line-height: 1.35;
   color: var(--rvx-accent);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .modal-subtitle {

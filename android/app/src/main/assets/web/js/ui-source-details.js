@@ -180,24 +180,27 @@ function getKnownLatestSourceRelease(source) {
 
 function formatSourceLatestRelease(source, release = null) {
   const latest = release || getKnownLatestSourceRelease(source);
-  if (!latest) return 'Latest release · date unavailable';
+  if (!latest) return 'Latest · date unavailable';
   const rawVersion = latest.tag_name || latest.name || 'Unknown version';
   const version = typeof formatReleaseDisplayTag === 'function'
     ? formatReleaseDisplayTag(latest, rawVersion)
     : rawVersion;
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
-  return `Latest release · ${version}${date ? ` · ${date}` : ''}`;
+  const prefix = latest.isLocalBundle ? 'Local' : 'Latest';
+  return `${prefix} · ${version}${date ? ` · ${date}` : ''}`;
 }
 
 function renderSourceLatestRelease(source) {
   const latest = getKnownLatestSourceRelease(source);
-  if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · date unavailable</span></span>`;
+  if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest · date unavailable</span></span>`;
   const rawVersion = latest.tag_name || latest.name || 'Unknown version';
   const version = typeof formatReleaseDisplayTag === 'function'
     ? formatReleaseDisplayTag(latest, rawVersion)
     : rawVersion;
+  const cleanVersion = latest.isLocalBundle ? version.replace(/\s*\(Local\)$/i, '') : version;
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
-  return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · ${escapeHtml(version)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
+  const prefix = latest.isLocalBundle ? 'Local' : 'Latest';
+  return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">${prefix} · ${escapeHtml(cleanVersion)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
 }
 
 function sourcePatchCompatibility(patch) {
@@ -737,16 +740,33 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     document.getElementById('btnDetailsNotesDev').onclick = () => { if (dev) selectNotesChannel('dev'); };
 
     const tag = latest?.tag_name || latest?.name || '';
+    const isLocalLatest = Boolean(latest?.isLocalBundle || String(tag).startsWith('local:'));
     let data = null;
-    const releaseUrl = tag ? sourceReleaseManifestUrl(source, tag) : '';
-    if (releaseUrl) data = await fetchManifestWithFallback(releaseUrl);
-    if (!getManifestPatchList(data, tag) && tag) {
-      const bundleId = resolveSourceRegistryBundleId(source, tag);
-      if (bundleId && STATE.daemonOnline) {
-        data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(bundleId)}`);
+    if (isLocalLatest) {
+      const localEntry = typeof getLocalBundlesForSource === 'function'
+        ? getLocalBundlesForSource(source.id).find(item => item.tag === tag || item.id === latest?.localBundleId)
+        : null;
+      const localPatches = Array.isArray(localEntry?.patches) && localEntry.patches.length
+        ? localEntry.patches
+        : (Array.isArray(latest?.patches) && latest.patches.length ? latest.patches : null);
+      if (localPatches) {
+        data = { patches: localPatches };
+      } else if (STATE.currentSource === source.id && STATE.patchTag === tag && Array.isArray(STATE.patches) && STATE.patches.length) {
+        data = { patches: STATE.patches };
+      } else {
+        throw new Error('Local bundle patches are not loaded yet. Tap "Load patches" under Local patch bundle override to inspect them.');
       }
+    } else {
+      const releaseUrl = tag ? sourceReleaseManifestUrl(source, tag) : '';
+      if (releaseUrl) data = await fetchManifestWithFallback(releaseUrl);
+      if (!getManifestPatchList(data, tag) && tag) {
+        const bundleId = resolveSourceRegistryBundleId(source, tag);
+        if (bundleId && STATE.daemonOnline) {
+          data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(bundleId)}`);
+        }
+      }
+      if (!getManifestPatchList(data, tag) && source.manifestUrl) data = await fetchManifestWithFallback(source.manifestUrl);
     }
-    if (!getManifestPatchList(data, tag) && source.manifestUrl) data = await fetchManifestWithFallback(source.manifestUrl);
     if (requestId !== wizardSourceDetailsRequestId || modal.classList.contains('hidden')) return;
 
     const patches = getManifestPatchList(data, tag);
@@ -822,7 +842,17 @@ function updatePendingReleaseAction(tag) {
   button.disabled = !selected || Boolean(STATE.channelLoading);
   const label = button.querySelector('span');
   if (label) label.textContent = 'Continue to APK version';
-  if (status) status.textContent = selected ? `Selected release: ${selected}` : 'Not selected';
+  if (status) {
+    if (!selected) {
+      status.textContent = 'Not selected';
+    } else {
+      const matchedRel = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === selected);
+      const displaySelected = typeof formatReleaseDisplayTag === 'function'
+        ? formatReleaseDisplayTag(matchedRel, selected)
+        : selected;
+      status.textContent = `Selected: ${displaySelected}`;
+    }
+  }
 }
 
 function syncReleasePickerSearchToggle(queryText = null) {

@@ -88,22 +88,28 @@ function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = 
     const latestPre = bundleReleases.find(r => r.prerelease && !r.draft);
     const latestStable = bundleReleases.find(r => !r.prerelease && !r.draft);
     select.innerHTML = '<option value="" selected disabled>Select release channel or tag</option>';
+    const fmtOptTag = (rel, fallback) => typeof formatReleaseDisplayTag === 'function'
+      ? formatReleaseDisplayTag(rel, fallback)
+      : (rel?.tag_name || fallback);
     if (latestPre) {
       const optDev = document.createElement('option');
       optDev.value = 'dev';
-      optDev.textContent = `Pre-release / Dev (${latestPre.tag_name})`;
+      optDev.textContent = `Pre-release / Dev (${fmtOptTag(latestPre, latestPre.tag_name)})`;
       select.appendChild(optDev);
     }
     if (latestStable) {
       const optStable = document.createElement('option');
       optStable.value = 'latest';
-      optStable.textContent = `Stable / Official (${latestStable.tag_name})`;
+      optStable.textContent = `Stable / Official (${fmtOptTag(latestStable, latestStable.tag_name)})`;
       select.appendChild(optStable);
     }
     bundleReleases.slice(0, 10).forEach(rel => {
       const opt = document.createElement('option');
       opt.value = rel.tag_name;
-      opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Pre-release' : 'Stable'})`;
+      const optLabel = fmtOptTag(rel, rel.name || rel.tag_name);
+      opt.textContent = rel.isLocalBundle
+        ? optLabel
+        : `${optLabel} (${rel.prerelease ? 'Pre-release' : 'Stable'})`;
       select.appendChild(opt);
     });
     select.value = '';
@@ -803,7 +809,7 @@ async function checkDaemonStatus() {
       const res = await fetch('/api/v1/system/status', { signal: rvxTimeoutSignal(timeouts[attempt]) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!data || data.web_runtime !== 'local-daemon') throw new Error('Bukan RVX Root WebUI');
+      if (!data || data.web_runtime !== 'local-daemon') throw new Error('Not an RVX Root WebUI');
       STATE.daemonOnline = true;
       STATE.daemonUrl = '';
       STATE.daemonVersion = data.daemon_version || '2.2.1';
@@ -845,8 +851,11 @@ async function loadDaemonSessionInfo() {
 
   const connected = Boolean(RVX_STORAGE.session.getItem('rvx_daemon_token'));
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  const isNativeApk = Boolean(window.RVXNativeBridge);
   codeEl.textContent = connected
-    ? (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI')
+    ? (isNativeApk
+      ? (isRootMode ? 'On-device (Root)' : 'On-device (Non-root)')
+      : (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI'))
     : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
     ? 'Session created automatically on this local origin; no pairing code required.'
@@ -1019,8 +1028,13 @@ function setEngineMode(mode) {
   const detail = document.getElementById('runtimeSummaryText');
   const isLocal = STATE.engineMode === 'local';
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  const isNativeApk = Boolean(window.RVXNativeBridge);
   if (engineTag) engineTag.textContent = isLocal ? (isRootMode ? 'Root/native' : 'Non-root/native') : 'Local browser';
-  if (title) title.textContent = isLocal ? (isRootMode ? 'Native engine on Root WebUI' : 'Native engine on App sandbox') : 'Rust/WASM in browser';
+  if (title) title.textContent = isLocal
+    ? (isNativeApk
+      ? (isRootMode ? 'On-device Root engine' : 'On-device engine (Non-root)')
+      : (isRootMode ? 'Native engine on Root WebUI' : 'Native engine on App sandbox'))
+    : 'Rust/WASM in browser';
   if (detail) detail.textContent = isLocal
     ? 'Patch bundles are processed on-device via the local helper daemon.'
     : 'Builds are only active for releases with verified portable artifacts.';

@@ -609,7 +609,7 @@ pub(crate) async fn export_zip(
             Err(err) => {
                 return (
                     StatusCode::BAD_REQUEST,
-                    Json(json!({ "error": format!("Payload JSON modul tidak valid: {}", err) })),
+                    Json(json!({ "error": format!("Invalid module JSON payload: {}", err) })),
                 );
             }
         }

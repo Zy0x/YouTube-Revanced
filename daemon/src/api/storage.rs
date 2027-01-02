@@ -245,7 +245,7 @@ pub(crate) async fn get_storage_locations(State(state): State<AppState>) -> impl
         {
             let path_buf = PathBuf::from(path);
             locations.push(json!({
-                "id": "custom-storage", "kind": "storage", "label": "Lokasi tersimpan",
+                "id": "custom-storage", "kind": "storage", "label": "Saved location",
                 "path": path, "recommended": false, "writable": storage_path_is_available(&path_buf),
                 "availableBytes": path_available_bytes(path_buf.parent().unwrap_or(&path_buf))
             }));

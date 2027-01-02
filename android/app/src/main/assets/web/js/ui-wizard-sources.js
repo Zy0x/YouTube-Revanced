@@ -1055,7 +1055,11 @@ function renderFilteredTagsList() {
     const shortSha = rel.localBundleSha256 ? String(rel.localBundleSha256).slice(0, 8) : '';
     const displayLabel = isLocal ? (rel.name || rel.localBundleFileName || tagName) : tagName;
     const metaLine = isLocal
-      ? [rel.localBundleFileName, shortSha ? `sha:${shortSha}` : '', rel.localBundlePatchCount ? `${rel.localBundlePatchCount} patches` : ''].filter(Boolean).join(' · ')
+      ? (rel.localBundlePatchCount
+        ? `Local file · ${rel.localBundlePatchCount} ${rel.localBundlePatchCount === 1 ? 'patch' : 'patches'}`
+        : rel.localBundleInspected === false
+          ? 'Local file · Tap "Load patches" to inspect'
+          : (rel.localBundleFileName || 'Local file'))
       : dateStr;
 
     const row = document.createElement('div');

@@ -534,7 +534,7 @@ async function loadOlderSourceReleases(sourceConfig) {
     }
 
     const errMsg = bestResult?.status === 'rate-limited'
-      ? `GitHub membatasi permintaan sementara (${bestResult.retryAfterSec || 60} dtk).`
+      ? `GitHub temporarily rate-limited requests (${bestResult.retryAfterSec || 60}s).`
       : (bestResult?.error || 'Failed to load previous releases.');
     sourceReleasePaging.set(sourceConfig.id, { nextPage: targetPage, hasMore: paging.hasMore, loading: false, error: errMsg });
     return { ok: false, added: 0, hasMore: paging.hasMore, error: errMsg, rateLimited: bestResult?.status === 'rate-limited' };

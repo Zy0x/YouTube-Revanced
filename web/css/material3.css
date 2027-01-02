@@ -1712,3 +1712,139 @@ html[data-rvx-theme="light"] .smart-recovery-option {
   font-size: 11.5px;
   line-height: 1.5;
 }
+
+/* ==========================================================================
+   v2.2.35 — Live-Device Simplicity, Readability, Contrast & Layout Fixes
+   ========================================================================== */
+
+/* 1. Home: single-row filter + app count bar, crisp Light-mode card menu, opaque dock */
+#screenHome .home-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 10px;
+  min-height: 44px;
+}
+#screenHome .home-filter-row .home-filter-bar {
+  margin: 0;
+}
+#screenHome .home-filter-row .wizard-app-count {
+  flex: 0 0 auto;
+  width: auto !important;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+html[data-rvx-theme="light"] #screenHome .btn-card-edit,
+html[data-rvx-theme="light"] #screenHome .morphe-app-card .icon-circle-btn {
+  background: var(--m3-surface-container-low, #fffdf9) !important;
+  color: var(--m3-on-surface, #1f1a16) !important;
+  border: 1px solid rgba(31, 26, 22, 0.16) !important;
+  box-shadow: none !important;
+  border-radius: 12px;
+}
+
+.morphe-bottom-dock,
+#screenHome .morphe-bottom-dock {
+  background: var(--rvx-canvas, #12100e) !important;
+  border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+}
+html[data-rvx-theme="light"] .morphe-bottom-dock,
+html[data-rvx-theme="light"] #screenHome .morphe-bottom-dock {
+  background: #f5f2ed !important;
+  border-top: 1px solid rgba(31, 26, 22, 0.12);
+}
+
+/* 2. Cleaner modal backdrops so bottom dock doesn't distract through edges */
+#sourcesModal,
+#settingsModal,
+#infoModal,
+#modalWizardSourceDetails {
+  background: rgba(10, 8, 7, 0.82);
+}
+
+/* 3. Global Sources modal: prevent Version label/value collision & wrap long local labels cleanly */
+#sourcesModal .source-info-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+#sourcesModal .source-info-label {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#sourcesModal .source-info-val {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#sourcesModal .source-info-val > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 4. App Info modal: clean breathing room around bottom action buttons */
+#infoModal .modal-body {
+  padding-bottom: 18px;
+}
+#infoModal .source-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-bottom: 6px;
+}
+
+/* 5. Settings modal: crisp single focus ring on Color theme select */
+#settingsModal select:focus,
+#settingsModal .morphe-select:focus {
+  outline: none;
+  border-color: var(--m3-primary, var(--rvx-accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-primary, var(--rvx-accent)) 28%, transparent);
+}
+
+/* 6. Step 2 Source Picker & Releases: unified compact pill dock & clean local Remove pill */
+#modalWizardSourcePicker .wizard-picker-footer,
+#modalPatchTagPicker .tags-modal-footer,
+#modalPatchTagPicker .tag-picker-footer {
+  border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+  background: var(--rvx-canvas, #12100e);
+}
+#modalPatchTagPicker .tag-picker-item .tag-local-row-actions {
+  align-self: center;
+}
+#modalPatchTagPicker .btn-tag-remove-local {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+#modalPatchTagPicker .tag-item-name {
+  overflow-wrap: anywhere;
+}
+
+/* 7. Step 8 Review: softer inner visual noise */
+#wizardStep8 .download-plan-card,
+#wizardStep8 .stock-apk-source-card {
+  border-color: color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+}
+
+/* 8. Release Notes inline code breathing room */
+#patchNotesModal code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  line-height: 1.5;
+  vertical-align: baseline;
+}

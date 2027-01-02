@@ -2931,17 +2931,17 @@ test('v2.2.23 hardening: DPI resilience, safe-area, >=44px touch targets, PWA of
   assert.match(indexHtml, /id="btnWizardFinish"/);
   assert.match(indexHtml, /id="wizardRuntimeNotice"/);
   assert.match(indexHtml, /id="infoAppPackage"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.34</);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.\d+</);
   assert.doesNotMatch(indexHtml, /--text-main/);
 
   const swJs = read('web/sw.js');
-  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.34'/);
+  assert.match(swJs, /SHELL_CACHE\s*=\s*'rvx-shell-v2\.2\.\d+'/);
   assert.match(swJs, /ignoreSearch:\s*true/);
 
   const styleCss = read('web/style.css');
   const editorialCss = read('web/css/editorial.css');
-  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.34/);
-  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.34/);
+  assert.match(styleCss, /css\/material3\.css\?v=2\.2\.\d+/);
+  assert.match(editorialCss, /wizard-flow\.css\?v=2\.2\.\d+/);
 
   const manifest = JSON.parse(read('web/manifest.json'));
   assert.ok(manifest.icons.every(icon => !String(icon.purpose || '').includes(' ')));
@@ -3567,8 +3567,8 @@ test('v2.2.34 full UI/UX audit: clean local labels, searchable sources, home fil
   assert.match(indexHtml, /class="wizard-brand home-brand"/);
   assert.match(indexHtml, /id="homeFilterBar"/);
   assert.match(indexHtml, /id="inputSearchSourcesModal"/);
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.34</);
-  assert.match(styleCss, /Version:\s*2\.2\.34/);
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.\d+</);
+  assert.match(styleCss, /Version:\s*2\.2\.\d+/);
   assert.match(m3Css, /\.version-best-label\.is-installed/);
   assert.match(m3Css, /\.engine-toggle-stacked/);
   assert.match(m3Css, /#sourcesModal \.morphe-sources-list/);
@@ -3578,4 +3578,74 @@ test('v2.2.34 full UI/UX audit: clean local labels, searchable sources, home fil
   assert.match(uiMorpheEngine, /engine-toggle-stacked/);
   assert.match(uiWizardSources, /alreadyActiveReady/);
   assert.match(uiDashboard, /is-hydrating-saved/);
+});
+
+test('v2.2.35 live-device critical fixes: stale root daemon, local Source Details, 360dp grid overflow, zero raw local leaks & complete localization', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+  const daemonManager = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  const uiSourceDetails = read('web/js/ui-source-details.js');
+  const uiWizardSources = read('web/js/ui-wizard-sources.js');
+  const uiWizard = read('web/js/ui-wizard.js');
+  const uiDashboard = read('web/js/ui-dashboard.js');
+  const uiMorphe = read('web/js/ui-morphe.js');
+  const uiMorpheEngine = read('web/js/ui-morphe-engine.js');
+  const apiJs = read('web/js/api.js');
+  const apiReleases = read('web/js/api-releases.js');
+  const appJs = read('web/app.js');
+  const patchRs = read('daemon/src/api/patch.rs');
+  const storageRs = read('daemon/src/api/storage.rs');
+  const wizardSelCss = read('web/css/wizard-selection.css');
+  const wizardSrcCss = read('web/css/wizard-sources.css');
+  const m3Css = read('web/css/material3.css');
+  const indexHtml = read('web/index.html');
+  const styleCss = read('web/style.css');
+  const swJs = read('web/sw.js');
+
+  // 1) Stale root daemon restart on same-version APK upgrade / new process bridge + atomic web asset extraction
+  assert.match(daemonManager, /last_native_libdir/);
+  assert.match(daemonManager, /last_apk_update_time/);
+  assert.match(daemonManager, /val staleApkOrBridge = \(process == null\)/);
+  assert.match(daemonManager, /val tmpDir = File\(context\.filesDir, "web\.tmp"\)/);
+
+  // 2) Source Details must never fetch local:<slug>-<hash> from raw.githubusercontent.com
+  assert.match(uiSourceDetails, /const isLocalLatest = Boolean\(latest\?\.isLocalBundle \|\| String\(tag\)\.startsWith\('local:'\)\)/);
+  assert.match(uiSourceDetails, /Local bundle patches are not loaded yet/);
+  assert.match(uiSourceDetails, /formatReleaseDisplayTag\(matchedRel, selected\)/);
+  assert.doesNotMatch(uiSourceDetails, /status\.textContent = selected \? `Selected release: \$\{selected\}`/);
+
+  // 3) 360dp horizontal overflow fix on Source Details & Sources modal Version collision fix
+  assert.match(wizardSelCss, /\.source-details-panel\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(wizardSrcCss, /\.source-local-override-item\s*\{[^}]*flex-wrap:\s*wrap/);
+  assert.match(wizardSrcCss, /\.source-details-local-card \.local-bundle-picker-btn\s*\{[^}]*box-sizing:\s*border-box/);
+  assert.match(m3Css, /#sourcesModal \.source-info-row\s*\{[^}]*gap:\s*14px/);
+  assert.match(m3Css, /#screenHome \.home-filter-row/);
+  assert.match(m3Css, /#screenHome \.home-filter-row \.wizard-app-count\s*\{[^}]*width:\s*auto\s*!important/);
+  assert.match(m3Css, /html\[data-rvx-theme="light"\] #screenHome \.btn-card-edit/);
+  assert.match(m3Css, /\.morphe-bottom-dock,\s*#screenHome \.morphe-bottom-dock\s*\{[^}]*!important/);
+
+  // 4) Cleaner, simpler labels & consistent comma-formatted counts
+  assert.match(uiDashboard, /toLocaleString\('en-US'\)/);
+  assert.match(uiMorphe, /appsCount\.toLocaleString\('en-US'\)/);
+  assert.match(uiWizard, /entry\.partial \? 'Cached'/);
+  assert.doesNotMatch(uiWizard, /entry\.partial \? 'Partial'/);
+  assert.match(apiJs, /On-device \(Root\)/);
+  assert.match(apiJs, /fmtOptTag\(latestPre/);
+  assert.match(uiWizardSources, /Local file · \$\{rel\.localBundlePatchCount\}/);
+
+  // 5) Complete English localization across WebUI & Rust daemon
+  assert.doesNotMatch(appJs, /'Tamu'/);
+  assert.doesNotMatch(apiReleases, /GitHub membatasi permintaan sementara/);
+  assert.doesNotMatch(apiJs, /Bukan RVX Root WebUI/);
+  assert.doesNotMatch(uiMorpheEngine, /kunci\.keystore/);
+  assert.doesNotMatch(patchRs, /Payload JSON modul tidak valid/);
+  assert.doesNotMatch(storageRs, /Lokasi tersimpan/);
+
+  // 6) Version synced to 2.2.35
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.35</);
+  assert.match(styleCss, /Version:\s*2\.2\.35/);
+  assert.match(swJs, /rvx-shell-v2\.2\.35/);
+  assert.match(read('daemon/Cargo.toml'), /version = "2\.2\.35"/);
+  assert.match(read('android/app/build.gradle'), /versionName "2\.2\.35"/);
 });

@@ -251,11 +251,11 @@ function updateWizardRefreshStatus(message = '') {
   }
   const updatedAt = new Date(entry.updatedAt);
   const time = `${String(updatedAt.getHours()).padStart(2, '0')}:${String(updatedAt.getMinutes()).padStart(2, '0')}`;
-  status.textContent = entry.ok === false ? 'Failed' : entry.partial ? 'Partial' : `Updated ${time}`;
-  status.dataset.short = entry.ok === false ? 'Failed' : entry.partial ? 'Partial' : time;
+  status.textContent = entry.ok === false ? 'Failed' : entry.partial ? 'Cached' : `Updated ${time}`;
+  status.dataset.short = entry.ok === false ? 'Failed' : entry.partial ? 'Cached' : time;
   status.title = entry.ok === false
     ? `Update failed: ${entry.error || 'unknown error'}. Previous data is still used.`
-    : entry.partial ? `Partial metadata updated at ${time}.` : `Metadata last updated ${time}`;
+    : entry.partial ? `Using cached metadata (${time}); some sources are rate-limited.` : `Metadata last updated ${time}`;
   status.classList.add('is-visible');
 }
 

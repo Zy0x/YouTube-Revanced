@@ -173,7 +173,7 @@ function renderMorpheEnginePanel(container) {
           <div id="engineCustomKeystorePanel" class="engine-inline-panel ${opts.keystoreMode === 'custom' ? '' : 'hidden'}">
             <div class="engine-field-row">
               <label class="engine-label" for="inputEngineKeystorePath">Keystore File Path</label>
-              <input type="text" id="inputEngineKeystorePath" class="morphe-input" placeholder="/sdcard/.../kunci.keystore" value="${escapeHtml(opts.customKeystorePath || '')}">
+              <input type="text" id="inputEngineKeystorePath" class="morphe-input" placeholder="/sdcard/.../signing.keystore" value="${escapeHtml(opts.customKeystorePath || '')}">
             </div>
             <div class="engine-fields-grid">
               <div class="engine-field-row">

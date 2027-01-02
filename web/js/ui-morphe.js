@@ -203,7 +203,7 @@ function renderActiveSourceDetails() {
           <span>Apps</span>
         </div>
         <div class="source-info-val">
-          <span>${appsCount}</span>
+          <span>${appsCount.toLocaleString('en-US')}</span>
           <span class="source-chevron">›</span>
         </div>
       </div>

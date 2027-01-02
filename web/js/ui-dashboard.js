@@ -43,7 +43,7 @@ function renderAppCardsWithConfigStatus() {
     return `${app.name} ${app.packageName}`.toLowerCase().includes(query);
   });
   const count = document.getElementById('homeAppCount');
-  if (count) count.textContent = `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
+  if (count) count.textContent = `${apps.length.toLocaleString('en-US')} ${apps.length === 1 ? 'app' : 'apps'}`;
   if (!apps.length) {
     const empty = document.createElement('p');
     empty.className = 'wizard-patch-empty home-app-empty';

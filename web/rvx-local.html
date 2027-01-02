@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.34
+   Version: 2.2.35
    ========================================================================== */
 
 /* ==========================================================================
@@ -2886,9 +2886,16 @@ select option {
   gap: 8px;
   min-height: 48px;
   padding: 10px 14px;
+  box-sizing: border-box;
+  max-width: 100%;
   cursor: pointer;
   text-align: center;
   user-select: none;
+  white-space: normal;
+  line-height: 1.3;
+}
+.local-bundle-picker-btn svg {
+  flex: 0 0 auto;
 }
 
 .local-bundle-inspect-btn {
@@ -2955,8 +2962,10 @@ select option {
 }
 
 .source-details-local-card {
-  margin-top: 12px;
+  margin-top: 4px;
   padding: 14px;
+  min-width: 0;
+  box-sizing: border-box;
   border-radius: 16px;
   border: 1px solid var(--rvx-line, rgba(255, 255, 255, 0.1));
   background: rgba(255, 255, 255, 0.02);
@@ -2965,6 +2974,7 @@ select option {
 .source-details-local-card .local-bundle-picker-btn {
   margin-top: 10px;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .source-local-override-list {
@@ -2972,6 +2982,7 @@ select option {
   flex-direction: column;
   gap: 8px;
   margin-top: 8px;
+  min-width: 0;
 }
 
 .source-local-override-list:empty {
@@ -2983,7 +2994,10 @@ select option {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 10px 12px;
   border-radius: 12px;
   background: rgba(16, 185, 129, 0.08);
@@ -2992,24 +3006,25 @@ select option {
 
 .source-local-override-meta {
   min-width: 0;
+  flex: 1 1 180px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .source-local-override-meta strong {
   font-size: 13px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .source-local-override-meta small {
-  font-size: 11px;
+  font-size: 11.5px;
+  line-height: 1.35;
   color: var(--rvx-accent);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .modal-subtitle {
@@ -4110,7 +4125,8 @@ select option {
   font-weight: 650;
 }
 
-.source-details-panel { display: grid; gap: 14px; padding: 6px 2px 10px; }
+.source-details-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 6px 2px 10px; min-width: 0; }
+.source-details-panel > * { min-width: 0; }
 .source-details-panel.hidden { display: none; }
 .source-details-desc { margin: 0; color: var(--m3-on-surface-variant); font-size: 13px; line-height: 1.5; }
 .source-details-section { display: grid; gap: 8px; }
@@ -11625,6 +11641,142 @@ html[data-rvx-theme="light"] .smart-recovery-option {
   line-height: 1.5;
 }
 
+/* ==========================================================================
+   v2.2.35 — Live-Device Simplicity, Readability, Contrast & Layout Fixes
+   ========================================================================== */
+
+/* 1. Home: single-row filter + app count bar, crisp Light-mode card menu, opaque dock */
+#screenHome .home-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 10px;
+  min-height: 44px;
+}
+#screenHome .home-filter-row .home-filter-bar {
+  margin: 0;
+}
+#screenHome .home-filter-row .wizard-app-count {
+  flex: 0 0 auto;
+  width: auto !important;
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m3-on-surface-variant);
+}
+html[data-rvx-theme="light"] #screenHome .btn-card-edit,
+html[data-rvx-theme="light"] #screenHome .morphe-app-card .icon-circle-btn {
+  background: var(--m3-surface-container-low, #fffdf9) !important;
+  color: var(--m3-on-surface, #1f1a16) !important;
+  border: 1px solid rgba(31, 26, 22, 0.16) !important;
+  box-shadow: none !important;
+  border-radius: 12px;
+}
+
+.morphe-bottom-dock,
+#screenHome .morphe-bottom-dock {
+  background: var(--rvx-canvas, #12100e) !important;
+  border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+}
+html[data-rvx-theme="light"] .morphe-bottom-dock,
+html[data-rvx-theme="light"] #screenHome .morphe-bottom-dock {
+  background: #f5f2ed !important;
+  border-top: 1px solid rgba(31, 26, 22, 0.12);
+}
+
+/* 2. Cleaner modal backdrops so bottom dock doesn't distract through edges */
+#sourcesModal,
+#settingsModal,
+#infoModal,
+#modalWizardSourceDetails {
+  background: rgba(10, 8, 7, 0.82);
+}
+
+/* 3. Global Sources modal: prevent Version label/value collision & wrap long local labels cleanly */
+#sourcesModal .source-info-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+#sourcesModal .source-info-label {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#sourcesModal .source-info-val {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#sourcesModal .source-info-val > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 4. App Info modal: clean breathing room around bottom action buttons */
+#infoModal .modal-body {
+  padding-bottom: 18px;
+}
+#infoModal .source-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-bottom: 6px;
+}
+
+/* 5. Settings modal: crisp single focus ring on Color theme select */
+#settingsModal select:focus,
+#settingsModal .morphe-select:focus {
+  outline: none;
+  border-color: var(--m3-primary, var(--rvx-accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-primary, var(--rvx-accent)) 28%, transparent);
+}
+
+/* 6. Step 2 Source Picker & Releases: unified compact pill dock & clean local Remove pill */
+#modalWizardSourcePicker .wizard-picker-footer,
+#modalPatchTagPicker .tags-modal-footer,
+#modalPatchTagPicker .tag-picker-footer {
+  border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+  background: var(--rvx-canvas, #12100e);
+}
+#modalPatchTagPicker .tag-picker-item .tag-local-row-actions {
+  align-self: center;
+}
+#modalPatchTagPicker .btn-tag-remove-local {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+#modalPatchTagPicker .tag-item-name {
+  overflow-wrap: anywhere;
+}
+
+/* 7. Step 8 Review: softer inner visual noise */
+#wizardStep8 .download-plan-card,
+#wizardStep8 .stock-apk-source-card {
+  border-color: color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
+}
+
+/* 8. Release Notes inline code breathing room */
+#patchNotesModal code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  line-height: 1.5;
+  vertical-align: baseline;
+}
+
 
   </style>
 
@@ -11860,7 +12012,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       </section>
       <section aria-labelledby="wizardOutputTitle" class="wizard-storage-card">
        <div class="wizard-storage-card-heading"><h3 id="wizardOutputTitle">Output</h3> <span class="storage-choice-state" data-state="empty" id="wizardOutputState">Not selected</span></div>
-       <p>Final patched APKs and flashable ZIP modules.</p>
+       <p>Final patched APK and module output.</p>
        <div class="wizard-storage-path is-empty" dir="ltr" id="wizardOutputPath">No folder selected</div>
        <div class="wizard-storage-card-actions"><button class="storage-card-btn is-primary" id="btnPickWizardOutput" type="button">Select folder</button> <button class="storage-card-btn" data-default-folder="output" type="button">Use default</button></div>
       </section>
@@ -12012,10 +12164,13 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
     </details>
     <div class="morphe-home-center">
      <div class="home-heading"><div><h1 class="morphe-home-greeting">Select app</h1><p class="home-subtitle">Find the application you want to patch.</p></div></div>
-     <div class="wizard-app-toolbar"><label class="wizard-app-search-wrap" for="homeAppSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Search app" autocomplete="off" id="homeAppSearch" placeholder="Search apps…" type="search"/></label> <span class="wizard-app-count" id="homeAppCount"></span></div>
-     <div aria-label="Filter apps" class="home-filter-bar hidden" id="homeFilterBar" role="group">
-      <button aria-pressed="true" class="tag-filter-pill home-filter-pill active" data-home-filter="all" type="button">All</button>
-      <button aria-pressed="false" class="tag-filter-pill home-filter-pill" data-home-filter="configured" id="homeFilterConfiguredBtn" type="button">Configured</button>
+     <div class="wizard-app-toolbar"><label class="wizard-app-search-wrap" for="homeAppSearch"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> <input aria-label="Search app" autocomplete="off" id="homeAppSearch" placeholder="Search apps…" type="search"/></label></div>
+     <div class="home-filter-row">
+      <div aria-label="Filter apps" class="home-filter-bar hidden" id="homeFilterBar" role="group">
+       <button aria-pressed="true" class="tag-filter-pill home-filter-pill active" data-home-filter="all" type="button">All</button>
+       <button aria-pressed="false" class="tag-filter-pill home-filter-pill" data-home-filter="configured" id="homeFilterConfiguredBtn" type="button">Configured</button>
+      </div>
+      <span class="wizard-app-count" id="homeAppCount"></span>
      </div>
      <div aria-label="Apps" class="morphe-apps-grid" id="homeAppsGrid" role="list"> </div>
     </div>
@@ -12265,7 +12420,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <p class="pairing-info-hint" id="infoPairingHint">
        Local UI connects automatically without a pairing code.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.34</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.35</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -12485,7 +12640,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <div class="source-details-quick-actions"><button class="source-details-action-btn" id="btnCopyWizardSourceUrl" type="button">Copy slug / URL</button><a class="source-details-action-btn is-primary hidden" id="linkWizardSourceReleases" rel="noopener noreferrer" target="_blank">Open GitHub Releases ↗</a></div>
      </div>
      <div class="source-details-panel hidden" id="wizardSourceDetailsPatchesPanel" role="tabpanel" aria-labelledby="btnSourceDetailsTabPatches">
-      <div class="tag-search-field source-details-patch-search"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg><input autocomplete="off" class="tag-search-input" id="inputSearchSourceDetailsPatch" placeholder="Search patch name, function, or option…" type="search"/><button aria-label="Clear patch search" class="wizard-search-clear-btn" hidden="" id="btnClearSourceDetailsPatchSearch" title="Clear search" type="button">×</button></div>
+      <div class="tag-search-field source-details-patch-search"><svg fill="none" height="15" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="15"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg><input autocomplete="off" class="tag-search-input" id="inputSearchSourceDetailsPatch" placeholder="Search patches or options…" type="search"/><button aria-label="Clear patch search" class="wizard-search-clear-btn" hidden="" id="btnClearSourceDetailsPatchSearch" title="Clear search" type="button">×</button></div>
       <div class="source-details-patch-controls"><div class="source-details-scope-pills" role="group" aria-label="Filter app patches"><button aria-pressed="true" class="source-details-scope-btn active" data-scope="app" id="btnDetailsScopeApp" type="button">App-specific</button><button aria-pressed="false" class="source-details-scope-btn" data-scope="all" id="btnDetailsScopeAll" type="button">All Apps</button></div><p class="wizard-source-details-status" id="wizardSourceDetailsStatus" role="status" aria-live="polite">Loading patch list…</p></div>
       <div class="wizard-source-patch-list" id="wizardSourcePatchList"></div>
      </div>
@@ -16292,7 +16447,7 @@ async function loadOlderSourceReleases(sourceConfig) {
     }
 
     const errMsg = bestResult?.status === 'rate-limited'
-      ? `GitHub membatasi permintaan sementara (${bestResult.retryAfterSec || 60} dtk).`
+      ? `GitHub temporarily rate-limited requests (${bestResult.retryAfterSec || 60}s).`
       : (bestResult?.error || 'Failed to load previous releases.');
     sourceReleasePaging.set(sourceConfig.id, { nextPage: targetPage, hasMore: paging.hasMore, loading: false, error: errMsg });
     return { ok: false, added: 0, hasMore: paging.hasMore, error: errMsg, rateLimited: bestResult?.status === 'rate-limited' };
@@ -16624,22 +16779,28 @@ function applySourceReleaseOptions(sourceConfig, bundleReleases, refreshAppUi = 
     const latestPre = bundleReleases.find(r => r.prerelease && !r.draft);
     const latestStable = bundleReleases.find(r => !r.prerelease && !r.draft);
     select.innerHTML = '<option value="" selected disabled>Select release channel or tag</option>';
+    const fmtOptTag = (rel, fallback) => typeof formatReleaseDisplayTag === 'function'
+      ? formatReleaseDisplayTag(rel, fallback)
+      : (rel?.tag_name || fallback);
     if (latestPre) {
       const optDev = document.createElement('option');
       optDev.value = 'dev';
-      optDev.textContent = `Pre-release / Dev (${latestPre.tag_name})`;
+      optDev.textContent = `Pre-release / Dev (${fmtOptTag(latestPre, latestPre.tag_name)})`;
       select.appendChild(optDev);
     }
     if (latestStable) {
       const optStable = document.createElement('option');
       optStable.value = 'latest';
-      optStable.textContent = `Stable / Official (${latestStable.tag_name})`;
+      optStable.textContent = `Stable / Official (${fmtOptTag(latestStable, latestStable.tag_name)})`;
       select.appendChild(optStable);
     }
     bundleReleases.slice(0, 10).forEach(rel => {
       const opt = document.createElement('option');
       opt.value = rel.tag_name;
-      opt.textContent = `${rel.name || rel.tag_name} (${rel.prerelease ? 'Pre-release' : 'Stable'})`;
+      const optLabel = fmtOptTag(rel, rel.name || rel.tag_name);
+      opt.textContent = rel.isLocalBundle
+        ? optLabel
+        : `${optLabel} (${rel.prerelease ? 'Pre-release' : 'Stable'})`;
       select.appendChild(opt);
     });
     select.value = '';
@@ -17339,7 +17500,7 @@ async function checkDaemonStatus() {
       const res = await fetch('/api/v1/system/status', { signal: rvxTimeoutSignal(timeouts[attempt]) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (!data || data.web_runtime !== 'local-daemon') throw new Error('Bukan RVX Root WebUI');
+      if (!data || data.web_runtime !== 'local-daemon') throw new Error('Not an RVX Root WebUI');
       STATE.daemonOnline = true;
       STATE.daemonUrl = '';
       STATE.daemonVersion = data.daemon_version || '2.2.1';
@@ -17381,8 +17542,11 @@ async function loadDaemonSessionInfo() {
 
   const connected = Boolean(RVX_STORAGE.session.getItem('rvx_daemon_token'));
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  const isNativeApk = Boolean(window.RVXNativeBridge);
   codeEl.textContent = connected
-    ? (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI')
+    ? (isNativeApk
+      ? (isRootMode ? 'On-device (Root)' : 'On-device (Non-root)')
+      : (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI'))
     : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
     ? 'Session created automatically on this local origin; no pairing code required.'
@@ -17555,8 +17719,13 @@ function setEngineMode(mode) {
   const detail = document.getElementById('runtimeSummaryText');
   const isLocal = STATE.engineMode === 'local';
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
+  const isNativeApk = Boolean(window.RVXNativeBridge);
   if (engineTag) engineTag.textContent = isLocal ? (isRootMode ? 'Root/native' : 'Non-root/native') : 'Local browser';
-  if (title) title.textContent = isLocal ? (isRootMode ? 'Native engine on Root WebUI' : 'Native engine on App sandbox') : 'Rust/WASM in browser';
+  if (title) title.textContent = isLocal
+    ? (isNativeApk
+      ? (isRootMode ? 'On-device Root engine' : 'On-device engine (Non-root)')
+      : (isRootMode ? 'Native engine on Root WebUI' : 'Native engine on App sandbox'))
+    : 'Rust/WASM in browser';
   if (detail) detail.textContent = isLocal
     ? 'Patch bundles are processed on-device via the local helper daemon.'
     : 'Builds are only active for releases with verified portable artifacts.';
@@ -18586,7 +18755,7 @@ function renderActiveSourceDetails() {
           <span>Apps</span>
         </div>
         <div class="source-info-val">
-          <span>${appsCount}</span>
+          <span>${appsCount.toLocaleString('en-US')}</span>
           <span class="source-chevron">›</span>
         </div>
       </div>
@@ -20499,24 +20668,27 @@ function getKnownLatestSourceRelease(source) {
 
 function formatSourceLatestRelease(source, release = null) {
   const latest = release || getKnownLatestSourceRelease(source);
-  if (!latest) return 'Latest release · date unavailable';
+  if (!latest) return 'Latest · date unavailable';
   const rawVersion = latest.tag_name || latest.name || 'Unknown version';
   const version = typeof formatReleaseDisplayTag === 'function'
     ? formatReleaseDisplayTag(latest, rawVersion)
     : rawVersion;
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
-  return `Latest release · ${version}${date ? ` · ${date}` : ''}`;
+  const prefix = latest.isLocalBundle ? 'Local' : 'Latest';
+  return `${prefix} · ${version}${date ? ` · ${date}` : ''}`;
 }
 
 function renderSourceLatestRelease(source) {
   const latest = getKnownLatestSourceRelease(source);
-  if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · date unavailable</span></span>`;
+  if (!latest) return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest · date unavailable</span></span>`;
   const rawVersion = latest.tag_name || latest.name || 'Unknown version';
   const version = typeof formatReleaseDisplayTag === 'function'
     ? formatReleaseDisplayTag(latest, rawVersion)
     : rawVersion;
+  const cleanVersion = latest.isLocalBundle ? version.replace(/\s*\(Local\)$/i, '') : version;
   const date = formatCompactReleaseDate(latest.published_at || latest.created_at);
-  return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">Latest release · ${escapeHtml(version)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
+  const prefix = latest.isLocalBundle ? 'Local' : 'Latest';
+  return `<span class="source-item-latest" data-source-latest="${escapeHtml(source.id)}"><span class="source-item-latest-version">${prefix} · ${escapeHtml(cleanVersion)}</span>${date ? `<time class="source-item-latest-date">${escapeHtml(date)}</time>` : ''}</span>`;
 }
 
 function sourcePatchCompatibility(patch) {
@@ -21056,16 +21228,33 @@ async function openWizardSourceDetails(source, returnFocus = null) {
     document.getElementById('btnDetailsNotesDev').onclick = () => { if (dev) selectNotesChannel('dev'); };
 
     const tag = latest?.tag_name || latest?.name || '';
+    const isLocalLatest = Boolean(latest?.isLocalBundle || String(tag).startsWith('local:'));
     let data = null;
-    const releaseUrl = tag ? sourceReleaseManifestUrl(source, tag) : '';
-    if (releaseUrl) data = await fetchManifestWithFallback(releaseUrl);
-    if (!getManifestPatchList(data, tag) && tag) {
-      const bundleId = resolveSourceRegistryBundleId(source, tag);
-      if (bundleId && STATE.daemonOnline) {
-        data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(bundleId)}`);
+    if (isLocalLatest) {
+      const localEntry = typeof getLocalBundlesForSource === 'function'
+        ? getLocalBundlesForSource(source.id).find(item => item.tag === tag || item.id === latest?.localBundleId)
+        : null;
+      const localPatches = Array.isArray(localEntry?.patches) && localEntry.patches.length
+        ? localEntry.patches
+        : (Array.isArray(latest?.patches) && latest.patches.length ? latest.patches : null);
+      if (localPatches) {
+        data = { patches: localPatches };
+      } else if (STATE.currentSource === source.id && STATE.patchTag === tag && Array.isArray(STATE.patches) && STATE.patches.length) {
+        data = { patches: STATE.patches };
+      } else {
+        throw new Error('Local bundle patches are not loaded yet. Tap "Load patches" under Local patch bundle override to inspect them.');
       }
+    } else {
+      const releaseUrl = tag ? sourceReleaseManifestUrl(source, tag) : '';
+      if (releaseUrl) data = await fetchManifestWithFallback(releaseUrl);
+      if (!getManifestPatchList(data, tag) && tag) {
+        const bundleId = resolveSourceRegistryBundleId(source, tag);
+        if (bundleId && STATE.daemonOnline) {
+          data = await fetchJsonSafe(`${STATE.daemonUrl}/api/v1/sources/catalog/patches?bundle=${encodeURIComponent(bundleId)}`);
+        }
+      }
+      if (!getManifestPatchList(data, tag) && source.manifestUrl) data = await fetchManifestWithFallback(source.manifestUrl);
     }
-    if (!getManifestPatchList(data, tag) && source.manifestUrl) data = await fetchManifestWithFallback(source.manifestUrl);
     if (requestId !== wizardSourceDetailsRequestId || modal.classList.contains('hidden')) return;
 
     const patches = getManifestPatchList(data, tag);
@@ -21141,7 +21330,17 @@ function updatePendingReleaseAction(tag) {
   button.disabled = !selected || Boolean(STATE.channelLoading);
   const label = button.querySelector('span');
   if (label) label.textContent = 'Continue to APK version';
-  if (status) status.textContent = selected ? `Selected release: ${selected}` : 'Not selected';
+  if (status) {
+    if (!selected) {
+      status.textContent = 'Not selected';
+    } else {
+      const matchedRel = (STATE.patchReleases || []).find(item => (item.tag_name || item.name) === selected);
+      const displaySelected = typeof formatReleaseDisplayTag === 'function'
+        ? formatReleaseDisplayTag(matchedRel, selected)
+        : selected;
+      status.textContent = `Selected: ${displaySelected}`;
+    }
+  }
 }
 
 function syncReleasePickerSearchToggle(queryText = null) {
@@ -22285,7 +22484,11 @@ function renderFilteredTagsList() {
     const shortSha = rel.localBundleSha256 ? String(rel.localBundleSha256).slice(0, 8) : '';
     const displayLabel = isLocal ? (rel.name || rel.localBundleFileName || tagName) : tagName;
     const metaLine = isLocal
-      ? [rel.localBundleFileName, shortSha ? `sha:${shortSha}` : '', rel.localBundlePatchCount ? `${rel.localBundlePatchCount} patches` : ''].filter(Boolean).join(' · ')
+      ? (rel.localBundlePatchCount
+        ? `Local file · ${rel.localBundlePatchCount} ${rel.localBundlePatchCount === 1 ? 'patch' : 'patches'}`
+        : rel.localBundleInspected === false
+          ? 'Local file · Tap "Load patches" to inspect'
+          : (rel.localBundleFileName || 'Local file'))
       : dateStr;
 
     const row = document.createElement('div');
@@ -22924,11 +23127,11 @@ function updateWizardRefreshStatus(message = '') {
   }
   const updatedAt = new Date(entry.updatedAt);
   const time = `${String(updatedAt.getHours()).padStart(2, '0')}:${String(updatedAt.getMinutes()).padStart(2, '0')}`;
-  status.textContent = entry.ok === false ? 'Failed' : entry.partial ? 'Partial' : `Updated ${time}`;
-  status.dataset.short = entry.ok === false ? 'Failed' : entry.partial ? 'Partial' : time;
+  status.textContent = entry.ok === false ? 'Failed' : entry.partial ? 'Cached' : `Updated ${time}`;
+  status.dataset.short = entry.ok === false ? 'Failed' : entry.partial ? 'Cached' : time;
   status.title = entry.ok === false
     ? `Update failed: ${entry.error || 'unknown error'}. Previous data is still used.`
-    : entry.partial ? `Partial metadata updated at ${time}.` : `Metadata last updated ${time}`;
+    : entry.partial ? `Using cached metadata (${time}); some sources are rate-limited.` : `Metadata last updated ${time}`;
   status.classList.add('is-visible');
 }
 
@@ -24400,7 +24603,7 @@ function renderMorpheEnginePanel(container) {
           <div id="engineCustomKeystorePanel" class="engine-inline-panel ${opts.keystoreMode === 'custom' ? '' : 'hidden'}">
             <div class="engine-field-row">
               <label class="engine-label" for="inputEngineKeystorePath">Keystore File Path</label>
-              <input type="text" id="inputEngineKeystorePath" class="morphe-input" placeholder="/sdcard/.../kunci.keystore" value="${escapeHtml(opts.customKeystorePath || '')}">
+              <input type="text" id="inputEngineKeystorePath" class="morphe-input" placeholder="/sdcard/.../signing.keystore" value="${escapeHtml(opts.customKeystorePath || '')}">
             </div>
             <div class="engine-fields-grid">
               <div class="engine-field-row">
@@ -25919,7 +26122,7 @@ function renderAppCardsWithConfigStatus() {
     return `${app.name} ${app.packageName}`.toLowerCase().includes(query);
   });
   const count = document.getElementById('homeAppCount');
-  if (count) count.textContent = `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
+  if (count) count.textContent = `${apps.length.toLocaleString('en-US')} ${apps.length === 1 ? 'app' : 'apps'}`;
   if (!apps.length) {
     const empty = document.createElement('p');
     empty.className = 'wizard-patch-empty home-app-empty';
@@ -29206,7 +29409,7 @@ function initEventListeners() {
     STATE.authUser = null;
     const input = document.getElementById('inputGithubToken');
     if (input) input.value = '';
-    setText('authStatusText', 'Tamu');
+    setText('authStatusText', 'Guest');
   });
 
   document.getElementById('btnCloseProgressModal')?.addEventListener('click', () => {

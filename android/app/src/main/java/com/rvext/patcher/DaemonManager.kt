@@ -163,15 +163,26 @@ class DaemonManager(private val context: Context) {
             extractWebAssets()
             val hasStoragePerm = hasExternalStoragePermission()
             val prevStoragePerm = storagePermPrefs().getBoolean("storage_perm_granted", false)
+            val curNativeLibDir = context.applicationInfo.nativeLibraryDir
+            val prevNativeLibDir = storagePermPrefs().getString("last_native_libdir", null)
+            val apkUpdateTime = try {
+                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            } catch (_: Exception) { 0L }
+            val prevUpdateTime = storagePermPrefs().getLong("last_apk_update_time", -1L)
             val workingSu = findWorkingSu()
             if (isDaemonAlive()) {
                 val accessModeMismatch = (workingSu == null && hasVerifiedRootAccess) || (workingSu != null && !hasVerifiedRootAccess)
-                val needsFreshNamespace = forceRestart || accessModeMismatch || (hasStoragePerm && !prevStoragePerm)
+                val staleApkOrBridge = (process == null) ||
+                    (prevNativeLibDir != null && prevNativeLibDir != curNativeLibDir) ||
+                    (prevUpdateTime >= 0L && prevUpdateTime != apkUpdateTime)
+                val needsFreshNamespace = forceRestart || accessModeMismatch || staleApkOrBridge || (hasStoragePerm && !prevStoragePerm)
                 if (!needsFreshNamespace) {
                     Log.i(TAG, "Daemon is already running on port $activePort")
                     return@withContext true
                 }
-                if (accessModeMismatch) {
+                if (staleApkOrBridge) {
+                    Log.i(TAG, "Stale daemon detected (ownedProcess=${process != null}, libDirChanged=${prevNativeLibDir != curNativeLibDir}, apkUpdated=${prevUpdateTime != apkUpdateTime}); restarting daemon cleanly")
+                } else if (accessModeMismatch) {
                     Log.i(TAG, "Root access changed (su=${workingSu != null}, daemonRoot=$hasVerifiedRootAccess); restarting daemon cleanly")
                 } else {
                     Log.i(TAG, "Storage permission changed ($prevStoragePerm -> $hasStoragePerm); restarting daemon for fresh mount namespace")
@@ -256,7 +267,11 @@ class DaemonManager(private val context: Context) {
             // Poll until daemon is responsive
             val ready = pollUntilReady(maxWaitMs = 12000)
             if (ready) {
-                storagePermPrefs().edit().putBoolean("storage_perm_granted", hasStoragePerm).apply()
+                storagePermPrefs().edit()
+                    .putBoolean("storage_perm_granted", hasStoragePerm)
+                    .putString("last_native_libdir", curNativeLibDir)
+                    .putLong("last_apk_update_time", apkUpdateTime)
+                    .apply()
                 Log.i(TAG, "Daemon started successfully and is listening on $baseUrl")
             } else {
                 Log.e(TAG, "Daemon failed to become ready within timeout")
@@ -333,14 +348,27 @@ class DaemonManager(private val context: Context) {
                     return
                 }
             }
-            if (webDir.exists()) {
-                webDir.deleteRecursively()
+            val tmpDir = File(context.filesDir, "web.tmp")
+            if (tmpDir.exists()) {
+                tmpDir.deleteRecursively()
             }
-            webDir.mkdirs()
-            copyAssetTree("web", webDir)
-            try {
-                stampFile.writeText(expectedStamp)
-            } catch (_: Exception) {}
+            tmpDir.mkdirs()
+            copyAssetTree("web", tmpDir)
+            if (File(tmpDir, "index.html").isFile) {
+                File(tmpDir, ".web-assets-stamp").writeText(expectedStamp)
+                if (webDir.exists()) {
+                    webDir.deleteRecursively()
+                }
+                if (!tmpDir.renameTo(webDir)) {
+                    // Fallback copy if rename fails across filesystem boundaries
+                    webDir.mkdirs()
+                    tmpDir.copyRecursively(webDir, overwrite = true)
+                    tmpDir.deleteRecursively()
+                }
+            } else {
+                tmpDir.deleteRecursively()
+                Log.w(TAG, "Extracted web assets missing index.html; keeping existing web directory")
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed extracting web assets: ${e.message}")
         }
