@@ -113,7 +113,7 @@ function mountWizardPatchSelectionPages() {
   });
 }
 
-function goToWizardStep(step) {
+function goToWizardStep(step, options = {}) {
   if (step < 1 || step > 8) return;
   const previousStep = STATE.wizardStep;
   if ((previousStep === 5 || step >= 6) && STATE.selectedPatches?.size > 0 && typeof savePatchSelectionDraft === 'function') {
@@ -189,11 +189,13 @@ function goToWizardStep(step) {
       break;
     case 2:
       renderWizardSourceStep();
-      requestAnimationFrame(() => {
-        if (STATE.wizardStep !== 2) return;
-        if (previousStep === 3 && STATE.currentSource && STATE.patchTag) openPatchTagPickerModal();
-        else document.getElementById('btnOpenWizardSourcePicker')?.click();
-      });
+      if (!options.skipAutoOpenPicker) {
+        requestAnimationFrame(() => {
+          if (STATE.wizardStep !== 2) return;
+          if (previousStep === 3 && STATE.currentSource && STATE.patchTag) openPatchTagPickerModal();
+          else document.getElementById('btnOpenWizardSourcePicker')?.click();
+        });
+      }
       break;
     case 3:
       renderWizardVersionStep();

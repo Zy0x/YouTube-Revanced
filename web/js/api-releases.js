@@ -641,7 +641,7 @@ function scheduleWizardSourcePickerAutoRefresh() {
     }
     if (typeof updateWizardRefreshStatus === 'function') {
       if (summary.rateLimited > 0) {
-        updateWizardRefreshStatus(`Sebagian · limit API (${summary.retryAfterSec || 60}d)`);
+        updateWizardRefreshStatus(`Cached · API limit (${summary.retryAfterSec || 60}s)`);
       } else {
         STATE.stepRefreshState[2] = {
           updatedAt: Date.now(),

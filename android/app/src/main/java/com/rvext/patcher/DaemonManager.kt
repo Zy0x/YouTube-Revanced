@@ -356,11 +356,32 @@ class DaemonManager(private val context: Context) {
             copyAssetTree("web", tmpDir)
             if (File(tmpDir, "index.html").isFile) {
                 File(tmpDir, ".web-assets-stamp").writeText(expectedStamp)
-                if (webDir.exists()) {
-                    webDir.deleteRecursively()
+                val backupDir = File(context.filesDir, "web.old")
+                if (backupDir.exists()) {
+                    backupDir.deleteRecursively()
                 }
-                if (!tmpDir.renameTo(webDir)) {
-                    // Fallback copy if rename fails across filesystem boundaries
+                val hadExisting = webDir.exists()
+                val movedToBackup = hadExisting && webDir.renameTo(backupDir)
+                if (movedToBackup || !hadExisting) {
+                    if (tmpDir.renameTo(webDir)) {
+                        if (backupDir.exists()) backupDir.deleteRecursively()
+                    } else {
+                        Log.w(TAG, "Atomic rename web.tmp -> web failed; restoring/copying safely")
+                        if (movedToBackup && !webDir.exists() && backupDir.renameTo(webDir)) {
+                            // Existing web dir restored cleanly; keep old assets rather than leaving a gap.
+                            tmpDir.deleteRecursively()
+                        } else {
+                            // Fallback copy if rename fails across filesystem boundaries
+                            webDir.mkdirs()
+                            tmpDir.copyRecursively(webDir, overwrite = true)
+                            tmpDir.deleteRecursively()
+                            if (File(webDir, "index.html").isFile && backupDir.exists()) {
+                                backupDir.deleteRecursively()
+                            }
+                        }
+                    }
+                } else {
+                    Log.w(TAG, "Could not stage existing web directory as web.old; copying in place")
                     webDir.mkdirs()
                     tmpDir.copyRecursively(webDir, overwrite = true)
                     tmpDir.deleteRecursively()

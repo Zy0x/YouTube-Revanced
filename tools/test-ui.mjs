@@ -1146,7 +1146,13 @@ test('wizard source list preserves natural order without jumping selected items 
     addEventListener() {},
     querySelector() { return null; }
   });
-  const grid = { innerHTML: '', children: [], appendChild(c) { this.children.push(c); return c; } };
+  const grid = {
+    _html: '',
+    children: [],
+    get innerHTML() { return this._html; },
+    set innerHTML(val) { this._html = val; if (!val) this.children = []; },
+    appendChild(c) { this.children.push(c); return c; }
+  };
   const pickerBody = { scrollTop: 340 };
   const newerSrc = {
     id: 'newer',
@@ -3642,10 +3648,120 @@ test('v2.2.35 live-device critical fixes: stale root daemon, local Source Detail
   assert.doesNotMatch(patchRs, /Payload JSON modul tidak valid/);
   assert.doesNotMatch(storageRs, /Lokasi tersimpan/);
 
-  // 6) Version synced to 2.2.35
-  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.35</);
-  assert.match(styleCss, /Version:\s*2\.2\.35/);
-  assert.match(swJs, /rvx-shell-v2\.2\.35/);
-  assert.match(read('daemon/Cargo.toml'), /version = "2\.2\.35"/);
-  assert.match(read('android/app/build.gradle'), /versionName "2\.2\.35"/);
+  // 6) Version synced to 2.2.36 (updated from 2.2.35 on patch bump)
+  assert.match(indexHtml, /id="infoAppVersion">v2\.2\.36</);
+  assert.match(styleCss, /Version:\s*2\.2\.36/);
+  assert.match(swJs, /rvx-shell-v2\.2\.36/);
+  assert.match(read('daemon/Cargo.toml'), /version = "2\.2\.36"/);
+  assert.match(read('android/app/build.gradle'), /versionName "2\.2\.36"/);
+});
+
+test('v2.2.36 atomic web swap, stable Step 2 order, 360dp version wrap, safe hydration & final English strings', () => {
+  const daemonManager = read('android/app/src/main/java/com/rvext/patcher/DaemonManager.kt');
+  const releasesRs = read('daemon/src/api/releases.rs');
+  const apiReleases = read('web/js/api-releases.js');
+  const uiDashboard = read('web/js/ui-dashboard.js');
+  const uiWizard = read('web/js/ui-wizard.js');
+  const uiMorphe = read('web/js/ui-morphe.js');
+  const apiJs = read('web/js/api.js');
+  const indexHtml = read('web/index.html');
+  const m3Css = read('web/css/material3.css');
+
+  // 1) Remaining Indonesian strings eliminated in daemon and WebUI
+  assert.doesNotMatch(releasesRs, /GitHub membatasi permintaan sementara/);
+  assert.match(releasesRs, /"error": "GitHub is temporarily rate-limiting requests\.", "rate_limited": true/);
+  assert.doesNotMatch(apiReleases, /Sebagian · limit API/);
+  assert.match(apiReleases, /Cached · API limit \(\$\{summary\.retryAfterSec \|\| 60\}s\)/);
+
+  // 2) Atomic backup-and-swap web asset extraction in DaemonManager.kt
+  assert.match(daemonManager, /val backupDir = File\(context\.filesDir, "web\.old"\)/);
+  assert.match(daemonManager, /webDir\.renameTo\(backupDir\)/);
+  assert.match(daemonManager, /backupDir\.renameTo\(webDir\)/);
+
+  // 3) Step 2 source picker freezes order on background updates & breaks ties by isDefault
+  const makeItem = () => ({
+    className: '',
+    dataset: {},
+    style: {},
+    innerHTML: '',
+    textContent: '',
+    disabled: false,
+    children: [],
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    setAttribute() {},
+    appendChild(child) { this.children.push(child); return child; },
+    addEventListener() {},
+    querySelector() { return null; }
+  });
+  const grid = {
+    _html: '',
+    children: [],
+    get innerHTML() { return this._html; },
+    set innerHTML(val) { this._html = val; if (!val) this.children = []; },
+    appendChild(c) { this.children.push(c); return c; }
+  };
+  const srcA = {
+    id: 'anddea',
+    name: 'Anddea Patches',
+    isDefault: true,
+    bundleStatus: 'ready',
+    catalogRelease: { tag_name: 'v5.0.0', published_at: '2027-01-02T10:00:00Z' }
+  };
+  const srcB = {
+    id: 'morphe',
+    name: 'Morphe Official',
+    isDefault: false,
+    bundleStatus: 'ready',
+    catalogRelease: { tag_name: 'v2.9.0', published_at: '2027-01-02T10:00:00Z' }
+  };
+  const sandbox = {
+    STATE: {
+      currentApp: { packageName: 'com.google.android.youtube', name: 'YouTube' },
+      currentSource: 'anddea',
+      sources: [srcB, srcA],
+      sourceReleases: { anddea: [srcA.catalogRelease], morphe: [srcB.catalogRelease] },
+      sourceManifestCache: {},
+      sourceManifestStatus: {
+        anddea: { status: 'ready', packageNames: new Set(['com.google.android.youtube']) },
+        morphe: { status: 'ready', packageNames: new Set(['com.google.android.youtube']) }
+      }
+    },
+    document: {
+      getElementById: id => (id === 'wizardSourcesGrid' ? grid : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeItem()
+    },
+    isSourceCompatibleWithApp: () => true,
+    renderSourceLatestRelease: () => '<span></span>',
+    escapeHtml: s => String(s ?? ''),
+    getSourceSearchScore: () => 1,
+    filterPatchesForApp: () => []
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${read('web/js/ui-source-details.js')}\n${read('web/js/ui-wizard-sources.js')}`, sandbox);
+  // Initial tie resolves with isDefault first (anddea before morphe).
+  sandbox.renderWizardSourcePickerList();
+  assert.deepEqual(grid.children.map(c => c.dataset.sourceId), ['anddea', 'morphe']);
+  // Background update gives morphe a newer timestamp, but preserveOrder keeps visible order frozen.
+  sandbox.STATE.sourceReleases.morphe = [{ tag_name: 'v2.9.1', published_at: '2027-01-02T18:00:00Z' }];
+  sandbox.renderWizardSourcePickerList({ preserveOrder: true });
+  assert.deepEqual(grid.children.map(c => c.dataset.sourceId), ['anddea', 'morphe']);
+
+  // 4) Step 2 version line wraps cleanly on 360dp instead of truncating version with ellipsis
+  assert.match(m3Css, /\.wizard-source-select \.source-item-latest\s*\{[^}]*flex-wrap:\s*wrap/);
+  assert.match(m3Css, /\.wizard-source-select \.source-item-latest-version\s*\{[^}]*overflow-wrap:\s*anywhere/);
+
+  // 5) Configured app hydration avoids flashing Step 2 Source Picker before jumping to Step 8
+  assert.match(uiDashboard, /goToWizardStep\(2,\s*\{\s*skipAutoOpenPicker:\s*true\s*\}\)/);
+  assert.match(uiWizard, /if\s*\(!options\.skipAutoOpenPicker\)/);
+
+  // 6) Global Sources modal uses per-source manifest/registry counts & clean UI copy
+  assert.match(uiMorphe, /STATE\.sourceManifestCache\?\.\[activeSrc\.id\]/);
+  assert.match(uiMorphe, /manifestPkgCount \|\| registryPkgCount/);
+  assert.match(indexHtml, />Clean cache</);
+  assert.match(indexHtml, /GitHub token \(optional\)/);
+  assert.match(apiJs, /Connects automatically on this device\. No pairing code needed\./);
+  assert.match(m3Css, /#screenHome \.doctor-subtitle/);
+  assert.match(m3Css, /#infoModal \.morphe-sheet-card,\s*#settingsModal \.morphe-sheet-card/);
 });

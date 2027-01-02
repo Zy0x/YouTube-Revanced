@@ -30,7 +30,7 @@
   <style>
 /* ==========================================================================
    YouTube RVX — Master Modular Stylesheet
-   Version: 2.2.35
+   Version: 2.2.36
    ========================================================================== */
 
 /* ==========================================================================
@@ -10467,8 +10467,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .wizard-source-item.active .source-item-name { color: var(--m3-on-selected-container); }
 .wizard-source-select .source-item-description { overflow: hidden; color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .wizard-source-select .source-item-repo { overflow: hidden; color: var(--m3-on-surface-variant); font-size: 11px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-source-select .source-item-latest { min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; color: var(--m3-primary); font-size: 11px; line-height: 1.3; white-space: nowrap; }
-.wizard-source-select .source-item-latest-version { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-source-select .source-item-latest { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px; color: var(--m3-primary); font-size: 11px; line-height: 1.3; white-space: normal; }
+.wizard-source-select .source-item-latest-version { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: normal; }
 .wizard-source-select .source-item-latest-date { flex: 0 0 auto; color: var(--m3-on-surface-variant); white-space: nowrap; }
 .wizard-source-item .wizard-source-info { width: 48px; min-width: 48px; min-height: 48px; flex: 0 0 48px; align-self: center; display: grid; place-items: center; margin-right: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--m3-on-surface-variant); cursor: pointer; }
 .wizard-source-item .wizard-source-info:hover { background: var(--m3-surface-container-high); color: var(--m3-primary); }
@@ -11170,6 +11170,42 @@ button, a, label, [role="button"], [role="tab"], [role="radio"], [role="checkbox
   .wizard-nav-dock:not(.wizard-nav-dock-review) {
     padding: 4px 8px max(6px, env(safe-area-inset-bottom, 6px)) !important;
   }
+  /* Compact Home screen chrome so apps remain visible & scrollable in landscape */
+  #screenHome .dashboard-top-nav {
+    min-height: 44px !important;
+    padding: 4px 12px !important;
+  }
+  #screenHome .system-doctor-card {
+    margin: 4px 12px 6px !important;
+  }
+  #screenHome .doctor-summary {
+    padding: 8px 12px !important;
+    min-height: 44px !important;
+  }
+  #screenHome .doctor-subtitle {
+    display: none !important;
+  }
+  #screenHome .morphe-home-center {
+    padding: 4px 12px 72px !important;
+    gap: 8px !important;
+  }
+  #screenHome .home-heading {
+    margin: 0 !important;
+  }
+  #screenHome .morphe-home-greeting {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+  }
+  #screenHome .home-subtitle {
+    display: none !important;
+  }
+  #screenHome .morphe-bottom-dock {
+    padding: 6px 12px max(6px, env(safe-area-inset-bottom, 6px)) !important;
+  }
+  #screenHome .morphe-bottom-dock .morphe-pill-btn {
+    min-height: 44px !important;
+    padding: 6px 12px !important;
+  }
 }
 
 /* 9. Light & Dark Mode WCAG contrast fixes */
@@ -11775,6 +11811,35 @@ html[data-rvx-theme="light"] #screenHome .morphe-bottom-dock {
   border-radius: 5px;
   line-height: 1.5;
   vertical-align: baseline;
+}
+
+/* ==========================================================================
+   v2.2.36 — Pinned Sheet Footers (App Info & Settings)
+   ========================================================================== */
+#infoModal .morphe-sheet-card,
+#settingsModal .morphe-sheet-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#infoModal .modal-header,
+#settingsModal .modal-header,
+#infoModal .modal-footer,
+#settingsModal .modal-footer {
+  flex: 0 0 auto;
+}
+#infoModal .modal-body,
+#settingsModal .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#infoModal .modal-footer,
+#settingsModal .modal-footer {
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
 }
 
 
@@ -12418,9 +12483,9 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <div class="source-detail-row"><span>Device access</span> <strong id="infoDeviceAccessMode">Checking...</strong></div>
       <div class="source-detail-row pairing-info-row"><span>Environment</span> <strong id="infoPairingCode">Checking...</strong></div>
       <p class="pairing-info-hint" id="infoPairingHint">
-       Local UI connects automatically without a pairing code.
+       Connects automatically on this device. No pairing code needed.
       </p>
-      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.35</strong></div>
+      <div class="source-detail-row"><span>App version</span> <strong id="infoAppVersion">v2.2.36</strong></div>
       <div class="source-detail-row"><span>GitHub updates</span> <strong id="infoAppUpdateStatus">Auto · 24h (Rate-limit safe)</strong></div>
       <div class="source-detail-row"><span>Viewport size</span> <span class="morphe-muted-hint" id="viewportResolutionText">Checking…</span></div>
      </div>
@@ -12429,7 +12494,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <button class="morphe-pill-btn morphe-pill-sky btn-sm hidden" id="btnOpenAppUpdateRelease" type="button">Download new release</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnInfoJumpPatches" type="button">Patch settings</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnInfoJumpLogs" type="button">Patch logs</button>
-      <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnCleanCache" type="button">Clean Cache</button>
+      <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnCleanCache" type="button">Clean cache</button>
       <button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnClearLogs" type="button">Clear logs</button>
      </div>
     </div>
@@ -12524,7 +12589,7 @@ window.__RVX_ENGINE_WORKER_SOURCE__ = "/* Executes only a verified RVX Portable 
       <div class="engine-pills-grid"><button class="engine-pill active" id="btnSettingModeMorphe" type="button"><span class="engine-pill-text"><strong>Morphe Manager</strong> <small>Graphical view</small></span></button> <button class="engine-pill" id="btnSettingModeTui" type="button"><span class="engine-pill-text"><strong>Revancify-Xisr</strong> <small>Terminal view</small></span></button></div>
      </div>
      <div class="settings-group"><label class="settings-group-header" for="themePreference"><span class="settings-group-title">Color theme</span></label><select class="morphe-select theme-preference-select" id="themePreference"><option value="system">Follow device</option><option value="dark">Dark</option><option value="light">Light</option></select><p class="theme-preference-note" id="themePreferenceNote">Theme follows your device settings.</p></div>
-     <div class="settings-group"><div class="settings-group-header"><span class="settings-group-title">GitHub token for cloud builds</span> <span class="settings-badge" id="authStatusText">Guest</span></div>
+     <div class="settings-group"><div class="settings-group-header"><span class="settings-group-title">GitHub token (optional)</span> <span class="settings-badge" id="authStatusText">Guest</span></div>
       <input autocomplete="off" class="morphe-input" id="inputGithubToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" type="password"/>
       <div class="morphe-alert hidden" id="authAlert" role="alert"> </div>
       <div class="settings-inline-btns"><button class="morphe-pill-btn morphe-pill-outline btn-sm" id="btnClearAuth" type="button">Clear</button> <button class="morphe-pill-btn morphe-pill-sky btn-sm" id="btnSaveAuth" type="button">Save</button></div>
@@ -16554,7 +16619,7 @@ function scheduleWizardSourcePickerAutoRefresh() {
     }
     if (typeof updateWizardRefreshStatus === 'function') {
       if (summary.rateLimited > 0) {
-        updateWizardRefreshStatus(`Sebagian · limit API (${summary.retryAfterSec || 60}d)`);
+        updateWizardRefreshStatus(`Cached · API limit (${summary.retryAfterSec || 60}s)`);
       } else {
         STATE.stepRefreshState[2] = {
           updatedAt: Date.now(),
@@ -17549,7 +17614,7 @@ async function loadDaemonSessionInfo() {
       : (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI'))
     : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
-    ? 'Session created automatically on this local origin; no pairing code required.'
+    ? 'Connects automatically on this device. No pairing code needed.'
     : 'Reload WebUI or check the local helper service.';
 
   const appVerEl = document.getElementById('infoAppVersion');
@@ -18699,8 +18764,16 @@ function renderActiveSourceDetails() {
   const avatar = activeSrc.avatarText || shortTitle.charAt(0).toUpperCase() || 'P';
   const avatarBg = activeSrc.avatarColor || '#3182CE';
   const isPre = activeSrc.isPreinstalled !== false;
-  const patchesCount = STATE.patches.length || STATE.allManifestPatches.length || 0;
-  const appsCount = STATE.availableApps.length || 1;
+  const cachedSourcePatches = STATE.sourceManifestCache?.[activeSrc.id];
+  const isCurrentActiveSource = activeSrc.id === STATE.currentSource;
+  const patchesCountValue = (Array.isArray(cachedSourcePatches) && cachedSourcePatches.length)
+    ? cachedSourcePatches.length
+    : (isCurrentActiveSource ? (STATE.allManifestPatches.length || STATE.patches.length || 0) : 0);
+  const patchesCount = patchesCountValue > 0 ? patchesCountValue.toLocaleString('en-US') : '—';
+  const manifestPkgCount = STATE.sourceManifestStatus?.[activeSrc.id]?.packageNames?.size || 0;
+  const registryPkgCount = Array.isArray(activeSrc.registryPackages) ? activeSrc.registryPackages.length : 0;
+  const appsCount = manifestPkgCount || registryPkgCount || (isCurrentActiveSource ? STATE.availableApps.length : 0);
+  const appsCountText = appsCount > 0 ? appsCount.toLocaleString('en-US') : '—';
   const rawActiveTag = activeSrc.isLocalBundle ? 'local' : (STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest'));
   const activeRelease = typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(activeSrc, STATE.patchTag) : null;
   const activeTag = activeSrc.isLocalBundle
@@ -18755,7 +18828,7 @@ function renderActiveSourceDetails() {
           <span>Apps</span>
         </div>
         <div class="source-info-val">
-          <span>${appsCount.toLocaleString('en-US')}</span>
+          <span>${appsCountText}</span>
           <span class="source-chevron">›</span>
         </div>
       </div>
@@ -19107,12 +19180,12 @@ function syncAllSummaries() {
     : '';
   setText('infoActiveSource', STATE.currentSource ? `${srcName}${infoTagLabel && infoTagLabel !== '—' ? ` · ${infoTagLabel}` : ''}` : 'Not selected');
   setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
-  const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
+  const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam Engine' : 'Morphe Engine';
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
   setText(
     'infoEngineStatus',
     STATE.engineMode === 'local'
-      ? `${isRootMode ? 'Root/native' : 'Non-root/native'} · ${activeEngineLabel} ${STATE.daemonVersion}`
+      ? `${isRootMode ? 'Root/native' : 'Non-root/native'} · ${activeEngineLabel}`
       : STATE.engineMode === 'browser'
         ? `Local browser · ${window.RVX_RUNTIME?.supportsThreads ? 'multithread' : 'single thread'}`
         : 'Unavailable'
@@ -21435,15 +21508,18 @@ let wizardSourcePendingSelection = null;
 let wizardSourcePickerPreserveNextOpen = false;
 let wizardSourcePickerScrollTop = 0;
 let wizardSourcePickerEventsBound = false;
+let wizardSourcePickerOrderIds = [];
 
-function renderWizardSourceStep() {
+function renderWizardSourceStep(options = {}) {
   const targetPkg = STATE.currentApp?.packageName || '';
   const targetAppName = STATE.currentApp?.name || 'Not selected';
   const appLabel = document.getElementById('step2TargetAppName');
   if (appLabel) appLabel.textContent = targetAppName;
 
+  const pickerModal = document.getElementById('modalWizardSourcePicker');
+  const pickerOpen = Boolean(pickerModal && !pickerModal.classList.contains('hidden'));
   renderWizardActiveSource();
-  renderWizardSourcePickerList();
+  renderWizardSourcePickerList({ preserveOrder: options.preserveOrder ?? pickerOpen });
   bindWizardSourceToolbar();
   renderStep2ChannelSection();
 }
@@ -21505,10 +21581,11 @@ function renderWizardActiveSource() {
   }
 }
 
-function renderWizardSourcePickerList() {
+function renderWizardSourcePickerList(options = {}) {
   const container = document.getElementById('wizardSourcesGrid');
   if (!container) return;
 
+  const preserveOrder = Boolean(options.preserveOrder);
   const targetPkg = STATE.currentApp?.packageName || '';
   const normalizedSearch = wizardSourcePickerSearch.toLowerCase();
   const matchingSources = STATE.sources.filter(src => {
@@ -21529,7 +21606,7 @@ function renderWizardSourcePickerList() {
   const pickerBody = document.querySelector('#modalWizardSourcePicker .wizard-picker-body');
   const preservedScrollTop = pickerBody?.scrollTop || 0;
 
-  matchingSources.sort((a, b) => {
+  const compareSources = (a, b) => {
     if (normalizedSearch) {
       const scoreDiff = getSourceSearchScore(b, normalizedSearch) - getSourceSearchScore(a, normalizedSearch);
       if (scoreDiff !== 0) return scoreDiff;
@@ -21543,8 +21620,23 @@ function renderWizardSourcePickerList() {
     const readyA = a.bundleStatus === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
     const readyB = b.bundleStatus === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
     if (readyA !== readyB) return Number(readyB) - Number(readyA);
+    const defaultDiff = Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault));
+    if (defaultDiff !== 0) return defaultDiff;
     return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
-  });
+  };
+
+  if (preserveOrder && wizardSourcePickerOrderIds.length > 0) {
+    const orderIndex = new Map(wizardSourcePickerOrderIds.map((id, idx) => [id, idx]));
+    matchingSources.sort((a, b) => {
+      const idxA = orderIndex.has(a.id) ? orderIndex.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const idxB = orderIndex.has(b.id) ? orderIndex.get(b.id) : Number.MAX_SAFE_INTEGER;
+      if (idxA !== idxB) return idxA - idxB;
+      return compareSources(a, b);
+    });
+  } else {
+    matchingSources.sort(compareSources);
+    wizardSourcePickerOrderIds = matchingSources.map(src => src.id);
+  }
 
   container.innerHTML = '';
   if (matchingSources.length === 0) {
@@ -22989,7 +23081,7 @@ function mountWizardPatchSelectionPages() {
   });
 }
 
-function goToWizardStep(step) {
+function goToWizardStep(step, options = {}) {
   if (step < 1 || step > 8) return;
   const previousStep = STATE.wizardStep;
   if ((previousStep === 5 || step >= 6) && STATE.selectedPatches?.size > 0 && typeof savePatchSelectionDraft === 'function') {
@@ -23065,11 +23157,13 @@ function goToWizardStep(step) {
       break;
     case 2:
       renderWizardSourceStep();
-      requestAnimationFrame(() => {
-        if (STATE.wizardStep !== 2) return;
-        if (previousStep === 3 && STATE.currentSource && STATE.patchTag) openPatchTagPickerModal();
-        else document.getElementById('btnOpenWizardSourcePicker')?.click();
-      });
+      if (!options.skipAutoOpenPicker) {
+        requestAnimationFrame(() => {
+          if (STATE.wizardStep !== 2) return;
+          if (previousStep === 3 && STATE.currentSource && STATE.patchTag) openPatchTagPickerModal();
+          else document.getElementById('btnOpenWizardSourcePicker')?.click();
+        });
+      }
       break;
     case 3:
       renderWizardVersionStep();
@@ -26235,7 +26329,7 @@ async function openAppSetupWizard(pkgId) {
   const prevBusy = step2Pane?.getAttribute('aria-busy');
   step2Pane?.setAttribute('aria-busy', 'true');
   step2Pane?.classList.add('is-hydrating-saved');
-  goToWizardStep(2);
+  goToWizardStep(2, { skipAutoOpenPicker: true });
   switchScreen('wizard');
   try {
     const selected = await selectPatchSource(saved.source);

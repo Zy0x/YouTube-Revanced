@@ -1302,7 +1302,7 @@ pub(crate) async fn get_app_updates(
             }
             return (
                 StatusCode::TOO_MANY_REQUESTS,
-                Json(json!({ "error": "GitHub membatasi permintaan sementara", "retry_after_seconds": secs })),
+                Json(json!({ "error": "GitHub is temporarily rate-limiting requests.", "rate_limited": true, "retry_after_seconds": secs })),
             )
                 .into_response();
         }

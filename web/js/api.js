@@ -858,7 +858,7 @@ async function loadDaemonSessionInfo() {
       : (isRootMode ? 'Local Root WebUI' : 'Local Non-root WebUI'))
     : 'Local helper not ready';
   if (hintEl) hintEl.textContent = connected
-    ? 'Session created automatically on this local origin; no pairing code required.'
+    ? 'Connects automatically on this device. No pairing code needed.'
     : 'Reload WebUI or check the local helper service.';
 
   const appVerEl = document.getElementById('infoAppVersion');

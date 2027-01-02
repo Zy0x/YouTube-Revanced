@@ -2,6 +2,14 @@
 
 > Release history for the **RVext Patcher** application (Android APK, Rust daemon, & WebUI). For **YouTube RVext** APK/module release notes, see [changelog.md](../changelog.md).
 
+## v2.2.36 (2027-01-02)
+- **Full Audit Follow-Up: Atomic Asset Swaps, Stable Source Ordering, Safe Configured-App Hydration & Simpler UX:**
+  - **Atomic Web Asset Swap (`DaemonManager.kt`):** Staged existing `web/` as `web.old` before renaming `web.tmp` into place, restoring `web.old` automatically if `renameTo` fails instead of deleting `web/` first.
+  - **No Mid-View Source Reordering & Full 360dp Version Visibility:** Froze the visible Step 2 source order while the picker modal is open so background metadata refreshes no longer shift `Anddea Patches` below `Morphe Official`, broke timestamp ties with `isDefault` first, and allowed `.source-item-latest` / `.source-item-latest-version` to wrap cleanly so long local bundle versions (e.g. `5.0.0-yt21.51.370`) are never cut off at `360dp`.
+  - **Prevented Accidental Tap on `Start patching` When Opening Configured Apps:** Added `skipAutoOpenPicker` during `openAppSetupWizard` hydration so the Step 2 Source Picker modal no longer flashes open while loading a saved config and jumps directly to Step 8 (where `Start patching` sits at the same bottom-right position).
+  - **Accurate Global `Sources` Counts & Pinned Sheet Footers:** Fixed the global `Sources` modal displaying `0` patches when not yet cached for the current app (now checks `sourceManifestCache` and displays `—` when unloaded) and displaying all catalog apps instead of the active source's supported app count. Pinned `App info` and `Settings` headers/footers so `Close` stays accessible without scrolling.
+  - **Landscape Home Ergonomics & Complete English Localization:** Compacted Home header, `Build readiness`, and bottom dock in short-height landscape mode (`max-height: 560px`) so the app list remains visible and scrollable. Translated the last two Indonesian strings (`daemon/src/api/releases.rs` rate-limit error and `web/js/api-releases.js` API limit status) and simplified `App info` / `Settings` copy (`Clean cache`, `GitHub token (optional)`, `Morphe Engine` / `Reseam Engine`, clearer local connection hint).
+
 ## v2.2.35 (2027-01-02)
 - **Live-Device Critical Fixes & Simpler, Cleaner UX:**
   - **Stale Root Daemon Fix on In-Place APK Upgrades (`DaemonManager.kt`):** Tracked `nativeLibraryDir` and APK `lastUpdateTime` alongside process ownership so upgrading or reinstalling the APK (even with the same version string) cleanly restarts any surviving root daemon with the new `RVX_NATIVE_LIBDIR` (`libreseam.so`) and fresh `ReseamHostServer` bridge — fixing false `Reseam unavailable` readiness warnings after upgrades. Web asset extraction now also stages into `web.tmp` before replacing `web/` atomically.

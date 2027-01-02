@@ -539,8 +539,8 @@
 .wizard-source-item.active .source-item-name { color: var(--m3-on-selected-container); }
 .wizard-source-select .source-item-description { overflow: hidden; color: var(--m3-on-surface-variant); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .wizard-source-select .source-item-repo { overflow: hidden; color: var(--m3-on-surface-variant); font-size: 11px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-source-select .source-item-latest { min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; color: var(--m3-primary); font-size: 11px; line-height: 1.3; white-space: nowrap; }
-.wizard-source-select .source-item-latest-version { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-source-select .source-item-latest { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px; color: var(--m3-primary); font-size: 11px; line-height: 1.3; white-space: normal; }
+.wizard-source-select .source-item-latest-version { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; white-space: normal; }
 .wizard-source-select .source-item-latest-date { flex: 0 0 auto; color: var(--m3-on-surface-variant); white-space: nowrap; }
 .wizard-source-item .wizard-source-info { width: 48px; min-width: 48px; min-height: 48px; flex: 0 0 48px; align-self: center; display: grid; place-items: center; margin-right: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--m3-on-surface-variant); cursor: pointer; }
 .wizard-source-item .wizard-source-info:hover { background: var(--m3-surface-container-high); color: var(--m3-primary); }
@@ -1242,6 +1242,42 @@ button, a, label, [role="button"], [role="tab"], [role="radio"], [role="checkbox
   .wizard-nav-dock:not(.wizard-nav-dock-review) {
     padding: 4px 8px max(6px, env(safe-area-inset-bottom, 6px)) !important;
   }
+  /* Compact Home screen chrome so apps remain visible & scrollable in landscape */
+  #screenHome .dashboard-top-nav {
+    min-height: 44px !important;
+    padding: 4px 12px !important;
+  }
+  #screenHome .system-doctor-card {
+    margin: 4px 12px 6px !important;
+  }
+  #screenHome .doctor-summary {
+    padding: 8px 12px !important;
+    min-height: 44px !important;
+  }
+  #screenHome .doctor-subtitle {
+    display: none !important;
+  }
+  #screenHome .morphe-home-center {
+    padding: 4px 12px 72px !important;
+    gap: 8px !important;
+  }
+  #screenHome .home-heading {
+    margin: 0 !important;
+  }
+  #screenHome .morphe-home-greeting {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+  }
+  #screenHome .home-subtitle {
+    display: none !important;
+  }
+  #screenHome .morphe-bottom-dock {
+    padding: 6px 12px max(6px, env(safe-area-inset-bottom, 6px)) !important;
+  }
+  #screenHome .morphe-bottom-dock .morphe-pill-btn {
+    min-height: 44px !important;
+    padding: 6px 12px !important;
+  }
 }
 
 /* 9. Light & Dark Mode WCAG contrast fixes */
@@ -1847,4 +1883,33 @@ html[data-rvx-theme="light"] #screenHome .morphe-bottom-dock {
   border-radius: 5px;
   line-height: 1.5;
   vertical-align: baseline;
+}
+
+/* ==========================================================================
+   v2.2.36 — Pinned Sheet Footers (App Info & Settings)
+   ========================================================================== */
+#infoModal .morphe-sheet-card,
+#settingsModal .morphe-sheet-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#infoModal .modal-header,
+#settingsModal .modal-header,
+#infoModal .modal-footer,
+#settingsModal .modal-footer {
+  flex: 0 0 auto;
+}
+#infoModal .modal-body,
+#settingsModal .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#infoModal .modal-footer,
+#settingsModal .modal-footer {
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--m3-outline-variant) 55%, transparent);
 }

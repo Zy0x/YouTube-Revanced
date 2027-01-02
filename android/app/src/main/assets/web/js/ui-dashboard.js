@@ -156,7 +156,7 @@ async function openAppSetupWizard(pkgId) {
   const prevBusy = step2Pane?.getAttribute('aria-busy');
   step2Pane?.setAttribute('aria-busy', 'true');
   step2Pane?.classList.add('is-hydrating-saved');
-  goToWizardStep(2);
+  goToWizardStep(2, { skipAutoOpenPicker: true });
   switchScreen('wizard');
   try {
     const selected = await selectPatchSource(saved.source);

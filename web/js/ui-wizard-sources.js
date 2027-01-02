@@ -6,15 +6,18 @@ let wizardSourcePendingSelection = null;
 let wizardSourcePickerPreserveNextOpen = false;
 let wizardSourcePickerScrollTop = 0;
 let wizardSourcePickerEventsBound = false;
+let wizardSourcePickerOrderIds = [];
 
-function renderWizardSourceStep() {
+function renderWizardSourceStep(options = {}) {
   const targetPkg = STATE.currentApp?.packageName || '';
   const targetAppName = STATE.currentApp?.name || 'Not selected';
   const appLabel = document.getElementById('step2TargetAppName');
   if (appLabel) appLabel.textContent = targetAppName;
 
+  const pickerModal = document.getElementById('modalWizardSourcePicker');
+  const pickerOpen = Boolean(pickerModal && !pickerModal.classList.contains('hidden'));
   renderWizardActiveSource();
-  renderWizardSourcePickerList();
+  renderWizardSourcePickerList({ preserveOrder: options.preserveOrder ?? pickerOpen });
   bindWizardSourceToolbar();
   renderStep2ChannelSection();
 }
@@ -76,10 +79,11 @@ function renderWizardActiveSource() {
   }
 }
 
-function renderWizardSourcePickerList() {
+function renderWizardSourcePickerList(options = {}) {
   const container = document.getElementById('wizardSourcesGrid');
   if (!container) return;
 
+  const preserveOrder = Boolean(options.preserveOrder);
   const targetPkg = STATE.currentApp?.packageName || '';
   const normalizedSearch = wizardSourcePickerSearch.toLowerCase();
   const matchingSources = STATE.sources.filter(src => {
@@ -100,7 +104,7 @@ function renderWizardSourcePickerList() {
   const pickerBody = document.querySelector('#modalWizardSourcePicker .wizard-picker-body');
   const preservedScrollTop = pickerBody?.scrollTop || 0;
 
-  matchingSources.sort((a, b) => {
+  const compareSources = (a, b) => {
     if (normalizedSearch) {
       const scoreDiff = getSourceSearchScore(b, normalizedSearch) - getSourceSearchScore(a, normalizedSearch);
       if (scoreDiff !== 0) return scoreDiff;
@@ -114,8 +118,23 @@ function renderWizardSourcePickerList() {
     const readyA = a.bundleStatus === 'ready' && isSourceCompatibleWithApp(a.id, targetPkg);
     const readyB = b.bundleStatus === 'ready' && isSourceCompatibleWithApp(b.id, targetPkg);
     if (readyA !== readyB) return Number(readyB) - Number(readyA);
+    const defaultDiff = Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault));
+    if (defaultDiff !== 0) return defaultDiff;
     return (a.name || a.id).localeCompare(b.name || b.id, 'id', { sensitivity: 'base' });
-  });
+  };
+
+  if (preserveOrder && wizardSourcePickerOrderIds.length > 0) {
+    const orderIndex = new Map(wizardSourcePickerOrderIds.map((id, idx) => [id, idx]));
+    matchingSources.sort((a, b) => {
+      const idxA = orderIndex.has(a.id) ? orderIndex.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const idxB = orderIndex.has(b.id) ? orderIndex.get(b.id) : Number.MAX_SAFE_INTEGER;
+      if (idxA !== idxB) return idxA - idxB;
+      return compareSources(a, b);
+    });
+  } else {
+    matchingSources.sort(compareSources);
+    wizardSourcePickerOrderIds = matchingSources.map(src => src.id);
+  }
 
   container.innerHTML = '';
   if (matchingSources.length === 0) {

@@ -147,8 +147,16 @@ function renderActiveSourceDetails() {
   const avatar = activeSrc.avatarText || shortTitle.charAt(0).toUpperCase() || 'P';
   const avatarBg = activeSrc.avatarColor || '#3182CE';
   const isPre = activeSrc.isPreinstalled !== false;
-  const patchesCount = STATE.patches.length || STATE.allManifestPatches.length || 0;
-  const appsCount = STATE.availableApps.length || 1;
+  const cachedSourcePatches = STATE.sourceManifestCache?.[activeSrc.id];
+  const isCurrentActiveSource = activeSrc.id === STATE.currentSource;
+  const patchesCountValue = (Array.isArray(cachedSourcePatches) && cachedSourcePatches.length)
+    ? cachedSourcePatches.length
+    : (isCurrentActiveSource ? (STATE.allManifestPatches.length || STATE.patches.length || 0) : 0);
+  const patchesCount = patchesCountValue > 0 ? patchesCountValue.toLocaleString('en-US') : '—';
+  const manifestPkgCount = STATE.sourceManifestStatus?.[activeSrc.id]?.packageNames?.size || 0;
+  const registryPkgCount = Array.isArray(activeSrc.registryPackages) ? activeSrc.registryPackages.length : 0;
+  const appsCount = manifestPkgCount || registryPkgCount || (isCurrentActiveSource ? STATE.availableApps.length : 0);
+  const appsCountText = appsCount > 0 ? appsCount.toLocaleString('en-US') : '—';
   const rawActiveTag = activeSrc.isLocalBundle ? 'local' : (STATE.patchTag || (STATE.preReleasePatches ? 'dev' : 'latest'));
   const activeRelease = typeof getSelectedSourceRelease === 'function' ? getSelectedSourceRelease(activeSrc, STATE.patchTag) : null;
   const activeTag = activeSrc.isLocalBundle
@@ -203,7 +211,7 @@ function renderActiveSourceDetails() {
           <span>Apps</span>
         </div>
         <div class="source-info-val">
-          <span>${appsCount.toLocaleString('en-US')}</span>
+          <span>${appsCountText}</span>
           <span class="source-chevron">›</span>
         </div>
       </div>
@@ -555,12 +563,12 @@ function syncAllSummaries() {
     : '';
   setText('infoActiveSource', STATE.currentSource ? `${srcName}${infoTagLabel && infoTagLabel !== '—' ? ` · ${infoTagLabel}` : ''}` : 'Not selected');
   setText('infoActivePatches', total ? `${active} / ${total}` : 'Not selected');
-  const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam' : 'Morphe';
+  const activeEngineLabel = (typeof getActivePatchEngine === 'function' && getActivePatchEngine() === 'reseam') ? 'Reseam Engine' : 'Morphe Engine';
   const isRootMode = STATE.deviceAccessMode === 'root-integrated';
   setText(
     'infoEngineStatus',
     STATE.engineMode === 'local'
-      ? `${isRootMode ? 'Root/native' : 'Non-root/native'} · ${activeEngineLabel} ${STATE.daemonVersion}`
+      ? `${isRootMode ? 'Root/native' : 'Non-root/native'} · ${activeEngineLabel}`
       : STATE.engineMode === 'browser'
         ? `Local browser · ${window.RVX_RUNTIME?.supportsThreads ? 'multithread' : 'single thread'}`
         : 'Unavailable'
